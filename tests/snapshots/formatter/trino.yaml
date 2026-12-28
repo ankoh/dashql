@@ -1,112 +1,80 @@
 formatter-snapshots:
 
   - name: coverage_trino_array_json_cast
-    input: |-
-      select cast(json_parse(payload) as array(json)) as items from events
+    input: select cast(json_parse(payload) as array(json)) as items from events
     dialects:
       trino:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(json_parse(payload) as array(json)) as items from events;
-          - mode: compact
-            expected: |-
-              select cast(json_parse(payload) as array(json)) as items from events;
+          - {mode: inline, expected: 'select cast(json_parse(payload) as array(json)) as items from events;'}
+          - {mode: compact, expected: 'select cast(json_parse(payload) as array(json)) as items from events;'}
           - mode: pretty
             expected: |-
               select cast(json_parse(payload) as array(json)) as items
               from events;
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(json_parse(payload) as json[]) as items from events;
-          - mode: compact
-            expected: |-
-              select cast(json_parse(payload) as json[]) as items from events;
+          - {mode: inline, expected: 'select cast(json_parse(payload) as json[]) as items from events;'}
+          - {mode: compact, expected: 'select cast(json_parse(payload) as json[]) as items from events;'}
           - mode: pretty
             expected: |-
               select cast(json_parse(payload) as json[]) as items
               from events;
 
   - name: coverage_trino_nested_array_cast
-    input: |-
-      select cast(payload as array(array(integer))) from events
+    input: select cast(payload as array(array(integer))) from events
     dialects:
       trino:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(payload as array(array(integer))) from events;
-          - mode: compact
-            expected: |-
-              select cast(payload as array(array(integer))) from events;
+          - {mode: inline, expected: 'select cast(payload as array(array(integer))) from events;'}
+          - {mode: compact, expected: 'select cast(payload as array(array(integer))) from events;'}
           - mode: pretty
             expected: |-
               select cast(payload as array(array(integer)))
               from events;
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(payload as integer[][]) from events;
-          - mode: compact
-            expected: |-
-              select cast(payload as integer[][]) from events;
+          - {mode: inline, expected: 'select cast(payload as integer[][]) from events;'}
+          - {mode: compact, expected: 'select cast(payload as integer[][]) from events;'}
           - mode: pretty
             expected: |-
               select cast(payload as integer[][])
               from events;
 
   - name: coverage_trino_bracket_array_cast
-    input: |-
-      select cast(payload as integer[]) from events
+    input: select cast(payload as integer[]) from events
     dialects:
       trino:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(payload as array(integer)) from events;
-          - mode: compact
-            expected: |-
-              select cast(payload as array(integer)) from events;
+          - {mode: inline, expected: 'select cast(payload as array(integer)) from events;'}
+          - {mode: compact, expected: 'select cast(payload as array(integer)) from events;'}
           - mode: pretty
             expected: |-
               select cast(payload as array(integer))
               from events;
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(payload as integer[]) from events;
-          - mode: compact
-            expected: |-
-              select cast(payload as integer[]) from events;
+          - {mode: inline, expected: 'select cast(payload as integer[]) from events;'}
+          - {mode: compact, expected: 'select cast(payload as integer[]) from events;'}
           - mode: pretty
             expected: |-
               select cast(payload as integer[])
               from events;
 
   - name: trino_zoned_time_literals
-    input: |-
-      select timestamp with time zone '2024-01-01 10:00:00 UTC', time with time zone '10:00:00+01:00', timestamp '2024-01-01 10:00:00'
+    input: select timestamp with time zone '2024-01-01 10:00:00 UTC', time with time zone '10:00:00+01:00', timestamp '2024-01-01 10:00:00'
     dialects:
       trino:
         formatted:
           - mode: inline
-            expected: |-
-              select timestamp '2024-01-01 10:00:00 UTC', time '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
+            expected: select timestamp '2024-01-01 10:00:00 UTC', time '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
           - mode: compact
-            expected: |-
-              select timestamp '2024-01-01 10:00:00 UTC', time '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
+            expected: select timestamp '2024-01-01 10:00:00 UTC', time '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
           - mode: pretty
-            expected: |-
-              select timestamp '2024-01-01 10:00:00 UTC', time '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
+            expected: select timestamp '2024-01-01 10:00:00 UTC', time '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select timestamp with time zone '2024-01-01 10:00:00 UTC', time with time zone '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
+            expected: select timestamp with time zone '2024-01-01 10:00:00 UTC', time with time zone '10:00:00+01:00', timestamp '2024-01-01 10:00:00';
           - mode: compact
             expected: |-
               select timestamp with time zone '2024-01-01 10:00:00 UTC', time with time zone '10:00:00+01:00',
@@ -118,81 +86,54 @@ formatter-snapshots:
                 timestamp '2024-01-01 10:00:00';
 
   - name: trino_zoned_time_literal_type_names
-    input: |-
-      select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01'
+    input: select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01'
     dialects:
       trino:
         formatted:
-          - mode: inline
-            expected: |-
-              select timestamp '2024-01-01 10:00:00+01', time '10:00:00+01';
-          - mode: compact
-            expected: |-
-              select timestamp '2024-01-01 10:00:00+01', time '10:00:00+01';
-          - mode: pretty
-            expected: |-
-              select timestamp '2024-01-01 10:00:00+01', time '10:00:00+01';
+          - {mode: inline, expected: "select timestamp '2024-01-01 10:00:00+01', time '10:00:00+01';"}
+          - {mode: compact, expected: "select timestamp '2024-01-01 10:00:00+01', time '10:00:00+01';"}
+          - {mode: pretty, expected: "select timestamp '2024-01-01 10:00:00+01', time '10:00:00+01';"}
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01';
-          - mode: compact
-            expected: |-
-              select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01';
-          - mode: pretty
-            expected: |-
-              select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01';
+          - {mode: inline, expected: "select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01';"}
+          - {mode: compact, expected: "select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01';"}
+          - {mode: pretty, expected: "select timestamptz '2024-01-01 10:00:00+01', timetz '10:00:00+01';"}
 
   - name: trino_bounded_array_cast
-    input: |-
-      select cast(payload as integer[3]) from events
+    input: select cast(payload as integer[3]) from events
     dialects:
       trino:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(payload as '<OBJECT_SQL_TYPENAME>') from events;
-          - mode: compact
-            expected: |-
-              select cast(payload as '<OBJECT_SQL_TYPENAME>') from events;
+          - {mode: inline, expected: "select cast(payload as '<OBJECT_SQL_TYPENAME>') from events;"}
+          - {mode: compact, expected: "select cast(payload as '<OBJECT_SQL_TYPENAME>') from events;"}
           - mode: pretty
             expected: |-
               select cast(payload as '<OBJECT_SQL_TYPENAME>')
               from events;
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(payload as integer[3]) from events;
-          - mode: compact
-            expected: |-
-              select cast(payload as integer[3]) from events;
+          - {mode: inline, expected: 'select cast(payload as integer[3]) from events;'}
+          - {mode: compact, expected: 'select cast(payload as integer[3]) from events;'}
           - mode: pretty
             expected: |-
               select cast(payload as integer[3])
               from events;
 
   - name: coverage_trino_zoned_time_literals_with_precision
-    input: |-
-      select timestamptz(3) '2024-01-01 10:00:00.123 UTC', timetz(3) '10:00:00.123 UTC', timestamp(3) with time zone '2024-01-01 10:00 UTC'
+    input: select timestamptz(3) '2024-01-01 10:00:00.123 UTC', timetz(3) '10:00:00.123 UTC', timestamp(3) with time zone '2024-01-01 10:00 UTC'
     dialects:
       trino:
         formatted:
           - mode: inline
-            expected: |-
-              select timestamp '2024-01-01 10:00:00.123 UTC', time '10:00:00.123 UTC', timestamp '2024-01-01 10:00 UTC';
+            expected: select timestamp '2024-01-01 10:00:00.123 UTC', time '10:00:00.123 UTC', timestamp '2024-01-01 10:00 UTC';
           - mode: compact
-            expected: |-
-              select timestamp '2024-01-01 10:00:00.123 UTC', time '10:00:00.123 UTC', timestamp '2024-01-01 10:00 UTC';
+            expected: select timestamp '2024-01-01 10:00:00.123 UTC', time '10:00:00.123 UTC', timestamp '2024-01-01 10:00 UTC';
           - mode: pretty
-            expected: |-
-              select timestamp '2024-01-01 10:00:00.123 UTC', time '10:00:00.123 UTC', timestamp '2024-01-01 10:00 UTC';
+            expected: select timestamp '2024-01-01 10:00:00.123 UTC', time '10:00:00.123 UTC', timestamp '2024-01-01 10:00 UTC';
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select timestamptz(3) '2024-01-01 10:00:00.123 UTC', timetz(3) '10:00:00.123 UTC', timestamp(3) with time zone '2024-01-01 10:00 UTC';
+            expected: select timestamptz(3) '2024-01-01 10:00:00.123 UTC', timetz(3) '10:00:00.123 UTC', timestamp(3) with time zone '2024-01-01 10:00 UTC';
           - mode: compact
             expected: |-
               select timestamptz(3) '2024-01-01 10:00:00.123 UTC', timetz(3) '10:00:00.123 UTC',
@@ -204,17 +145,14 @@ formatter-snapshots:
                 timestamp(3) with time zone '2024-01-01 10:00 UTC';
 
   - name: coverage_trino_array_keyword_form
-    input: |-
-      select cast(a as int array), cast(b as row(x int)[]), cast(c as array(varchar)) from t
+    input: select cast(a as int array), cast(b as row(x int)[]), cast(c as array(varchar)) from t
     dialects:
       trino:
         formatted:
           - mode: inline
-            expected: |-
-              select cast(a as array(integer)), cast(b as array(row(x integer))), cast(c as array(varchar)) from t;
+            expected: select cast(a as array(integer)), cast(b as array(row(x integer))), cast(c as array(varchar)) from t;
           - mode: compact
-            expected: |-
-              select cast(a as array(integer)), cast(b as array(row(x integer))), cast(c as array(varchar)) from t;
+            expected: select cast(a as array(integer)), cast(b as array(row(x integer))), cast(c as array(varchar)) from t;
           - mode: pretty
             expected: |-
               select cast(a as array(integer)), cast(b as array(row(x integer))), cast(c as array(varchar))
@@ -222,52 +160,41 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select cast(a as integer[]), cast(b as array(row(x integer))), cast(c as varchar[]) from t;
+            expected: select cast(a as integer[]), cast(b as array(row(x integer))), cast(c as varchar[]) from t;
           - mode: compact
-            expected: |-
-              select cast(a as integer[]), cast(b as array(row(x integer))), cast(c as varchar[]) from t;
+            expected: select cast(a as integer[]), cast(b as array(row(x integer))), cast(c as varchar[]) from t;
           - mode: pretty
             expected: |-
               select cast(a as integer[]), cast(b as array(row(x integer))), cast(c as varchar[])
               from t;
 
   - name: coverage_trino_create_table_arrays
-    input: |-
-      create table t (a int[], b array(row(x int, y text)), c varchar(10) array, d row(e int[]))
+    input: create table t (a int[], b array(row(x int, y text)), c varchar(10) array, d row(e int[]))
     dialects:
       trino:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a array(integer), b array(row(x integer, y text)), c array(varchar(10)), d row(e array(integer)));
+            expected: create table t (a array(integer), b array(row(x integer, y text)), c array(varchar(10)), d row(e array(integer)));
           - mode: compact
-            expected: |-
-              create table t (a array(integer), b array(row(x integer, y text)), c array(varchar(10)), d row(e array(integer)));
+            expected: create table t (a array(integer), b array(row(x integer, y text)), c array(varchar(10)), d row(e array(integer)));
           - mode: pretty
-            expected: |-
-              create table t (a array(integer), b array(row(x integer, y text)), c array(varchar(10)), d row(e array(integer)));
+            expected: create table t (a array(integer), b array(row(x integer, y text)), c array(varchar(10)), d row(e array(integer)));
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer[], b array(row(x integer, y text)), c varchar(10)[], d row(e integer[]));
+            expected: create table t (a integer[], b array(row(x integer, y text)), c varchar(10)[], d row(e integer[]));
           - mode: compact
-            expected: |-
-              create table t (a integer[], b array(row(x integer, y text)), c varchar(10)[], d row(e integer[]));
+            expected: create table t (a integer[], b array(row(x integer, y text)), c varchar(10)[], d row(e integer[]));
           - mode: pretty
-            expected: |-
-              create table t (a integer[], b array(row(x integer, y text)), c varchar(10)[], d row(e integer[]));
+            expected: create table t (a integer[], b array(row(x integer, y text)), c varchar(10)[], d row(e integer[]));
 
   - name: coverage_trino_time_types
-    input: |-
-      select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp without time zone '2024-01-01', time '10:00', cast(a as timestamp(6) with time zone) from t
+    input: select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp without time zone '2024-01-01', time '10:00', cast(a as timestamp(6) with time zone) from t
     dialects:
       trino:
         formatted:
           - mode: inline
-            expected: |-
-              select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp '2024-01-01', time '10:00', cast(a as timestamp(6) with time zone) from t;
+            expected: select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp '2024-01-01', time '10:00', cast(a as timestamp(6) with time zone) from t;
           - mode: compact
             expected: |-
               select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp '2024-01-01', time '10:00',
@@ -284,8 +211,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp without time zone '2024-01-01', time '10:00', cast(a as timestamp(6) with time zone) from t;
+            expected: select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp without time zone '2024-01-01', time '10:00', cast(a as timestamp(6) with time zone) from t;
           - mode: compact
             expected: |-
               select cast(a as timestamp with time zone), cast(a as time with time zone), timestamp without time zone '2024-01-01',

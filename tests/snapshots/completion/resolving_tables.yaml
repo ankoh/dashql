@@ -10,29 +10,21 @@ completion-snapshots:
         select juice0 from s
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: similar_name_0
-          text: "create tab..uice0 int)"
+          text: create tab..uice0 int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: apple, text: "apple int"}
-            - {catalog-id: "256.65536.1:0.1", name: juice0, text: "juice0 int"}
-        - catalog-id: "256.65536.1:1"
+            - {catalog-id: 256.65536.1:0.0, name: apple, text: 'apple int'}
+            - {catalog-id: 256.65536.1:0.1, name: juice0, text: 'juice0 int'}
+        - catalog-id: 256.65536.1:1
           name: similar_name_1
-          text: "create tab..uice1 int)"
-          columns:
-            - {catalog-id: "256.65536.1:1.0", name: juice1, text: "juice1 int"}
-      touched-relations:
-        - {statement-id: 0, name: similar_name_0}
-        - {statement-id: 1, name: similar_name_1}
+          text: create tab..uice1 int)
+          columns: [{catalog-id: 256.65536.1:1.0, name: juice1, text: 'juice1 int'}]
+      touched-relations: [{statement-id: 0, name: similar_name_0}, {statement-id: 1, name: similar_name_1}]
       errors: []
-      table-refs:
-        - {type: name/unresolved, statement-id: 2, text: "s"}
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 2, text: "juice0"}
-    cursor:
-      search:
-        text: from s
-        index: 6
+      table-refs: [{type: name/unresolved, statement-id: 2, text: s}]
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 2, text: juice0}]
+    cursor: {search: {text: 'from s', index: 6}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -41,35 +33,31 @@ completion-snapshots:
       entries:
         - value: similar_name_0
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,RESOLVING_TABLE]
-          location: "s"
-          location-qualified: "s"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, RESOLVING_TABLE]
+          location: s
+          location-qualified: s
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,RESOLVING_TABLE]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, RESOLVING_TABLE]
               qualified: similar_name_0
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "2 columns"
-              columns: ["apple integer","juice0 integer"]
+              detail: 2 columns
+              columns: ['apple integer', 'juice0 integer']
         - value: similar_name_1
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: s
+          location-qualified: s
           objects:
             - type: table
-              id: "256.65536.1:1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
+              id: 256.65536.1:1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
               qualified: similar_name_1
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["juice1 integer"]
-        - value: set
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
-          objects: []
-      text: "s"
+              detail: 1 column
+              columns: ['juice1 integer']
+        - {value: set, candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH], location: s, location-qualified: s, objects: []}
+      text: s

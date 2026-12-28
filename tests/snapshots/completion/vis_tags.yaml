@@ -8,23 +8,13 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      caption:
-        statement-id: 0
-        title: '@v'
-    cursor:
-      search:
-        text: '@v'
-        index: 2
+      caption: {statement-id: 0, title: '@v'}
+    cursor: {search: {text: '@v', index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: vis
-          candidate-tags: [PREFIX_MATCH]
-          location: "v"
-          location-qualified: "v"
-          objects: []
+      entries: [{value: vis, candidate-tags: [PREFIX_MATCH], location: v, location-qualified: v, objects: []}]
 
   - name: vis_tag_name_line_comment
     catalog: {}
@@ -34,16 +24,9 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      caption:
-        statement-id: 0
-        title: '@e'
-    cursor:
-      search:
-        text: '@e'
-        index: 2
-    completions:
-      limit: 3
-      no-target: 1
+      caption: {statement-id: 0, title: '@e'}
+    cursor: {search: {text: '@e', index: 2}}
+    completions: {limit: 3, no-target: 1}
 
   - name: vis_kind
     catalog: {}
@@ -53,21 +36,16 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kind "ve", expected vegalite, markdown, kpi or table', text: "ve"}
-    cursor:
-      search:
-        text: 've'
-        index: 2
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis kind "ve", expected vegalite, markdown, kpi or table
+          text: ve
+    cursor: {search: {text: ve, index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: vegalite
-          candidate-tags: [PREFIX_MATCH]
-          location: "ve"
-          location-qualified: "ve"
-          objects: []
+      entries: [{value: vegalite, candidate-tags: [PREFIX_MATCH], location: ve, location-qualified: ve, objects: []}]
 
   - name: vis_board_arg
     catalog: {}
@@ -77,33 +55,15 @@ completion-snapshots:
            @board width=6 h */
         select 1
       catalog-id: 1
-      errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "h"', text: "h"}
-      visualizations:
-        - statement-id: 0
-          source: "select 1"
-          renderer: table
-          dashboard:
-            width: 6
-            height: 6
-      board:
-        statement-id: 0
-        width: 6
-        height: 6
-    cursor:
-      search:
-        text: ' h '
-        index: 2
+      errors: [{type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "h"', text: h}]
+      visualizations: [{statement-id: 0, source: 'select 1', renderer: table, dashboard: {width: 6, height: 6}}]
+      board: {statement-id: 0, width: 6, height: 6}
+    cursor: {search: {text: ' h ', index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: height=
-          candidate-tags: [PREFIX_MATCH]
-          location: "h"
-          location-qualified: "h"
-          objects: []
+      entries: [{value: height=, candidate-tags: [PREFIX_MATCH], location: h, location-qualified: h, objects: []}]
 
   - name: vis_flow_arg
     catalog: {}
@@ -113,30 +73,20 @@ completion-snapshots:
         create table t (a int)
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: t
-          text: "create tab.. t (a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: t}
+          text: create tab.. t (a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: t}]
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow takes key=value args, not "y"', text: "y"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs y', text: "flow"}
-    cursor:
-      search:
-        text: ' y '
-        index: 2
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow takes key=value args, not "y"', text: y}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs y', text: flow}
+    cursor: {search: {text: ' y ', index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: y=
-          candidate-tags: [PREFIX_MATCH]
-          location: "y"
-          location-qualified: "y"
-          objects: []
+      entries: [{value: y=, candidate-tags: [PREFIX_MATCH], location: y, location-qualified: y, objects: []}]
 
   - name: vis_vegalite_top_level_key
     catalog: {}
@@ -146,21 +96,17 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: EOF while parsing a string at line 1 column 5', text: "}"}
-    cursor:
-      search:
-        text: '"ma'
-        index: 3
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: EOF while parsing a string at line 1 column 5'
+          text: '}'
+    cursor: {search: {text: '"ma', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"mark"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"ma"
-          location-qualified: "\"ma"
-          objects: []
+        - {value: '"mark"', candidate-tags: [PREFIX_MATCH], location: '"ma', location-qualified: '"ma', objects: []}
 
   - name: vis_vegalite_channel
     catalog: {}
@@ -172,31 +118,19 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: EOF while parsing a string at line 1 column 30', text: "\""}
-    cursor:
-      search:
-        text: '"encoding": {"'
-        index: 14
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: EOF while parsing a string at line 1 column 30'
+          text: '"'
+    cursor: {search: {text: '"encoding": {"', index: 14}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"x"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\""
-          location-qualified: "\""
-          objects: []
-        - value: '"y"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\""
-          location-qualified: "\""
-          objects: []
-        - value: '"color"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\""
-          location-qualified: "\""
-          objects: []
+        - {value: '"x"', candidate-tags: [PREFIX_MATCH], location: '"', location-qualified: '"', objects: []}
+        - {value: '"y"', candidate-tags: [PREFIX_MATCH], location: '"', location-qualified: '"', objects: []}
+        - {value: '"color"', candidate-tags: [PREFIX_MATCH], location: '"', location-qualified: '"', objects: []}
 
   - name: vis_vegalite_mark_type
     catalog: {}
@@ -208,81 +142,58 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1"
+          source: select 1
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"b\"}"
-    cursor:
-      search:
-        text: '"b'
-        index: 2
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"b"}'
+    cursor: {search: {text: '"b', index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"bar"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"b\""
-          location-qualified: "\"b\""
-          objects: []
-        - value: '"boxplot"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"b\""
-          location-qualified: "\"b\""
-          objects: []
+        - {value: '"bar"', candidate-tags: [PREFIX_MATCH], location: '"b"', location-qualified: '"b"', objects: []}
+        - {value: '"boxplot"', candidate-tags: [PREFIX_MATCH], location: '"b"', location-qualified: '"b"', objects: []}
         - value: '"errorband"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"b\""
-          location-qualified: "\"b\""
+          location: '"b"'
+          location-qualified: '"b"'
           objects: []
 
   - name: vis_vegalite_field
-    catalog:
-      script:
-        input: create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     editor:
       input: |
         /* @vis vegalite {"mark": "bar", "encoding": {"x": {"field": "re"}}} */
         select region, revenue as total_revenue, date from sales
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "re", the statement has the columns date, region, total_revenue', text: "\"re\""}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown field "re", the statement has the columns date, region, total_revenue
+          text: '"re"'
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", text: "date"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: region}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, text: date}
       visualizations:
         - statement-id: 0
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"re\"}}}"
-    cursor:
-      search:
-        text: '"re"'
-        index: 3
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"re"}}}'
+    cursor: {search: {text: '"re"', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"region"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"re\""
-          location-qualified: "\"re\""
-          objects: []
+        - {value: '"region"', candidate-tags: [PREFIX_MATCH], location: '"re"', location-qualified: '"re"', objects: []}
         - value: '"total_revenue"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"re\""
-          location-qualified: "\"re\""
+          location: '"re"'
+          location-qualified: '"re"'
           objects: []
 
   - name: vis_vegalite_half_written
@@ -295,26 +206,18 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: key must be a string at line 1 column 50', text: "ty"}
-    cursor:
-      search:
-        text: ' ty'
-        index: 3
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: key must be a string at line 1 column 50'
+          text: ty
+    cursor: {search: {text: ' ty', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"type"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "ty"
-          location-qualified: "ty"
-          objects: []
-        - value: '"formatType"'
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "ty"
-          location-qualified: "ty"
-          objects: []
+        - {value: '"type"', candidate-tags: [PREFIX_MATCH], location: ty, location-qualified: ty, objects: []}
+        - {value: '"formatType"', candidate-tags: [SUBSTRING_MATCH], location: ty, location-qualified: ty, objects: []}
 
   - name: vis_vegalite_field_type
     catalog: {}
@@ -326,16 +229,11 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"encoding\":{\"y\":{\"field\":\"a\",\"type\":\"q\"}}}"
-    cursor:
-      search:
-        text: '"q'
-        index: 2
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"encoding":{"y":{"field":"a","type":"q"}}}'
+    cursor: {search: {text: '"q', index: 2}}
     completions:
       limit: 3
       no-target: 1
@@ -343,8 +241,8 @@ completion-snapshots:
       entries:
         - value: '"quantitative"'
           candidate-tags: [PREFIX_MATCH]
-          location: "\"q\""
-          location-qualified: "\"q\""
+          location: '"q"'
+          location-qualified: '"q"'
           objects: []
 
   - name: vis_vegalite_layer_mark_type
@@ -357,35 +255,22 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"layer\":[{\"mark\":\"l\"}]}"
-    cursor:
-      search:
-        text: '"mark": "l'
-        index: 10
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"layer":[{"mark":"l"}]}'
+    cursor: {search: {text: '"mark": "l', index: 10}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"line"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"l\""
-          location-qualified: "\"l\""
-          objects: []
-        - value: '"rule"'
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "\"l\""
-          location-qualified: "\"l\""
-          objects: []
+        - {value: '"line"', candidate-tags: [PREFIX_MATCH], location: '"l"', location-qualified: '"l"', objects: []}
+        - {value: '"rule"', candidate-tags: [SUBSTRING_MATCH], location: '"l"', location-qualified: '"l"', objects: []}
         - value: '"circle"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"l\""
-          location-qualified: "\"l\""
+          location: '"l"'
+          location-qualified: '"l"'
           objects: []
 
   - name: vis_vegalite_mark_key
@@ -396,11 +281,11 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 15', text: "}}"}
-    cursor:
-      search:
-        text: '"op'
-        index: 3
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 15'
+          text: '}}'
+    cursor: {search: {text: '"op', index: 3}}
     completions:
       limit: 3
       no-target: 1
@@ -408,18 +293,18 @@ completion-snapshots:
       entries:
         - value: '"opacity"'
           candidate-tags: [PREFIX_MATCH]
-          location: "\"op\""
-          location-qualified: "\"op\""
+          location: '"op"'
+          location-qualified: '"op"'
           objects: []
         - value: '"fillOpacity"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"op\""
-          location-qualified: "\"op\""
+          location: '"op"'
+          location-qualified: '"op"'
           objects: []
         - value: '"strokeOpacity"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"op\""
-          location-qualified: "\"op\""
+          location: '"op"'
+          location-qualified: '"op"'
           objects: []
 
   - name: vis_vegalite_mark_object_type
@@ -432,36 +317,19 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":{\"type\":\"ar\"}}"
-    cursor:
-      search:
-        text: '"ar'
-        index: 3
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":{"type":"ar"}}'
+    cursor: {search: {text: '"ar', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"area"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"ar\""
-          location-qualified: "\"ar\""
-          objects: []
-        - value: '"arc"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"ar\""
-          location-qualified: "\"ar\""
-          objects: []
-        - value: '"bar"'
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "\"ar\""
-          location-qualified: "\"ar\""
-          objects: []
+        - {value: '"area"', candidate-tags: [PREFIX_MATCH], location: '"ar"', location-qualified: '"ar"', objects: []}
+        - {value: '"arc"', candidate-tags: [PREFIX_MATCH], location: '"ar"', location-qualified: '"ar"', objects: []}
+        - {value: '"bar"', candidate-tags: [SUBSTRING_MATCH], location: '"ar"', location-qualified: '"ar"', objects: []}
 
   - name: vis_vegalite_aggregate
     catalog: {}
@@ -473,26 +341,17 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"encoding\":{\"y\":{\"field\":\"a\",\"aggregate\":\"su\"}}}"
-    cursor:
-      search:
-        text: '"su'
-        index: 3
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"encoding":{"y":{"field":"a","aggregate":"su"}}}'
+    cursor: {search: {text: '"su', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"sum"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"su\""
-          location-qualified: "\"su\""
-          objects: []
+        - {value: '"sum"', candidate-tags: [PREFIX_MATCH], location: '"su"', location-qualified: '"su"', objects: []}
 
   - name: vis_vegalite_time_unit
     catalog: {}
@@ -504,35 +363,26 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"encoding\":{\"x\":{\"field\":\"a\",\"timeUnit\":\"mo\"}}}"
-    cursor:
-      search:
-        text: '"mo'
-        index: 3
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"encoding":{"x":{"field":"a","timeUnit":"mo"}}}'
+    cursor: {search: {text: '"mo', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"month"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"mo\""
-          location-qualified: "\"mo\""
-          objects: []
+        - {value: '"month"', candidate-tags: [PREFIX_MATCH], location: '"mo"', location-qualified: '"mo"', objects: []}
         - value: '"monthdate"'
           candidate-tags: [PREFIX_MATCH]
-          location: "\"mo\""
-          location-qualified: "\"mo\""
+          location: '"mo"'
+          location-qualified: '"mo"'
           objects: []
         - value: '"yearmonth"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"mo\""
-          location-qualified: "\"mo\""
+          location: '"mo"'
+          location-qualified: '"mo"'
           objects: []
 
   - name: vis_vegalite_scale_key
@@ -543,21 +393,17 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 49', text: "}}}}"}
-    cursor:
-      search:
-        text: '"ty'
-        index: 3
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 49'
+          text: '}}}}'
+    cursor: {search: {text: '"ty', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"type"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"ty\""
-          location-qualified: "\"ty\""
-          objects: []
+        - {value: '"type"', candidate-tags: [PREFIX_MATCH], location: '"ty"', location-qualified: '"ty"', objects: []}
 
   - name: vis_vegalite_scale_type
     catalog: {}
@@ -569,30 +415,21 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"encoding\":{\"y\":{\"field\":\"a\",\"scale\":{\"type\":\"lo\"}}}}"
-    cursor:
-      search:
-        text: '"lo'
-        index: 3
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"encoding":{"y":{"field":"a","scale":{"type":"lo"}}}}'
+    cursor: {search: {text: '"lo', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"log"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"lo\""
-          location-qualified: "\"lo\""
-          objects: []
+        - {value: '"log"', candidate-tags: [PREFIX_MATCH], location: '"lo"', location-qualified: '"lo"', objects: []}
         - value: '"symlog"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"lo\""
-          location-qualified: "\"lo\""
+          location: '"lo"'
+          location-qualified: '"lo"'
           objects: []
 
   - name: vis_vegalite_axis_key
@@ -603,30 +440,22 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 48', text: "}}}}"}
-    cursor:
-      search:
-        text: '"ti'
-        index: 3
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 48'
+          text: '}}}}'
+    cursor: {search: {text: '"ti', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"title"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"ti\""
-          location-qualified: "\"ti\""
-          objects: []
-        - value: '"ticks"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"ti\""
-          location-qualified: "\"ti\""
-          objects: []
+        - {value: '"title"', candidate-tags: [PREFIX_MATCH], location: '"ti"', location-qualified: '"ti"', objects: []}
+        - {value: '"ticks"', candidate-tags: [PREFIX_MATCH], location: '"ti"', location-qualified: '"ti"', objects: []}
         - value: '"tickCount"'
           candidate-tags: [PREFIX_MATCH]
-          location: "\"ti\""
-          location-qualified: "\"ti\""
+          location: '"ti"'
+          location-qualified: '"ti"'
           objects: []
 
   - name: vis_vegalite_legend_key
@@ -637,30 +466,26 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 54', text: "}}}}"}
-    cursor:
-      search:
-        text: '"or'
-        index: 3
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 54'
+          text: '}}}}'
+    cursor: {search: {text: '"or', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"orient"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"or\""
-          location-qualified: "\"or\""
-          objects: []
+        - {value: '"orient"', candidate-tags: [PREFIX_MATCH], location: '"or"', location-qualified: '"or"', objects: []}
         - value: '"format"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"or\""
-          location-qualified: "\"or\""
+          location: '"or"'
+          location-qualified: '"or"'
           objects: []
         - value: '"formatType"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"or\""
-          location-qualified: "\"or\""
+          location: '"or"'
+          location-qualified: '"or"'
           objects: []
 
   - name: vis_vegalite_tooltip_array
@@ -671,25 +496,21 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 46', text: "}]}}"}
-    cursor:
-      search:
-        text: '"ty'
-        index: 3
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 46'
+          text: '}]}}'
+    cursor: {search: {text: '"ty', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"type"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"ty\""
-          location-qualified: "\"ty\""
-          objects: []
+        - {value: '"type"', candidate-tags: [PREFIX_MATCH], location: '"ty"', location-qualified: '"ty"', objects: []}
         - value: '"formatType"'
           candidate-tags: [SUBSTRING_MATCH]
-          location: "\"ty\""
-          location-qualified: "\"ty\""
+          location: '"ty"'
+          location-qualified: '"ty"'
           objects: []
 
   - name: vis_vegalite_groupby
@@ -702,75 +523,49 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 a..as revenue"
+          source: select 1 a..as revenue
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"transform\":[{\"aggregate\":[],\"groupby\":[\"re\"]}]}"
-    cursor:
-      search:
-        text: '"re"'
-        index: 3
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"transform":[{"aggregate":[],"groupby":["re"]}]}'
+    cursor: {search: {text: '"re"', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"region"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"re\""
-          location-qualified: "\"re\""
-          objects: []
+        - {value: '"region"', candidate-tags: [PREFIX_MATCH], location: '"re"', location-qualified: '"re"', objects: []}
         - value: '"revenue"'
           candidate-tags: [PREFIX_MATCH]
-          location: "\"re\""
-          location-qualified: "\"re\""
+          location: '"re"'
+          location-qualified: '"re"'
           objects: []
 
   - name: vis_markdown_placeholder
-    catalog:
-      script:
-        input: create table sales (region text, revenue int);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int);', errors: []}}
     editor:
       input: |
         /* @vis markdown ### {{re}} */
         select region, revenue from sales
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: region}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
       visualizations:
         - statement-id: 0
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: markdown
-          dashboard:
-            width: 6
-            height: 6
-          markdown: "### {{re}}"
-    cursor:
-      search:
-        text: '{{re'
-        index: 4
+          dashboard: {width: 6, height: 6}
+          markdown: '### {{re}}'
+    cursor: {search: {text: '{{re', index: 4}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: region
-          candidate-tags: [PREFIX_MATCH]
-          location: "re"
-          location-qualified: "re"
-          objects: []
-        - value: revenue
-          candidate-tags: [PREFIX_MATCH]
-          location: "re"
-          location-qualified: "re"
-          objects: []
+        - {value: region, candidate-tags: [PREFIX_MATCH], location: re, location-qualified: re, objects: []}
+        - {value: revenue, candidate-tags: [PREFIX_MATCH], location: re, location-qualified: re, objects: []}
 
   - name: vis_ordinary_comment
     catalog: {}
@@ -780,16 +575,9 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      caption:
-        statement-id: 0
-        title: see re
-    cursor:
-      search:
-        text: 're */'
-        index: 2
-    completions:
-      limit: 3
-      no-target: 1
+      caption: {statement-id: 0, title: 'see re'}
+    cursor: {search: {text: 're */', index: 2}}
+    completions: {limit: 3, no-target: 1}
 
   - name: vis_kpi_arg
     catalog: {}
@@ -798,79 +586,50 @@ completion-snapshots:
         /* @vis kpi value=a d */
         select 1 as a
       catalog-id: 1
-      errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi takes key=value args, not "d"', text: "d"}
+      errors: [{type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi takes key=value args, not "d"', text: d}]
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            value: a
-            delta: previous
-    cursor:
-      search:
-        text: ' d '
-        index: 2
+          dashboard: {width: 3, height: 3}
+          kpi: {value: a, delta: previous}
+    cursor: {search: {text: ' d ', index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: delta=
-          candidate-tags: [PREFIX_MATCH]
-          location: "d"
-          location-qualified: "d"
-          objects: []
+      entries: [{value: delta=, candidate-tags: [PREFIX_MATCH], location: d, location-qualified: d, objects: []}]
 
   - name: vis_kpi_value_column
-    catalog:
-      script:
-        input: create table sales (region text, revenue int);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int);', errors: []}}
     editor:
       input: |
         /* @vis kpi value=re */
         select region, revenue from sales
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "re", the statement has the columns region, revenue', text: "value=re"}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown column "re", the statement has the columns region, revenue
+          text: value=re
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: region}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
       visualizations:
         - statement-id: 0
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            value: re
-            delta: previous
-    cursor:
-      search:
-        text: '=re'
-        index: 3
+          dashboard: {width: 3, height: 3}
+          kpi: {value: re, delta: previous}
+    cursor: {search: {text: =re, index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: region
-          candidate-tags: [PREFIX_MATCH]
-          location: "re"
-          location-qualified: "re"
-          objects: []
-        - value: revenue
-          candidate-tags: [PREFIX_MATCH]
-          location: "re"
-          location-qualified: "re"
-          objects: []
+        - {value: region, candidate-tags: [PREFIX_MATCH], location: re, location-qualified: re, objects: []}
+        - {value: revenue, candidate-tags: [PREFIX_MATCH], location: re, location-qualified: re, objects: []}
 
   - name: vis_kpi_quoted_column
     catalog: {}
@@ -880,20 +639,17 @@ completion-snapshots:
         select 1 as "Total Revenue", 2 as tax
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi has an unterminated delimited identifier', text: "\"To"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis kpi has an unterminated delimited identifier'
+          text: '"To'
       visualizations:
         - statement-id: 0
-          source: "select 1 a.., 2 as tax"
+          source: select 1 a.., 2 as tax
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            delta: previous
-    cursor:
-      search:
-        text: '"To'
-        index: 3
+          dashboard: {width: 3, height: 3}
+          kpi: {delta: previous}
+    cursor: {search: {text: '"To', index: 3}}
     completions:
       limit: 3
       no-target: 1
@@ -901,8 +657,8 @@ completion-snapshots:
       entries:
         - value: '"Total Revenue"'
           candidate-tags: [PREFIX_MATCH]
-          location: "\"To"
-          location-qualified: "\"To"
+          location: '"To'
+          location-qualified: '"To'
           objects: []
 
   - name: vis_kpi_base_column
@@ -913,32 +669,23 @@ completion-snapshots:
         select 1 as revenue, 2 as "last week"
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "la", the statement has the columns last week, revenue', text: "base=la"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown column "la", the statement has the columns last week, revenue
+          text: base=la
       visualizations:
         - statement-id: 0
-          source: "select 1 a..last week\""
+          source: select 1 a..last week"
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            value: revenue
-            delta: previous
-            base: la
-    cursor:
-      search:
-        text: '=la'
-        index: 3
+          dashboard: {width: 3, height: 3}
+          kpi: {value: revenue, delta: previous, base: la}
+    cursor: {search: {text: =la, index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"last week"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "la"
-          location-qualified: "la"
-          objects: []
+        - {value: '"last week"', candidate-tags: [PREFIX_MATCH], location: la, location-qualified: la, objects: []}
 
   - name: vis_kpi_better
     catalog: {}
@@ -948,30 +695,22 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi better "d", expected up, down', text: "better=d"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis kpi better "d", expected up, down
+          text: better=d
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            delta: previous
-    cursor:
-      search:
-        text: '=d'
-        index: 2
+          dashboard: {width: 3, height: 3}
+          kpi: {delta: previous}
+    cursor: {search: {text: =d, index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: down
-          candidate-tags: [PREFIX_MATCH]
-          location: "d"
-          location-qualified: "d"
-          objects: []
+      entries: [{value: down, candidate-tags: [PREFIX_MATCH], location: d, location-qualified: d, objects: []}]
 
   - name: vis_kpi_delta
     catalog: {}
@@ -981,30 +720,22 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi delta "f", expected previous, first, none', text: "delta=f"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis kpi delta "f", expected previous, first, none
+          text: delta=f
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            delta: previous
-    cursor:
-      search:
-        text: '=f'
-        index: 2
+          dashboard: {width: 3, height: 3}
+          kpi: {delta: previous}
+    cursor: {search: {text: =f, index: 2}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: first
-          candidate-tags: [PREFIX_MATCH]
-          location: "f"
-          location-qualified: "f"
-          objects: []
+      entries: [{value: first, candidate-tags: [PREFIX_MATCH], location: f, location-qualified: f, objects: []}]
 
   - name: vis_vegalite_arg
     catalog: {}
@@ -1014,71 +745,50 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite takes key=value args, not "hi"', text: "hi"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite takes key=value args, not "hi"', text: hi}
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"line\"}"
-    cursor:
-      search:
-        text: ' hi'
-        index: 3
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"line"}'
+    cursor: {search: {text: ' hi', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: highlight=
-          candidate-tags: [PREFIX_MATCH]
-          location: "hi"
-          location-qualified: "hi"
-          objects: []
+      entries: [{value: highlight=, candidate-tags: [PREFIX_MATCH], location: hi, location-qualified: hi, objects: []}]
 
   - name: vis_vegalite_highlight_column
-    catalog:
-      script:
-        input: create table sales (region text, revenue int);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int);', errors: []}}
     editor:
       input: |
         /* @vis vegalite highlight=is {"mark": "bar"} */
         select region, revenue, region = 'EMEA' as is_emea from sales
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "is", the statement has the columns is_emea, region, revenue', text: "highlight=is"}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown column "is", the statement has the columns is_emea, region, revenue
+          text: highlight=is
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: region}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: region}
       visualizations:
         - statement-id: 0
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\"}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar"}'
           highlight: is
-    cursor:
-      search:
-        text: '=is'
-        index: 3
+    cursor: {search: {text: =is, index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: is_emea
-          candidate-tags: [PREFIX_MATCH]
-          location: "is"
-          location-qualified: "is"
-          objects: []
+      entries: [{value: is_emea, candidate-tags: [PREFIX_MATCH], location: is, location-qualified: is, objects: []}]
 
   - name: vis_vegalite_json_after_args
     catalog: {}
@@ -1090,24 +800,15 @@ completion-snapshots:
       errors: []
       visualizations:
         - statement-id: 0
-          source: "select 1 a.. true as b"
+          source: select 1 a.. true as b
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"li\"}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"li"}'
           highlight: b
-    cursor:
-      search:
-        text: '"li'
-        index: 3
+    cursor: {search: {text: '"li', index: 3}}
     completions:
       limit: 3
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: '"line"'
-          candidate-tags: [PREFIX_MATCH]
-          location: "\"li\""
-          location-qualified: "\"li\""
-          objects: []
+        - {value: '"line"', candidate-tags: [PREFIX_MATCH], location: '"li"', location-qualified: '"li"', objects: []}

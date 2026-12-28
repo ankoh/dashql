@@ -54,24 +54,16 @@ formatter-snapshots:
               selec
 
   - name: syntax_error_only
-    input: |-
-      select * from where
+    input: select * from where
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from where
-          - mode: compact
-            expected: |-
-              select * from where
-          - mode: pretty
-            expected: |-
-              select * from where
+          - {mode: inline, expected: 'select * from where'}
+          - {mode: compact, expected: 'select * from where'}
+          - {mode: pretty, expected: 'select * from where'}
 
   - name: syntax_error_unterminated_string
-    input: |-
-      select 1; select 'unterminated; select 3
+    input: select 1; select 'unterminated; select 3
     dialects:
       hyper:
         formatted:
@@ -92,8 +84,7 @@ formatter-snapshots:
               select 'unterminated; select 3
 
   - name: syntax_error_partial_parse
-    input: |-
-      select * from t where a = any (array[1][1]); select  2
+    input: select * from t where a = any (array[1][1]); select  2
     dialects:
       hyper:
         formatted:
@@ -160,8 +151,7 @@ formatter-snapshots:
               select 3 +
 
   - name: syntax_error_empty_statements
-    input: |-
-      select 1;;select from;;select 2
+    input: select 1;;select from;;select 2
     dialects:
       hyper:
         formatted:

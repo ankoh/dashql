@@ -148,5 +148,4 @@ compiler-snapshots:
       - name: empty
         input: |
           /* nothing to run */
-    expected:
-      statements: []
+    expected: {statements: []}

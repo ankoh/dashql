@@ -9,24 +9,24 @@ completion-snapshots:
         select juice0 from similar_name_0 where j
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: similar_name_0
-          text: "create tab..uice0 int)"
+          text: create tab..uice0 int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: apple, text: "apple int"}
-            - {catalog-id: "256.65536.1:0.1", name: juice0, text: "juice0 int"}
-      touched-relations:
-        - {statement-id: 0, name: similar_name_0}
+            - {catalog-id: 256.65536.1:0.0, name: apple, text: 'apple int'}
+            - {catalog-id: 256.65536.1:0.1, name: juice0, text: 'juice0 int'}
+      touched-relations: [{statement-id: 0, name: similar_name_0}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "similar_name_0"}
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: similar_name_0}]
       expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.1", source: "similar_name_0", statement-id: 1, text: "juice0"}
-        - {id: 1, type: colref/unresolved, statement-id: 1, text: "j"}
-    cursor:
-      search:
-        text: where j
-        index: 7
+        - id: 0
+          type: colref/internal
+          catalog: 256.65536.1:0.1
+          source: similar_name_0
+          statement-id: 1
+          text: juice0
+        - {id: 1, type: colref/unresolved, statement-id: 1, text: j}
+    cursor: {search: {text: 'where j', index: 7}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -35,25 +35,21 @@ completion-snapshots:
       entries:
         - value: juice0
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,IN_NAME_SCOPE]
-          location: "j"
-          location-qualified: "j"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, IN_NAME_SCOPE]
+          location: j
+          location-qualified: j
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,IN_NAME_SCOPE]
+              id: 256.65536.1:0.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, IN_NAME_SCOPE]
               qualified: similar_name_0.juice0
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · similar_name_0"
-        - value: j
-          candidate-tags: [IDENTITY]
-          location: "j"
-          location-qualified: "j"
-          objects: []
+              detail: integer · similar_name_0
+        - {value: j, candidate-tags: [IDENTITY], location: j, location-qualified: j, objects: []}
         - value: join
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "j"
-          location-qualified: "j"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: j
+          location-qualified: j
           objects: []
-      text: "j"
+      text: j

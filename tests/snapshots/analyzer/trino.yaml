@@ -15,30 +15,30 @@ analyzer-snapshots:
         and event_timestamp >= current_timestamp - interval '30' day
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "iceberg.so..me_queries"}
+      table-refs: [{type: name/unresolved, text: iceberg.so..me_queries}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "query_hash"}
-        - {id: 1, type: colref/unresolved, text: "query_hash"}
-        - {id: 2, type: colref/unresolved, text: "query"}
-        - {id: 3, type: colref/unresolved, text: "query"}
-        - {id: 4, type: colref/unresolved, text: "tenant"}
-        - {id: 5, type: colref/unresolved, text: "tenant"}
-        - {id: 6, type: colref/unresolved, text: "query_metrics"}
-        - {id: 7, type: colref/unresolved, text: "event_timestamp"}
+        - {id: 0, type: colref/unresolved, text: query_hash}
+        - {id: 1, type: colref/unresolved, text: query_hash}
+        - {id: 2, type: colref/unresolved, text: query}
+        - {id: 3, type: colref/unresolved, text: query}
+        - {id: 4, type: colref/unresolved, text: tenant}
+        - {id: 5, type: colref/unresolved, text: tenant}
+        - {id: 6, type: colref/unresolved, text: query_metrics}
+        - {id: 7, type: colref/unresolved, text: event_timestamp}
         - {id: 8, type: function, name: regexp_extract, text: "regexp_ext..A-Z]+', 1)"}
         - {id: 9, type: function, name: regexp_extract, text: "regexp_ext..-Z]+)', 1)"}
-        - {id: 10, type: function, known-function: CURRENT_TIMESTAMP, text: "current_timestamp"}
+        - {id: 10, type: function, known-function: CURRENT_TIMESTAMP, text: current_timestamp}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: some_queries, text: "iceberg.so..me_queries"}
+          sources: [{type: unresolved, name: some_queries, text: iceberg.so..me_queries}]
           columns:
             - {name: query_hash_1, expression: 8}
             - {name: literals_hash, expression: 9}
             - {name: is_explain, computed: true}
             - {name: is_count_star, computed: true}
-          text: "select\n  *..l '30' day"
+          text: |-
+            select
+              *..l '30' day
 
   - name: trino_inhibitors
     script:
@@ -54,24 +54,22 @@ analyzer-snapshots:
         order by 3 desc
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "iceberg.so..me_queries"}
+      table-refs: [{type: name/unresolved, text: iceberg.so..me_queries}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "event_timestamp"}
-        - {id: 1, type: colref/unresolved, text: "elapsed"}
-        - {id: 2, type: colref/unresolved, text: "processed_rows_byol"}
-        - {id: 3, type: colref/unresolved, text: "workload_name"}
-        - {id: 4, type: colref/unresolved, text: "pre_execut..ry_metrics"}
-        - {id: 5, type: colref/unresolved, text: "query_plan"}
-        - {id: 6, type: colref/unresolved, text: "tenant"}
-        - {id: 7, type: colref/unresolved, text: "event_timestamp"}
-        - {id: 8, type: colref/unresolved, text: "processed_rows_byol"}
+        - {id: 0, type: colref/unresolved, text: event_timestamp}
+        - {id: 1, type: colref/unresolved, text: elapsed}
+        - {id: 2, type: colref/unresolved, text: processed_rows_byol}
+        - {id: 3, type: colref/unresolved, text: workload_name}
+        - {id: 4, type: colref/unresolved, text: pre_execut..ry_metrics}
+        - {id: 5, type: colref/unresolved, text: query_plan}
+        - {id: 6, type: colref/unresolved, text: tenant}
+        - {id: 7, type: colref/unresolved, text: event_timestamp}
+        - {id: 8, type: colref/unresolved, text: processed_rows_byol}
         - {id: 9, type: function, name: regexp_extract, text: "regexp_ext..*}),\"', 1)"}
         - {id: 10, type: function, known-function: CAST, text: "cast ('202..timestamp)"}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: some_queries, text: "iceberg.so..me_queries"}
+          sources: [{type: unresolved, name: some_queries, text: iceberg.so..me_queries}]
           columns:
             - {name: event_timestamp, expression: 0}
             - {name: elapsed, expression: 1}
@@ -79,4 +77,6 @@ analyzer-snapshots:
             - {name: workload_name, expression: 3}
             - {name: inhibitors, expression: 9}
             - {name: query_plan, expression: 5}
-          text: "select\n  e.. by 3 desc"
+          text: |-
+            select
+              e.. by 3 desc

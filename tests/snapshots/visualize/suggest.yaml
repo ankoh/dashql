@@ -26,9 +26,7 @@ visualize-snapshots:
       }
 
   - name: suggest_time_series_single
-    columns:
-      - {name: revenue, type: quantitative}
-      - {name: day, type: temporal}
+    columns: [{name: revenue, type: quantitative}, {name: day, type: temporal}]
     suggestion: |-
       {
         "mark": "line",
@@ -45,9 +43,7 @@ visualize-snapshots:
       }
 
   - name: suggest_ranked_bars
-    columns:
-      - {name: region, type: nominal}
-      - {name: revenue, type: quantitative}
+    columns: [{name: region, type: nominal}, {name: revenue, type: quantitative}]
     suggestion: |-
       {
         "mark": "bar",
@@ -65,9 +61,7 @@ visualize-snapshots:
       }
 
   - name: suggest_ranked_bars_ordinal
-    columns:
-      - {name: revenue, type: quantitative}
-      - {name: size, type: ordinal}
+    columns: [{name: revenue, type: quantitative}, {name: size, type: ordinal}]
     suggestion: |-
       {
         "mark": "bar",
@@ -104,17 +98,14 @@ visualize-snapshots:
       }
 
   - name: suggest_one_value
-    columns:
-      - {name: total, type: quantitative}
+    columns: [{name: total, type: quantitative}]
     suggestion: |-
       {
         "mark": "bar"
       }
 
   - name: suggest_no_value
-    columns:
-      - {name: day, type: temporal}
-      - {name: region, type: nominal}
+    columns: [{name: day, type: temporal}, {name: region, type: nominal}]
     suggestion: |-
       {
         "mark": "bar"

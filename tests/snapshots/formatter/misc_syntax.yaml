@@ -1,87 +1,63 @@
 formatter-snapshots:
 
   - name: type_generic_modifiers
-    input: |-
-      select cast(a as foo(1, 2)) from t
+    input: select cast(a as foo(1, 2)) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(a as foo(1, 2)) from t;
-          - mode: compact
-            expected: |-
-              select cast(a as foo(1, 2)) from t;
+          - {mode: inline, expected: 'select cast(a as foo(1, 2)) from t;'}
+          - {mode: compact, expected: 'select cast(a as foo(1, 2)) from t;'}
           - mode: pretty
             expected: |-
               select cast(a as foo(1, 2))
               from t;
 
   - name: type_setof
-    input: |-
-      select cast(a as setof int) from t
+    input: select cast(a as setof int) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(a as setof integer) from t;
-          - mode: compact
-            expected: |-
-              select cast(a as setof integer) from t;
+          - {mode: inline, expected: 'select cast(a as setof integer) from t;'}
+          - {mode: compact, expected: 'select cast(a as setof integer) from t;'}
           - mode: pretty
             expected: |-
               select cast(a as setof integer)
               from t;
 
   - name: column_options
-    input: |-
-      create table t (a int options (x 'y', z 'w'), b int options (k 'v') not null)
+    input: create table t (a int options (x 'y', z 'w'), b int options (k 'v') not null)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer options (x 'y', z 'w'), b integer options (k 'v') not null);
+            expected: create table t (a integer options (x 'y', z 'w'), b integer options (k 'v') not null);
           - mode: compact
-            expected: |-
-              create table t (a integer options (x 'y', z 'w'), b integer options (k 'v') not null);
+            expected: create table t (a integer options (x 'y', z 'w'), b integer options (k 'v') not null);
           - mode: pretty
-            expected: |-
-              create table t (a integer options (x 'y', z 'w'), b integer options (k 'v') not null);
+            expected: create table t (a integer options (x 'y', z 'w'), b integer options (k 'v') not null);
 
   - name: op_typecast_operand
-    input: |-
-      select (a + b)::int, -a::int, (a::int)::text, a::int + b::int from t
+    input: select (a + b)::int, -a::int, (a::int)::text, a::int + b::int from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select (a + b)::integer, -a::integer, a::integer::text, a::integer + b::integer from t;
+            expected: select (a + b)::integer, -a::integer, a::integer::text, a::integer + b::integer from t;
           - mode: compact
-            expected: |-
-              select (a + b)::integer, -a::integer, a::integer::text, a::integer + b::integer from t;
+            expected: select (a + b)::integer, -a::integer, a::integer::text, a::integer + b::integer from t;
           - mode: pretty
             expected: |-
               select (a + b)::integer, -a::integer, a::integer::text, a::integer + b::integer
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: insert_values_unary
-    input: |-
-      insert into t values (-1, +2, not true), (3, 4, false)
+    input: insert into t values (-1, +2, not true), (3, 4, false)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into t values (-1, 2, not true), (3, 4, false);
-          - mode: compact
-            expected: |-
-              insert into t values (-1, 2, not true), (3, 4, false);
+          - {mode: inline, expected: 'insert into t values (-1, 2, not true), (3, 4, false);'}
+          - {mode: compact, expected: 'insert into t values (-1, 2, not true), (3, 4, false);'}
           - mode: pretty
             expected: |-
               insert into t
@@ -90,17 +66,14 @@ formatter-snapshots:
                 (3, 4, false);
 
   - name: select_nested_subqueries
-    input: |-
-      select (select max(a) from t where a < (select 10)) as m, (select 1) from (select 2) s
+    input: select (select max(a) from t where a < (select 10)) as m, (select 1) from (select 2) s
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select (select max(a) from t where a < (select 10)) as m, (select 1) from (select 2) s;
+            expected: select (select max(a) from t where a < (select 10)) as m, (select 1) from (select 2) s;
           - mode: compact
-            expected: |-
-              select (select max(a) from t where a < (select 10)) as m, (select 1) from (select 2) s;
+            expected: select (select max(a) from t where a < (select 10)) as m, (select 1) from (select 2) s;
           - mode: pretty
             expected: |-
               select (
@@ -110,22 +83,15 @@ formatter-snapshots:
                 ) as m,
                 (select 1)
               from (select 2) s;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: select_limit_offset
-    input: |-
-      select a from t order by a limit 10 offset 5
+    input: select a from t order by a limit 10 offset 5
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from t order by a limit 10 offset 5;
-          - mode: compact
-            expected: |-
-              select a from t order by a limit 10 offset 5;
+          - {mode: inline, expected: 'select a from t order by a limit 10 offset 5;'}
+          - {mode: compact, expected: 'select a from t order by a limit 10 offset 5;'}
           - mode: pretty
             expected: |-
               select a
@@ -133,62 +99,41 @@ formatter-snapshots:
               order by a
               limit 10
               offset 5;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: tableref_lateral
-    input: |-
-      select * from t, lateral (select t.a) s
+    input: select * from t, lateral (select t.a) s
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t, lateral (select t.a) s;
-          - mode: compact
-            expected: |-
-              select * from t, lateral (select t.a) s;
+          - {mode: inline, expected: 'select * from t, lateral (select t.a) s;'}
+          - {mode: compact, expected: 'select * from t, lateral (select t.a) s;'}
           - mode: pretty
             expected: |-
               select *
               from t, lateral (select t.a) s;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: tableref_alias_columns
-    input: |-
-      select * from t as x(a, b)
+    input: select * from t as x(a, b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t x(a, b);
-          - mode: compact
-            expected: |-
-              select * from t x(a, b);
+          - {mode: inline, expected: 'select * from t x(a, b);'}
+          - {mode: compact, expected: 'select * from t x(a, b);'}
           - mode: pretty
             expected: |-
               select *
               from t x(a, b);
-        validation:
-          setup: |-
-            create table t(c int, d int);
+        validation: {setup: 'create table t(c int, d int);'}
 
   - name: delete_using_returning
-    input: |-
-      delete from t using u where t.a = u.a returning t.a
+    input: delete from t using u where t.a = u.a returning t.a
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              delete from t using u where t.a = u.a returning t.a;
-          - mode: compact
-            expected: |-
-              delete from t using u where t.a = u.a returning t.a;
+          - {mode: inline, expected: 'delete from t using u where t.a = u.a returning t.a;'}
+          - {mode: compact, expected: 'delete from t using u where t.a = u.a returning t.a;'}
           - mode: pretty
             expected: |-
               delete from t
@@ -197,17 +142,12 @@ formatter-snapshots:
               returning t.a;
 
   - name: insert_select_returning
-    input: |-
-      insert into t (a, b) select c, d from u returning *
+    input: insert into t (a, b) select c, d from u returning *
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into t(a, b) select c, d from u returning *;
-          - mode: compact
-            expected: |-
-              insert into t(a, b) select c, d from u returning *;
+          - {mode: inline, expected: 'insert into t(a, b) select c, d from u returning *;'}
+          - {mode: compact, expected: 'insert into t(a, b) select c, d from u returning *;'}
           - mode: pretty
             expected: |-
               insert into t(a, b)
@@ -216,34 +156,24 @@ formatter-snapshots:
               returning *;
 
   - name: insert_default_values
-    input: |-
-      insert into t default values
+    input: insert into t default values
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into t default values;
-          - mode: compact
-            expected: |-
-              insert into t default values;
+          - {mode: inline, expected: 'insert into t default values;'}
+          - {mode: compact, expected: 'insert into t default values;'}
           - mode: pretty
             expected: |-
               insert into t
               default values;
 
   - name: insert_with_cte
-    input: |-
-      with c as (select 1, 2) insert into t select * from c
+    input: with c as (select 1, 2) insert into t select * from c
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              with c as (select 1, 2) insert into t select * from c;
-          - mode: compact
-            expected: |-
-              with c as (select 1, 2) insert into t select * from c;
+          - {mode: inline, expected: 'with c as (select 1, 2) insert into t select * from c;'}
+          - {mode: compact, expected: 'with c as (select 1, 2) insert into t select * from c;'}
           - mode: pretty
             expected: |-
               with c as (
@@ -254,14 +184,11 @@ formatter-snapshots:
               from c;
 
   - name: explain_format_option
-    input: |-
-      explain (format json) select 1
+    input: explain (format json) select 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain (format json) select 1;
+          - {mode: inline, expected: 'explain (format json) select 1;'}
           - mode: compact
             expected: |-
               explain (format json)
@@ -272,34 +199,24 @@ formatter-snapshots:
               select 1;
 
   - name: misc_subscripts
-    input: |-
-      select a[1], a[1:2], a[:2], a[1:], a[:] from t
+    input: select a[1], a[1:2], a[:2], a[1:], a[:] from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a[1], a[1:2], a[:2], a[1:], a[:] from t;
-          - mode: compact
-            expected: |-
-              select a[1], a[1:2], a[:2], a[1:], a[:] from t;
+          - {mode: inline, expected: 'select a[1], a[1:2], a[:2], a[1:], a[:] from t;'}
+          - {mode: compact, expected: 'select a[1], a[1:2], a[:2], a[1:], a[:] from t;'}
           - mode: pretty
             expected: |-
               select a[1], a[1:2], a[:2], a[1:], a[:]
               from t;
 
   - name: misc_subquery_field
-    input: |-
-      select (select a from t).foo
+    input: select (select a from t).foo
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select (select a from t).foo;
-          - mode: compact
-            expected: |-
-              select (select a from t).foo;
+          - {mode: inline, expected: 'select (select a from t).foo;'}
+          - {mode: compact, expected: 'select (select a from t).foo;'}
           - mode: pretty
             expected: |-
               select (
@@ -308,49 +225,32 @@ formatter-snapshots:
               ).foo;
 
   - name: misc_row_type_collate
-    input: |-
-      create table u (p row(name text collate "de_DE"))
+    input: create table u (p row(name text collate "de_DE"))
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table u (p row(name text collate "de_DE"));
-          - mode: compact
-            expected: |-
-              create table u (p row(name text collate "de_DE"));
-          - mode: pretty
-            expected: |-
-              create table u (p row(name text collate "de_DE"));
+          - {mode: inline, expected: 'create table u (p row(name text collate "de_DE"));'}
+          - {mode: compact, expected: 'create table u (p row(name text collate "de_DE"));'}
+          - {mode: pretty, expected: 'create table u (p row(name text collate "de_DE"));'}
 
   - name: misc_create_function_no_params
-    input: |-
-      create function foo() returns int
+    input: create function foo() returns int
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create function foo() returns integer;
-          - mode: compact
-            expected: |-
-              create function foo() returns integer;
-          - mode: pretty
-            expected: |-
-              create function foo() returns integer;
+          - {mode: inline, expected: 'create function foo() returns integer;'}
+          - {mode: compact, expected: 'create function foo() returns integer;'}
+          - {mode: pretty, expected: 'create function foo() returns integer;'}
 
   - name: misc_tablesample_default_unit
-    input: |-
-      select * from t tablesample bernoulli (10), u tablesample system (10) repeatable (1)
+    input: select * from t tablesample bernoulli (10), u tablesample system (10) repeatable (1)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from t tablesample bernoulli(10 percent), u tablesample system(10 percent) repeatable (1);
+            expected: select * from t tablesample bernoulli(10 percent), u tablesample system(10 percent) repeatable (1);
           - mode: compact
-            expected: |-
-              select * from t tablesample bernoulli(10 percent), u tablesample system(10 percent) repeatable (1);
+            expected: select * from t tablesample bernoulli(10 percent), u tablesample system(10 percent) repeatable (1);
           - mode: pretty
             expected: |-
               select *
@@ -361,37 +261,25 @@ formatter-snapshots:
             create table u(a int);
 
   - name: misc_tablesample_units
-    input: |-
-      select * from t tablesample bernoulli (10 percent), t tablesample reservoir (10 rows), t tablesample reservoir (10)
+    input: select * from t tablesample bernoulli (10 percent), t tablesample reservoir (10 rows), t tablesample reservoir (10)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from t tablesample bernoulli(10 percent), t tablesample reservoir(10 rows), t tablesample reservoir(10 rows);
+            expected: select * from t tablesample bernoulli(10 percent), t tablesample reservoir(10 rows), t tablesample reservoir(10 rows);
           - mode: compact
-            expected: |-
-              select * from t tablesample bernoulli(10 percent), t tablesample reservoir(10 rows), t tablesample reservoir(10 rows);
+            expected: select * from t tablesample bernoulli(10 percent), t tablesample reservoir(10 rows), t tablesample reservoir(10 rows);
           - mode: pretty
             expected: |-
               select *
               from t tablesample bernoulli(10 percent), t tablesample reservoir(10 rows), t tablesample reservoir(10 rows);
 
   - name: coverage_line_width_counts_characters
-    input: |-
-      select 'ääääääääää', 'öööööööööö'
+    input: select 'ääääääääää', 'öööööööööö'
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 'ääääääääää', 'öööööööööö';
-          - mode: compact
-            width: 40
-            expected: |-
-              select 'ääääääääää', 'öööööööööö';
-          - mode: pretty
-            width: 40
-            expected: |-
-              select 'ääääääääää', 'öööööööööö';
+          - {mode: inline, expected: "select 'ääääääääää', 'öööööööööö';"}
+          - {mode: compact, width: 40, expected: "select 'ääääääääää', 'öööööööööö';"}
+          - {mode: pretty, width: 40, expected: "select 'ääääääääää', 'öööööööööö';"}
         validation: {}

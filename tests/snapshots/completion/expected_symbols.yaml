@@ -2,97 +2,71 @@ completion-snapshots:
 
   - name: expected_select_0
     catalog: {}
-    editor:
-      input: s
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: s
-        index: 1
+    editor: {input: s, catalog-id: 1, errors: []}
+    cursor: {search: {text: s, index: 1}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: s
+          location-qualified: s
           objects: []
-        - value: set
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
-          objects: []
+        - {value: set, candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH], location: s, location-qualified: s, objects: []}
         - value: savepoint
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: s
+          location-qualified: s
           objects: []
-      text: "s"
+      text: s
 
   - name: expected_select_1
     catalog: {}
-    editor:
-      input: se
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: s
-        index: 1
+    editor: {input: se, catalog-id: 1, errors: []}
+    cursor: {search: {text: s, index: 1}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "se"
-          location-qualified: "se"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: se
+          location-qualified: se
           objects: []
         - value: set
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "se"
-          location-qualified: "se"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: se
+          location-qualified: se
           objects: []
         - value: savepoint
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "se"
-          location-qualified: "se"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: se
+          location-qualified: se
           objects: []
-      text: "se"
+      text: se
 
   - name: expected_select_from_0
     catalog: {}
-    editor:
-      input: select * f
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: f
-        index: 1
+    editor: {input: 'select * f', catalog-id: 1, errors: []}
+    cursor: {search: {text: f, index: 1}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: from
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: f
+          location-qualified: f
           objects: []
         - value: fetch
           keyword-continuation: first
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: f
+          location-qualified: f
           objects: []
-        - value: for
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
-          objects: []
-      text: "f"
+        - {value: for, candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH], location: f, location-qualified: f, objects: []}
+      text: f
 
   - name: expected_select_from_1
     catalog: {}
@@ -100,12 +74,8 @@ completion-snapshots:
       input: select foo f
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "foo"}
-    cursor:
-      search:
-        text: foo f
-        index: 5
+      expressions: [{id: 0, type: colref/unresolved, text: foo}]
+    cursor: {search: {text: 'foo f', index: 5}}
     completions:
       limit: 3
       strategy: DEFAULT
@@ -115,37 +85,30 @@ completion-snapshots:
         - value: f
           keyword-continuation: into
           candidate-tags: [IDENTITY]
-          location: "f"
-          location-qualified: "f"
+          location: f
+          location-qualified: f
           objects: []
         - value: from
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: f
+          location-qualified: f
           objects: []
         - value: facts
           keyword-continuation: into
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: f
+          location-qualified: f
           objects: []
-      text: "f"
+      text: f
 
   - name: select_as_alias
-    catalog:
-      script:
-        input: create table foo(bar int);
-        errors: []
+    catalog: {script: {input: 'create table foo(bar int);', errors: []}}
     editor:
       input: select bar as baz
       catalog-id: 2
       errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "bar"}
-    cursor:
-      search:
-        text: as baz
-        index: 6
+      expressions: [{id: 0, type: colref/unresolved, text: bar}]
+    cursor: {search: {text: 'as baz', index: 6}}
     completions:
       limit: 3
       strategy: DEFAULT
@@ -155,17 +118,9 @@ completion-snapshots:
         - value: baz
           keyword-continuation: into
           candidate-tags: [IDENTITY]
-          location: "baz"
-          location-qualified: "baz"
+          location: baz
+          location-qualified: baz
           objects: []
-        - value: from
-          keyword-continuation: into
-          location: "baz"
-          location-qualified: "baz"
-          objects: []
-        - value: select
-          keyword-continuation: into
-          location: "baz"
-          location-qualified: "baz"
-          objects: []
-      text: "baz"
+        - {value: from, keyword-continuation: into, location: baz, location-qualified: baz, objects: []}
+        - {value: select, keyword-continuation: into, location: baz, location-qualified: baz, objects: []}
+      text: baz

@@ -1,7 +1,7 @@
 completion-snapshots:
 
   - name: capabilities_tag_names
-    capabilities: [board,flow]
+    capabilities: [board, flow]
     catalog: {}
     editor:
       input: |
@@ -9,28 +9,15 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      caption:
-        statement-id: 0
-        title: '@'
-    cursor:
-      search:
-        text: '@'
-        index: 1
+      caption: {statement-id: 0, title: '@'}
+    cursor: {search: {text: '@', index: 1}}
     completions:
       limit: 10
       no-target: 1
       strategy: DEFAULT
       entries:
-        - value: board
-          candidate-tags: [PREFIX_MATCH]
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: flow
-          candidate-tags: [PREFIX_MATCH]
-          location: ""
-          location-qualified: ""
-          objects: []
+        - {value: board, candidate-tags: [PREFIX_MATCH], location: '', location-qualified: '', objects: []}
+        - {value: flow, candidate-tags: [PREFIX_MATCH], location: '', location-qualified: '', objects: []}
 
   - name: capabilities_disabled_vis_kind
     capabilities: []
@@ -41,14 +28,12 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors:
-        - {type: DISABLED_CAPABILITY, severity: WARNING, message: '@vis is not available here, the tag is ignored', text: "vis"}
-    cursor:
-      search:
-        text: '@vis '
-        index: 5
-    completions:
-      limit: 3
-      no-target: 1
+        - type: DISABLED_CAPABILITY
+          severity: WARNING
+          message: '@vis is not available here, the tag is ignored'
+          text: vis
+    cursor: {search: {text: '@vis ', index: 5}}
+    completions: {limit: 3, no-target: 1}
 
   - name: capabilities_legacy_board_without_board
     capabilities: [vis]
@@ -59,14 +44,12 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors:
-        - {type: DISABLED_CAPABILITY, severity: WARNING, message: '@board is not available here, the tag is ignored', text: "board"}
-    cursor:
-      search:
-        text: '@vis board ro'
-        index: 13
-    completions:
-      limit: 5
-      no-target: 1
+        - type: DISABLED_CAPABILITY
+          severity: WARNING
+          message: '@board is not available here, the tag is ignored'
+          text: board
+    cursor: {search: {text: '@vis board ro', index: 13}}
+    completions: {limit: 5, no-target: 1}
 
   - name: capabilities_legacy_board_without_vis
     capabilities: [board]
@@ -76,23 +59,11 @@ completion-snapshots:
         /* @vis board ro */
         select 1
       catalog-id: 1
-      errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "ro"', text: "ro"}
-      board:
-        statement-id: 0
-        width: 6
-        height: 6
-    cursor:
-      search:
-        text: '@vis board ro'
-        index: 13
+      errors: [{type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "ro"', text: ro}]
+      board: {statement-id: 0, width: 6, height: 6}
+    cursor: {search: {text: '@vis board ro', index: 13}}
     completions:
       limit: 5
       no-target: 1
       strategy: DEFAULT
-      entries:
-        - value: row=
-          candidate-tags: [PREFIX_MATCH]
-          location: "ro"
-          location-qualified: "ro"
-          objects: []
+      entries: [{value: row=, candidate-tags: [PREFIX_MATCH], location: ro, location-qualified: ro, objects: []}]

@@ -1,17 +1,12 @@
 formatter-snapshots:
 
   - name: coverage_pgq_empty_graph
-    input: |-
-      WITH pg AS PROPERTY GRAPH () SELECT 1
+    input: WITH pg AS PROPERTY GRAPH () SELECT 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              with pg as property graph () select 1;
-          - mode: compact
-            expected: |-
-              with pg as property graph () select 1;
+          - {mode: inline, expected: 'with pg as property graph () select 1;'}
+          - {mode: compact, expected: 'with pg as property graph () select 1;'}
           - mode: pretty
             expected: |-
               with pg as property graph ()
@@ -40,8 +35,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with pg as property graph (vertex tables (people key (id) label Person properties (id, name), companies key (id) label Company properties are all columns) edge tables (works_at key (person_id, company_id) source key (person_id) references people destination key (company_id) references companies label WorksAt properties are all columns except (internal_id))) select * from graph_table(pg match (a :Person)-[e :WorksAt]->(b :Company) where e.active columns (a.name as person_name, b.name as company_name)) matches;
+            expected: with pg as property graph (vertex tables (people key (id) label Person properties (id, name), companies key (id) label Company properties are all columns) edge tables (works_at key (person_id, company_id) source key (person_id) references people destination key (company_id) references companies label WorksAt properties are all columns except (internal_id))) select * from graph_table(pg match (a :Person)-[e :WorksAt]->(b :Company) where e.active columns (a.name as person_name, b.name as company_name)) matches;
           - mode: compact
             expected: |-
               with pg as property graph (
@@ -101,8 +95,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with pg as property graph () select * from graph_table(pg match (a :Person)-[e :Knows]->{1,3}(b :Person) one row per match columns (a.name as source_name)) gt;
+            expected: with pg as property graph () select * from graph_table(pg match (a :Person)-[e :Knows]->{1,3}(b :Person) one row per match columns (a.name as source_name)) gt;
           - mode: compact
             expected: |-
               with pg as property graph ()
@@ -132,8 +125,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with pg as property graph () select * from graph_table(pg match (a) columns (scope.a.* exclude (scope.a.secret, scope.a.internal_id))) gt;
+            expected: with pg as property graph () select * from graph_table(pg match (a) columns (scope.a.* exclude (scope.a.secret, scope.a.internal_id))) gt;
           - mode: compact
             expected: |-
               with pg as property graph ()
@@ -169,8 +161,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with pg as property graph (vertex tables (customers key (customer_id) default label properties are all columns, orders key (order_id) default label properties are all columns) edge tables (orders as placed_order key (order_id) source key (customer_id) references customers destination key (order_id) references orders default label properties are all columns)) select * from graph_table(pg match (:customers)-[:placed_order]->(:orders) columns (1 as matched)) matches;
+            expected: with pg as property graph (vertex tables (customers key (customer_id) default label properties are all columns, orders key (order_id) default label properties are all columns) edge tables (orders as placed_order key (order_id) source key (customer_id) references customers destination key (order_id) references orders default label properties are all columns)) select * from graph_table(pg match (:customers)-[:placed_order]->(:orders) columns (1 as matched)) matches;
           - mode: compact
             expected: |-
               with pg as property graph (
@@ -248,8 +239,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with pg as property graph (vertex tables (region key (region_id) label Entity properties (region_id as entity_id, 'Region ' || region_id::text || ': ' || name as entity_name), nation key (nation_id) label Entity properties (nation_id as entity_id, name as entity_name), customer key (customer_id) label Entity properties (customer_id as entity_id, name as entity_name)) edge tables (nation as in_region key (nation_id) source key (nation_id) references nation destination key (region_id) references region label Relationship properties ('IN_REGION' as relationship_type), customer as in_nation key (customer_id) source key (customer_id) references customer destination key (nation_id) references nation label Relationship properties ('IN_NATION' as relationship_type))) select * from graph_table(pg match (source :Entity)-[edge :Relationship]->(destination :Entity) columns (source.entity_name as source_name, edge.relationship_type as relationship_type, destination.entity_name as destination_name)) matches;
+            expected: "with pg as property graph (vertex tables (region key (region_id) label Entity properties (region_id as entity_id, 'Region ' || region_id::text || ': ' || name as entity_name), nation key (nation_id) label Entity properties (nation_id as entity_id, name as entity_name), customer key (customer_id) label Entity properties (customer_id as entity_id, name as entity_name)) edge tables (nation as in_region key (nation_id) source key (nation_id) references nation destination key (region_id) references region label Relationship properties ('IN_REGION' as relationship_type), customer as in_nation key (customer_id) source key (customer_id) references customer destination key (nation_id) references nation label Relationship properties ('IN_NATION' as relationship_type))) select * from graph_table(pg match (source :Entity)-[edge :Relationship]->(destination :Entity) columns (source.entity_name as source_name, edge.relationship_type as relationship_type, destination.entity_name as destination_name)) matches;"
           - mode: compact
             expected: |-
               with pg as property graph (
@@ -318,17 +308,12 @@ formatter-snapshots:
             create table customer (customer_id integer, nation_id integer, name text);
 
   - name: coverage_pgq_left_edge
-    input: |-
-      SELECT * FROM GRAPH_TABLE(g MATCH (a:A)<-[:E]-(b:A) COLUMNS (a.x AS y)) AS gt
+    input: SELECT * FROM GRAPH_TABLE(g MATCH (a:A)<-[:E]-(b:A) COLUMNS (a.x AS y)) AS gt
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from graph_table(g match (a :A)<-[:E]-(b :A) columns (a.x as y)) gt;
-          - mode: compact
-            expected: |-
-              select * from graph_table(g match (a :A)<-[:E]-(b :A) columns (a.x as y)) gt;
+          - {mode: inline, expected: 'select * from graph_table(g match (a :A)<-[:E]-(b :A) columns (a.x as y)) gt;'}
+          - {mode: compact, expected: 'select * from graph_table(g match (a :A)<-[:E]-(b :A) columns (a.x as y)) gt;'}
           - mode: pretty
             expected: |-
               select *
@@ -354,8 +339,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select gt.* from graph_table(kg_custzero_ki_65k match (a :Kg_KnownIssue_2238c)-[:Kg_AFFECTS_2238c]->(f :Kg_Feature_2238c)<-[:Kg_AFFECTS_2238c]-(b :Kg_KnownIssue_2238c)-[:Kg_RESOLVED_BY_2238c]->(act :Kg_Action_2238c)<-[:Kg_RESOLVED_BY_2238c]-(c :Kg_KnownIssue_2238c)-[:Kg_HAS_SYMPTOM_2238c]->(sy :Kg_Symptom_2238c)<-[:Kg_HAS_SYMPTOM_2238c]-(d :Kg_KnownIssue_2238c)-[:Kg_CONFIGURED_VIA_2238c]->(s :Kg_Setting_2238c)<-[:Kg_CONFIGURED_VIA_2238c]-(e :Kg_KnownIssue_2238c)-[:Kg_AFFECTS_PRODUCT_2238c]->(p :Kg_Product_2238c)-[:Kg_BELONGS_TO_CLOUD_2238c]->(cl :Kg_Cloud_2238c) where a.Kg_Subject_2238c = 'x' columns (a.Kg_Subject_2238c as start_issue, f.Kg_FeatureName_2238c as h1_f, b.Kg_Subject_2238c as h2_b, act.Kg_ActionName_2238c as h3_act, c.Kg_Subject_2238c as h4_c, sy.Kg_SymptomText_2238c as h5_sy, d.Kg_Subject_2238c as h6_d, s.Kg_SettingName_2238c as h7_s, e.Kg_Subject_2238c as h8_e, p.Kg_ProductName_2238c as h9_p, cl.Kg_CloudName_2238c as h10_cl)) gt limit 10;
+            expected: select gt.* from graph_table(kg_custzero_ki_65k match (a :Kg_KnownIssue_2238c)-[:Kg_AFFECTS_2238c]->(f :Kg_Feature_2238c)<-[:Kg_AFFECTS_2238c]-(b :Kg_KnownIssue_2238c)-[:Kg_RESOLVED_BY_2238c]->(act :Kg_Action_2238c)<-[:Kg_RESOLVED_BY_2238c]-(c :Kg_KnownIssue_2238c)-[:Kg_HAS_SYMPTOM_2238c]->(sy :Kg_Symptom_2238c)<-[:Kg_HAS_SYMPTOM_2238c]-(d :Kg_KnownIssue_2238c)-[:Kg_CONFIGURED_VIA_2238c]->(s :Kg_Setting_2238c)<-[:Kg_CONFIGURED_VIA_2238c]-(e :Kg_KnownIssue_2238c)-[:Kg_AFFECTS_PRODUCT_2238c]->(p :Kg_Product_2238c)-[:Kg_BELONGS_TO_CLOUD_2238c]->(cl :Kg_Cloud_2238c) where a.Kg_Subject_2238c = 'x' columns (a.Kg_Subject_2238c as start_issue, f.Kg_FeatureName_2238c as h1_f, b.Kg_Subject_2238c as h2_b, act.Kg_ActionName_2238c as h3_act, c.Kg_Subject_2238c as h4_c, sy.Kg_SymptomText_2238c as h5_sy, d.Kg_Subject_2238c as h6_d, s.Kg_SettingName_2238c as h7_s, e.Kg_Subject_2238c as h8_e, p.Kg_ProductName_2238c as h9_p, cl.Kg_CloudName_2238c as h10_cl)) gt limit 10;
           - mode: compact
             expected: |-
               select gt.*

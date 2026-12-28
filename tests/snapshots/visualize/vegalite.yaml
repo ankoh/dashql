@@ -1,11 +1,7 @@
 visualize-snapshots:
 
   - name: vis_encoding
-    catalog:
-      script:
-        input: |-
-          create table sales (category text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (category text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis vegalite
@@ -19,9 +15,7 @@ visualize-snapshots:
            }
         */
         SELECT category, revenue, date FROM sales WHERE revenue > 0;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -51,11 +45,7 @@ visualize-snapshots:
       }
 
   - name: vis_layers_and_transforms
-    catalog:
-      script:
-        input: |-
-          create table sales (category text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (category text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis vegalite
@@ -71,9 +61,7 @@ visualize-snapshots:
            }
         */
         SELECT category, revenue FROM sales;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -129,9 +117,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"data": {"values": [{"a": 1}]}, "mark": "point"} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -147,10 +133,7 @@ visualize-snapshots:
         /* @vis vegalite {"mark": "bar"}
            @board row=1 width=12 height=4 */
         SELECT 1 AS a;
-    dashboard:
-      row: 1
-      width: 12
-      height: 4
+    dashboard: {row: 1, width: 12, height: 4}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -161,18 +144,12 @@ visualize-snapshots:
       }
 
   - name: vis_unknown_field_passed_through
-    catalog:
-      script:
-        input: |-
-          create table sales (category text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (category text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis vegalite {"mark": "bar", "encoding": {"x": {"field": "region"}, "y": {"field": "revenue"}}} */
         SELECT category, revenue FROM sales;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -191,18 +168,12 @@ visualize-snapshots:
       }
 
   - name: vis_no_type_inference
-    catalog:
-      script:
-        input: |-
-          create table sales (category text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (category text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis vegalite {"mark": "line", "encoding": {"x": {"field": "date"}, "y": {"field": "revenue"}, "color": {"field": "category"}}} */
         SELECT date, revenue, category FROM sales;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -243,9 +214,7 @@ visualize-snapshots:
            }
         */
         SELECT 1 AS a, 2 AS b, 3 AS info, 4 AS items;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -293,9 +262,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -309,9 +276,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"$schema": "https://vega.github.io/schema/vega-lite/v4.json", "mark": "tick"} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v4.json",
@@ -335,9 +300,7 @@ visualize-snapshots:
            }
         */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -369,9 +332,7 @@ visualize-snapshots:
         SELECT category, /* the measure */ sum(revenue) AS revenue
           FROM sales
          GROUP BY category;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -387,9 +348,7 @@ visualize-snapshots:
         /* @vis vegalite {"mark": "bar", "encoding": {"x": {"field": "k"}, "y": {"field": "n"}}} */
         WITH counts AS (SELECT 1 AS k, 2 AS n)
         SELECT k, n FROM counts;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -412,9 +371,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"mark": "point", "encoding": {"x": {"field": "x"}}} */
         SELECT 1 AS x UNION ALL SELECT 2;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -434,9 +391,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"mark": "bar", "encoding": {"x": {"field": "anything"}}} */
         SELECT * FROM unknown_table;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -456,9 +411,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"mark": "text"} */
         SELECT 'say "hi"' AS "Quoted Name", 'C:\temp	x' AS path, 'Grüße 日本' AS t;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -474,9 +427,7 @@ visualize-snapshots:
         /* @vis vegalite {"mark": "bar"} */
         SELECT 1 AS a -- the measure
         ;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -491,9 +442,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"mark": "bar", "width": 100, "mark": "line"} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -509,9 +458,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"data": {"url": "https://example.com/data.csv"}} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -525,9 +472,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"layer": [{"mark": "bar"}, {"data": {"values": [{"y": 1}]}, "mark": "rule"}]} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -556,9 +501,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"repeat": ["a", "b"], "spec": {"mark": "bar", "encoding": {"x": {"field": {"repeat": "repeat"}}}}} */
         SELECT 1 AS a, 2 AS b;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -586,9 +529,7 @@ visualize-snapshots:
       input: |
         -- @vis vegalite {"title": "a */ b", "mark": "bar"}
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",

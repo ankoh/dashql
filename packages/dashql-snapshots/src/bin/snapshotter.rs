@@ -4,9 +4,9 @@
 //! `--filter=profiles/trino`. An empty filter updates all categories.
 //!
 //! A snapshot file holds the cases of its template, completed by its category (`dashql_snapshots::CATEGORIES`), in the
-//! emitter style of rapidyaml: comments of the templates are dropped, a blank line separates the cases and no line ends
-//! with a space. A file with a case that fails stays as it is, a snapshot file without a template is deleted.
+//! the one format of `yaml.rs`: comments of the templates are dropped, a blank line separates the cases. A file with a case that fails stays as it is, a snapshot file without a template is deleted.
 
+use dashql_snapshots::yaml::YamlExt;
 use dashql_snapshots::{categories_in, Category};
 use std::process::ExitCode;
 
@@ -29,7 +29,7 @@ fn update(category: &Category, stem: &str) -> Result<usize, String> {
         }
     }
     if errors == 0 {
-        std::fs::write(&out, category.emit(cases)).map_err(failed)?;
+        std::fs::write(&out, category.emit(&cases)).map_err(failed)?;
     }
     Ok(errors)
 }

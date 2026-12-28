@@ -1,31 +1,24 @@
 parser-snapshots:
 
   - name: select_1
-    input: |-
-      select 1
+    input: select 1
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 1"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1"
+            text: select 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1"
+                text: '1'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -34,37 +27,27 @@ parser-snapshots:
       comment-warnings: []
 
   - name: select_1_2
-    input: |-
-      select 1, 2
+    input: select 1, 2
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 6
-          description:
-            text: "select 1, 2"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1, 2', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1, 2"
+            text: select 1, 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1, 2"
+                text: 1, 2
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -82,46 +65,37 @@ parser-snapshots:
           ast-begin: 0
           ast-size: 10
           description:
-            text: "select 1, 2\nfrom a"
+            text: |-
+              select 1, 2
+              from a
             description-begin: 0
             description-count: 0
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1, 2\nfrom a"
+            text: |-
+              select 1, 2
+              from a
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1, 2"
+                text: 1, 2
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from a"
+                text: from a
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "a"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "a"
-                        children:
-                          - type: NAME
-                            text: "a"
+                    text: a
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [11,12]
+      line-breaks: [{text: [11, 12]}]
       comments: []
       comment-blocks: []
       comment-warnings: []

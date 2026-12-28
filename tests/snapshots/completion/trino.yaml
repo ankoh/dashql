@@ -17,14 +17,10 @@ completion-snapshots:
       input: select * from iceberg.some_events.some_queries where event
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "iceberg.so..me_queries"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: iceberg.so..me_queries}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.4", source: "iceberg.so..me_queries", text: "event"}
-    cursor:
-      search:
-        text: ' event'
-        index: 6
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.4, source: iceberg.so..me_queries, text: event}
+    cursor: {search: {text: ' event', index: 6}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -33,33 +29,33 @@ completion-snapshots:
       entries:
         - value: event
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
-          location: "event"
-          location-qualified: "event"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
+          location: event
+          location-qualified: event
           objects:
             - type: column
-              id: "256.65536.1:0.4"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              id: 256.65536.1:0.4
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
               qualified: iceberg.some_events.some_queries.event
               qualified-idx: 3
               prefer-qualified: 0
-              detail: "text · some_queries"
+              detail: text · some_queries
         - value: event
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
-          location: "event"
-          location-qualified: "event"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH]
+          location: event
+          location-qualified: event
           objects: []
         - value: event_timestamp
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "event"
-          location-qualified: "event"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: event
+          location-qualified: event
           objects:
             - type: column
-              id: "256.65536.1:0.5"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.5
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: iceberg.some_events.some_queries.event_timestamp
               qualified-idx: 3
               prefer-qualified: 0
-              detail: "timestamp · some_queries"
-      text: "event"
+              detail: timestamp · some_queries
+      text: event

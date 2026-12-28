@@ -144,8 +144,8 @@ migration-snapshots:
         SELECT name, country
         FROM customers
         ORDER BY name;
-      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
-      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow: 'ARROW1'
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: PAR1
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow: ARROW1
       sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow.last_access: ''
       sessions/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-session.json: |-
         {
@@ -268,9 +268,7 @@ migration-snapshots:
         GROUP BY 1;
     expected:
       summary: {steps: 7, workbooks: 3}
-      claims:
-        - /Users/ada/Documents/sales
-        - /Users/ada/Documents/sales
+      claims: [/Users/ada/Documents/sales, /Users/ada/Documents/sales]
       log:
         - 'info: Migrating the storage (version=4, step=Seed the catalogs of the connections from the catalog copies of the sessions)'
         - 'info: Seeded the catalogs of connections (connections=1)'
@@ -541,21 +539,19 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: SeedsConnectionsWithoutACatalog
-    description: 'The connection of the OPFS session has no catalog, the one of the native session has one already'
+    description: The connection of the OPFS session has no catalog, the one of the native session has one already
     files:
       dashql-manifest.json: '{"sessions":[{"path":"11111111-0000-4000-8000-00000000000a"},{"path":"11111111-0000-4000-8000-00000000000b","storageType":"native","nativePath":"/home/user/session"}],"connections":[{"id":"aaaaaaaa-0000-4000-8000-00000000000a","params":{"hyper":{"protocol":"WASM"}}},{"id":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}}}],"storageVersion":3}'
       sessions/11111111-0000-4000-8000-00000000000a/dashql-session.json: '{"formatVersion":6,"sessionId":"11111111-0000-4000-8000-00000000000a","defaultConnectionId":"aaaaaaaa-0000-4000-8000-00000000000a","connections":[{"connectionId":"aaaaaaaa-0000-4000-8000-00000000000a","params":{"hyper":{"protocol":"WASM"}}}],"scripts":[],"attachments":[],"metadata":{}}'
-      sessions/11111111-0000-4000-8000-00000000000a/dashql-catalog-relations.sql: 'CREATE TABLE a(id int);'
-      sessions/11111111-0000-4000-8000-00000000000a/dashql-catalog-changes.sql: 'DROP TABLE a;'
-      connections/aaaaaaaa-0000-4000-8000-00000000000b/dashql-catalog-functions.sql: 'CREATE FUNCTION kept() RETURNS int;'
+      sessions/11111111-0000-4000-8000-00000000000a/dashql-catalog-relations.sql: CREATE TABLE a(id int);
+      sessions/11111111-0000-4000-8000-00000000000a/dashql-catalog-changes.sql: DROP TABLE a;
+      connections/aaaaaaaa-0000-4000-8000-00000000000b/dashql-catalog-functions.sql: CREATE FUNCTION kept() RETURNS int;
     native-files:
       /home/user/session/dashql-session.json: '{"formatVersion":6,"sessionId":"11111111-0000-4000-8000-00000000000b","defaultConnectionId":"aaaaaaaa-0000-4000-8000-00000000000b","connections":[{"connectionId":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}}}],"scripts":[],"attachments":[],"metadata":{}}'
-      /home/user/session/dashql-catalog-relations.sql: 'CREATE TABLE b(id int);'
+      /home/user/session/dashql-catalog-relations.sql: CREATE TABLE b(id int);
     expected:
       summary: {steps: 7, workbooks: 2}
-      claims:
-        - /home/user/session
-        - /home/user/session
+      claims: [/home/user/session, /home/user/session]
       log:
         - 'info: Migrating the storage (version=4, step=Seed the catalogs of the connections from the catalog copies of the sessions)'
         - 'info: Seeded the catalogs of connections (connections=1)'

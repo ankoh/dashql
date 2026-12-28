@@ -16,72 +16,25 @@ progress-snapshots:
         {"type":"updateSlot","time":2,"slot":4,"status":"pending"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: slot
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: slot
-        index: 1
-        status: succeeded
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: operator
-        index: 2
-        status: succeeded
-      - time: 2
-        entity: query
-        status: failed
-      - time: 2
-        entity: fragment
-        index: 0
-        status: failed
-      - time: 2
-        entity: pipeline
-        index: 1
-        status: failed
-      - time: 2
-        entity: slot
-        index: 2
-        status: failed
-      - time: 2
-        entity: slot
-        index: 3
-        status: running
-      - time: 2
-        entity: slot
-        index: 4
-        status: pending
-      - time: 2
-        entity: operator
-        index: 1
-        status: failed
-      - time: 2
-        entity: operator
-        index: 2
-        status: running
-      - time: 2
-        entity: operator
-        index: 3
-        status: pending
+      - {time: 1, entity: query, status: succeeded}
+      - {time: 1, entity: fragment, index: 0, status: succeeded}
+      - {time: 1, entity: pipeline, index: 0, status: succeeded}
+      - {time: 1, entity: slot, index: 0, status: succeeded}
+      - {time: 1, entity: slot, index: 1, status: succeeded}
+      - {time: 1, entity: operator, index: 0, status: succeeded}
+      - {time: 1, entity: operator, index: 2, status: succeeded}
+      - {time: 2, entity: query, status: failed}
+      - {time: 2, entity: fragment, index: 0, status: failed}
+      - {time: 2, entity: pipeline, index: 1, status: failed}
+      - {time: 2, entity: slot, index: 2, status: failed}
+      - {time: 2, entity: slot, index: 3, status: running}
+      - {time: 2, entity: slot, index: 4, status: pending}
+      - {time: 2, entity: operator, index: 1, status: failed}
+      - {time: 2, entity: operator, index: 2, status: running}
+      - {time: 2, entity: operator, index: 3, status: pending}
 
   - name: reported_status_wins_over_failed_children
-    plan: |-
-      {"operator":"executiontarget","operatorId":1,"input":{"operator":"tablescan","operatorId":2}}
+    plan: '{"operator":"executiontarget","operatorId":1,"input":{"operator":"tablescan","operatorId":2}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"failed"},
@@ -90,32 +43,15 @@ progress-snapshots:
         {"type":"updateFragment","time":3,"fragment":0,"status":"skipped"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: failed
-      - time: 1
-        entity: fragment
-        index: 0
-        status: failed
-      - time: 1
-        entity: operator
-        index: 0
-        status: failed
-      - time: 1
-        entity: operator
-        index: 1
-        status: running
-      - time: 2
-        entity: query
-        status: succeeded
-      - time: 3
-        entity: fragment
-        index: 0
-        status: skipped
+      - {time: 1, entity: query, status: failed}
+      - {time: 1, entity: fragment, index: 0, status: failed}
+      - {time: 1, entity: operator, index: 0, status: failed}
+      - {time: 1, entity: operator, index: 1, status: running}
+      - {time: 2, entity: query, status: succeeded}
+      - {time: 3, entity: fragment, index: 0, status: skipped}
 
   - name: skipped_children
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"unionall","inputs":[{"operator":"tablescan"},{"operator":"tablescan"},{"operator":"tablescan"}]}}
+    plan: '{"operator":"executiontarget","input":{"operator":"unionall","inputs":[{"operator":"tablescan"},{"operator":"tablescan"},{"operator":"tablescan"}]}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"skipped"},
@@ -125,51 +61,20 @@ progress-snapshots:
         {"type":"updateOperator","time":3,"operator":4,"status":"pending"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: skipped
-      - time: 1
-        entity: fragment
-        index: 0
-        status: skipped
-      - time: 1
-        entity: operator
-        index: 0
-        status: skipped
-      - time: 1
-        entity: operator
-        index: 1
-        status: skipped
-      - time: 1
-        entity: operator
-        index: 2
-        status: skipped
-      - time: 2
-        entity: query
-        status: succeeded
-      - time: 2
-        entity: fragment
-        index: 0
-        status: succeeded
-      - time: 2
-        entity: operator
-        index: 3
-        status: succeeded
-      - time: 3
-        entity: query
-        status: running
-      - time: 3
-        entity: fragment
-        index: 0
-        status: running
-      - time: 3
-        entity: operator
-        index: 4
-        status: pending
+      - {time: 1, entity: query, status: skipped}
+      - {time: 1, entity: fragment, index: 0, status: skipped}
+      - {time: 1, entity: operator, index: 0, status: skipped}
+      - {time: 1, entity: operator, index: 1, status: skipped}
+      - {time: 1, entity: operator, index: 2, status: skipped}
+      - {time: 2, entity: query, status: succeeded}
+      - {time: 2, entity: fragment, index: 0, status: succeeded}
+      - {time: 2, entity: operator, index: 3, status: succeeded}
+      - {time: 3, entity: query, status: running}
+      - {time: 3, entity: fragment, index: 0, status: running}
+      - {time: 3, entity: operator, index: 4, status: pending}
 
   - name: pending_children
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"unionall","inputs":[{"operator":"tablescan"},{"operator":"tablescan"}]}}
+    plan: '{"operator":"executiontarget","input":{"operator":"unionall","inputs":[{"operator":"tablescan"},{"operator":"tablescan"}]}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"pending"},
@@ -177,57 +82,27 @@ progress-snapshots:
         {"type":"updateOperator","time":2,"operator":1,"status":"running"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: pending
-      - time: 1
-        entity: fragment
-        index: 0
-        status: pending
-      - time: 1
-        entity: operator
-        index: 0
-        status: pending
-      - time: 1
-        entity: operator
-        index: 1
-        status: pending
-      - time: 2
-        entity: query
-        status: running
-      - time: 2
-        entity: fragment
-        index: 0
-        status: running
-      - time: 2
-        entity: operator
-        index: 1
-        status: running
+      - {time: 1, entity: query, status: pending}
+      - {time: 1, entity: fragment, index: 0, status: pending}
+      - {time: 1, entity: operator, index: 0, status: pending}
+      - {time: 1, entity: operator, index: 1, status: pending}
+      - {time: 2, entity: query, status: running}
+      - {time: 2, entity: fragment, index: 0, status: running}
+      - {time: 2, entity: operator, index: 1, status: running}
 
   - name: unknown_children_do_not_count
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"unionall","inputs":[{"operator":"tablescan"},{"operator":"tablescan"}]}}
+    plan: '{"operator":"executiontarget","input":{"operator":"unionall","inputs":[{"operator":"tablescan"},{"operator":"tablescan"}]}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"succeeded","stats":{"tuplesOut":4}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        tuples-out: 4
+      - {time: 1, entity: query, status: succeeded}
+      - {time: 1, entity: fragment, index: 0, status: succeeded}
+      - {time: 1, entity: operator, index: 0, status: succeeded, tuples-out: 4}
 
   - name: all_statistics_fields
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"succeeded","stats":{
@@ -333,36 +208,17 @@ progress-snapshots:
         work-total: 1
 
   - name: zero_statistics
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"stats":{"tuplesIn":0,"tuplesOut":0,"cpuTimeUs":0,"memoryBytes":0}},
         {"type":"updateOperator","time":1,"operator":1,"stats":{"tuplesOut":0}}
       ]
     updates:
-      - time: 1
-        entity: query
-        tuples-out: 0
-        cpu-time-us: 0
-        memory-bytes: 0
-      - time: 1
-        entity: fragment
-        index: 0
-        tuples-out: 0
-        cpu-time-us: 0
-        memory-bytes: 0
-      - time: 1
-        entity: operator
-        index: 0
-        tuples-in: 0
-        tuples-out: 0
-        cpu-time-us: 0
-        memory-bytes: 0
-      - time: 1
-        entity: operator
-        index: 1
-        tuples-out: 0
+      - {time: 1, entity: query, tuples-out: 0, cpu-time-us: 0, memory-bytes: 0}
+      - {time: 1, entity: fragment, index: 0, tuples-out: 0, cpu-time-us: 0, memory-bytes: 0}
+      - {time: 1, entity: operator, index: 0, tuples-in: 0, tuples-out: 0, cpu-time-us: 0, memory-bytes: 0}
+      - {time: 1, entity: operator, index: 1, tuples-out: 0}
 
   - name: pipeline_finishes_with_its_last_slot
     plan: |-
@@ -376,21 +232,9 @@ progress-snapshots:
         {"type":"updateSlot","time":3,"slot":2,"status":"succeeded","stats":{"startedAt":6,"finishedAt":12,"tuplesIn":10,"tuplesOut":10}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: running
-        started-at: 5
-      - time: 1
-        entity: fragment
-        index: 0
-        status: running
-        started-at: 5
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: running
-        started-at: 5
-        tuples-in: 10
+      - {time: 1, entity: query, status: running, started-at: 5}
+      - {time: 1, entity: fragment, index: 0, status: running, started-at: 5}
+      - {time: 1, entity: pipeline, index: 0, status: running, started-at: 5, tuples-in: 10}
       - time: 1
         entity: slot
         index: 0
@@ -399,13 +243,7 @@ progress-snapshots:
         finished-at: 9
         tuples-in: 10
         tuples-out: 10
-      - time: 1
-        entity: slot
-        index: 1
-        status: running
-        started-at: 5
-        tuples-in: 10
-        tuples-out: 10
+      - {time: 1, entity: slot, index: 1, status: running, started-at: 5, tuples-in: 10, tuples-out: 10}
       - time: 1
         entity: operator
         index: 0
@@ -414,28 +252,10 @@ progress-snapshots:
         finished-at: 9
         tuples-in: 10
         tuples-out: 10
-      - time: 1
-        entity: operator
-        index: 1
-        status: running
-        started-at: 5
-        tuples-in: 10
-        tuples-out: 10
-      - time: 2
-        entity: query
-        status: succeeded
-        started-at: 5
-      - time: 2
-        entity: fragment
-        index: 0
-        status: succeeded
-        started-at: 5
-      - time: 2
-        entity: pipeline
-        index: 0
-        status: succeeded
-        started-at: 5
-        tuples-in: 10
+      - {time: 1, entity: operator, index: 1, status: running, started-at: 5, tuples-in: 10, tuples-out: 10}
+      - {time: 2, entity: query, status: succeeded, started-at: 5}
+      - {time: 2, entity: fragment, index: 0, status: succeeded, started-at: 5}
+      - {time: 2, entity: pipeline, index: 0, status: succeeded, started-at: 5, tuples-in: 10}
       - time: 2
         entity: slot
         index: 1
@@ -452,19 +272,8 @@ progress-snapshots:
         finished-at: 8
         tuples-in: 10
         tuples-out: 10
-      - time: 3
-        entity: query
-        status: succeeded
-        started-at: 5
-        finished-at: 12
-        tuples-out: 10
-      - time: 3
-        entity: fragment
-        index: 0
-        status: succeeded
-        started-at: 5
-        finished-at: 12
-        tuples-out: 10
+      - {time: 3, entity: query, status: succeeded, started-at: 5, finished-at: 12, tuples-out: 10}
+      - {time: 3, entity: fragment, index: 0, status: succeeded, started-at: 5, finished-at: 12, tuples-out: 10}
       - time: 3
         entity: pipeline
         index: 0
@@ -491,8 +300,7 @@ progress-snapshots:
         tuples-out: 10
 
   - name: reported_statistics_win_field_by_field
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"stats":{"tuplesOut":10,"cpuTimeUs":100,"memoryBytes":8}},
@@ -501,90 +309,37 @@ progress-snapshots:
         {"type":"updateQuery","time":3,"stats":{"tuplesOut":11,"workTotal":2}}
       ]
     updates:
-      - time: 1
-        entity: query
-        tuples-out: 10
-        cpu-time-us: 101
-        memory-bytes: 8
-      - time: 1
-        entity: fragment
-        index: 0
-        tuples-out: 10
-        cpu-time-us: 101
-        memory-bytes: 8
-      - time: 1
-        entity: operator
-        index: 0
-        tuples-out: 10
-        cpu-time-us: 100
-        memory-bytes: 8
-      - time: 1
-        entity: operator
-        index: 1
-        tuples-out: 10
-        cpu-time-us: 1
-      - time: 2
-        entity: query
-        tuples-out: 10
-        cpu-time-us: 500
-        memory-bytes: 8
-      - time: 2
-        entity: fragment
-        index: 0
-        tuples-out: 10
-        cpu-time-us: 500
-        memory-bytes: 8
-      - time: 3
-        entity: query
-        tuples-out: 11
-        cpu-time-us: 500
-        memory-bytes: 8
-        work-total: 2
+      - {time: 1, entity: query, tuples-out: 10, cpu-time-us: 101, memory-bytes: 8}
+      - {time: 1, entity: fragment, index: 0, tuples-out: 10, cpu-time-us: 101, memory-bytes: 8}
+      - {time: 1, entity: operator, index: 0, tuples-out: 10, cpu-time-us: 100, memory-bytes: 8}
+      - {time: 1, entity: operator, index: 1, tuples-out: 10, cpu-time-us: 1}
+      - {time: 2, entity: query, tuples-out: 10, cpu-time-us: 500, memory-bytes: 8}
+      - {time: 2, entity: fragment, index: 0, tuples-out: 10, cpu-time-us: 500, memory-bytes: 8}
+      - {time: 3, entity: query, tuples-out: 11, cpu-time-us: 500, memory-bytes: 8, work-total: 2}
 
   - name: saturating_counters
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"stats":{"cpuTimeUs":18446744073709551615}},
         {"type":"updateOperator","time":1,"operator":1,"stats":{"cpuTimeUs":2}}
       ]
     updates:
-      - time: 1
-        entity: query
-        cpu-time-us: 18446744073709551615
-      - time: 1
-        entity: fragment
-        index: 0
-        cpu-time-us: 18446744073709551615
-      - time: 1
-        entity: operator
-        index: 0
-        cpu-time-us: 18446744073709551615
-      - time: 1
-        entity: operator
-        index: 1
-        cpu-time-us: 2
+      - {time: 1, entity: query, cpu-time-us: 18446744073709551615}
+      - {time: 1, entity: fragment, index: 0, cpu-time-us: 18446744073709551615}
+      - {time: 1, entity: operator, index: 0, cpu-time-us: 18446744073709551615}
+      - {time: 1, entity: operator, index: 1, cpu-time-us: 2}
 
   - name: plan_without_fragments
-    plan: |-
-      {"operator":"map","input":{"operator":"tablescan"}}
+    plan: '{"operator":"map","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"succeeded","stats":{"tuplesOut":3}},
         {"type":"updateOperator","time":1,"operator":1,"status":"running","stats":{"tuplesOut":2}}
       ]
     updates:
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        tuples-out: 3
-      - time: 1
-        entity: operator
-        index: 1
-        status: running
-        tuples-out: 2
+      - {time: 1, entity: operator, index: 0, status: succeeded, tuples-out: 3}
+      - {time: 1, entity: operator, index: 1, status: running, tuples-out: 2}
 
   - name: query_output_from_top_level_fragments
     plan: |-
@@ -599,52 +354,23 @@ progress-snapshots:
         {"type":"updateOperator","time":1,"operator":4,"stats":{"tuplesOut":3}}
       ]
     updates:
-      - time: 1
-        entity: query
-        tuples-out: 5
-      - time: 1
-        entity: fragment
-        index: 0
-        tuples-out: 3
-      - time: 1
-        entity: fragment
-        index: 1
-        tuples-out: 2
-      - time: 1
-        entity: fragment
-        index: 2
-        tuples-out: 10
-      - time: 1
-        entity: operator
-        index: 0
-        tuples-out: 100
-      - time: 1
-        entity: operator
-        index: 1
-        tuples-out: 10
-      - time: 1
-        entity: operator
-        index: 2
-        tuples-out: 7
-      - time: 1
-        entity: operator
-        index: 3
-        tuples-out: 2
-      - time: 1
-        entity: operator
-        index: 4
-        tuples-out: 3
+      - {time: 1, entity: query, tuples-out: 5}
+      - {time: 1, entity: fragment, index: 0, tuples-out: 3}
+      - {time: 1, entity: fragment, index: 1, tuples-out: 2}
+      - {time: 1, entity: fragment, index: 2, tuples-out: 10}
+      - {time: 1, entity: operator, index: 0, tuples-out: 100}
+      - {time: 1, entity: operator, index: 1, tuples-out: 10}
+      - {time: 1, entity: operator, index: 2, tuples-out: 7}
+      - {time: 1, entity: operator, index: 3, tuples-out: 2}
+      - {time: 1, entity: operator, index: 4, tuples-out: 3}
 
   - name: no_events
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
-    events: |-
-      []
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
+    events: '[]'
     updates: []
 
   - name: non_monotonic_reports
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"succeeded","stats":{"tuplesOut":10,"finishedAt":5}},
@@ -652,46 +378,18 @@ progress-snapshots:
         {"type":"updateOperator","time":3,"operator":0,"status":"unknown"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        finished-at: 5
-        tuples-out: 10
-      - time: 2
-        entity: query
-        status: running
-      - time: 2
-        entity: fragment
-        index: 0
-        status: running
-      - time: 2
-        entity: operator
-        index: 0
-        status: running
-        finished-at: 5
-        tuples-out: 4
-      - time: 3
-        entity: query
-      - time: 3
-        entity: fragment
-        index: 0
-      - time: 3
-        entity: operator
-        index: 0
-        finished-at: 5
-        tuples-out: 4
+      - {time: 1, entity: query, status: succeeded}
+      - {time: 1, entity: fragment, index: 0, status: succeeded}
+      - {time: 1, entity: operator, index: 0, status: succeeded, finished-at: 5, tuples-out: 10}
+      - {time: 2, entity: query, status: running}
+      - {time: 2, entity: fragment, index: 0, status: running}
+      - {time: 2, entity: operator, index: 0, status: running, finished-at: 5, tuples-out: 4}
+      - {time: 3, entity: query}
+      - {time: 3, entity: fragment, index: 0}
+      - {time: 3, entity: operator, index: 0, finished-at: 5, tuples-out: 4}
 
   - name: out_of_order_times
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":5,"operator":0,"status":"running","stats":{"tuplesOut":1}},
@@ -700,53 +398,26 @@ progress-snapshots:
         {"type":"updateOperator","time":5,"operator":1,"status":"running"}
       ]
     updates:
-      - time: 5
-        entity: query
-        status: running
-      - time: 5
-        entity: fragment
-        index: 0
-        status: running
-      - time: 5
-        entity: operator
-        index: 0
-        status: running
-        tuples-out: 1
-      - time: 3
-        entity: operator
-        index: 0
-        status: running
-        tuples-out: 2
-      - time: 5
-        entity: operator
-        index: 1
-        status: running
+      - {time: 5, entity: query, status: running}
+      - {time: 5, entity: fragment, index: 0, status: running}
+      - {time: 5, entity: operator, index: 0, status: running, tuples-out: 1}
+      - {time: 3, entity: operator, index: 0, status: running, tuples-out: 2}
+      - {time: 5, entity: operator, index: 1, status: running}
 
   - name: same_batch_overwrites
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":0,"status":"running","stats":{"tuplesOut":1}},
         {"type":"updateOperator","time":1,"operator":0,"status":"succeeded","stats":{"tuplesOut":9}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        tuples-out: 9
+      - {time: 1, entity: query, status: succeeded}
+      - {time: 1, entity: fragment, index: 0, status: succeeded}
+      - {time: 1, entity: operator, index: 0, status: succeeded, tuples-out: 9}
 
   - name: unknown_entities_are_ignored
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"updateOperator","time":1,"operator":9,"status":"failed"},
@@ -760,21 +431,12 @@ progress-snapshots:
         {"type":"updateOperator","time":3,"operator":0,"status":"running"}
       ]
     updates:
-      - time: 3
-        entity: query
-        status: running
-      - time: 3
-        entity: fragment
-        index: 0
-        status: running
-      - time: 3
-        entity: operator
-        index: 0
-        status: running
+      - {time: 3, entity: query, status: running}
+      - {time: 3, entity: fragment, index: 0, status: running}
+      - {time: 3, entity: operator, index: 0, status: running}
 
   - name: register_pipeline_edge_cases
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"map","input":{"operator":"tablescan"}}}
+    plan: '{"operator":"executiontarget","input":{"operator":"map","input":{"operator":"tablescan"}}}'
     events: |-
       [
         {"type":"registerPipeline","time":1,"engineId":"loose",
@@ -788,85 +450,23 @@ progress-snapshots:
         {"type":"updateSlot","time":2,"slot":4,"status":"failed"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 0
-      - time: 1
-        entity: slot
-        index: 0
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 5
-      - time: 1
-        entity: slot
-        index: 1
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 0
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 5
-      - time: 1
-        entity: operator
-        index: 1
-        status: succeeded
-        tuples-in: 5
-      - time: 2
-        entity: query
-        status: running
-        tuples-out: 1
-      - time: 2
-        entity: fragment
-        index: 0
-        status: running
-        tuples-out: 1
-      - time: 2
-        entity: pipeline
-        index: 1
-        status: running
-        tuples-in: 5
-        tuples-out: 1
-      - time: 2
-        entity: slot
-        index: 2
-        status: running
-        tuples-in: 5
-        tuples-out: 5
-      - time: 2
-        entity: slot
-        index: 3
-        status: running
-        tuples-in: 5
-        tuples-out: 1
-      - time: 2
-        entity: operator
-        index: 1
-        status: running
-        tuples-in: 10
-        tuples-out: 5
-      - time: 2
-        entity: operator
-        index: 2
-        status: running
-        tuples-in: 5
-        tuples-out: 1
+      - {time: 1, entity: query, status: succeeded}
+      - {time: 1, entity: fragment, index: 0, status: succeeded}
+      - {time: 1, entity: pipeline, index: 0, status: succeeded, tuples-in: 5, tuples-out: 0}
+      - {time: 1, entity: slot, index: 0, status: succeeded, tuples-in: 5, tuples-out: 5}
+      - {time: 1, entity: slot, index: 1, status: succeeded, tuples-in: 5, tuples-out: 0}
+      - {time: 1, entity: operator, index: 0, status: succeeded, tuples-in: 5, tuples-out: 5}
+      - {time: 1, entity: operator, index: 1, status: succeeded, tuples-in: 5}
+      - {time: 2, entity: query, status: running, tuples-out: 1}
+      - {time: 2, entity: fragment, index: 0, status: running, tuples-out: 1}
+      - {time: 2, entity: pipeline, index: 1, status: running, tuples-in: 5, tuples-out: 1}
+      - {time: 2, entity: slot, index: 2, status: running, tuples-in: 5, tuples-out: 5}
+      - {time: 2, entity: slot, index: 3, status: running, tuples-in: 5, tuples-out: 1}
+      - {time: 2, entity: operator, index: 1, status: running, tuples-in: 10, tuples-out: 5}
+      - {time: 2, entity: operator, index: 2, status: running, tuples-in: 5, tuples-out: 1}
 
   - name: register_fragment_hierarchy
-    plan: |-
-      {}
+    plan: '{}'
     events: |-
       [
         {"type":"registerFragment","time":1,"engineId":"0"},
@@ -879,42 +479,14 @@ progress-snapshots:
         {"type":"updateFragment","time":2,"fragment":3,"status":"pending","stats":{"tuplesOut":5}}
       ]
     updates:
-      - time: 2
-        entity: query
-        status: failed
-        tuples-out: 6
-        work-done: 3
-        work-total: 7
-      - time: 2
-        entity: fragment
-        index: 0
-        status: running
-        tuples-out: 1
-        work-done: 0
-        work-total: 1
-      - time: 2
-        entity: fragment
-        index: 1
-        status: succeeded
-        tuples-out: 10
-        work-done: 2
-        work-total: 2
-      - time: 2
-        entity: fragment
-        index: 2
-        status: failed
-        tuples-out: 100
-        work-done: 1
-        work-total: 4
-      - time: 2
-        entity: fragment
-        index: 3
-        status: pending
-        tuples-out: 5
+      - {time: 2, entity: query, status: failed, tuples-out: 6, work-done: 3, work-total: 7}
+      - {time: 2, entity: fragment, index: 0, status: running, tuples-out: 1, work-done: 0, work-total: 1}
+      - {time: 2, entity: fragment, index: 1, status: succeeded, tuples-out: 10, work-done: 2, work-total: 2}
+      - {time: 2, entity: fragment, index: 2, status: failed, tuples-out: 100, work-done: 1, work-total: 4}
+      - {time: 2, entity: fragment, index: 3, status: pending, tuples-out: 5}
 
   - name: query_without_structure
-    plan: |-
-      {}
+    plan: '{}'
     events: |-
       [
         {"type":"updateQuery","time":1,"status":"pending"},
@@ -922,21 +494,9 @@ progress-snapshots:
         {"type":"updateQuery","time":3,"status":"failed","stats":{"workDone":2,"workTotal":5}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: pending
-      - time: 2
-        entity: query
-        status: running
-        cpu-time-us: 0
-        work-done: 0
-        work-total: 0
-      - time: 3
-        entity: query
-        status: failed
-        cpu-time-us: 0
-        work-done: 2
-        work-total: 5
+      - {time: 1, entity: query, status: pending}
+      - {time: 2, entity: query, status: running, cpu-time-us: 0, work-done: 0, work-total: 0}
+      - {time: 3, entity: query, status: failed, cpu-time-us: 0, work-done: 2, work-total: 5}
 
   - name: reported_pipeline_state
     plan: |-
@@ -949,65 +509,15 @@ progress-snapshots:
         {"type":"updatePipeline","time":2,"pipeline":0,"status":"failed","stats":{"cpuTimeUs":100,"spilledBytes":64}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: running
-        tuples-out: 5
-        cpu-time-us: 11
-      - time: 1
-        entity: fragment
-        index: 0
-        status: running
-        tuples-out: 5
-        cpu-time-us: 11
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: running
-        tuples-in: 5
-        tuples-out: 5
-        cpu-time-us: 11
-      - time: 1
-        entity: slot
-        index: 0
-        status: running
-        tuples-in: 5
-        tuples-out: 5
-        cpu-time-us: 10
-      - time: 1
-        entity: slot
-        index: 1
-        status: running
-        tuples-in: 5
-        tuples-out: 5
-        cpu-time-us: 1
-      - time: 1
-        entity: operator
-        index: 0
-        status: running
-        tuples-in: 5
-        tuples-out: 5
-        cpu-time-us: 10
-      - time: 1
-        entity: operator
-        index: 1
-        status: running
-        tuples-in: 5
-        tuples-out: 5
-        cpu-time-us: 1
-      - time: 2
-        entity: query
-        status: failed
-        tuples-out: 5
-        cpu-time-us: 100
-        spilled-bytes: 64
-      - time: 2
-        entity: fragment
-        index: 0
-        status: failed
-        tuples-out: 5
-        cpu-time-us: 100
-        spilled-bytes: 64
+      - {time: 1, entity: query, status: running, tuples-out: 5, cpu-time-us: 11}
+      - {time: 1, entity: fragment, index: 0, status: running, tuples-out: 5, cpu-time-us: 11}
+      - {time: 1, entity: pipeline, index: 0, status: running, tuples-in: 5, tuples-out: 5, cpu-time-us: 11}
+      - {time: 1, entity: slot, index: 0, status: running, tuples-in: 5, tuples-out: 5, cpu-time-us: 10}
+      - {time: 1, entity: slot, index: 1, status: running, tuples-in: 5, tuples-out: 5, cpu-time-us: 1}
+      - {time: 1, entity: operator, index: 0, status: running, tuples-in: 5, tuples-out: 5, cpu-time-us: 10}
+      - {time: 1, entity: operator, index: 1, status: running, tuples-in: 5, tuples-out: 5, cpu-time-us: 1}
+      - {time: 2, entity: query, status: failed, tuples-out: 5, cpu-time-us: 100, spilled-bytes: 64}
+      - {time: 2, entity: fragment, index: 0, status: failed, tuples-out: 5, cpu-time-us: 100, spilled-bytes: 64}
       - time: 2
         entity: pipeline
         index: 0
@@ -1029,75 +539,18 @@ progress-snapshots:
         {"type":"updateOperator","time":2,"operator":1,"status":"succeeded","stats":{"memoryBytes":512}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: running
-        tuples-out: 7
-      - time: 1
-        entity: fragment
-        index: 0
-        status: running
-        tuples-out: 7
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: running
-        tuples-in: 7
-        tuples-out: 7
-      - time: 1
-        entity: slot
-        index: 0
-        status: succeeded
-        tuples-in: 7
-        tuples-out: 7
-      - time: 1
-        entity: slot
-        index: 1
-        status: running
-        tuples-in: 7
-        tuples-out: 7
-      - time: 1
-        entity: slot
-        index: 2
-        status: running
-        tuples-in: 7
-        tuples-out: 7
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        tuples-in: 7
-        tuples-out: 7
-      - time: 1
-        entity: operator
-        index: 1
-        status: running
-        tuples-in: 7
-        tuples-out: 7
-      - time: 1
-        entity: operator
-        index: 2
-        status: running
-        tuples-in: 7
-        tuples-out: 7
-      - time: 2
-        entity: query
-        status: running
-        tuples-out: 7
-        memory-bytes: 512
-      - time: 2
-        entity: fragment
-        index: 0
-        status: running
-        tuples-out: 7
-        memory-bytes: 512
-      - time: 2
-        entity: operator
-        index: 1
-        status: succeeded
-        tuples-in: 7
-        tuples-out: 7
-        memory-bytes: 512
+      - {time: 1, entity: query, status: running, tuples-out: 7}
+      - {time: 1, entity: fragment, index: 0, status: running, tuples-out: 7}
+      - {time: 1, entity: pipeline, index: 0, status: running, tuples-in: 7, tuples-out: 7}
+      - {time: 1, entity: slot, index: 0, status: succeeded, tuples-in: 7, tuples-out: 7}
+      - {time: 1, entity: slot, index: 1, status: running, tuples-in: 7, tuples-out: 7}
+      - {time: 1, entity: slot, index: 2, status: running, tuples-in: 7, tuples-out: 7}
+      - {time: 1, entity: operator, index: 0, status: succeeded, tuples-in: 7, tuples-out: 7}
+      - {time: 1, entity: operator, index: 1, status: running, tuples-in: 7, tuples-out: 7}
+      - {time: 1, entity: operator, index: 2, status: running, tuples-in: 7, tuples-out: 7}
+      - {time: 2, entity: query, status: running, tuples-out: 7, memory-bytes: 512}
+      - {time: 2, entity: fragment, index: 0, status: running, tuples-out: 7, memory-bytes: 512}
+      - {time: 2, entity: operator, index: 1, status: succeeded, tuples-in: 7, tuples-out: 7, memory-bytes: 512}
 
   - name: plan_pipelines_with_unknown_members
     plan: |-
@@ -1111,46 +564,14 @@ progress-snapshots:
         {"type":"updateSlot","time":2,"slot":2,"status":"failed"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-        tuples-out: 3
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-        tuples-out: 3
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: succeeded
-        tuples-out: 3
-      - time: 1
-        entity: slot
-        index: 0
-        status: succeeded
-        tuples-out: 3
-      - time: 1
-        entity: slot
-        index: 1
-        status: succeeded
-        tuples-in: 3
-        tuples-out: 3
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        tuples-out: 3
-      - time: 1
-        entity: operator
-        index: 1
-        status: succeeded
-        tuples-in: 3
-        tuples-out: 3
-      - time: 2
-        entity: pipeline
-        index: 1
-        status: skipped
+      - {time: 1, entity: query, status: succeeded, tuples-out: 3}
+      - {time: 1, entity: fragment, index: 0, status: succeeded, tuples-out: 3}
+      - {time: 1, entity: pipeline, index: 0, status: succeeded, tuples-out: 3}
+      - {time: 1, entity: slot, index: 0, status: succeeded, tuples-out: 3}
+      - {time: 1, entity: slot, index: 1, status: succeeded, tuples-in: 3, tuples-out: 3}
+      - {time: 1, entity: operator, index: 0, status: succeeded, tuples-out: 3}
+      - {time: 1, entity: operator, index: 1, status: succeeded, tuples-in: 3, tuples-out: 3}
+      - {time: 2, entity: pipeline, index: 1, status: skipped}
 
   - name: pipeline_across_fragments
     plan: |-
@@ -1164,60 +585,17 @@ progress-snapshots:
         {"type":"updatePipeline","time":2,"pipeline":0,"stats":{"cpuTimeUs":100}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: running
-        cpu-time-us: 10
-      - time: 1
-        entity: fragment
-        index: 0
-        status: running
-        cpu-time-us: 2
-      - time: 1
-        entity: fragment
-        index: 1
-        status: succeeded
-        cpu-time-us: 8
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: running
-        cpu-time-us: 10
-      - time: 1
-        entity: slot
-        index: 0
-        status: succeeded
-        cpu-time-us: 5
-      - time: 1
-        entity: slot
-        index: 1
-        status: succeeded
-        cpu-time-us: 3
-      - time: 1
-        entity: slot
-        index: 2
-        status: running
-        cpu-time-us: 2
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        cpu-time-us: 5
-      - time: 1
-        entity: operator
-        index: 1
-        status: succeeded
-        cpu-time-us: 3
-      - time: 1
-        entity: operator
-        index: 2
-        status: running
-        cpu-time-us: 2
-      - time: 2
-        entity: pipeline
-        index: 0
-        status: running
-        cpu-time-us: 100
+      - {time: 1, entity: query, status: running, cpu-time-us: 10}
+      - {time: 1, entity: fragment, index: 0, status: running, cpu-time-us: 2}
+      - {time: 1, entity: fragment, index: 1, status: succeeded, cpu-time-us: 8}
+      - {time: 1, entity: pipeline, index: 0, status: running, cpu-time-us: 10}
+      - {time: 1, entity: slot, index: 0, status: succeeded, cpu-time-us: 5}
+      - {time: 1, entity: slot, index: 1, status: succeeded, cpu-time-us: 3}
+      - {time: 1, entity: slot, index: 2, status: running, cpu-time-us: 2}
+      - {time: 1, entity: operator, index: 0, status: succeeded, cpu-time-us: 5}
+      - {time: 1, entity: operator, index: 1, status: succeeded, cpu-time-us: 3}
+      - {time: 1, entity: operator, index: 2, status: running, cpu-time-us: 2}
+      - {time: 2, entity: pipeline, index: 0, status: running, cpu-time-us: 100}
 
   - name: sink_in_two_pipelines
     plan: |-
@@ -1235,102 +613,24 @@ progress-snapshots:
         {"type":"updateSlot","time":2,"slot":5,"status":"succeeded","stats":{"tuplesIn":7,"tuplesOut":7}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-        tuples-out: 5
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-        tuples-out: 5
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: succeeded
-        tuples-out: 5
-      - time: 1
-        entity: slot
-        index: 0
-        status: succeeded
-        tuples-out: 5
-      - time: 1
-        entity: slot
-        index: 1
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 5
-      - time: 1
-        entity: slot
-        index: 2
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 5
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        tuples-out: 5
-      - time: 1
-        entity: operator
-        index: 2
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 5
-      - time: 1
-        entity: operator
-        index: 3
-        status: succeeded
-        tuples-in: 5
-        tuples-out: 5
-      - time: 2
-        entity: query
-        status: succeeded
-        tuples-out: 12
-      - time: 2
-        entity: fragment
-        index: 0
-        status: succeeded
-        tuples-out: 12
-      - time: 2
-        entity: pipeline
-        index: 1
-        status: succeeded
-        tuples-out: 7
-      - time: 2
-        entity: slot
-        index: 3
-        status: succeeded
-        tuples-out: 7
-      - time: 2
-        entity: slot
-        index: 4
-        status: succeeded
-        tuples-in: 7
-        tuples-out: 7
-      - time: 2
-        entity: slot
-        index: 5
-        status: succeeded
-        tuples-in: 7
-        tuples-out: 7
-      - time: 2
-        entity: operator
-        index: 1
-        status: succeeded
-        tuples-out: 7
-      - time: 2
-        entity: operator
-        index: 2
-        status: succeeded
-        tuples-in: 12
-        tuples-out: 12
-      - time: 2
-        entity: operator
-        index: 3
-        status: succeeded
-        tuples-in: 12
-        tuples-out: 12
+      - {time: 1, entity: query, status: succeeded, tuples-out: 5}
+      - {time: 1, entity: fragment, index: 0, status: succeeded, tuples-out: 5}
+      - {time: 1, entity: pipeline, index: 0, status: succeeded, tuples-out: 5}
+      - {time: 1, entity: slot, index: 0, status: succeeded, tuples-out: 5}
+      - {time: 1, entity: slot, index: 1, status: succeeded, tuples-in: 5, tuples-out: 5}
+      - {time: 1, entity: slot, index: 2, status: succeeded, tuples-in: 5, tuples-out: 5}
+      - {time: 1, entity: operator, index: 0, status: succeeded, tuples-out: 5}
+      - {time: 1, entity: operator, index: 2, status: succeeded, tuples-in: 5, tuples-out: 5}
+      - {time: 1, entity: operator, index: 3, status: succeeded, tuples-in: 5, tuples-out: 5}
+      - {time: 2, entity: query, status: succeeded, tuples-out: 12}
+      - {time: 2, entity: fragment, index: 0, status: succeeded, tuples-out: 12}
+      - {time: 2, entity: pipeline, index: 1, status: succeeded, tuples-out: 7}
+      - {time: 2, entity: slot, index: 3, status: succeeded, tuples-out: 7}
+      - {time: 2, entity: slot, index: 4, status: succeeded, tuples-in: 7, tuples-out: 7}
+      - {time: 2, entity: slot, index: 5, status: succeeded, tuples-in: 7, tuples-out: 7}
+      - {time: 2, entity: operator, index: 1, status: succeeded, tuples-out: 7}
+      - {time: 2, entity: operator, index: 2, status: succeeded, tuples-in: 12, tuples-out: 12}
+      - {time: 2, entity: operator, index: 3, status: succeeded, tuples-in: 12, tuples-out: 12}
 
   - name: pipelines_inside_and_across_a_federate
     plan: |-
@@ -1347,98 +647,25 @@ progress-snapshots:
         {"type":"updatePipeline","time":4,"pipeline":1,"stats":{"cpuTimeUs":1000}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-        cpu-time-us: 8
-      - time: 1
-        entity: fragment
-        index: 1
-        status: succeeded
-        cpu-time-us: 8
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: succeeded
-        cpu-time-us: 8
-      - time: 1
-        entity: slot
-        index: 0
-        status: succeeded
-        cpu-time-us: 5
-      - time: 1
-        entity: slot
-        index: 1
-        status: succeeded
-        cpu-time-us: 3
-      - time: 1
-        entity: operator
-        index: 0
-        status: succeeded
-        cpu-time-us: 5
-      - time: 1
-        entity: operator
-        index: 1
-        status: succeeded
-        cpu-time-us: 3
-      - time: 2
-        entity: query
-        status: succeeded
-        cpu-time-us: 40
-      - time: 2
-        entity: fragment
-        index: 1
-        status: succeeded
-        cpu-time-us: 40
-      - time: 2
-        entity: pipeline
-        index: 0
-        status: succeeded
-        cpu-time-us: 40
-      - time: 3
-        entity: query
-        status: running
-        cpu-time-us: 43
-      - time: 3
-        entity: fragment
-        index: 0
-        status: running
-        cpu-time-us: 1
-      - time: 3
-        entity: fragment
-        index: 1
-        status: running
-        cpu-time-us: 42
-      - time: 3
-        entity: pipeline
-        index: 1
-        status: running
-        cpu-time-us: 3
-      - time: 3
-        entity: slot
-        index: 2
-        status: running
-        cpu-time-us: 2
-      - time: 3
-        entity: slot
-        index: 3
-        status: running
-        cpu-time-us: 1
-      - time: 3
-        entity: operator
-        index: 1
-        status: running
-        cpu-time-us: 5
-      - time: 3
-        entity: operator
-        index: 2
-        status: running
-        cpu-time-us: 1
-      - time: 4
-        entity: pipeline
-        index: 1
-        status: running
-        cpu-time-us: 1000
+      - {time: 1, entity: query, status: succeeded, cpu-time-us: 8}
+      - {time: 1, entity: fragment, index: 1, status: succeeded, cpu-time-us: 8}
+      - {time: 1, entity: pipeline, index: 0, status: succeeded, cpu-time-us: 8}
+      - {time: 1, entity: slot, index: 0, status: succeeded, cpu-time-us: 5}
+      - {time: 1, entity: slot, index: 1, status: succeeded, cpu-time-us: 3}
+      - {time: 1, entity: operator, index: 0, status: succeeded, cpu-time-us: 5}
+      - {time: 1, entity: operator, index: 1, status: succeeded, cpu-time-us: 3}
+      - {time: 2, entity: query, status: succeeded, cpu-time-us: 40}
+      - {time: 2, entity: fragment, index: 1, status: succeeded, cpu-time-us: 40}
+      - {time: 2, entity: pipeline, index: 0, status: succeeded, cpu-time-us: 40}
+      - {time: 3, entity: query, status: running, cpu-time-us: 43}
+      - {time: 3, entity: fragment, index: 0, status: running, cpu-time-us: 1}
+      - {time: 3, entity: fragment, index: 1, status: running, cpu-time-us: 42}
+      - {time: 3, entity: pipeline, index: 1, status: running, cpu-time-us: 3}
+      - {time: 3, entity: slot, index: 2, status: running, cpu-time-us: 2}
+      - {time: 3, entity: slot, index: 3, status: running, cpu-time-us: 1}
+      - {time: 3, entity: operator, index: 1, status: running, cpu-time-us: 5}
+      - {time: 3, entity: operator, index: 2, status: running, cpu-time-us: 1}
+      - {time: 4, entity: pipeline, index: 1, status: running, cpu-time-us: 1000}
 
   - name: fragment_output_from_root_operator_only
     plan: |-
@@ -1450,36 +677,12 @@ progress-snapshots:
         {"type":"updateOperator","time":2,"operator":1,"stats":{"tuplesOut":9}}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: succeeded
-        cpu-time-us: 4
-      - time: 1
-        entity: fragment
-        index: 0
-        status: succeeded
-        cpu-time-us: 4
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: succeeded
-        tuples-out: 10
-        cpu-time-us: 4
-      - time: 2
-        entity: query
-        status: succeeded
-        tuples-out: 9
-        cpu-time-us: 4
-      - time: 2
-        entity: fragment
-        index: 0
-        status: succeeded
-        tuples-out: 9
-        cpu-time-us: 4
-      - time: 2
-        entity: operator
-        index: 1
-        tuples-out: 9
+      - {time: 1, entity: query, status: succeeded, cpu-time-us: 4}
+      - {time: 1, entity: fragment, index: 0, status: succeeded, cpu-time-us: 4}
+      - {time: 1, entity: pipeline, index: 0, status: succeeded, tuples-out: 10, cpu-time-us: 4}
+      - {time: 2, entity: query, status: succeeded, tuples-out: 9, cpu-time-us: 4}
+      - {time: 2, entity: fragment, index: 0, status: succeeded, tuples-out: 9, cpu-time-us: 4}
+      - {time: 2, entity: operator, index: 1, tuples-out: 9}
 
   - name: lifecycle_statuses
     plan: |-
@@ -1505,151 +708,45 @@ progress-snapshots:
         {"type":"updateSlot","time":4,"slot":4,"status":"succeeded"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: pending
-      - time: 1
-        entity: fragment
-        index: 0
-        status: pending
-      - time: 1
-        entity: pipeline
-        index: 0
-        status: pending
-      - time: 1
-        entity: pipeline
-        index: 1
-        status: pending
-      - time: 1
-        entity: slot
-        index: 0
-        status: pending
-      - time: 1
-        entity: slot
-        index: 1
-        status: pending
-      - time: 1
-        entity: slot
-        index: 2
-        status: pending
-      - time: 1
-        entity: slot
-        index: 3
-        status: pending
-      - time: 1
-        entity: slot
-        index: 4
-        status: pending
-      - time: 1
-        entity: operator
-        index: 0
-        status: pending
-      - time: 1
-        entity: operator
-        index: 1
-        status: pending
-      - time: 1
-        entity: operator
-        index: 2
-        status: pending
-      - time: 1
-        entity: operator
-        index: 3
-        status: pending
-      - time: 2
-        entity: query
-        status: running
-      - time: 2
-        entity: fragment
-        index: 0
-        status: running
-      - time: 2
-        entity: pipeline
-        index: 0
-        status: running
-      - time: 2
-        entity: slot
-        index: 0
-        status: running
-      - time: 2
-        entity: slot
-        index: 1
-        status: running
-      - time: 2
-        entity: operator
-        index: 0
-        status: running
-      - time: 2
-        entity: operator
-        index: 2
-        status: running
-      - time: 3
-        entity: pipeline
-        index: 0
-        status: succeeded
-      - time: 3
-        entity: pipeline
-        index: 1
-        status: running
-      - time: 3
-        entity: slot
-        index: 0
-        status: succeeded
-      - time: 3
-        entity: slot
-        index: 1
-        status: succeeded
-      - time: 3
-        entity: slot
-        index: 2
-        status: running
-      - time: 3
-        entity: operator
-        index: 0
-        status: succeeded
-      - time: 3
-        entity: operator
-        index: 1
-        status: running
-      - time: 4
-        entity: query
-        status: succeeded
-      - time: 4
-        entity: fragment
-        index: 0
-        status: succeeded
-      - time: 4
-        entity: pipeline
-        index: 1
-        status: succeeded
-      - time: 4
-        entity: slot
-        index: 2
-        status: succeeded
-      - time: 4
-        entity: slot
-        index: 3
-        status: succeeded
-      - time: 4
-        entity: slot
-        index: 4
-        status: succeeded
-      - time: 4
-        entity: operator
-        index: 1
-        status: succeeded
-      - time: 4
-        entity: operator
-        index: 2
-        status: succeeded
-      - time: 4
-        entity: operator
-        index: 3
-        status: succeeded
+      - {time: 1, entity: query, status: pending}
+      - {time: 1, entity: fragment, index: 0, status: pending}
+      - {time: 1, entity: pipeline, index: 0, status: pending}
+      - {time: 1, entity: pipeline, index: 1, status: pending}
+      - {time: 1, entity: slot, index: 0, status: pending}
+      - {time: 1, entity: slot, index: 1, status: pending}
+      - {time: 1, entity: slot, index: 2, status: pending}
+      - {time: 1, entity: slot, index: 3, status: pending}
+      - {time: 1, entity: slot, index: 4, status: pending}
+      - {time: 1, entity: operator, index: 0, status: pending}
+      - {time: 1, entity: operator, index: 1, status: pending}
+      - {time: 1, entity: operator, index: 2, status: pending}
+      - {time: 1, entity: operator, index: 3, status: pending}
+      - {time: 2, entity: query, status: running}
+      - {time: 2, entity: fragment, index: 0, status: running}
+      - {time: 2, entity: pipeline, index: 0, status: running}
+      - {time: 2, entity: slot, index: 0, status: running}
+      - {time: 2, entity: slot, index: 1, status: running}
+      - {time: 2, entity: operator, index: 0, status: running}
+      - {time: 2, entity: operator, index: 2, status: running}
+      - {time: 3, entity: pipeline, index: 0, status: succeeded}
+      - {time: 3, entity: pipeline, index: 1, status: running}
+      - {time: 3, entity: slot, index: 0, status: succeeded}
+      - {time: 3, entity: slot, index: 1, status: succeeded}
+      - {time: 3, entity: slot, index: 2, status: running}
+      - {time: 3, entity: operator, index: 0, status: succeeded}
+      - {time: 3, entity: operator, index: 1, status: running}
+      - {time: 4, entity: query, status: succeeded}
+      - {time: 4, entity: fragment, index: 0, status: succeeded}
+      - {time: 4, entity: pipeline, index: 1, status: succeeded}
+      - {time: 4, entity: slot, index: 2, status: succeeded}
+      - {time: 4, entity: slot, index: 3, status: succeeded}
+      - {time: 4, entity: slot, index: 4, status: succeeded}
+      - {time: 4, entity: operator, index: 1, status: succeeded}
+      - {time: 4, entity: operator, index: 2, status: succeeded}
+      - {time: 4, entity: operator, index: 3, status: succeeded}
 
   - name: register_pipeline_without_slots
-    plan: |-
-      {"operator":"executiontarget","input":{"operator":"tablescan"}}
+    plan: '{"operator":"executiontarget","input":{"operator":"tablescan"}}'
     events: |-
       [
         {"type":"registerPipeline","time":1,"engineId":"empty","fragment":0,"slots":[]},
@@ -1657,26 +754,9 @@ progress-snapshots:
         {"type":"updatePipeline","time":2,"pipeline":0,"status":"failed"}
       ]
     updates:
-      - time: 1
-        entity: query
-        status: running
-      - time: 1
-        entity: fragment
-        index: 0
-        status: running
-      - time: 1
-        entity: operator
-        index: 0
-        status: running
-        tuples-out: 2
-      - time: 2
-        entity: query
-        status: failed
-      - time: 2
-        entity: fragment
-        index: 0
-        status: failed
-      - time: 2
-        entity: pipeline
-        index: 0
-        status: failed
+      - {time: 1, entity: query, status: running}
+      - {time: 1, entity: fragment, index: 0, status: running}
+      - {time: 1, entity: operator, index: 0, status: running, tuples-out: 2}
+      - {time: 2, entity: query, status: failed}
+      - {time: 2, entity: fragment, index: 0, status: failed}
+      - {time: 2, entity: pipeline, index: 0, status: failed}

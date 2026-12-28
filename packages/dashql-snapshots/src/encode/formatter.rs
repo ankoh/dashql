@@ -5,8 +5,8 @@
 //! (`//packages/dashql-core:formatter_validation_hyper_test`).
 
 use super::Map;
-use crate::ryml::Node;
 use crate::trim_input;
+use crate::yaml::{string, YamlExt};
 use dashql_buffers::formatting::{FormattingConfigT, FormattingDialect, FormattingMode};
 use dashql_core::formatter::{
     formatting_mode_to_string, Formatter, FORMATTING_DEFAULT_INDENTATION_WIDTH, FORMATTING_DEFAULT_MAX_WIDTH,
@@ -14,6 +14,7 @@ use dashql_core::formatter::{
 use dashql_parser::parser::{parse, ParsedScript};
 use dashql_parser::scanner::scan;
 use std::sync::Arc;
+use yaml_rust2::Yaml;
 
 /// Parse a formatting dialect, hyper is the default
 pub fn parse_formatting_dialect(value: &str) -> FormattingDialect {
@@ -41,60 +42,52 @@ fn check_coverage(parsed: &ParsedScript, formatter: &Formatter, formatted: &str)
 }
 
 /// Format the input of a case. Cases named `coverage_*` must be fully formattable, and their outputs must parse again.
-pub fn complete(case: &mut Node) -> Result<(), String> {
-    let input = trim_input(case.text("input"));
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
+    let input = trim_input(&case.text("input"));
     let coverage = case.text("name").starts_with("coverage_");
     let parsed = parse(Arc::new(scan(&input, 0, 1)));
     let mut formatter = Formatter::new(&parsed);
-    // A block literal would lose spaces at the end of a line
-    let trailing = input.lines().any(|line| line.ends_with(' '));
-    case.set("input", if trailing { Node::dquo(input.as_str()) } else { Node::literal(input.as_str()) });
-    let dialects = case.get_mut("dialects").and_then(Node::entries_mut).ok_or("a case needs dialects")?;
+    case.set("input", string(input.as_str()));
+    let dialects = case.get_mut("dialects").and_then(Yaml::as_mut_hash).ok_or("a case needs dialects")?;
     for (dialect, node) in dialects {
+        let dialect = dialect.as_str().unwrap_or_default();
         let mut entries = Vec::new();
         for mode in [FormattingMode::INLINE, FormattingMode::COMPACT, FormattingMode::PRETTY] {
             let name = formatting_mode_to_string(mode);
-            let settings = node.get("formatted").map(Node::children).unwrap_or_default();
-            let settings = settings.into_iter().find(|f| f.text("mode") == name);
+            let settings = node["formatted"].items().iter().find(|f| f.text("mode") == name);
             let mut entry = Map::new();
-            entry.plain("mode", name);
+            entry.text("mode", name);
             // Only a setting other than the default is listed
             let mut setting = |key: &str, default: usize| -> Result<u32, String> {
-                let Some(value) = settings.and_then(|s| s.get(key)).and_then(Node::val) else {
-                    return Ok(default as u32);
-                };
-                if value != default.to_string() {
-                    entry.insert(key, Node::auto(value));
+                let Some(value) = settings.and_then(|s| s.get(key)) else { return Ok(default as u32) };
+                let value = value.as_i64().ok_or_else(|| format!("{name} {key}: no number"))?;
+                if value != default as i64 {
+                    entry.int(key, value);
                 }
-                value.parse().map_err(|e| format!("{name} {key}: {e}"))
+                Ok(value as u32)
             };
             let mut config = FormattingConfigT::default();
-            config.dialect = parse_formatting_dialect(dialect.as_str());
+            config.dialect = parse_formatting_dialect(dialect);
             config.mode = mode;
             config.indentation_width = setting("indent", FORMATTING_DEFAULT_INDENTATION_WIDTH)?;
             config.max_width = setting("width", FORMATTING_DEFAULT_MAX_WIDTH)?;
             let formatted = formatter.format(&config);
-            let context = |e: String| format!("{} {name}: {e}", dialect.as_str());
+            let context = |e: String| format!("{dialect} {name}: {e}");
             if formatted.is_empty() {
                 return Err(context("the output is empty".into()));
             }
             if coverage {
                 check_coverage(&parsed, &formatter, &formatted).map_err(context)?;
             }
-            entry.insert("expected", Node::literal(formatted));
-            entries.push(entry.into_node());
+            entry.insert("expected", string(formatted));
+            entries.push(entry.into_yaml());
         }
         let mut out = Map::new();
-        out.insert("formatted", Node::seq(entries));
+        out.insert("formatted", Yaml::Array(entries));
         if let Some(validation) = node.get("validation") {
-            let setup = validation.get("setup").and_then(Node::val).map(|setup| {
-                let mut map = Map::new();
-                map.insert("setup", Node::literal(setup));
-                map.into_node()
-            });
-            out.insert("validation", setup.unwrap_or(Node::map()));
+            out.insert("validation", validation.clone());
         }
-        *node = out.into_node();
+        *node = out.into_yaml();
     }
     Ok(())
 }

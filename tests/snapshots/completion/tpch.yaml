@@ -17,50 +17,42 @@ completion-snapshots:
       input: SELECT s_co
       catalog-id: 2
       errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "s_co"}
-    cursor:
-      search:
-        text: s_co
-        index: 4
+      expressions: [{id: 0, type: colref/unresolved, text: s_co}]
+    cursor: {search: {text: s_co, index: 4}}
     completions:
       limit: 3
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: s_co
-          candidate-tags: [IDENTITY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
+        - {value: s_co, candidate-tags: [IDENTITY], location: s_co, location-qualified: s_co, objects: []}
         - value: s_comment
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "s_co"
-          location-qualified: "s_co"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: s_co
+          location-qualified: s_co
           objects:
             - type: column
-              id: "256.65536.1:1.6"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:1.6
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: supplier.s_comment
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "varchar(101) · supplier"
+              detail: varchar(101) · supplier
         - value: ps_comment
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "s_co"
-          location-qualified: "s_co"
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: s_co
+          location-qualified: s_co
           objects:
             - type: column
-              id: "256.65536.1:2.4"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:2.4
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: partsupp.ps_comment
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "varchar(199) · partsupp"
-      text: "s_co"
+              detail: varchar(199) · partsupp
+      text: s_co
 
   - name: table_ref_outranks_keyword
     catalog:
@@ -75,16 +67,8 @@ completion-snapshots:
           create table nation (n_nationkey integer not null, n_name char(25) not null, n_regionkey integer not null, n_comment varchar(152) not null, primary key (n_nationkey));
           create table region (r_regionkey integer not null, r_name char(25) not null, r_comment varchar(152) not null, primary key (r_regionkey));
         errors: []
-    editor:
-      input: select * from p
-      catalog-id: 2
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "p"}
-    cursor:
-      search:
-        text: from p
-        index: 6
+    editor: {input: 'select * from p', catalog-id: 2, errors: [], table-refs: [{type: name/unresolved, text: p}]}
+    cursor: {search: {text: 'from p', index: 6}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -93,47 +77,68 @@ completion-snapshots:
       entries:
         - value: part
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "p"
-          location-qualified: "p"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: p
+          location-qualified: p
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: part
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "9 columns"
-              columns: ["p_partkey integer","p_name varchar(55)","p_mfgr char(25)","p_brand char(10)","p_type varchar(25)","p_size integer","p_container char(10)","p_retailprice numeric(12,2)","p_comment varchar(23)"]
+              detail: 9 columns
+              columns:
+                - p_partkey integer
+                - p_name varchar(55)
+                - p_mfgr char(25)
+                - p_brand char(10)
+                - p_type varchar(25)
+                - p_size integer
+                - p_container char(10)
+                - p_retailprice numeric(12,2)
+                - p_comment varchar(23)
         - value: partsupp
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "p"
-          location-qualified: "p"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: p
+          location-qualified: p
           objects:
             - type: table
-              id: "256.65536.1:2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: partsupp
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "5 columns"
-              columns: ["ps_partkey integer","ps_suppkey integer","ps_availqty integer","ps_supplycost numeric(12,2)","ps_comment varchar(199)"]
+              detail: 5 columns
+              columns:
+                - ps_partkey integer
+                - ps_suppkey integer
+                - ps_availqty integer
+                - ps_supplycost numeric(12,2)
+                - ps_comment varchar(199)
         - value: supplier
           name-tags: [TABLE_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "p"
-          location-qualified: "p"
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: p
+          location-qualified: p
           objects:
             - type: table
-              id: "256.65536.1:1"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:1
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: supplier
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "7 columns"
-              columns: ["s_suppkey integer","s_name char(25)","s_address varchar(40)","s_nationkey integer","s_phone char(15)","s_acctbal numeric(12,2)","s_comment varchar(101)"]
-      text: "p"
+              detail: 7 columns
+              columns:
+                - s_suppkey integer
+                - s_name char(25)
+                - s_address varchar(40)
+                - s_nationkey integer
+                - s_phone char(15)
+                - s_acctbal numeric(12,2)
+                - s_comment varchar(101)
+      text: p
 
   - name: column_name_in_scope
     catalog:
@@ -152,14 +157,9 @@ completion-snapshots:
       input: select * from lineitem where ke
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:5", text: "lineitem"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "ke"}
-    cursor:
-      search:
-        text: ke
-        index: 2
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:5, text: lineitem}]
+      expressions: [{id: 0, type: colref/unresolved, text: ke}]
+    cursor: {search: {text: ke, index: 2}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -168,41 +168,41 @@ completion-snapshots:
       entries:
         - value: l_orderkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "ke"
-          location-qualified: "ke"
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ke
+          location-qualified: ke
           objects:
             - type: column
-              id: "256.65536.1:5.0"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:5.0
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: lineitem.l_orderkey
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · lineitem"
+              detail: integer · lineitem
         - value: l_partkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "ke"
-          location-qualified: "ke"
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ke
+          location-qualified: ke
           objects:
             - type: column
-              id: "256.65536.1:5.1"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:5.1
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: lineitem.l_partkey
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · lineitem"
+              detail: integer · lineitem
         - value: l_suppkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "ke"
-          location-qualified: "ke"
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ke
+          location-qualified: ke
           objects:
             - type: column
-              id: "256.65536.1:5.2"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:5.2
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: lineitem.l_suppkey
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · lineitem"
-      text: "ke"
+              detail: integer · lineitem
+      text: ke

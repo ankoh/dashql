@@ -1,30 +1,20 @@
 formatter-snapshots:
 
   - name: explain_select
-    input: |-
-      explain select 1
+    input: explain select 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain select 1;
-          - mode: compact
-            expected: |-
-              explain select 1;
-          - mode: pretty
-            expected: |-
-              explain select 1;
+          - {mode: inline, expected: 'explain select 1;'}
+          - {mode: compact, expected: 'explain select 1;'}
+          - {mode: pretty, expected: 'explain select 1;'}
 
   - name: explain_with_analyze
-    input: |-
-      explain (analyze) select 1
+    input: explain (analyze) select 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain (analyze) select 1;
+          - {mode: inline, expected: 'explain (analyze) select 1;'}
           - mode: compact
             expected: |-
               explain (analyze)
@@ -35,14 +25,11 @@ formatter-snapshots:
               select 1;
 
   - name: explain_with_options
-    input: |-
-      explain (analyze, format text) select 1
+    input: explain (analyze, format text) select 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain (analyze, format text) select 1;
+          - {mode: inline, expected: 'explain (analyze, format text) select 1;'}
           - mode: compact
             expected: |-
               explain (analyze, format text)
@@ -53,20 +40,13 @@ formatter-snapshots:
               select 1;
 
   - name: explain_create_table
-    input: |-
-      explain create table foo (id integer)
+    input: explain create table foo (id integer)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain create table foo (id integer);
-          - mode: compact
-            expected: |-
-              explain create table foo (id integer);
-          - mode: pretty
-            expected: |-
-              explain create table foo (id integer);
+          - {mode: inline, expected: 'explain create table foo (id integer);'}
+          - {mode: compact, expected: 'explain create table foo (id integer);'}
+          - {mode: pretty, expected: 'explain create table foo (id integer);'}
 
   - name: coverage_explain_raw_sql_subquery_descriptor
     input: |-
@@ -76,8 +56,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              explain (format sql, sql_dialect internal_spark_2025_12) select * from raw_sql_subquery(descriptor(foo integer), 'bar');
+            expected: explain (format sql, sql_dialect internal_spark_2025_12) select * from raw_sql_subquery(descriptor(foo integer), 'bar');
           - mode: compact
             expected: |-
               explain (format sql, sql_dialect internal_spark_2025_12)
@@ -96,8 +75,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              explain (format sql, sql_dialect hyper) select convert_currency(2.4, 'EUR', 'USD', exchange_rate_table => table(exchange_rate_table));
+            expected: explain (format sql, sql_dialect hyper) select convert_currency(2.4, 'EUR', 'USD', exchange_rate_table => table(exchange_rate_table));
           - mode: compact
             expected: |-
               explain (format sql, sql_dialect hyper)
@@ -124,8 +102,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              explain (format sql, sql_dialect internal_spark, streaming_table orders, change_data_feed orders_cdf, streaming_key_columns (id), streaming_actions_column _action, change_data_feed_record_type_column _record_type, change_data_feed_columns descriptor(_record_type text)) select * from orders;
+            expected: explain (format sql, sql_dialect internal_spark, streaming_table orders, change_data_feed orders_cdf, streaming_key_columns (id), streaming_actions_column _action, change_data_feed_record_type_column _record_type, change_data_feed_columns descriptor(_record_type text)) select * from orders;
           - mode: compact
             expected: |-
               explain (
@@ -160,8 +137,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              explain (format sql_expressions, sql_dialect internal_spark_2025_12, columns descriptor(a integer)) expressions (1 + 2 + 3, 3 + a);
+            expected: explain (format sql_expressions, sql_dialect internal_spark_2025_12, columns descriptor(a integer)) expressions (1 + 2 + 3, 3 + a);
           - mode: compact
             expected: |-
               explain (format sql_expressions, sql_dialect internal_spark_2025_12, columns descriptor(a integer))
@@ -190,8 +166,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              explain (sql internal_spark) select order_id, raw_sql_aggregate(descriptor(output array(row(product_name text, available_quantity numeric(38, 18)))), 'collect_list(named_struct(''product_name'', {0}, ''available_quantity'', {1}))', product_name, available_quantity) as products from order_products group by order_id;
+            expected: explain (sql internal_spark) select order_id, raw_sql_aggregate(descriptor(output array(row(product_name text, available_quantity numeric(38, 18)))), 'collect_list(named_struct(''product_name'', {0}, ''available_quantity'', {1}))', product_name, available_quantity) as products from order_products group by order_id;
           - mode: compact
             expected: |-
               explain (sql internal_spark)

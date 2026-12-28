@@ -1,398 +1,236 @@
 formatter-snapshots:
 
   - name: func_cast_int
-    input: |-
-      select cast(x as integer)
+    input: select cast(x as integer)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(x as integer);
-          - mode: compact
-            expected: |-
-              select cast(x as integer);
-          - mode: pretty
-            expected: |-
-              select cast(x as integer);
+          - {mode: inline, expected: 'select cast(x as integer);'}
+          - {mode: compact, expected: 'select cast(x as integer);'}
+          - {mode: pretty, expected: 'select cast(x as integer);'}
 
   - name: func_cast_varchar
-    input: |-
-      select cast(123 as varchar)
+    input: select cast(123 as varchar)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast(123 as varchar);
-          - mode: compact
-            expected: |-
-              select cast(123 as varchar);
-          - mode: pretty
-            expected: |-
-              select cast(123 as varchar);
+          - {mode: inline, expected: 'select cast(123 as varchar);'}
+          - {mode: compact, expected: 'select cast(123 as varchar);'}
+          - {mode: pretty, expected: 'select cast(123 as varchar);'}
 
   - name: func_cast_timestamp
-    input: |-
-      select cast('2021-01-01' as timestamp)
+    input: select cast('2021-01-01' as timestamp)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast('2021-01-01' as timestamp);
-          - mode: compact
-            expected: |-
-              select cast('2021-01-01' as timestamp);
-          - mode: pretty
-            expected: |-
-              select cast('2021-01-01' as timestamp);
+          - {mode: inline, expected: "select cast('2021-01-01' as timestamp);"}
+          - {mode: compact, expected: "select cast('2021-01-01' as timestamp);"}
+          - {mode: pretty, expected: "select cast('2021-01-01' as timestamp);"}
 
   - name: func_cast_timestamp_tz
-    input: |-
-      select cast('2021-01-01' as timestamp with time zone)
+    input: select cast('2021-01-01' as timestamp with time zone)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select cast('2021-01-01' as timestamp with time zone);
-          - mode: compact
-            expected: |-
-              select cast('2021-01-01' as timestamp with time zone);
-          - mode: pretty
-            expected: |-
-              select cast('2021-01-01' as timestamp with time zone);
+          - {mode: inline, expected: "select cast('2021-01-01' as timestamp with time zone);"}
+          - {mode: compact, expected: "select cast('2021-01-01' as timestamp with time zone);"}
+          - {mode: pretty, expected: "select cast('2021-01-01' as timestamp with time zone);"}
 
   - name: func_try_cast
-    input: |-
-      select try_cast(json_extract_scalar(v, '$.count') as bigint) as n from t
+    input: select try_cast(json_extract_scalar(v, '$.count') as bigint) as n from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select try_cast(json_extract_scalar(v, '$.count') as bigint) as n from t;
-          - mode: compact
-            expected: |-
-              select try_cast(json_extract_scalar(v, '$.count') as bigint) as n from t;
+          - {mode: inline, expected: "select try_cast(json_extract_scalar(v, '$.count') as bigint) as n from t;"}
+          - {mode: compact, expected: "select try_cast(json_extract_scalar(v, '$.count') as bigint) as n from t;"}
           - mode: pretty
             expected: |-
               select try_cast(json_extract_scalar(v, '$.count') as bigint) as n
               from t;
 
   - name: func_extract_year
-    input: |-
-      select extract(year from d)
+    input: select extract(year from d)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select extract(year from d);
-          - mode: compact
-            expected: |-
-              select extract(year from d);
-          - mode: pretty
-            expected: |-
-              select extract(year from d);
+          - {mode: inline, expected: 'select extract(year from d);'}
+          - {mode: compact, expected: 'select extract(year from d);'}
+          - {mode: pretty, expected: 'select extract(year from d);'}
 
   - name: func_extract_day
-    input: |-
-      select extract(day from created_at)
+    input: select extract(day from created_at)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select extract(day from created_at);
-          - mode: compact
-            expected: |-
-              select extract(day from created_at);
-          - mode: pretty
-            expected: |-
-              select extract(day from created_at);
+          - {mode: inline, expected: 'select extract(day from created_at);'}
+          - {mode: compact, expected: 'select extract(day from created_at);'}
+          - {mode: pretty, expected: 'select extract(day from created_at);'}
 
   - name: func_position
-    input: |-
-      select position('x' in name)
+    input: select position('x' in name)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select position('x' in name);
-          - mode: compact
-            expected: |-
-              select position('x' in name);
-          - mode: pretty
-            expected: |-
-              select position('x' in name);
+          - {mode: inline, expected: "select position('x' in name);"}
+          - {mode: compact, expected: "select position('x' in name);"}
+          - {mode: pretty, expected: "select position('x' in name);"}
 
   - name: func_substring_from
-    input: |-
-      select substring(name from 1)
+    input: select substring(name from 1)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select substring(name from 1);
-          - mode: compact
-            expected: |-
-              select substring(name from 1);
-          - mode: pretty
-            expected: |-
-              select substring(name from 1);
+          - {mode: inline, expected: 'select substring(name from 1);'}
+          - {mode: compact, expected: 'select substring(name from 1);'}
+          - {mode: pretty, expected: 'select substring(name from 1);'}
 
   - name: func_substring_from_for
-    input: |-
-      select substring(name from 1 for 3)
+    input: select substring(name from 1 for 3)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select substring(name from 1 for 3);
-          - mode: compact
-            expected: |-
-              select substring(name from 1 for 3);
-          - mode: pretty
-            expected: |-
-              select substring(name from 1 for 3);
+          - {mode: inline, expected: 'select substring(name from 1 for 3);'}
+          - {mode: compact, expected: 'select substring(name from 1 for 3);'}
+          - {mode: pretty, expected: 'select substring(name from 1 for 3);'}
 
   - name: func_trim_both
-    input: |-
-      select trim(both ' ' from name)
+    input: select trim(both ' ' from name)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select trim(both ' ' from name);
-          - mode: compact
-            expected: |-
-              select trim(both ' ' from name);
-          - mode: pretty
-            expected: |-
-              select trim(both ' ' from name);
+          - {mode: inline, expected: "select trim(both ' ' from name);"}
+          - {mode: compact, expected: "select trim(both ' ' from name);"}
+          - {mode: pretty, expected: "select trim(both ' ' from name);"}
 
   - name: func_trim_leading
-    input: |-
-      select trim(leading from name)
+    input: select trim(leading from name)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select trim(leading from name);
-          - mode: compact
-            expected: |-
-              select trim(leading from name);
-          - mode: pretty
-            expected: |-
-              select trim(leading from name);
+          - {mode: inline, expected: 'select trim(leading from name);'}
+          - {mode: compact, expected: 'select trim(leading from name);'}
+          - {mode: pretty, expected: 'select trim(leading from name);'}
 
   - name: func_trim_simple
-    input: |-
-      select trim(name)
+    input: select trim(name)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select trim(name);
-          - mode: compact
-            expected: |-
-              select trim(name);
-          - mode: pretty
-            expected: |-
-              select trim(name);
+          - {mode: inline, expected: 'select trim(name);'}
+          - {mode: compact, expected: 'select trim(name);'}
+          - {mode: pretty, expected: 'select trim(name);'}
 
   - name: func_nullif
-    input: |-
-      select nullif(a, b)
+    input: select nullif(a, b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select nullif(a, b);
-          - mode: compact
-            expected: |-
-              select nullif(a, b);
-          - mode: pretty
-            expected: |-
-              select nullif(a, b);
+          - {mode: inline, expected: 'select nullif(a, b);'}
+          - {mode: compact, expected: 'select nullif(a, b);'}
+          - {mode: pretty, expected: 'select nullif(a, b);'}
 
   - name: func_coalesce
-    input: |-
-      select coalesce(a, b)
+    input: select coalesce(a, b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select coalesce(a, b);
-          - mode: compact
-            expected: |-
-              select coalesce(a, b);
-          - mode: pretty
-            expected: |-
-              select coalesce(a, b);
+          - {mode: inline, expected: 'select coalesce(a, b);'}
+          - {mode: compact, expected: 'select coalesce(a, b);'}
+          - {mode: pretty, expected: 'select coalesce(a, b);'}
 
   - name: func_over_partition
-    input: |-
-      select sum(x) over (partition by y)
+    input: select sum(x) over (partition by y)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select sum(x) over (partition by y);
-          - mode: compact
-            expected: |-
-              select sum(x) over (partition by y);
-          - mode: pretty
-            expected: |-
-              select sum(x) over (partition by y);
+          - {mode: inline, expected: 'select sum(x) over (partition by y);'}
+          - {mode: compact, expected: 'select sum(x) over (partition by y);'}
+          - {mode: pretty, expected: 'select sum(x) over (partition by y);'}
 
   - name: func_over_order
-    input: |-
-      select row_number() over (order by x)
+    input: select row_number() over (order by x)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select row_number() over (order by x);
-          - mode: compact
-            expected: |-
-              select row_number() over (order by x);
-          - mode: pretty
-            expected: |-
-              select row_number() over (order by x);
+          - {mode: inline, expected: 'select row_number() over (order by x);'}
+          - {mode: compact, expected: 'select row_number() over (order by x);'}
+          - {mode: pretty, expected: 'select row_number() over (order by x);'}
 
   - name: func_over_partition_order
-    input: |-
-      select rank() over (partition by a order by b)
+    input: select rank() over (partition by a order by b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select rank() over (partition by a order by b);
-          - mode: compact
-            expected: |-
-              select rank() over (partition by a order by b);
-          - mode: pretty
-            expected: |-
-              select rank() over (partition by a order by b);
+          - {mode: inline, expected: 'select rank() over (partition by a order by b);'}
+          - {mode: compact, expected: 'select rank() over (partition by a order by b);'}
+          - {mode: pretty, expected: 'select rank() over (partition by a order by b);'}
 
   - name: func_over_empty
-    input: |-
-      select count(*) over ()
+    input: select count(*) over ()
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select count(*) over ();
-          - mode: compact
-            expected: |-
-              select count(*) over ();
-          - mode: pretty
-            expected: |-
-              select count(*) over ();
+          - {mode: inline, expected: 'select count(*) over ();'}
+          - {mode: compact, expected: 'select count(*) over ();'}
+          - {mode: pretty, expected: 'select count(*) over ();'}
 
   - name: func_over_rows_between
-    input: |-
-      select sum(x) over (order by ts rows between unbounded preceding and current row) from t
+    input: select sum(x) over (order by ts rows between unbounded preceding and current row) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(x) over (order by ts rows between unbounded preceding and current row) from t;
+            expected: select sum(x) over (order by ts rows between unbounded preceding and current row) from t;
           - mode: compact
-            expected: |-
-              select sum(x) over (order by ts rows between unbounded preceding and current row) from t;
+            expected: select sum(x) over (order by ts rows between unbounded preceding and current row) from t;
           - mode: pretty
             expected: |-
               select sum(x) over (order by ts rows between unbounded preceding and current row)
               from t;
-        validation:
-          setup: |-
-            create table t (x integer, ts timestamp);
+        validation: {setup: 'create table t (x integer, ts timestamp);'}
 
   - name: func_over_range_current_row
-    input: |-
-      select sum(x) over (order by ts range current row) from t
+    input: select sum(x) over (order by ts range current row) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select sum(x) over (order by ts range current row) from t;
-          - mode: compact
-            expected: |-
-              select sum(x) over (order by ts range current row) from t;
+          - {mode: inline, expected: 'select sum(x) over (order by ts range current row) from t;'}
+          - {mode: compact, expected: 'select sum(x) over (order by ts range current row) from t;'}
           - mode: pretty
             expected: |-
               select sum(x) over (order by ts range current row)
               from t;
-        validation:
-          setup: |-
-            create table t (x integer, ts timestamp);
+        validation: {setup: 'create table t (x integer, ts timestamp);'}
 
   - name: func_over_rows_value_bounds
-    input: |-
-      select sum(x) over (order by ts rows between 2 preceding and 1 following) from t
+    input: select sum(x) over (order by ts rows between 2 preceding and 1 following) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(x) over (order by ts rows between 2 preceding and 1 following) from t;
+            expected: select sum(x) over (order by ts rows between 2 preceding and 1 following) from t;
           - mode: compact
-            expected: |-
-              select sum(x) over (order by ts rows between 2 preceding and 1 following) from t;
+            expected: select sum(x) over (order by ts rows between 2 preceding and 1 following) from t;
           - mode: pretty
             expected: |-
               select sum(x) over (order by ts rows between 2 preceding and 1 following)
               from t;
-        validation:
-          setup: |-
-            create table t (x integer, ts timestamp);
+        validation: {setup: 'create table t (x integer, ts timestamp);'}
 
   - name: func_filter
-    input: |-
-      select count(*) filter (where x > 0)
+    input: select count(*) filter (where x > 0)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select count(*) filter (where x > 0);
-          - mode: compact
-            expected: |-
-              select count(*) filter (where x > 0);
-          - mode: pretty
-            expected: |-
-              select count(*) filter (where x > 0);
+          - {mode: inline, expected: 'select count(*) filter (where x > 0);'}
+          - {mode: compact, expected: 'select count(*) filter (where x > 0);'}
+          - {mode: pretty, expected: 'select count(*) filter (where x > 0);'}
 
   - name: func_within_group
-    input: |-
-      select percentile_cont(0.5) within group (order by x)
+    input: select percentile_cont(0.5) within group (order by x)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select percentile_cont(0.5) within group (order by x);
-          - mode: compact
-            expected: |-
-              select percentile_cont(0.5) within group (order by x);
-          - mode: pretty
-            expected: |-
-              select percentile_cont(0.5) within group (order by x);
+          - {mode: inline, expected: 'select percentile_cont(0.5) within group (order by x);'}
+          - {mode: compact, expected: 'select percentile_cont(0.5) within group (order by x);'}
+          - {mode: pretty, expected: 'select percentile_cont(0.5) within group (order by x);'}

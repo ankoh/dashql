@@ -14,41 +14,15 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: setup
-          statements:
-            - type: CREATE_TABLE
-              target: t
-              text: "create tab.. t (a int)"
-          box: [344,0,280,80]
-        - name: load
-          statements:
-            - type: COPY
-              target: t
-              text: "copy t fro..tmp/t.csv'"
-          box: [768,0,280,80]
-        - name: read
-          statements:
-            - type: SELECT
-              text: "select * from t"
-          box: [1192,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+          statements: [{type: CREATE_TABLE, target: t, text: 'create tab.. t (a int)'}]
+          box: [344, 0, 280, 80]
+        - {name: load, statements: [{type: COPY, target: t, text: "copy t fro..tmp/t.csv'"}], box: [768, 0, 280, 80]}
+        - {name: read, statements: [{type: SELECT, text: 'select * from t'}], box: [1192, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: setup.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: setup.0
-          to: load.0
-          kind: table
-          name: t
-          route: [[624,56],[768,56]]
-        - from: load.0
-          to: read.0
-          kind: table
-          name: t
-          route: [[1048,56],[1192,56]]
+        - {from: default, to: setup.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: setup.0, to: load.0, kind: table, name: t, route: [[624, 56], [768, 56]]}
+        - {from: load.0, to: read.0, kind: table, name: t, route: [[1048, 56], [1192, 56]]}
 
   - name: LayoutChainAfterPositionedBox
     scripts:
@@ -65,41 +39,17 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: a
-          statements:
-            - type: CREATE_TABLE
-              target: a
-              text: "create tab.. a (x int)"
-          box: [200,100,280,80]
+          statements: [{type: CREATE_TABLE, target: a, text: 'create tab.. a (x int)'}]
+          box: [200, 100, 280, 80]
         - name: b
-          statements:
-            - type: CREATE_TABLE_AS
-              target: b
-              text: "create tab..t x from a"
-          box: [624,100,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select x from b"
-          box: [1048,100,280,80]
-      connections:
-        - name: default
-          box: [-144,100,200,80]
+          statements: [{type: CREATE_TABLE_AS, target: b, text: 'create tab..t x from a'}]
+          box: [624, 100, 280, 80]
+        - {name: c, statements: [{type: SELECT, text: 'select x from b'}], box: [1048, 100, 280, 80]}
+      connections: [{name: default, box: [-144, 100, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[56,156],[200,156]]
-        - from: a.0
-          to: b.0
-          kind: table
-          name: a
-          route: [[480,156],[624,156]]
-        - from: b.0
-          to: c.0
-          kind: table
-          name: b
-          route: [[904,156],[1048,156]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[56, 156], [200, 156]]}
+        - {from: a.0, to: b.0, kind: table, name: a, route: [[480, 156], [624, 156]]}
+        - {from: b.0, to: c.0, kind: table, name: b, route: [[904, 156], [1048, 156]]}
 
   - name: LayoutChainBeforePositionedBox
     scripts:
@@ -116,48 +66,20 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: a
-          statements:
-            - type: CREATE_TABLE
-              target: a
-              text: "create tab.. a (x int)"
-          box: [-48,100,280,80]
+          statements: [{type: CREATE_TABLE, target: a, text: 'create tab.. a (x int)'}]
+          box: [-48, 100, 280, 80]
         - name: b
-          statements:
-            - type: CREATE_TABLE_AS
-              target: b
-              text: "create tab..t x from a"
-          box: [376,100,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select x from b"
-          box: [800,100,280,80]
-      connections:
-        - name: default
-          box: [-392,100,200,80]
+          statements: [{type: CREATE_TABLE_AS, target: b, text: 'create tab..t x from a'}]
+          box: [376, 100, 280, 80]
+        - {name: c, statements: [{type: SELECT, text: 'select x from b'}], box: [800, 100, 280, 80]}
+      connections: [{name: default, box: [-392, 100, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[-192,156],[-48,156]]
-        - from: a.0
-          to: b.0
-          kind: table
-          name: a
-          route: [[232,156],[376,156]]
-        - from: b.0
-          to: c.0
-          kind: table
-          name: b
-          route: [[656,156],[800,156]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[-192, 156], [-48, 156]]}
+        - {from: a.0, to: b.0, kind: table, name: a, route: [[232, 156], [376, 156]]}
+        - {from: b.0, to: c.0, kind: table, name: b, route: [[656, 156], [800, 156]]}
 
   - name: ScanOfALaterScript
-    connections:
-      - name: local
-        kind: LOCAL
-      - name: trino
-        kind: REMOTE
+    connections: [{name: local, kind: LOCAL}, {name: trino, kind: REMOTE}]
     scripts:
       - name: bar
         connection: local
@@ -169,29 +91,9 @@ dataflow-snapshots:
           select 1 as x;
     expected:
       scripts:
-        - name: bar
-          statements:
-            - type: SELECT
-              text: "select cou.. from :foo"
-          box: [768,0,280,80]
-        - name: foo
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,0,280,80]
-      connections:
-        - name: local
-          box: [0,176,200,80]
-        - name: trino
-          box: [0,0,200,80]
+        - {name: bar, statements: [{type: SELECT, text: 'select cou.. from :foo'}], box: [768, 0, 280, 80]}
+        - {name: foo, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 0, 280, 80]}
+      connections: [{name: local, box: [0, 176, 200, 80]}, {name: trino, box: [0, 0, 200, 80]}]
       edges:
-        - from: foo.0
-          to: bar.0
-          kind: invalid
-          name: foo
-          route: [[624,56],[768,56]]
-        - from: trino
-          to: foo.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
+        - {from: foo.0, to: bar.0, kind: invalid, name: foo, route: [[624, 56], [768, 56]]}
+        - {from: trino, to: foo.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}

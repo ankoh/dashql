@@ -139,4 +139,6 @@ compiler-snapshots:
             select 1 as a
           result: true
       diagnostics:
-        - {script: broken_chart.sql, severity: WARNING, message: "invalid Vega-Lite JSON: EOF while parsing a value at line 1 column 8"}
+        - script: broken_chart.sql
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: EOF while parsing a value at line 1 column 8'

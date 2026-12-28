@@ -2,29 +2,17 @@ completion-snapshots:
 
   - name: completed_word
     catalog: {}
-    editor:
-      input: select
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: 'select'
-        index: 6
+    editor: {input: select, catalog-id: 1, errors: []}
+    cursor: {search: {text: select, index: 6}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
-          location: "select"
-          location-qualified: "select"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH]
+          location: select
+          location-qualified: select
           objects: []
-        - value: set
-          location: "select"
-          location-qualified: "select"
-          objects: []
-        - value: with
-          location: "select"
-          location-qualified: "select"
-          objects: []
-      text: "select"
+        - {value: set, location: select, location-qualified: select, objects: []}
+        - {value: with, location: select, location-qualified: select, objects: []}
+      text: select

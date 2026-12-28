@@ -1,14 +1,12 @@
 formatter-snapshots:
 
   - name: column_constraints_all
-    input: |-
-      create table t (a int not null, b int null, c int unique, d int primary key, e int check (e > 0), f int default 5, g text collate "C")
+    input: create table t (a int not null, b int null, c int unique, d int primary key, e int check (e > 0), f int default 5, g text collate "C")
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer not null, b integer null, c integer unique, d integer primary key, e integer check (e > 0), f integer default 5, g text collate "C");
+            expected: create table t (a integer not null, b integer null, c integer unique, d integer primary key, e integer check (e > 0), f integer default 5, g text collate "C");
           - mode: compact
             expected: |-
               create table t (
@@ -28,78 +26,57 @@ formatter-snapshots:
               );
 
   - name: column_constraint_named
-    input: |-
-      create table t (a int constraint a_nn not null, b int constraint b_ck check (b > 0))
+    input: create table t (a int constraint a_nn not null, b int constraint b_ck check (b > 0))
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer constraint a_nn not null, b integer constraint b_ck check (b > 0));
+            expected: create table t (a integer constraint a_nn not null, b integer constraint b_ck check (b > 0));
           - mode: compact
-            expected: |-
-              create table t (a integer constraint a_nn not null, b integer constraint b_ck check (b > 0));
+            expected: create table t (a integer constraint a_nn not null, b integer constraint b_ck check (b > 0));
           - mode: pretty
-            expected: |-
-              create table t (a integer constraint a_nn not null, b integer constraint b_ck check (b > 0));
+            expected: create table t (a integer constraint a_nn not null, b integer constraint b_ck check (b > 0));
 
   - name: column_constraint_check_no_inherit
-    input: |-
-      create table t (a int check (a > 0) no inherit)
+    input: create table t (a int check (a > 0) no inherit)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table t (a integer check (a > 0) no inherit);
-          - mode: compact
-            expected: |-
-              create table t (a integer check (a > 0) no inherit);
-          - mode: pretty
-            expected: |-
-              create table t (a integer check (a > 0) no inherit);
+          - {mode: inline, expected: 'create table t (a integer check (a > 0) no inherit);'}
+          - {mode: compact, expected: 'create table t (a integer check (a > 0) no inherit);'}
+          - {mode: pretty, expected: 'create table t (a integer check (a > 0) no inherit);'}
 
   - name: column_constraints_multiple
-    input: |-
-      create table t (a int not null default 1 check (a > 0), b text not null unique)
+    input: create table t (a int not null default 1 check (a > 0), b text not null unique)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer not null default 1 check (a > 0), b text not null unique);
+            expected: create table t (a integer not null default 1 check (a > 0), b text not null unique);
           - mode: compact
-            expected: |-
-              create table t (a integer not null default 1 check (a > 0), b text not null unique);
+            expected: create table t (a integer not null default 1 check (a > 0), b text not null unique);
           - mode: pretty
-            expected: |-
-              create table t (a integer not null default 1 check (a > 0), b text not null unique);
+            expected: create table t (a integer not null default 1 check (a > 0), b text not null unique);
 
   - name: table_constraints_all
-    input: |-
-      create table t (a int, b int, primary key (a), unique (b), check (a > b))
+    input: create table t (a int, b int, primary key (a), unique (b), check (a > b))
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer, b integer, primary key (a), unique (b), check (a > b));
+            expected: create table t (a integer, b integer, primary key (a), unique (b), check (a > b));
           - mode: compact
-            expected: |-
-              create table t (a integer, b integer, primary key (a), unique (b), check (a > b));
+            expected: create table t (a integer, b integer, primary key (a), unique (b), check (a > b));
           - mode: pretty
-            expected: |-
-              create table t (a integer, b integer, primary key (a), unique (b), check (a > b));
+            expected: create table t (a integer, b integer, primary key (a), unique (b), check (a > b));
 
   - name: table_constraint_foreign_key_actions
-    input: |-
-      create table t (a int, b int, c int, d int, foreign key (a) references u (x) match partial on delete restrict on update no action, foreign key (b) references u match simple on update set default, foreign key (c) references u match full on delete cascade, foreign key (d) references u (x) on delete set null)
+    input: create table t (a int, b int, c int, d int, foreign key (a) references u (x) match partial on delete restrict on update no action, foreign key (b) references u match simple on update set default, foreign key (c) references u match full on delete cascade, foreign key (d) references u (x) on delete set null)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer, b integer, c integer, d integer, foreign key (a) references u (x) match partial on delete restrict on update no action, foreign key (b) references u match simple on update set default, foreign key (c) references u match full on delete cascade, foreign key (d) references u (x) on delete set null);
+            expected: create table t (a integer, b integer, c integer, d integer, foreign key (a) references u (x) match partial on delete restrict on update no action, foreign key (b) references u match simple on update set default, foreign key (c) references u match full on delete cascade, foreign key (d) references u (x) on delete set null);
           - mode: compact
             expected: |-
               create table t (
@@ -122,94 +99,63 @@ formatter-snapshots:
               );
 
   - name: table_constraint_attribute_deferrable
-    input: |-
-      create table t (a int, unique (a) deferrable)
+    input: create table t (a int, unique (a) deferrable)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table t (a integer, unique (a) deferrable);
-          - mode: compact
-            expected: |-
-              create table t (a integer, unique (a) deferrable);
-          - mode: pretty
-            expected: |-
-              create table t (a integer, unique (a) deferrable);
+          - {mode: inline, expected: 'create table t (a integer, unique (a) deferrable);'}
+          - {mode: compact, expected: 'create table t (a integer, unique (a) deferrable);'}
+          - {mode: pretty, expected: 'create table t (a integer, unique (a) deferrable);'}
 
   - name: table_constraint_using_index
-    input: |-
-      create table t (a int, b int, primary key using index t_pkey, constraint b_unique unique using index t_b_key)
+    input: create table t (a int, b int, primary key using index t_pkey, constraint b_unique unique using index t_b_key)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer, b integer, primary key using index t_pkey, constraint b_unique unique using index t_b_key);
+            expected: create table t (a integer, b integer, primary key using index t_pkey, constraint b_unique unique using index t_b_key);
           - mode: compact
-            expected: |-
-              create table t (a integer, b integer, primary key using index t_pkey, constraint b_unique unique using index t_b_key);
+            expected: create table t (a integer, b integer, primary key using index t_pkey, constraint b_unique unique using index t_b_key);
           - mode: pretty
-            expected: |-
-              create table t (a integer, b integer, primary key using index t_pkey, constraint b_unique unique using index t_b_key);
+            expected: create table t (a integer, b integer, primary key using index t_pkey, constraint b_unique unique using index t_b_key);
 
   - name: create_temp_table
-    input: |-
-      create temp table t (a int)
+    input: create temp table t (a int)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create temporary table t (a integer);
-          - mode: compact
-            expected: |-
-              create temporary table t (a integer);
-          - mode: pretty
-            expected: |-
-              create temporary table t (a integer);
+          - {mode: inline, expected: 'create temporary table t (a integer);'}
+          - {mode: compact, expected: 'create temporary table t (a integer);'}
+          - {mode: pretty, expected: 'create temporary table t (a integer);'}
 
   - name: create_table_as
-    input: |-
-      create table t as select 1
+    input: create table t as select 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table t as select 1;
-          - mode: compact
-            expected: |-
-              create table t as select 1;
-          - mode: pretty
-            expected: |-
-              create table t as select 1;
+          - {mode: inline, expected: 'create table t as select 1;'}
+          - {mode: compact, expected: 'create table t as select 1;'}
+          - {mode: pretty, expected: 'create table t as select 1;'}
 
   - name: table_constraint_with_options
-    input: |-
-      create table u (a int, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70))
+    input: create table u (a int, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70))
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table u (a integer, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70));
+            expected: create table u (a integer, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70));
           - mode: compact
-            expected: |-
-              create table u (a integer, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70));
+            expected: create table u (a integer, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70));
           - mode: pretty
-            expected: |-
-              create table u (a integer, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70));
+            expected: create table u (a integer, unique (a) with (fillfactor = 70), primary key (a) with (fillfactor = 70));
 
   - name: table_constraint_attributes
-    input: |-
-      create table u (a int, b int, c int, unique (a) not deferrable, unique (b) initially deferred, primary key (c) deferrable initially immediate)
+    input: create table u (a int, b int, c int, unique (a) not deferrable, unique (b) initially deferred, primary key (c) deferrable initially immediate)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table u (a integer, b integer, c integer, unique (a) not deferrable, unique (b) initially deferred, primary key (c) deferrable initially immediate);
+            expected: create table u (a integer, b integer, c integer, unique (a) not deferrable, unique (b) initially deferred, primary key (c) deferrable initially immediate);
           - mode: compact
             expected: |-
               create table u (
@@ -228,30 +174,21 @@ formatter-snapshots:
               );
 
   - name: table_constraint_check_attributes
-    input: |-
-      create table u (a int, check (a > 0) not valid, check (a < 10) no inherit)
+    input: create table u (a int, check (a > 0) not valid, check (a < 10) no inherit)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table u (a integer, check (a > 0) not valid, check (a < 10) no inherit);
-          - mode: compact
-            expected: |-
-              create table u (a integer, check (a > 0) not valid, check (a < 10) no inherit);
-          - mode: pretty
-            expected: |-
-              create table u (a integer, check (a > 0) not valid, check (a < 10) no inherit);
+          - {mode: inline, expected: 'create table u (a integer, check (a > 0) not valid, check (a < 10) no inherit);'}
+          - {mode: compact, expected: 'create table u (a integer, check (a > 0) not valid, check (a < 10) no inherit);'}
+          - {mode: pretty, expected: 'create table u (a integer, check (a > 0) not valid, check (a < 10) no inherit);'}
 
   - name: coverage_column_constraint_references
-    input: |-
-      create table t (a int references u, b int references u (x) match full on update cascade on delete set null, c int constraint c_fk references u match simple on delete restrict not null)
+    input: create table t (a int references u, b int references u (x) match full on update cascade on delete set null, c int constraint c_fk references u match simple on delete restrict not null)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer references u, b integer references u (x) match full on update cascade on delete set null, c integer constraint c_fk references u match simple on delete restrict not null);
+            expected: create table t (a integer references u, b integer references u (x) match full on update cascade on delete set null, c integer constraint c_fk references u match simple on delete restrict not null);
           - mode: compact
             expected: |-
               create table t (
@@ -267,33 +204,25 @@ formatter-snapshots:
               );
 
   - name: coverage_column_constraint_references_validated
-    input: |-
-      create table if not exists t (a int assumed references u, b int assumed references u (x))
+    input: create table if not exists t (a int assumed references u, b int assumed references u (x))
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table if not exists t (a integer assumed references u, b integer assumed references u (x));
+            expected: create table if not exists t (a integer assumed references u, b integer assumed references u (x));
           - mode: compact
-            expected: |-
-              create table if not exists t (a integer assumed references u, b integer assumed references u (x));
+            expected: create table if not exists t (a integer assumed references u, b integer assumed references u (x));
           - mode: pretty
-            expected: |-
-              create table if not exists t (a integer assumed references u, b integer assumed references u (x));
-        validation:
-          setup: |-
-            create table u(x int assumed primary key);
+            expected: create table if not exists t (a integer assumed references u, b integer assumed references u (x));
+        validation: {setup: 'create table u(x int assumed primary key);'}
 
   - name: coverage_table_constraint_foreign_key_attributes
-    input: |-
-      create table t (a int, foreign key (a) references u (x) deferrable initially deferred match full on delete cascade on update no action)
+    input: create table t (a int, foreign key (a) references u (x) deferrable initially deferred match full on delete cascade on update no action)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer, foreign key (a) references u (x) deferrable initially deferred match full on delete cascade on update no action);
+            expected: create table t (a integer, foreign key (a) references u (x) deferrable initially deferred match full on delete cascade on update no action);
           - mode: compact
             expected: |-
               create table t (
@@ -308,14 +237,12 @@ formatter-snapshots:
               );
 
   - name: coverage_assumed_constraints_table_options
-    input: |-
-      create table t (x integer assumed primary key, y integer assumed references u (x), assumed unique (x, y)) with (countnulls=1)
+    input: create table t (x integer assumed primary key, y integer assumed references u (x), assumed unique (x, y)) with (countnulls=1)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (x integer assumed primary key, y integer assumed references u (x), assumed unique (x, y)) with (countnulls = 1);
+            expected: create table t (x integer assumed primary key, y integer assumed references u (x), assumed unique (x, y)) with (countnulls = 1);
           - mode: compact
             expected: |-
               create table t (x integer assumed primary key, y integer assumed references u (x), assumed unique (x, y)) with (

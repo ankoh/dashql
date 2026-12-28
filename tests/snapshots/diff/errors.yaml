@@ -7,12 +7,7 @@ diff-snapshots:
     target: |-
       select a from t;
       select (;
-    expected:
-      ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
+    expected: {ops: [{code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}]}
 
   - name: broken_statement_fixed
     source: |-
@@ -25,28 +20,15 @@ diff-snapshots:
       select d from w;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: DELETE
-          source-statement: 1
-          source-span: "select b, ..om u where"
-        - code: INSERT
-          target-statement: 1
-          target-span: "select b, ..here x = 1"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 2
-          target-span: "select d from w"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: DELETE, source-statement: 1, source-span: 'select b, ..om u where'}
+        - {code: INSERT, target-statement: 1, target-span: 'select b, ..here x = 1'}
+        - {code: KEEP, source-statement: 2, target-statement: 2, target-span: 'select d from w'}
 
   - name: only_broken_statements
-    source: |-
-      select (;
-    target: |-
-      select );
-    expected:
-      ops: []
+    source: select (;
+    target: select );
+    expected: {ops: []}
 
   - name: truncated_last_statement
     source: |-
@@ -57,30 +39,17 @@ diff-snapshots:
       select b from
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: DELETE
-          source-statement: 1
-          source-span: "select b from u"
-        - code: INSERT
-          target-statement: 1
-          target-span: "select b from"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: DELETE, source-statement: 1, source-span: 'select b from u'}
+        - {code: INSERT, target-statement: 1, target-span: 'select b from'}
 
   - name: empty_statements
-    source: |-
-      select a from t;
+    source: select a from t;
     target: |-
       ;;
       select a from t;
       ;
-    expected:
-      ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
+    expected: {ops: [{code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}]}
 
   - name: statement_becomes_broken
     source: |-
@@ -91,14 +60,8 @@ diff-snapshots:
       select k from kept;
     expected:
       ops:
-        - code: UPDATE
-          source-statement: 0
-          target-statement: 0
-          target-changes: []
-        - code: KEEP
-          source-statement: 1
-          target-statement: 1
-          target-span: "select k from kept"
+        - {code: UPDATE, source-statement: 0, target-statement: 0, target-changes: []}
+        - {code: KEEP, source-statement: 1, target-statement: 1, target-span: 'select k from kept'}
 
   - name: statements_merged_by_missing_semicolon
     source: |-
@@ -111,19 +74,10 @@ diff-snapshots:
       select c from w;
     expected:
       ops:
-        - code: DELETE
-          source-statement: 0
-          source-span: "select a from t"
-        - code: DELETE
-          source-statement: 1
-          source-span: "select b from u"
-        - code: INSERT
-          target-statement: 0
-          target-span: "select a f..t b from u"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 1
-          target-span: "select c from w"
+        - {code: DELETE, source-statement: 0, source-span: 'select a from t'}
+        - {code: DELETE, source-statement: 1, source-span: 'select b from u'}
+        - {code: INSERT, target-statement: 0, target-span: 'select a f..t b from u'}
+        - {code: KEEP, source-statement: 2, target-statement: 1, target-span: 'select c from w'}
 
   - name: unterminated_string_swallows_rest
     source: |-
@@ -138,10 +92,10 @@ diff-snapshots:
           source-statement: 0
           target-statement: 0
           target-changes:
-            - text: "'a;\nselect.. b from u;"
-        - code: DELETE
-          source-statement: 1
-          source-span: "select b from u"
+            - text: |-
+                'a;
+                select.. b from u;
+        - {code: DELETE, source-statement: 1, source-span: 'select b from u'}
 
   - name: unterminated_comment_hides_rest
     source: |-
@@ -154,13 +108,6 @@ diff-snapshots:
       select c from w;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: DELETE
-          source-statement: 1
-          source-span: "select b from u"
-        - code: DELETE
-          source-statement: 2
-          source-span: "select c from w"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: DELETE, source-statement: 1, source-span: 'select b from u'}
+        - {code: DELETE, source-statement: 2, source-span: 'select c from w'}

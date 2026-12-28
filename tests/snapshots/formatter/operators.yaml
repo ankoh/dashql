@@ -1,151 +1,107 @@
 formatter-snapshots:
 
   - name: op_collate
-    input: |-
-      select a collate "C" from t
+    input: select a collate "C" from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a collate "C" from t;
-          - mode: compact
-            expected: |-
-              select a collate "C" from t;
+          - {mode: inline, expected: 'select a collate "C" from t;'}
+          - {mode: compact, expected: 'select a collate "C" from t;'}
           - mode: pretty
             expected: |-
               select a collate "C"
               from t;
 
   - name: op_at_time_zone
-    input: |-
-      select a at time zone 'UTC' from t
+    input: select a at time zone 'UTC' from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a at time zone 'UTC' from t;
-          - mode: compact
-            expected: |-
-              select a at time zone 'UTC' from t;
+          - {mode: inline, expected: "select a at time zone 'UTC' from t;"}
+          - {mode: compact, expected: "select a at time zone 'UTC' from t;"}
           - mode: pretty
             expected: |-
               select a at time zone 'UTC'
               from t;
-        validation:
-          setup: |-
-            create table t(a timestamp);
+        validation: {setup: 'create table t(a timestamp);'}
 
   - name: op_between
-    input: |-
-      select a between 1 and 2, a not between 1 and 2 from t
+    input: select a between 1 and 2, a not between 1 and 2 from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a between 1 and 2, a not between 1 and 2 from t;
-          - mode: compact
-            expected: |-
-              select a between 1 and 2, a not between 1 and 2 from t;
+          - {mode: inline, expected: 'select a between 1 and 2, a not between 1 and 2 from t;'}
+          - {mode: compact, expected: 'select a between 1 and 2, a not between 1 and 2 from t;'}
           - mode: pretty
             expected: |-
               select a between 1 and 2, a not between 1 and 2
               from t;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: op_boolean_tests
-    input: |-
-      select a is true, a is not true, a is false, a is not false, a is unknown, a is not unknown from t
+    input: select a is true, a is not true, a is false, a is not false, a is unknown, a is not unknown from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a is true, a is not true, a is false, a is not false, a is unknown, a is not unknown from t;
+            expected: select a is true, a is not true, a is false, a is not false, a is unknown, a is not unknown from t;
           - mode: compact
-            expected: |-
-              select a is true, a is not true, a is false, a is not false, a is unknown, a is not unknown from t;
+            expected: select a is true, a is not true, a is false, a is not false, a is unknown, a is not unknown from t;
           - mode: pretty
             expected: |-
               select a is true, a is not true, a is false, a is not false, a is unknown, a is not unknown
               from t;
-        validation:
-          setup: |-
-            create table t(a boolean);
+        validation: {setup: 'create table t(a boolean);'}
 
   - name: op_distinct_from
-    input: |-
-      select a is distinct from b, a is not distinct from b, a is null, a is not null from t
+    input: select a is distinct from b, a is not distinct from b, a is null, a is not null from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a is distinct from b, a is not distinct from b, a is null, a is not null from t;
+            expected: select a is distinct from b, a is not distinct from b, a is null, a is not null from t;
           - mode: compact
-            expected: |-
-              select a is distinct from b, a is not distinct from b, a is null, a is not null from t;
+            expected: select a is distinct from b, a is not distinct from b, a is null, a is not null from t;
           - mode: pretty
             expected: |-
               select a is distinct from b, a is not distinct from b, a is null, a is not null
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: op_pattern_matching
-    input: |-
-      select a like b, a not like b, a ilike b, a not ilike b, a similar to b from t
+    input: select a like b, a not like b, a ilike b, a not ilike b, a similar to b from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a like b, a not like b, a ilike b, a not ilike b, a similar to b from t;
-          - mode: compact
-            expected: |-
-              select a like b, a not like b, a ilike b, a not ilike b, a similar to b from t;
+          - {mode: inline, expected: 'select a like b, a not like b, a ilike b, a not ilike b, a similar to b from t;'}
+          - {mode: compact, expected: 'select a like b, a not like b, a ilike b, a not ilike b, a similar to b from t;'}
           - mode: pretty
             expected: |-
               select a like b, a not like b, a ilike b, a not ilike b, a similar to b
               from t;
-        validation:
-          setup: |-
-            create table t(a text, b text);
+        validation: {setup: 'create table t(a text, b text);'}
 
   - name: op_glob
-    input: |-
-      select a glob b, a not glob b, a not glob any (c), a not similar to b from t
+    input: select a glob b, a not glob b, a not glob any (c), a not similar to b from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a glob b, a not glob b, a not glob any (c), a not similar to b from t;
-          - mode: compact
-            expected: |-
-              select a glob b, a not glob b, a not glob any (c), a not similar to b from t;
+          - {mode: inline, expected: 'select a glob b, a not glob b, a not glob any (c), a not similar to b from t;'}
+          - {mode: compact, expected: 'select a glob b, a not glob b, a not glob any (c), a not similar to b from t;'}
           - mode: pretty
             expected: |-
               select a glob b, a not glob b, a not glob any (c), a not similar to b
               from t;
 
   - name: op_in_lists
-    input: |-
-      select a in (1, 2), a not in (1, 2), a in (select b from u), exists (select 1) from t
+    input: select a in (1, 2), a not in (1, 2), a in (select b from u), exists (select 1) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a in (1, 2), a not in (1, 2), a in (select b from u), exists (select 1) from t;
+            expected: select a in (1, 2), a not in (1, 2), a in (select b from u), exists (select 1) from t;
           - mode: compact
-            expected: |-
-              select a in (1, 2), a not in (1, 2), a in (select b from u), exists (select 1) from t;
+            expected: select a in (1, 2), a not in (1, 2), a in (select b from u), exists (select 1) from t;
           - mode: pretty
             expected: |-
               select a in (1, 2),
@@ -162,51 +118,37 @@ formatter-snapshots:
             create table u(b int);
 
   - name: op_unary_and_casts
-    input: |-
-      select -a, +a, not b, a::bigint, a::text from t
+    input: select -a, +a, not b, a::bigint, a::text from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select -a, a, not b, a::bigint, a::text from t;
-          - mode: compact
-            expected: |-
-              select -a, a, not b, a::bigint, a::text from t;
+          - {mode: inline, expected: 'select -a, a, not b, a::bigint, a::text from t;'}
+          - {mode: compact, expected: 'select -a, a, not b, a::bigint, a::text from t;'}
           - mode: pretty
             expected: |-
               select -a, a, not b, a::bigint, a::text
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b boolean);
+        validation: {setup: 'create table t(a int, b boolean);'}
 
   - name: op_row_constructor
-    input: |-
-      select row(1, 2), (a, b) from t
+    input: select row(1, 2), (a, b) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select row(1, 2), (a, b) from t;
-          - mode: compact
-            expected: |-
-              select row(1, 2), (a, b) from t;
+          - {mode: inline, expected: 'select row(1, 2), (a, b) from t;'}
+          - {mode: compact, expected: 'select row(1, 2), (a, b) from t;'}
           - mode: pretty
             expected: |-
               select row(1, 2), (a, b)
               from t;
 
   - name: operator_between_symmetric
-    input: |-
-      select a between 1 and 2, a between asymmetric 1 and 2, a between symmetric 1 and 2, a not between symmetric 1 and 2, a not between asymmetric 1 and 2 from t
+    input: select a between 1 and 2, a between asymmetric 1 and 2, a between symmetric 1 and 2, a not between symmetric 1 and 2, a not between asymmetric 1 and 2 from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a between 1 and 2, a between 1 and 2, a between symmetric 1 and 2, a not between symmetric 1 and 2, a not between 1 and 2 from t;
+            expected: select a between 1 and 2, a between 1 and 2, a between symmetric 1 and 2, a not between symmetric 1 and 2, a not between 1 and 2 from t;
           - mode: compact
             expected: |-
               select a between 1 and 2, a between 1 and 2, a between symmetric 1 and 2, a not between symmetric 1 and 2,
@@ -220,43 +162,33 @@ formatter-snapshots:
                 a not between symmetric 1 and 2,
                 a not between 1 and 2
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: operator_subquery_quantifiers
-    input: |-
-      select * from t where a < all (select 1) and a = any (select 1) and a <> some (select 1)
+    input: select * from t where a < all (select 1) and a = any (select 1) and a <> some (select 1)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from t where a < all (select 1) and a = any (select 1) and a <> some (select 1);
+            expected: select * from t where a < all (select 1) and a = any (select 1) and a <> some (select 1);
           - mode: compact
-            expected: |-
-              select * from t where a < all (select 1) and a = any (select 1) and a <> some (select 1);
+            expected: select * from t where a < all (select 1) and a = any (select 1) and a <> some (select 1);
           - mode: pretty
             expected: |-
               select *
               from t
               where a < all (select 1) and a = any (select 1) and a <> some (select 1);
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: operator_subquery_like
-    input: |-
-      select * from t where a::text like any (select 'x') and a operator(pg_catalog.=) any (select 1)
+    input: select * from t where a::text like any (select 'x') and a operator(pg_catalog.=) any (select 1)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from t where a::text like any (select 'x') and a operator(pg_catalog.=) any (select 1);
+            expected: select * from t where a::text like any (select 'x') and a operator(pg_catalog.=) any (select 1);
           - mode: compact
-            expected: |-
-              select * from t where a::text like any (select 'x') and a operator(pg_catalog.=) any (select 1);
+            expected: select * from t where a::text like any (select 'x') and a operator(pg_catalog.=) any (select 1);
           - mode: pretty
             expected: |-
               select *
@@ -264,17 +196,12 @@ formatter-snapshots:
               where a::text like any (select 'x') and a operator(pg_catalog.=) any (select 1);
 
   - name: operator_quantified_expression
-    input: |-
-      select * from t where a = any (b)
+    input: select * from t where a = any (b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t where a = any (b);
-          - mode: compact
-            expected: |-
-              select * from t where a = any (b);
+          - {mode: inline, expected: 'select * from t where a = any (b);'}
+          - {mode: compact, expected: 'select * from t where a = any (b);'}
           - mode: pretty
             expected: |-
               select *
@@ -282,51 +209,37 @@ formatter-snapshots:
               where a = any (b);
 
   - name: operator_qualified
-    input: |-
-      select 1 operator(pg_catalog.+) 2, a operator(pg_catalog.-) b from t
+    input: select 1 operator(pg_catalog.+) 2, a operator(pg_catalog.-) b from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1 operator(pg_catalog.+) 2, a operator(pg_catalog.-) b from t;
-          - mode: compact
-            expected: |-
-              select 1 operator(pg_catalog.+) 2, a operator(pg_catalog.-) b from t;
+          - {mode: inline, expected: 'select 1 operator(pg_catalog.+) 2, a operator(pg_catalog.-) b from t;'}
+          - {mode: compact, expected: 'select 1 operator(pg_catalog.+) 2, a operator(pg_catalog.-) b from t;'}
           - mode: pretty
             expected: |-
               select 1 operator(pg_catalog.+) 2, a operator(pg_catalog.-) b
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: operator_type_test
-    input: |-
-      select a is of (int, text), a is not of (int) from t
+    input: select a is of (int, text), a is not of (int) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a is of (integer, text), a is not of (integer) from t;
-          - mode: compact
-            expected: |-
-              select a is of (integer, text), a is not of (integer) from t;
+          - {mode: inline, expected: 'select a is of (integer, text), a is not of (integer) from t;'}
+          - {mode: compact, expected: 'select a is of (integer, text), a is not of (integer) from t;'}
           - mode: pretty
             expected: |-
               select a is of (integer, text), a is not of (integer)
               from t;
 
   - name: coverage_op_pattern_matching_escape
-    input: |-
-      select a like 'x!%' escape '!', a not like 'x!%' escape '!', a ilike 'x!%' escape '!', a not ilike 'x!%' escape '!', a similar to 'x!%' escape '!', a not similar to 'x!%' escape '!' from t
+    input: select a like 'x!%' escape '!', a not like 'x!%' escape '!', a ilike 'x!%' escape '!', a not ilike 'x!%' escape '!', a similar to 'x!%' escape '!', a not similar to 'x!%' escape '!' from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a like 'x!%' escape '!', a not like 'x!%' escape '!', a ilike 'x!%' escape '!', a not ilike 'x!%' escape '!', a similar to 'x!%' escape '!', a not similar to 'x!%' escape '!' from t;
+            expected: select a like 'x!%' escape '!', a not like 'x!%' escape '!', a ilike 'x!%' escape '!', a not ilike 'x!%' escape '!', a similar to 'x!%' escape '!', a not similar to 'x!%' escape '!' from t;
           - mode: compact
             width: 60
             expected: |-
@@ -345,39 +258,28 @@ formatter-snapshots:
                 a similar to 'x!%' escape '!',
                 a not similar to 'x!%' escape '!'
               from t;
-        validation:
-          setup: |-
-            create table t(a text);
+        validation: {setup: 'create table t(a text);'}
 
   - name: coverage_op_prefix_generic
-    input: |-
-      select ~a, |/ b, @ c, ~ -a, ~(a + 1) from t
+    input: select ~a, |/ b, @ c, ~ -a, ~(a + 1) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select ~ a, |/ b, @ c, ~ (-a), ~ (a + 1) from t;
-          - mode: compact
-            expected: |-
-              select ~ a, |/ b, @ c, ~ (-a), ~ (a + 1) from t;
+          - {mode: inline, expected: 'select ~ a, |/ b, @ c, ~ (-a), ~ (a + 1) from t;'}
+          - {mode: compact, expected: 'select ~ a, |/ b, @ c, ~ (-a), ~ (a + 1) from t;'}
           - mode: pretty
             expected: |-
               select ~ a, |/ b, @ c, ~ (-a), ~ (a + 1)
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b double precision, c int);
+        validation: {setup: 'create table t(a int, b double precision, c int);'}
 
   - name: op_generic_binary
-    input: |-
-      select a << 2, a >> 1, a & b, a | b, a # b, a @> b, a <@ b, a -> 'k', a ->> 'k', a ~ 'x', a !~ 'x', a ~* 'x', a !~* 'x', a && b from t
+    input: "select a << 2, a >> 1, a & b, a | b, a # b, a @> b, a <@ b, a -> 'k', a ->> 'k', a ~ 'x', a !~ 'x', a ~* 'x', a !~* 'x', a && b from t"
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a << 2, a >> 1, a & b, a | b, a # b, a @> b, a <@ b, a -> 'k', a ->> 'k', a ~ 'x', a !~ 'x', a ~* 'x', a !~* 'x', a && b from t;
+            expected: "select a << 2, a >> 1, a & b, a | b, a # b, a @> b, a <@ b, a -> 'k', a ->> 'k', a ~ 'x', a !~ 'x', a ~* 'x', a !~* 'x', a && b from t;"
           - mode: compact
             expected: |-
               select a << 2, a >> 1, a & b, a | b, a # b, a @> b, a <@ b, a -> 'k', a ->> 'k', a ~ 'x', a !~ 'x', a ~* 'x',
@@ -402,34 +304,28 @@ formatter-snapshots:
               from t;
 
   - name: op_generic_precedence
-    input: |-
-      select a + b << c, (a << b) + c, a || b -> 'k', (a -> 'k') = b, a = b -> 'k', a -> 'k' -> 'j', a -> ('k' -> 'j') from t
+    input: select a + b << c, (a << b) + c, a || b -> 'k', (a -> 'k') = b, a = b -> 'k', a -> 'k' -> 'j', a -> ('k' -> 'j') from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a + b << c, (a << b) + c, a || b -> 'k', a -> 'k' = b, a = b -> 'k', a -> 'k' -> 'j', a -> ('k' -> 'j') from t;
+            expected: select a + b << c, (a << b) + c, a || b -> 'k', a -> 'k' = b, a = b -> 'k', a -> 'k' -> 'j', a -> ('k' -> 'j') from t;
           - mode: compact
-            expected: |-
-              select a + b << c, (a << b) + c, a || b -> 'k', a -> 'k' = b, a = b -> 'k', a -> 'k' -> 'j', a -> ('k' -> 'j') from t;
+            expected: select a + b << c, (a << b) + c, a || b -> 'k', a -> 'k' = b, a = b -> 'k', a -> 'k' -> 'j', a -> ('k' -> 'j') from t;
           - mode: pretty
             expected: |-
               select a + b << c, (a << b) + c, a || b -> 'k', a -> 'k' = b, a = b -> 'k', a -> 'k' -> 'j', a -> ('k' -> 'j')
               from t;
 
   - name: op_minus_after_operator
-    input: |-
-      select a<-1, a*-b, a=-1, a>=-1, a<>-a, 1+-1, a::int*-1, a||-1, a@-b from t
+    input: select a<-1, a*-b, a=-1, a>=-1, a<>-a, 1+-1, a::int*-1, a||-1, a@-b from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a < -1, a * -b, a = -1, a >= -1, a <> -a, 1 + -1, a::integer * -1, a ||- 1, a @- b from t;
+            expected: select a < -1, a * -b, a = -1, a >= -1, a <> -a, 1 + -1, a::integer * -1, a ||- 1, a @- b from t;
           - mode: compact
-            expected: |-
-              select a < -1, a * -b, a = -1, a >= -1, a <> -a, 1 + -1, a::integer * -1, a ||- 1, a @- b from t;
+            expected: select a < -1, a * -b, a = -1, a >= -1, a <> -a, 1 + -1, a::integer * -1, a ||- 1, a @- b from t;
           - mode: pretty
             expected: |-
               select a < -1, a * -b, a = -1, a >= -1, a <> -a, 1 + -1, a::integer * -1, a ||- 1, a @- b

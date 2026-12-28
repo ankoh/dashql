@@ -8,20 +8,14 @@ completion-snapshots:
         select * from dbname.schemaname.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..foo(a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: dbname.schemaname.foo}
+          text: create tab..foo(a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: dbname.schemaname.foo}]
       errors: []
-      table-refs:
-        - {type: name/unresolved, statement-id: 1, text: "dbname.schemaname."}
-    cursor:
-      search:
-        text: from dbname.schemaname.
-        index: 23
+      table-refs: [{type: name/unresolved, statement-id: 1, text: dbname.schemaname.}]
+    cursor: {search: {text: 'from dbname.schemaname.', index: 23}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -31,17 +25,17 @@ completion-snapshots:
       entries:
         - value: foo
           name-tags: [TABLE_NAME]
-          location: ""
-          location-qualified: "dbname.schemaname."
+          location: ''
+          location-qualified: dbname.schemaname.
           objects:
             - type: table
-              id: "256.65536.1:0"
+              id: 256.65536.1:0
               qualified: dbname.schemaname.foo
               qualified-idx: 2
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["a integer"]
-      text: "."
+              detail: 1 column
+              columns: ['a integer']
+      text: .
 
   - name: dots_column_0
     catalog: {}
@@ -51,22 +45,15 @@ completion-snapshots:
         select from dbname.schemaname.foo f where f.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..foo(a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: dbname.schemaname.foo}
+          text: create tab..foo(a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: dbname.schemaname.foo}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "dbname.sch..name.foo f"}
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 1, text: "f."}
-    cursor:
-      search:
-        text: f.
-        index: 2
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: 'dbname.sch..name.foo f'}]
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 1, text: f.}]
+    cursor: {search: {text: f., index: 2}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -76,16 +63,16 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
+              id: 256.65536.1:0.0
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
-      text: "."
+              detail: integer · foo
+      text: .
 
   - name: dots_column_1
     catalog: {}
@@ -95,22 +82,15 @@ completion-snapshots:
         select from schemaname.foo f where f.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..foo(a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: schemaname.foo}
+          text: create tab..foo(a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: schemaname.foo}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "schemaname.foo f"}
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 1, text: "f."}
-    cursor:
-      search:
-        text: f.
-        index: 2
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: 'schemaname.foo f'}]
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 1, text: f.}]
+    cursor: {search: {text: f., index: 2}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -120,16 +100,16 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
+              id: 256.65536.1:0.0
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
-      text: "."
+              detail: integer · foo
+      text: .
 
   - name: dots_column_2
     catalog: {}
@@ -139,22 +119,15 @@ completion-snapshots:
         select from foo f where f.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..foo(a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: foo}
+          text: create tab..foo(a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: foo}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "foo f"}
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 1, text: "f."}
-    cursor:
-      search:
-        text: f.
-        index: 2
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: 'foo f'}]
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 1, text: f.}]
+    cursor: {search: {text: f., index: 2}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -164,16 +137,16 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
+              id: 256.65536.1:0.0
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
-      text: "."
+              detail: integer · foo
+      text: .
 
   - name: dots_multiple_columns_0
     catalog: {}
@@ -184,32 +157,25 @@ completion-snapshots:
         select from foo alias where alias.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..nt, c int)"
+          text: create tab..nt, c int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-            - {catalog-id: "256.65536.1:0.1", name: b, text: "b int"}
-            - {catalog-id: "256.65536.1:0.2", name: c, text: "c int"}
-        - catalog-id: "256.65536.1:1"
+            - {catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}
+            - {catalog-id: 256.65536.1:0.1, name: b, text: 'b int'}
+            - {catalog-id: 256.65536.1:0.2, name: c, text: 'c int'}
+        - catalog-id: 256.65536.1:1
           name: bar
-          text: "create tab..nt, f int)"
+          text: create tab..nt, f int)
           columns:
-            - {catalog-id: "256.65536.1:1.0", name: d, text: "d int"}
-            - {catalog-id: "256.65536.1:1.1", name: e, text: "e int"}
-            - {catalog-id: "256.65536.1:1.2", name: f, text: "f int"}
-      touched-relations:
-        - {statement-id: 0, name: foo}
-        - {statement-id: 1, name: bar}
+            - {catalog-id: 256.65536.1:1.0, name: d, text: 'd int'}
+            - {catalog-id: 256.65536.1:1.1, name: e, text: 'e int'}
+            - {catalog-id: 256.65536.1:1.2, name: f, text: 'f int'}
+      touched-relations: [{statement-id: 0, name: foo}, {statement-id: 1, name: bar}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 2, text: "foo alias"}
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 2, text: "alias."}
-    cursor:
-      search:
-        text: alias.
-        index: 6
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 2, text: 'foo alias'}]
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 2, text: alias.}]
+    cursor: {search: {text: alias., index: 6}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -219,38 +185,38 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "alias."
+          location: ''
+          location-qualified: alias.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
+              id: 256.65536.1:0.0
               qualified: alias.a
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
+              detail: integer · foo
         - value: b
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "alias."
+          location: ''
+          location-qualified: alias.
           objects:
             - type: column
-              id: "256.65536.1:0.1"
+              id: 256.65536.1:0.1
               qualified: alias.b
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
+              detail: integer · foo
         - value: c
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "alias."
+          location: ''
+          location-qualified: alias.
           objects:
             - type: column
-              id: "256.65536.1:0.2"
+              id: 256.65536.1:0.2
               qualified: alias.c
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
-      text: "."
+              detail: integer · foo
+      text: .
 
   - name: dots_multiple_columns_1
     catalog: {}
@@ -261,33 +227,28 @@ completion-snapshots:
         select from foo f, bar b where f.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..nt, c int)"
+          text: create tab..nt, c int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-            - {catalog-id: "256.65536.1:0.1", name: b, text: "b int"}
-            - {catalog-id: "256.65536.1:0.2", name: c, text: "c int"}
-        - catalog-id: "256.65536.1:1"
+            - {catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}
+            - {catalog-id: 256.65536.1:0.1, name: b, text: 'b int'}
+            - {catalog-id: 256.65536.1:0.2, name: c, text: 'c int'}
+        - catalog-id: 256.65536.1:1
           name: bar
-          text: "create tab..nt, f int)"
+          text: create tab..nt, f int)
           columns:
-            - {catalog-id: "256.65536.1:1.0", name: d, text: "d int"}
-            - {catalog-id: "256.65536.1:1.1", name: e, text: "e int"}
-            - {catalog-id: "256.65536.1:1.2", name: f, text: "f int"}
-      touched-relations:
-        - {statement-id: 0, name: foo}
-        - {statement-id: 1, name: bar}
+            - {catalog-id: 256.65536.1:1.0, name: d, text: 'd int'}
+            - {catalog-id: 256.65536.1:1.1, name: e, text: 'e int'}
+            - {catalog-id: 256.65536.1:1.2, name: f, text: 'f int'}
+      touched-relations: [{statement-id: 0, name: foo}, {statement-id: 1, name: bar}]
       errors: []
       table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 2, text: "foo f"}
-        - {type: name/internal, catalog-id: "256.65536.1:1", statement-id: 2, text: "bar b"}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 2, text: 'foo f'}
+        - {type: name/internal, catalog-id: 256.65536.1:1, statement-id: 2, text: 'bar b'}
       expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:1.2", source: "bar b", statement-id: 2, text: "f."}
-    cursor:
-      search:
-        text: f.
-        index: 2
+        - {id: 0, type: colref/internal, catalog: 256.65536.1:1.2, source: 'bar b', statement-id: 2, text: f.}
+    cursor: {search: {text: f., index: 2}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -297,38 +258,38 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
+              id: 256.65536.1:0.0
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
+              detail: integer · foo
         - value: b
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.1"
+              id: 256.65536.1:0.1
               qualified: f.b
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
+              detail: integer · foo
         - value: c
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.2"
+              id: 256.65536.1:0.2
               qualified: f.c
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
-      text: "."
+              detail: integer · foo
+      text: .
 
   - name: dots_multiple_columns_2
     catalog: {}
@@ -339,33 +300,28 @@ completion-snapshots:
         select from foo f, bar b where b.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..nt, c int)"
+          text: create tab..nt, c int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-            - {catalog-id: "256.65536.1:0.1", name: b, text: "b int"}
-            - {catalog-id: "256.65536.1:0.2", name: c, text: "c int"}
-        - catalog-id: "256.65536.1:1"
+            - {catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}
+            - {catalog-id: 256.65536.1:0.1, name: b, text: 'b int'}
+            - {catalog-id: 256.65536.1:0.2, name: c, text: 'c int'}
+        - catalog-id: 256.65536.1:1
           name: bar
-          text: "create tab..nt, f int)"
+          text: create tab..nt, f int)
           columns:
-            - {catalog-id: "256.65536.1:1.0", name: d, text: "d int"}
-            - {catalog-id: "256.65536.1:1.1", name: e, text: "e int"}
-            - {catalog-id: "256.65536.1:1.2", name: f, text: "f int"}
-      touched-relations:
-        - {statement-id: 0, name: foo}
-        - {statement-id: 1, name: bar}
+            - {catalog-id: 256.65536.1:1.0, name: d, text: 'd int'}
+            - {catalog-id: 256.65536.1:1.1, name: e, text: 'e int'}
+            - {catalog-id: 256.65536.1:1.2, name: f, text: 'f int'}
+      touched-relations: [{statement-id: 0, name: foo}, {statement-id: 1, name: bar}]
       errors: []
       table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 2, text: "foo f"}
-        - {type: name/internal, catalog-id: "256.65536.1:1", statement-id: 2, text: "bar b"}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 2, text: 'foo f'}
+        - {type: name/internal, catalog-id: 256.65536.1:1, statement-id: 2, text: 'bar b'}
       expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.1", source: "foo f", statement-id: 2, text: "b."}
-    cursor:
-      search:
-        text: b.
-        index: 2
+        - {id: 0, type: colref/internal, catalog: 256.65536.1:0.1, source: 'foo f', statement-id: 2, text: b.}
+    cursor: {search: {text: b., index: 2}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -375,38 +331,38 @@ completion-snapshots:
       entries:
         - value: d
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "b."
+          location: ''
+          location-qualified: b.
           objects:
             - type: column
-              id: "256.65536.1:1.0"
+              id: 256.65536.1:1.0
               qualified: b.d
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · bar"
+              detail: integer · bar
         - value: e
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "b."
+          location: ''
+          location-qualified: b.
           objects:
             - type: column
-              id: "256.65536.1:1.1"
+              id: 256.65536.1:1.1
               qualified: b.e
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · bar"
+              detail: integer · bar
         - value: f
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "b."
+          location: ''
+          location-qualified: b.
           objects:
             - type: column
-              id: "256.65536.1:1.2"
+              id: 256.65536.1:1.2
               qualified: b.f
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · bar"
-      text: "."
+              detail: integer · bar
+      text: .
 
   - name: dots_limit
     catalog: {}
@@ -416,26 +372,20 @@ completion-snapshots:
         select from foo f where f.
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..nt, e int)"
+          text: create tab..nt, e int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-            - {catalog-id: "256.65536.1:0.1", name: b, text: "b int"}
-            - {catalog-id: "256.65536.1:0.2", name: c, text: "c int"}
-            - {catalog-id: "256.65536.1:0.3", name: d, text: "d int"}
-            - {catalog-id: "256.65536.1:0.4", name: e, text: "e int"}
-      touched-relations:
-        - {statement-id: 0, name: foo}
+            - {catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}
+            - {catalog-id: 256.65536.1:0.1, name: b, text: 'b int'}
+            - {catalog-id: 256.65536.1:0.2, name: c, text: 'c int'}
+            - {catalog-id: 256.65536.1:0.3, name: d, text: 'd int'}
+            - {catalog-id: 256.65536.1:0.4, name: e, text: 'e int'}
+      touched-relations: [{statement-id: 0, name: foo}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "foo f"}
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 1, text: "f."}
-    cursor:
-      search:
-        text: f.
-        index: 2
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: 'foo f'}]
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 1, text: f.}]
+    cursor: {search: {text: f., index: 2}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -445,38 +395,38 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
+              id: 256.65536.1:0.0
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
+              detail: integer · foo
         - value: b
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.1"
+              id: 256.65536.1:0.1
               qualified: f.b
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
+              detail: integer · foo
         - value: c
           name-tags: [COLUMN_NAME]
-          location: ""
-          location-qualified: "f."
+          location: ''
+          location-qualified: f.
           objects:
             - type: column
-              id: "256.65536.1:0.2"
+              id: 256.65536.1:0.2
               qualified: f.c
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
-      text: "."
+              detail: integer · foo
+      text: .
 
   - name: dots_score_column_prefix_0
     catalog: {}
@@ -486,23 +436,17 @@ completion-snapshots:
         select from foo f where f.ap
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..juice int)"
+          text: create tab..juice int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: apple, text: "apple int"}
-            - {catalog-id: "256.65536.1:0.1", name: juice, text: "juice int"}
-      touched-relations:
-        - {statement-id: 0, name: foo}
+            - {catalog-id: 256.65536.1:0.0, name: apple, text: 'apple int'}
+            - {catalog-id: 256.65536.1:0.1, name: juice, text: 'juice int'}
+      touched-relations: [{statement-id: 0, name: foo}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "foo f"}
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 1, text: "f.ap"}
-    cursor:
-      search:
-        text: f.ap
-        index: 4
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: 'foo f'}]
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 1, text: f.ap}]
+    cursor: {search: {text: f.ap, index: 4}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -512,15 +456,15 @@ completion-snapshots:
       entries:
         - value: apple
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "ap"
-          location-qualified: "f.ap"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: ap
+          location-qualified: f.ap
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
               qualified: f.apple
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · foo"
-      text: "ap"
+              detail: integer · foo
+      text: ap

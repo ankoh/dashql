@@ -129,8 +129,8 @@ migration-snapshots:
         SELECT name, country
         FROM customers
         ORDER BY name;
-      workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
-      workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/results/02_customers.sql.4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.1.parquet: 'PAR1'
+      workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: PAR1
+      workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/results/02_customers.sql.4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.1.parquet: PAR1
       workbooks/d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d/dashql-workbook.json: |-
         {
           "formatVersion": 11,
@@ -163,10 +163,10 @@ migration-snapshots:
         }
       connections/22bdfa32-af01-4a1f-bcb6-36753fb83a33/dashql-catalog-relations.sql: |
         CREATE TABLE customers (id integer, name text, country text);
-      clouds/local.hyper: 'HYPER'
+      clouds/local.hyper: HYPER
       shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
       telemetry/client.json: '{"clientId":"8e7d6c5b-4a39-4281-9706-f5e4d3c2b1a0"}'
-      instances/6f5e4d3c-2b1a-4098-8776-655443322110/compute.hyper: 'HYPER'
+      instances/6f5e4d3c-2b1a-4098-8776-655443322110/compute.hyper: HYPER
     native-files:
       /Users/ada/Documents/sales/.gitignore: |
         cache/
@@ -214,8 +214,7 @@ migration-snapshots:
         GROUP BY 1;
     expected:
       summary: {steps: 0, workbooks: 0}
-      claims:
-        - /Users/ada/Documents/sales
+      claims: [/Users/ada/Documents/sales]
       files:
         clouds/local.hyper: HYPER
         connections/22bdfa32-af01-4a1f-bcb6-36753fb83a33/dashql-catalog-relations.sql: |
@@ -427,15 +426,14 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: WorkbookFolderOfAnOlderFormat
-    description: 'A current storage brings the workbook folders that its tree registers to the current format'
+    description: A current storage brings the workbook folders that its tree registers to the current format
     files:
       dashql-manifest.json: '{"connections":[],"storageVersion":10}'
       workbooktree/clients/dashql-folder.json: '{"workbooks":[{"path":"11111111-0000-4000-8000-00000000000a"}]}'
       workbooks/11111111-0000-4000-8000-00000000000a/dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000a","mainDatabase":{"databaseId":"aaaaaaaa-0000-4000-8000-00000000000a","params":{"hyper":{"protocol":"WASM"}}},"attachedDatabases":[],"metadata":{}}'
     expected:
       summary: {steps: 0, workbooks: 1}
-      log:
-        - 'info: Migrated a session (workbookId=11111111-0000-4000-8000-00000000000a)'
+      log: ['info: Migrated a session (workbookId=11111111-0000-4000-8000-00000000000a)']
       files:
         dashql-manifest.json: '{"connections":[],"storageVersion":10}'
         workbooks/11111111-0000-4000-8000-00000000000a/dashql-workbook.json: |-
@@ -460,7 +458,7 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: NativeFoldersOnAPlatformWithout
-    description: 'The web app has no native folders, their workbooks stay as they are'
+    description: The web app has no native folders, their workbooks stay as they are
     native-folders: false
     files:
       dashql-manifest.json: '{"connections":[],"storageVersion":10}'
@@ -485,12 +483,10 @@ migration-snapshots:
       workbooktree/dashql-folder.json: '{"workbooks":[{"path":"92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36"},{"path":"5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13"},{"path":"d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d"},{"path":"7e3b9d14-2a6c-4f05-b8e1-93c47d2f0a68","storageType":"native","nativePath":"/Users/ada/Documents/sales"},{"path":"11111111-0000-4000-8000-00000000000b","storageType":"native"}]}'
       workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/dashql-workbook.json: '{"formatVersion":99,"workbookId":"92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36"}'
       workbooks/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-session.json: '{"formatVersion":'
-    empty-dirs:
-      - workbooks/d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d
+    empty-dirs: [workbooks/d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d]
     expected:
       summary: {steps: 0, workbooks: 0}
-      claims:
-        - /Users/ada/Documents/sales
+      claims: [/Users/ada/Documents/sales]
       log:
         - 'warn: Session cannot be migrated (workbookId=92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36, result=newer)'
         - 'warn: Session cannot be migrated (workbookId=5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13, result=unsupported)'
@@ -500,6 +496,5 @@ migration-snapshots:
         workbooks/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-session.json: '{"formatVersion":'
         workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/dashql-workbook.json: '{"formatVersion":99,"workbookId":"92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36"}'
         workbooktree/dashql-folder.json: '{"workbooks":[{"path":"92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36"},{"path":"5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13"},{"path":"d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d"},{"path":"7e3b9d14-2a6c-4f05-b8e1-93c47d2f0a68","storageType":"native","nativePath":"/Users/ada/Documents/sales"},{"path":"11111111-0000-4000-8000-00000000000b","storageType":"native"}]}'
-      empty-dirs:
-        - workbooks/d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d
+      empty-dirs: [workbooks/d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d]
       rerun: {steps: 0, workbooks: 0}

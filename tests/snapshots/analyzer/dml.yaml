@@ -10,31 +10,21 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       inserts:
-        - target-ref: 1
-          source: "select a, c from u"
-          columns:
-            - {name: b, resolved: true}
-            - {name: a, resolved: true}
+        - {target-ref: 1, source: 'select a, c from u', columns: [{name: b, resolved: true}, {name: a, resolved: true}]}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: c, expression: 1}
-          text: "select a, c from u"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "insert int.., c from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}, {name: c, expression: 1}]
+          text: select a, c from u
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'insert int.., c from u'}
 
   - name: insert_target_column_unknown
     catalog:
@@ -45,26 +35,16 @@ analyzer-snapshots:
       input: insert into t (a, z) values (1, 2)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
       inserts:
-        - target-ref: 0
-          source: "values (1, 2)"
-          columns:
-            - {name: a, resolved: true}
-            - {name: z, resolved: false}
+        - {target-ref: 0, source: 'values (1, 2)', columns: [{name: a, resolved: true}, {name: z, resolved: false}]}
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "insert int..ues (1, 2)"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'insert int..ues (1, 2)'}
 
   - name: insert_target_columns_unresolved_table
     catalog:
@@ -76,31 +56,23 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/unresolved, role: write, text: "missing"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/unresolved, role: write, text: missing}
       inserts:
         - target-ref: 1
-          source: "select a, b from t"
-          columns:
-            - {name: p, resolved: false}
-            - {name: q, resolved: false}
+          source: select a, b from t
+          columns: [{name: p, resolved: false}, {name: q, resolved: false}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: b, expression: 1}
-          text: "select a, b from t"
-        - scope-id: 1
-          sources:
-            - {type: unresolved, name: missing, text: "missing"}
-          text: "insert int.., b from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}, {name: b, expression: 1}]
+          text: select a, b from t
+        - {scope-id: 1, sources: [{type: unresolved, name: missing, text: missing}], text: 'insert int.., b from t'}
 
   - name: insert_source_does_not_see_target
     catalog:
@@ -112,26 +84,18 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 1
-          source: "select b from u"
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "b"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+      inserts: [{target-ref: 1, source: 'select b from u'}]
+      expressions: [{id: 0, type: colref/unresolved, text: b}]
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: b, expression: 0}
-          text: "select b from u"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "insert int..t b from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: b, expression: 0}]
+          text: select b from u
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'insert int..t b from u'}
 
   - name: insert_default_values_returning
     catalog:
@@ -142,23 +106,16 @@ analyzer-snapshots:
       input: insert into t default values returning a, b
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 0
-          default-values: true
-          returning: true
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+      inserts: [{target-ref: 0, default-values: true, returning: true}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: b, expression: 1}
-          text: "insert int..rning a, b"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}, {name: b, expression: 1}]
+          text: insert int..rning a, b
 
   - name: insert_target_alias
     catalog:
@@ -169,39 +126,28 @@ analyzer-snapshots:
       input: insert into t as x (a) values (1) on conflict (a) do update set b = x.b + 1 returning x.a, x.b
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t as x"}
-      inserts:
-        - target-ref: 0
-          source: "values (1)"
-          returning: true
-          columns:
-            - {name: a, resolved: true}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: 't as x'}]
+      inserts: [{target-ref: 0, source: 'values (1)', returning: true, columns: [{name: a, resolved: true}]}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as x", text: "x.b"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t as x", text: "x.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as x", text: "x.b"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t as x", text: "a"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as x", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as x', text: x.b}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: 't as x', text: x.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as x', text: x.b}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: 't as x', text: a}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as x', text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: except
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-          text: "values (1)"
+          columns: [{name: '?', computed: true}]
+          text: values (1)
         - scope-id: 1
           sources:
-            - {type: table, name: x, text: "t as x"}
-            - {type: table, name: excluded, text: "on conflic.. = x.b + 1"}
-          clauses:
-            - {sources: except, text: "insert int..g x.a, x.b"}
-            - {sources: all, text: "b = x.b + 1"}
-          columns:
-            - {name: a, expression: 1}
-            - {name: b, expression: 2}
-          text: "insert int..g x.a, x.b"
+            - {type: table, name: x, text: 't as x'}
+            - {type: table, name: excluded, text: 'on conflic.. = x.b + 1'}
+          clauses: [{sources: except, text: 'insert int..g x.a, x.b'}, {sources: all, text: 'b = x.b + 1'}]
+          columns: [{name: a, expression: 1}, {name: b, expression: 2}]
+          text: insert int..g x.a, x.b
 
   - name: insert_with_cte_source
     catalog:
@@ -213,44 +159,31 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/cte, text: "c"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/cte, text: c}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       inserts:
-        - target-ref: 2
-          source: "select a, c from c"
-          columns:
-            - {name: a, resolved: true}
-            - {name: b, resolved: true}
+        - {target-ref: 2, source: 'select a, c from c', columns: [{name: a, resolved: true}, {name: b, resolved: true}]}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "c", text: "a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "c", text: "c"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: c, text: a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.1, source: c, text: c}
       name-scopes:
         - scope-id: 0
           parent: 2
           parent-sources: none
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: c, expression: 1}
-          text: "select a, c from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}, {name: c, expression: 1}]
+          text: select a, c from u
         - scope-id: 1
           parent: 2
           correlation-barrier: true
-          sources:
-            - {type: cte, name: c, scope: 0, text: "c"}
-          columns:
-            - {name: a, expression: 2}
-            - {name: c, expression: 3}
-          text: "select a, c from c"
-        - scope-id: 2
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "with c as .., c from c"
+          sources: [{type: cte, name: c, scope: 0, text: c}]
+          columns: [{name: a, expression: 2}, {name: c, expression: 3}]
+          text: select a, c from c
+        - {scope-id: 2, sources: [{type: table, name: t, text: t}], text: 'with c as .., c from c'}
 
   - name: insert_into_script_table
     catalog:
@@ -261,46 +194,34 @@ analyzer-snapshots:
       input: create table z (k int, l text); insert into z (l, k) select c::text, a from u
       catalog-id: 2
       tables:
-        - catalog-id: "256.65536.2:0"
+        - catalog-id: 256.65536.2:0
           name: z
-          text: "create tab..t, l text)"
+          text: create tab..t, l text)
           columns:
-            - {catalog-id: "256.65536.2:0.0", name: k, text: "k int"}
-            - {catalog-id: "256.65536.2:0.1", name: l, text: "l text"}
-      touched-relations:
-        - {statement-id: 0, name: z}
+            - {catalog-id: 256.65536.2:0.0, name: k, text: 'k int'}
+            - {catalog-id: 256.65536.2:0.1, name: l, text: 'l text'}
+      touched-relations: [{statement-id: 0, name: z}]
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", statement-id: 1, text: "u"}
-        - {type: name/internal, catalog-id: "256.65536.2:0", statement-id: 1, role: write, text: "z"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, statement-id: 1, text: u}
+        - {type: name/internal, catalog-id: 256.65536.2:0, statement-id: 1, role: write, text: z}
       inserts:
         - statement-id: 1
           target-ref: 1
-          source: "select c::.., a from u"
-          columns:
-            - {name: l, resolved: true}
-            - {name: k, resolved: true}
+          source: select c::.., a from u
+          columns: [{name: l, resolved: true}, {name: k, resolved: true}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", statement-id: 1, text: "c"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", statement-id: 1, text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, statement-id: 1, text: c}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, statement-id: 1, text: a}
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: z, text: "z"}
-          text: "create tab..t, l text)"
+        - {scope-id: 0, sources: [{type: table, name: z, text: z}], text: 'create tab..t, l text)'}
         - scope-id: 1
           parent: 2
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: '?', computed: true}
-            - {name: a, expression: 1}
-          text: "select c::.., a from u"
-        - scope-id: 2
-          sources:
-            - {type: table, name: z, text: "z"}
-          text: "insert int.., a from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: '?', computed: true}, {name: a, expression: 1}]
+          text: select c::.., a from u
+        - {scope-id: 2, sources: [{type: table, name: z, text: z}], text: 'insert int.., a from u'}
 
   - name: insert_on_conflict_do_update
     catalog:
@@ -312,48 +233,40 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       inserts:
         - target-ref: 1
-          source: "select a, c from u"
+          source: select a, c from u
           returning: true
-          columns:
-            - {name: a, resolved: true}
-            - {name: b, resolved: true}
+          columns: [{name: a, resolved: true}, {name: b, resolved: true}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "on conflic..excluded.b", text: "excluded.b"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "t.b"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "t.b"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.1", source: "on conflic..excluded.b", text: "excluded.b"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 8, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 9, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: 'on conflic..excluded.b', text: excluded.b}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: t.b}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: t.b}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.1, source: 'on conflic..excluded.b', text: excluded.b}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 8, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 9, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: except
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: c, expression: 1}
-          text: "select a, c from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}, {name: c, expression: 1}]
+          text: select a, c from u
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: excluded, text: "on conflic..excluded.b"}
+          sources: [{type: table, name: t, text: t}, {type: table, name: excluded, text: 'on conflic..excluded.b'}]
           clauses:
-            - {sources: except, text: "insert int..eturning a"}
-            - {sources: all, text: "b = exclud..ed.b + t.b"}
-            - {sources: all, text: "t.b < excluded.b"}
-          columns:
-            - {name: a, expression: 7}
-          text: "insert int..eturning a"
+            - {sources: except, text: 'insert int..eturning a'}
+            - {sources: all, text: 'b = exclud..ed.b + t.b'}
+            - {sources: all, text: 't.b < excluded.b'}
+          columns: [{name: a, expression: 7}]
+          text: insert int..eturning a
 
   - name: insert_on_conflict_ambiguous_column
     catalog:
@@ -364,33 +277,24 @@ analyzer-snapshots:
       input: insert into t values (1, 2) on conflict (a) do update set b = b + 1
       catalog-id: 2
       errors:
-        - {type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: t.b, excluded.b', text: "b"}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 0
-          source: "values (1, 2)"
+        - {type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: t.b, excluded.b', text: b}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+      inserts: [{target-ref: 0, source: 'values (1, 2)'}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "b"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/unresolved, text: b}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: except
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: excluded, text: "on conflic.. b = b + 1"}
-          clauses:
-            - {sources: except, text: "insert int.. b = b + 1"}
-            - {sources: all, text: "b = b + 1"}
-          text: "insert int.. b = b + 1"
+          sources: [{type: table, name: t, text: t}, {type: table, name: excluded, text: 'on conflic.. b = b + 1'}]
+          clauses: [{sources: except, text: 'insert int.. b = b + 1'}, {sources: all, text: 'b = b + 1'}]
+          text: insert int.. b = b + 1
 
   - name: insert_on_conflict_excluded_visibility
     catalog:
@@ -401,61 +305,54 @@ analyzer-snapshots:
       input: insert into t values (1, 2) on conflict (a) where excluded.a > 0 do update set (a, b) = (select excluded.a, u.c from u) returning *, excluded.b, (select excluded.a)
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query', text: "excluded.a"}
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query', text: "excluded.b"}
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query', text: "excluded.a"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query
+          text: excluded.a
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query
+          text: excluded.b
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query
+          text: excluded.a
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 1
-          source: "values (1, 2)"
-          returning: true
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+      inserts: [{target-ref: 1, source: 'values (1, 2)', returning: true}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "excluded.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "on conflic...c from u)", text: "excluded.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 3, type: colref/unresolved, text: "excluded.b"}
-        - {id: 4, type: colref/unresolved, text: "excluded.a"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/unresolved, text: excluded.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: 'on conflic...c from u)', text: excluded.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 3, type: colref/unresolved, text: excluded.b}
+        - {id: 4, type: colref/unresolved, text: excluded.a}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 3
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 1}
-            - {name: c, expression: 2}
-          text: "(select ex...c from u)"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 1}, {name: c, expression: 2}]
+          text: (select ex...c from u)
         - scope-id: 1
           parent: 3
           parent-sources: except
-          columns:
-            - {name: a, expression: 4}
-          text: "(select excluded.a)"
+          columns: [{name: a, expression: 4}]
+          text: (select excluded.a)
         - scope-id: 2
           parent: 3
           parent-sources: except
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
         - scope-id: 3
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: excluded, text: "on conflic...c from u)"}
-          clauses:
-            - {sources: except, text: "insert int..xcluded.a)"}
-            - {sources: all, text: "(a, b) = (...c from u)"}
+          sources: [{type: table, name: t, text: t}, {type: table, name: excluded, text: 'on conflic...c from u)'}]
+          clauses: [{sources: except, text: 'insert int..xcluded.a)'}, {sources: all, text: '(a, b) = (...c from u)'}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
             - {name: b, expression: 3}
             - {name: '?', computed: true}
-          text: "insert int..xcluded.a)"
+          text: insert int..xcluded.a)
 
   - name: insert_on_conflict_unknown_columns
     catalog:
@@ -467,47 +364,32 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 1, role: write, text: t}
       inserts:
-        - statement-id: 0
-          target-ref: 0
-          source: "values (1, 2)"
-        - statement-id: 1
-          target-ref: 1
-          source: "values (1, 2)"
+        - {statement-id: 0, target-ref: 0, source: 'values (1, 2)'}
+        - {statement-id: 1, target-ref: 1, source: 'values (1, 2)'}
       expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 0, text: "z"}
-        - {id: 1, type: colref/unresolved, statement-id: 1, text: "excluded.z"}
-        - {id: 2, type: colref/unresolved, statement-id: 1, text: "z"}
+        - {id: 0, type: colref/unresolved, statement-id: 0, text: z}
+        - {id: 1, type: colref/unresolved, statement-id: 1, text: excluded.z}
+        - {id: 2, type: colref/unresolved, statement-id: 1, text: z}
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "insert int..do nothing"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'insert int..do nothing'}
         - scope-id: 2
           parent: 3
           parent-sources: except
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
         - scope-id: 3
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: excluded, text: "on conflic..excluded.z"}
-          clauses:
-            - {sources: except, text: "insert int..excluded.z"}
-            - {sources: all, text: "z = excluded.z"}
-          text: "insert int..excluded.z"
+          sources: [{type: table, name: t, text: t}, {type: table, name: excluded, text: 'on conflic..excluded.z'}]
+          clauses: [{sources: except, text: 'insert int..excluded.z'}, {sources: all, text: 'z = excluded.z'}]
+          text: insert int..excluded.z
 
   - name: insert_on_conflict_unresolved_target
     catalog:
@@ -518,32 +400,25 @@ analyzer-snapshots:
       input: insert into missing values (1, 2) on conflict (p) do update set q = excluded.r
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, role: write, text: "missing"}
-      inserts:
-        - target-ref: 0
-          source: "values (1, 2)"
+      table-refs: [{type: name/unresolved, role: write, text: missing}]
+      inserts: [{target-ref: 0, source: 'values (1, 2)'}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "excluded.r"}
-        - {id: 1, type: colref/unresolved, text: "p"}
-        - {id: 2, type: colref/unresolved, text: "q"}
+        - {id: 0, type: colref/unresolved, text: excluded.r}
+        - {id: 1, type: colref/unresolved, text: p}
+        - {id: 2, type: colref/unresolved, text: q}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: except
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
         - scope-id: 1
           sources:
-            - {type: unresolved, name: missing, text: "missing"}
-            - {type: unresolved, name: excluded, text: "on conflic..excluded.r"}
-          clauses:
-            - {sources: except, text: "insert int..excluded.r"}
-            - {sources: all, text: "q = excluded.r"}
-          text: "insert int..excluded.r"
+            - {type: unresolved, name: missing, text: missing}
+            - {type: unresolved, name: excluded, text: 'on conflic..excluded.r'}
+          clauses: [{sources: except, text: 'insert int..excluded.r'}, {sources: all, text: 'q = excluded.r'}]
+          text: insert int..excluded.r
 
   - name: delete_using
     catalog:
@@ -555,20 +430,17 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: u, text: "u"}
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "u"}
-          text: "delete fro.. and c > 0"
+          sources: [{type: table, name: u, text: u}, {type: table, name: t, text: t}]
+          clauses: [{sources: except, text: u}]
+          text: delete fro.. and c > 0
 
   - name: delete_correlated_exists
     catalog:
@@ -580,23 +452,18 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
       name-scopes:
         - scope-id: 0
           parent: 1
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: '?', computed: true}
-          text: "(select 1 ..u.a = t.a)"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "delete fro..u.a = t.a)"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: '?', computed: true}]
+          text: (select 1 ..u.a = t.a)
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'delete fro..u.a = t.a)'}
 
   - name: delete_alias_returning
     catalog:
@@ -607,20 +474,16 @@ analyzer-snapshots:
       input: delete from t as x where x.b > 1 returning x.a, b
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t as x"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: 't as x'}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as x", text: "x.b"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t as x", text: "x.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as x", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as x', text: x.b}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: 't as x', text: x.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as x', text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: x, text: "t as x"}
-          columns:
-            - {name: a, expression: 1}
-            - {name: b, expression: 2}
-          text: "delete fro..ing x.a, b"
+          sources: [{type: table, name: x, text: 't as x'}]
+          columns: [{name: a, expression: 1}, {name: b, expression: 2}]
+          text: delete fro..ing x.a, b
 
   - name: delete_with_cte
     catalog:
@@ -632,35 +495,28 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/cte, text: "old"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/cte, text: old}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "old", text: "a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: old, text: a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
       name-scopes:
         - scope-id: 0
           parent: 2
           parent-sources: none
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-          text: "select a f..here c < 0"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}]
+          text: select a f..here c < 0
         - scope-id: 1
           parent: 2
-          sources:
-            - {type: cte, name: old, scope: 0, text: "old"}
-          columns:
-            - {name: a, expression: 2}
-          text: "(select a from old)"
-        - scope-id: 2
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "with old a.. from old)"
+          sources: [{type: cte, name: old, scope: 0, text: old}]
+          columns: [{name: a, expression: 2}]
+          text: (select a from old)
+        - {scope-id: 2, sources: [{type: table, name: t, text: t}], text: 'with old a.. from old)'}
 
   - name: update_set_where
     catalog:
@@ -671,17 +527,12 @@ analyzer-snapshots:
       input: update t set b = a + 1 where a > 0
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "update t s..here a > 0"
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+      name-scopes: [{scope-id: 0, sources: [{type: table, name: t, text: t}], text: 'update t s..here a > 0'}]
 
   - name: update_alias
     catalog:
@@ -692,17 +543,12 @@ analyzer-snapshots:
       input: update t as x set b = x.a where x.b is null
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t as x"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: 't as x'}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t as x", text: "x.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as x", text: "x.b"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as x", text: "b"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: x, text: "t as x"}
-          text: "update t a...b is null"
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: 't as x', text: x.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as x', text: x.b}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as x', text: b}
+      name-scopes: [{scope-id: 0, sources: [{type: table, name: x, text: 't as x'}], text: 'update t a...b is null'}]
 
   - name: update_from
     catalog:
@@ -714,21 +560,18 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: u, text: "u"}
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "u"}
-          text: "update t s.. t.a = u.a"
+          sources: [{type: table, name: u, text: u}, {type: table, name: t, text: t}]
+          clauses: [{sources: except, text: u}]
+          text: update t s.. t.a = u.a
 
   - name: update_from_shared_column
     catalog:
@@ -740,21 +583,18 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: u, text: "u"}
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "u"}
-          text: "update t s.. t.a = u.a"
+          sources: [{type: table, name: u, text: u}, {type: table, name: t, text: t}]
+          clauses: [{sources: except, text: u}]
+          text: update t s.. t.a = u.a
 
   - name: update_correlated_subquery
     catalog:
@@ -766,26 +606,21 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 4, type: function, name: max, text: "max(c)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 4, type: function, name: max, text: max(c)}
       name-scopes:
         - scope-id: 0
           parent: 1
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: '?', expression: 4}
-          text: "(select ma..u.a = t.a)"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "update t s..u.a = t.a)"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: '?', expression: 4}]
+          text: (select ma..u.a = t.a)
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'update t s..u.a = t.a)'}
 
   - name: update_returning
     catalog:
@@ -796,20 +631,16 @@ analyzer-snapshots:
       input: update t set b = 0 returning a, b
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: b, expression: 1}
-          text: "update t s..rning a, b"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}, {name: b, expression: 1}]
+          text: update t s..rning a, b
 
   - name: update_multiple_columns
     catalog:
@@ -821,28 +652,22 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "t.b"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: t.b}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: c, expression: 1}
-          text: "(select a,..u.a = t.b)"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "update t s..u.a = t.b)"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}, {name: c, expression: 1}]
+          text: (select a,..u.a = t.b)
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'update t s..u.a = t.b)'}
 
   - name: update_unknown_column
     catalog:
@@ -853,16 +678,11 @@ analyzer-snapshots:
       input: update t set z = a
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "z"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "update t set z = a"
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/unresolved, text: z}
+      name-scopes: [{scope-id: 0, sources: [{type: table, name: t, text: t}], text: 'update t set z = a'}]
 
   - name: update_unresolved_target
     catalog:
@@ -873,17 +693,13 @@ analyzer-snapshots:
       input: update missing set p = q + 1 where r = 2
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, role: write, text: "missing"}
+      table-refs: [{type: name/unresolved, role: write, text: missing}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "q"}
-        - {id: 1, type: colref/unresolved, text: "r"}
-        - {id: 2, type: colref/unresolved, text: "p"}
+        - {id: 0, type: colref/unresolved, text: q}
+        - {id: 1, type: colref/unresolved, text: r}
+        - {id: 2, type: colref/unresolved, text: p}
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: unresolved, name: missing, text: "missing"}
-          text: "update mis..here r = 2"
+        - {scope-id: 0, sources: [{type: unresolved, name: missing, text: missing}], text: 'update mis..here r = 2'}
 
   - name: update_with_cte
     catalog:
@@ -895,34 +711,28 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/cte, text: "s"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/cte, text: s}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "s", text: "s.c"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:1.0", source: "s", text: "s.a"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: s, text: s.c}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:1.0, source: s, text: s.a}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: c, expression: 1}
-          text: "select a, c from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}, {name: c, expression: 1}]
+          text: select a, c from u
         - scope-id: 1
-          sources:
-            - {type: cte, name: s, scope: 0, text: "s"}
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "s"}
-          text: "with s as .. t.a = s.a"
+          sources: [{type: cte, name: s, scope: 0, text: s}, {type: table, name: t, text: t}]
+          clauses: [{sources: except, text: s}]
+          text: with s as .. t.a = s.a
 
   - name: merge_update_insert
     catalog:
@@ -937,26 +747,22 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: u, text: "u"}
-          clauses:
-            - {sources: except, text: "u"}
-            - {sources: except, text: "when not m..(u.a, u.c)"}
-          text: "merge into..(u.a, u.c)"
+          sources: [{type: table, name: t, text: t}, {type: table, name: u, text: u}]
+          clauses: [{sources: except, text: u}, {sources: except, text: 'when not m..(u.a, u.c)'}]
+          text: merge into..(u.a, u.c)
 
   - name: merge_aliases_delete
     catalog:
@@ -971,34 +777,30 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t as tgt"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: 't as tgt'}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t as tgt", text: "tgt.a"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:1.0", source: "(select a,.. 0) as src", text: "src.a"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:1.1", source: "(select a,.. 0) as src", text: "src.c"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:1.1", source: "(select a,.. 0) as src", text: "src.c"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as tgt", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: 't as tgt', text: tgt.a}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:1.0, source: '(select a,.. 0) as src', text: src.a}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:1.1, source: '(select a,.. 0) as src', text: src.c}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:1.1, source: '(select a,.. 0) as src', text: src.c}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as tgt', text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: c, expression: 1}
-          text: "(select a,..ere c > 0)"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}, {name: c, expression: 1}]
+          text: (select a,..ere c > 0)
         - scope-id: 1
           sources:
-            - {type: table, name: tgt, text: "t as tgt"}
-            - {type: subquery, name: src, scope: 0, text: "(select a,.. 0) as src"}
-          clauses:
-            - {sources: except, text: "(select a,.. 0) as src"}
-          text: "merge into.. b = src.c"
+            - {type: table, name: tgt, text: 't as tgt'}
+            - {type: subquery, name: src, scope: 0, text: '(select a,.. 0) as src'}
+          clauses: [{sources: except, text: '(select a,.. 0) as src'}]
+          text: merge into.. b = src.c
 
   - name: merge_unresolved_target_returning
     catalog:
@@ -1013,27 +815,22 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/unresolved, role: write, text: "missing m"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/unresolved, role: write, text: 'missing m'}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/unresolved, text: "m.k"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 4, type: colref/unresolved, text: "m.k"}
-        - {id: 5, type: colref/unresolved, text: "k"}
-        - {id: 6, type: colref/unresolved, text: "l"}
+        - {id: 0, type: colref/unresolved, text: m.k}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 4, type: colref/unresolved, text: m.k}
+        - {id: 5, type: colref/unresolved, text: k}
+        - {id: 6, type: colref/unresolved, text: l}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: m, text: "missing m"}
-            - {type: table, name: u, text: "u"}
-          clauses:
-            - {sources: except, text: "u"}
-            - {sources: except, text: "when not m..(u.a, u.c)"}
-          columns:
-            - {name: k, expression: 4}
-          text: "merge into..urning m.k"
+          sources: [{type: unresolved, name: m, text: 'missing m'}, {type: table, name: u, text: u}]
+          clauses: [{sources: except, text: u}, {sources: except, text: 'when not m..(u.a, u.c)'}]
+          columns: [{name: k, expression: 4}]
+          text: merge into..urning m.k
 
   - name: merge_not_matched_clause_visibility
     catalog:
@@ -1047,34 +844,31 @@ analyzer-snapshots:
         when not matched and c > 0 then insert (a, b) values (a, c)
         when not matched by source and b > 0 and c > 0 then delete
       catalog-id: 2
-      errors:
-        - {type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: t.a, u.a', text: "a"}
+      errors: [{type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: t.a, u.a', text: a}]
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/unresolved, text: "a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 8, type: colref/unresolved, text: "c"}
-        - {id: 9, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 10, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 11, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/unresolved, text: a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 8, type: colref/unresolved, text: c}
+        - {id: 9, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 10, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 11, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: u, text: "u"}
+          sources: [{type: table, name: t, text: t}, {type: table, name: u, text: u}]
           clauses:
-            - {sources: except, text: "u"}
-            - {sources: except, text: "when not m..ues (a, c)"}
-            - {sources: only, text: "when not m..hen delete"}
-          text: "merge into..hen delete"
+            - {sources: except, text: u}
+            - {sources: except, text: 'when not m..ues (a, c)'}
+            - {sources: only, text: 'when not m..hen delete'}
+          text: merge into..hen delete
 
   - name: merge_not_matched_clause_subqueries
     catalog:
@@ -1089,45 +883,39 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "v"}
-        - {type: name/catalog, catalog-id: "256.65536.1:3", text: "w"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: v}
+        - {type: name/catalog, catalog-id: 256.65536.1:3, text: w}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:2.0", source: "v", text: "v.id"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:3.0", source: "w", text: "w.id"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:2.0, source: v, text: v.id}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:3.0, source: w, text: w.id}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
       name-scopes:
         - scope-id: 0
           parent: 2
           parent-sources: except
-          sources:
-            - {type: table, name: v, text: "v"}
-          columns:
-            - {name: '?', computed: true}
-          text: "(select 1 .. v.id = a)"
+          sources: [{type: table, name: v, text: v}]
+          columns: [{name: '?', computed: true}]
+          text: (select 1 .. v.id = a)
         - scope-id: 1
           parent: 2
           parent-sources: only
-          sources:
-            - {type: table, name: w, text: "w"}
-          columns:
-            - {name: '?', computed: true}
-          text: "(select 1 .. w.id = a)"
+          sources: [{type: table, name: w, text: w}]
+          columns: [{name: '?', computed: true}]
+          text: (select 1 .. w.id = a)
         - scope-id: 2
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: u, text: "u"}
+          sources: [{type: table, name: t, text: t}, {type: table, name: u, text: u}]
           clauses:
-            - {sources: except, text: "u"}
-            - {sources: except, text: "when not m..values (a)"}
-            - {sources: only, text: "when not m..hen delete"}
-          text: "merge into..hen delete"
+            - {sources: except, text: u}
+            - {sources: except, text: 'when not m..values (a)'}
+            - {sources: only, text: 'when not m..hen delete'}
+          text: merge into..hen delete
 
   - name: merge_not_matched_clause_unresolved
     catalog:
@@ -1141,27 +929,23 @@ analyzer-snapshots:
         when not matched by source and z > 0 then delete
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, role: write, text: "missing m"}
-        - {type: name/unresolved, text: "other o"}
+      table-refs: [{type: name/unresolved, role: write, text: 'missing m'}, {type: name/unresolved, text: 'other o'}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "m.k"}
-        - {id: 1, type: colref/unresolved, text: "o.k"}
-        - {id: 2, type: colref/unresolved, text: "o.k"}
-        - {id: 3, type: colref/unresolved, text: "n"}
-        - {id: 4, type: colref/unresolved, text: "z"}
-        - {id: 5, type: colref/unresolved, text: "k"}
-        - {id: 6, type: colref/unresolved, text: "l"}
+        - {id: 0, type: colref/unresolved, text: m.k}
+        - {id: 1, type: colref/unresolved, text: o.k}
+        - {id: 2, type: colref/unresolved, text: o.k}
+        - {id: 3, type: colref/unresolved, text: n}
+        - {id: 4, type: colref/unresolved, text: z}
+        - {id: 5, type: colref/unresolved, text: k}
+        - {id: 6, type: colref/unresolved, text: l}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: m, text: "missing m"}
-            - {type: unresolved, name: o, text: "other o"}
+          sources: [{type: unresolved, name: m, text: 'missing m'}, {type: unresolved, name: o, text: 'other o'}]
           clauses:
-            - {sources: except, text: "other o"}
-            - {sources: except, text: "when not m..s (o.k, n)"}
-            - {sources: only, text: "when not m..hen delete"}
-          text: "merge into..hen delete"
+            - {sources: except, text: 'other o'}
+            - {sources: except, text: 'when not m..s (o.k, n)'}
+            - {sources: only, text: 'when not m..hen delete'}
+          text: merge into..hen delete
 
   - name: merge_not_matched_clause_invisible_qualifier
     catalog:
@@ -1175,39 +959,41 @@ analyzer-snapshots:
         when not matched by source and u.c > 0 and exists (select 1 from v where v.id = u.a) then delete
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query', text: "t.b"}
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table u, it cannot be referenced from this part of the query', text: "u.c"}
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table u, it cannot be referenced from this part of the query', text: "u.a"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query
+          text: t.b
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table u, it cannot be referenced from this part of the query
+          text: u.c
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table u, it cannot be referenced from this part of the query
+          text: u.a
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "v"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: v}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/unresolved, text: "t.b"}
-        - {id: 3, type: colref/unresolved, text: "u.c"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:2.0", source: "v", text: "v.id"}
-        - {id: 5, type: colref/unresolved, text: "u.a"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/unresolved, text: t.b}
+        - {id: 3, type: colref/unresolved, text: u.c}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:2.0, source: v, text: v.id}
+        - {id: 5, type: colref/unresolved, text: u.a}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: only
-          sources:
-            - {type: table, name: v, text: "v"}
-          columns:
-            - {name: '?', computed: true}
-          text: "(select 1 ...id = u.a)"
+          sources: [{type: table, name: v, text: v}]
+          columns: [{name: '?', computed: true}]
+          text: (select 1 ...id = u.a)
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: u, text: "u"}
+          sources: [{type: table, name: t, text: t}, {type: table, name: u, text: u}]
           clauses:
-            - {sources: except, text: "u"}
-            - {sources: except, text: "when not m..lues (t.b)"}
-            - {sources: only, text: "when not m..hen delete"}
-          text: "merge into..hen delete"
+            - {sources: except, text: u}
+            - {sources: except, text: 'when not m..lues (t.b)'}
+            - {sources: only, text: 'when not m..hen delete'}
+          text: merge into..hen delete
 
   - name: merge_not_matched_clause_invisible_qualifier_unresolved
     catalog:
@@ -1221,27 +1007,27 @@ analyzer-snapshots:
         when not matched by source and o.z > 0 then delete
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table m, it cannot be referenced from this part of the query', text: "m.extra"}
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table o, it cannot be referenced from this part of the query', text: "o.z"}
-      table-refs:
-        - {type: name/unresolved, role: write, text: "missing m"}
-        - {type: name/unresolved, text: "other o"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table m, it cannot be referenced from this part of the query
+          text: m.extra
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table o, it cannot be referenced from this part of the query
+          text: o.z
+      table-refs: [{type: name/unresolved, role: write, text: 'missing m'}, {type: name/unresolved, text: 'other o'}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "m.k"}
-        - {id: 1, type: colref/unresolved, text: "o.k"}
-        - {id: 2, type: colref/unresolved, text: "m.extra"}
-        - {id: 3, type: colref/unresolved, text: "o.z"}
-        - {id: 4, type: colref/unresolved, text: "k"}
+        - {id: 0, type: colref/unresolved, text: m.k}
+        - {id: 1, type: colref/unresolved, text: o.k}
+        - {id: 2, type: colref/unresolved, text: m.extra}
+        - {id: 3, type: colref/unresolved, text: o.z}
+        - {id: 4, type: colref/unresolved, text: k}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: m, text: "missing m"}
-            - {type: unresolved, name: o, text: "other o"}
+          sources: [{type: unresolved, name: m, text: 'missing m'}, {type: unresolved, name: o, text: 'other o'}]
           clauses:
-            - {sources: except, text: "other o"}
-            - {sources: except, text: "when not m.. (m.extra)"}
-            - {sources: only, text: "when not m..hen delete"}
-          text: "merge into..hen delete"
+            - {sources: except, text: 'other o'}
+            - {sources: except, text: 'when not m.. (m.extra)'}
+            - {sources: only, text: 'when not m..hen delete'}
+          text: merge into..hen delete
 
   - name: insert_on_conflict_returning_excluded_unresolved
     catalog:
@@ -1252,37 +1038,30 @@ analyzer-snapshots:
       input: insert into missing values (1, 2) on conflict (p) do update set q = excluded.r returning excluded.s
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query', text: "excluded.s"}
-      table-refs:
-        - {type: name/unresolved, role: write, text: "missing"}
-      inserts:
-        - target-ref: 0
-          source: "values (1, 2)"
-          returning: true
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table excluded, it cannot be referenced from this part of the query
+          text: excluded.s
+      table-refs: [{type: name/unresolved, role: write, text: missing}]
+      inserts: [{target-ref: 0, source: 'values (1, 2)', returning: true}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "excluded.r"}
-        - {id: 1, type: colref/unresolved, text: "excluded.s"}
-        - {id: 2, type: colref/unresolved, text: "p"}
-        - {id: 3, type: colref/unresolved, text: "q"}
+        - {id: 0, type: colref/unresolved, text: excluded.r}
+        - {id: 1, type: colref/unresolved, text: excluded.s}
+        - {id: 2, type: colref/unresolved, text: p}
+        - {id: 3, type: colref/unresolved, text: q}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: except
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
         - scope-id: 1
           sources:
-            - {type: unresolved, name: missing, text: "missing"}
-            - {type: unresolved, name: excluded, text: "on conflic..excluded.r"}
-          clauses:
-            - {sources: except, text: "insert int..excluded.s"}
-            - {sources: all, text: "q = excluded.r"}
-          columns:
-            - {name: s, expression: 1}
-          text: "insert int..excluded.s"
+            - {type: unresolved, name: missing, text: missing}
+            - {type: unresolved, name: excluded, text: 'on conflic..excluded.r'}
+          clauses: [{sources: except, text: 'insert int..excluded.s'}, {sources: all, text: 'q = excluded.r'}]
+          columns: [{name: s, expression: 1}]
+          text: insert int..excluded.s
 
   - name: update_from_function_target_invisible
     catalog:
@@ -1293,31 +1072,31 @@ analyzer-snapshots:
       input: update t set a = g from u, generate_series(u.c, t.b) as g
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query', text: "t.b"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query
+          text: t.b
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/local, scope: 0, column: 0, source: "generate_s.. t.b) as g", text: "g"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 2, type: colref/unresolved, text: "t.b"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 4, type: function, name: generate_series, text: "generate_s..(u.c, t.b)"}
+        - {id: 0, type: colref/local, scope: 0, column: 0, source: 'generate_s.. t.b) as g', text: g}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 2, type: colref/unresolved, text: t.b}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 4, type: function, name: generate_series, text: 'generate_s..(u.c, t.b)'}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: before-except
-          columns:
-            - {name: g, computed: true}
-          text: "generate_s.. t.b) as g"
+          columns: [{name: g, computed: true}]
+          text: generate_s.. t.b) as g
         - scope-id: 1
           sources:
-            - {type: table, name: u, text: "u"}
-            - {type: subquery, name: g, scope: 0, text: "generate_s.. t.b) as g"}
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "u, generat.. t.b) as g"}
-          text: "update t s.. t.b) as g"
+            - {type: table, name: u, text: u}
+            - {type: subquery, name: g, scope: 0, text: 'generate_s.. t.b) as g'}
+            - {type: table, name: t, text: t}
+          clauses: [{sources: except, text: 'u, generat.. t.b) as g'}]
+          text: update t s.. t.b) as g
 
   - name: update_from_lateral_target_invisible
     catalog:
@@ -1328,36 +1107,35 @@ analyzer-snapshots:
       input: update t set b = s.x from u, lateral (select x from v where v.id = u.c and v.x = t.a) s
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query', text: "t.a"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query
+          text: t.a
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "v"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: v}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:2.1", source: "lateral (s..x = t.a) s", text: "s.x"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:2.1", source: "v", text: "x"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:2.0", source: "v", text: "v.id"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:2.1", source: "v", text: "v.x"}
-        - {id: 5, type: colref/unresolved, text: "t.a"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:2.1, source: 'lateral (s..x = t.a) s', text: s.x}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:2.1, source: v, text: x}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:2.0, source: v, text: v.id}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:2.1, source: v, text: v.x}
+        - {id: 5, type: colref/unresolved, text: t.a}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: before-except
-          sources:
-            - {type: table, name: v, text: "v"}
-          columns:
-            - {name: x, expression: 1}
-          text: "(select x ..v.x = t.a)"
+          sources: [{type: table, name: v, text: v}]
+          columns: [{name: x, expression: 1}]
+          text: (select x ..v.x = t.a)
         - scope-id: 1
           sources:
-            - {type: table, name: u, text: "u"}
-            - {type: subquery, name: s, scope: 0, text: "lateral (s..x = t.a) s"}
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "u, lateral..x = t.a) s"}
-          text: "update t s..x = t.a) s"
+            - {type: table, name: u, text: u}
+            - {type: subquery, name: s, scope: 0, text: 'lateral (s..x = t.a) s'}
+            - {type: table, name: t, text: t}
+          clauses: [{sources: except, text: 'u, lateral..x = t.a) s'}]
+          text: update t s..x = t.a) s
 
   - name: update_from_join_condition_target_invisible
     catalog:
@@ -1368,30 +1146,29 @@ analyzer-snapshots:
       input: update t set b = v.x from u join v on v.id = u.c and v.x = t.a where t.a = u.a
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query', text: "t.a"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query
+          text: t.a
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "v"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: v}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:2.1", source: "v", text: "v.x"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:2.0", source: "v", text: "v.id"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:2.1", source: "v", text: "v.x"}
-        - {id: 4, type: colref/unresolved, text: "t.a"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:2.1, source: v, text: v.x}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:2.0, source: v, text: v.id}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:2.1, source: v, text: v.x}
+        - {id: 4, type: colref/unresolved, text: t.a}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: u, text: "u"}
-            - {type: table, name: v, text: "v"}
-            - {type: table, name: t, text: "t"}
+          sources: [{type: table, name: u, text: u}, {type: table, name: v, text: v}, {type: table, name: t, text: t}]
           clauses:
-            - {sources: within, text: "v.id = u.c.. v.x = t.a"}
-            - {sources: except, text: "u join v o.. v.x = t.a"}
-          text: "update t s.. t.a = u.a"
+            - {sources: within, text: 'v.id = u.c.. v.x = t.a'}
+            - {sources: except, text: 'u join v o.. v.x = t.a'}
+          text: update t s.. t.a = u.a
 
   - name: delete_using_function_target_invisible
     catalog:
@@ -1402,28 +1179,27 @@ analyzer-snapshots:
       input: delete from missing m using generate_series(1, m.n) as g where m.k = g
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table m, it cannot be referenced from this part of the query', text: "m.n"}
-      table-refs:
-        - {type: name/unresolved, role: write, text: "missing m"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table m, it cannot be referenced from this part of the query
+          text: m.n
+      table-refs: [{type: name/unresolved, role: write, text: 'missing m'}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "m.n"}
-        - {id: 1, type: colref/unresolved, text: "m.k"}
-        - {id: 2, type: colref/local, scope: 0, column: 0, source: "generate_s.. m.n) as g", text: "g"}
-        - {id: 3, type: function, name: generate_series, text: "generate_s..es(1, m.n)"}
+        - {id: 0, type: colref/unresolved, text: m.n}
+        - {id: 1, type: colref/unresolved, text: m.k}
+        - {id: 2, type: colref/local, scope: 0, column: 0, source: 'generate_s.. m.n) as g', text: g}
+        - {id: 3, type: function, name: generate_series, text: 'generate_s..es(1, m.n)'}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: before-except
-          columns:
-            - {name: g, computed: true}
-          text: "generate_s.. m.n) as g"
+          columns: [{name: g, computed: true}]
+          text: generate_s.. m.n) as g
         - scope-id: 1
           sources:
-            - {type: subquery, name: g, scope: 0, text: "generate_s.. m.n) as g"}
-            - {type: unresolved, name: m, text: "missing m"}
-          clauses:
-            - {sources: except, text: "generate_s.. m.n) as g"}
-          text: "delete fro..re m.k = g"
+            - {type: subquery, name: g, scope: 0, text: 'generate_s.. m.n) as g'}
+            - {type: unresolved, name: m, text: 'missing m'}
+          clauses: [{sources: except, text: 'generate_s.. m.n) as g'}]
+          text: delete fro..re m.k = g
 
   - name: merge_using_function_target_invisible
     catalog:
@@ -1434,26 +1210,25 @@ analyzer-snapshots:
       input: merge into t using generate_series(1, t.b) g on true when matched then delete
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query', text: "t.b"}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query
+          text: t.b
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "t.b"}
-        - {id: 1, type: function, name: generate_series, text: "generate_s..es(1, t.b)"}
+        - {id: 0, type: colref/unresolved, text: t.b}
+        - {id: 1, type: function, name: generate_series, text: 'generate_s..es(1, t.b)'}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: before-except
-          columns:
-            - {name: g, computed: true}
-          text: "generate_s..(1, t.b) g"
+          columns: [{name: g, computed: true}]
+          text: generate_s..(1, t.b) g
         - scope-id: 1
           sources:
-            - {type: table, name: t, text: "t"}
-            - {type: subquery, name: g, scope: 0, text: "generate_s..(1, t.b) g"}
-          clauses:
-            - {sources: except, text: "generate_s..(1, t.b) g"}
-          text: "merge into..hen delete"
+            - {type: table, name: t, text: t}
+            - {type: subquery, name: g, scope: 0, text: 'generate_s..(1, t.b) g'}
+          clauses: [{sources: except, text: 'generate_s..(1, t.b) g'}]
+          text: merge into..hen delete
 
   - name: update_schema_qualified_target
     catalog:
@@ -1464,17 +1239,12 @@ analyzer-snapshots:
       input: update s1.k set b = a where s1.k.a > 0
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65537.1:4", role: write, text: "s1.k"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65537.1:4, role: write, text: s1.k}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65537.1:4.0", source: "s1.k", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65537.1:4.0", source: "s1.k", text: "s1.k.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65537.1:4.1", source: "s1.k", text: "b"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: k, text: "s1.k"}
-          text: "update s1...s1.k.a > 0"
+        - {id: 0, type: colref/catalog, catalog: 256.65537.1:4.0, source: s1.k, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65537.1:4.0, source: s1.k, text: s1.k.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65537.1:4.1, source: s1.k, text: b}
+      name-scopes: [{scope-id: 0, sources: [{type: table, name: k, text: s1.k}], text: 'update s1...s1.k.a > 0'}]
 
   - name: insert_values_do_not_see_target
     catalog:
@@ -1485,25 +1255,16 @@ analyzer-snapshots:
       input: insert into t values (a, 1)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 0
-          source: "values (a, 1)"
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "a"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+      inserts: [{target-ref: 0, source: 'values (a, 1)'}]
+      expressions: [{id: 0, type: colref/unresolved, text: a}]
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          columns:
-            - {name: '?', expression: 0}
-            - {name: '?', computed: true}
-          text: "values (a, 1)"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "insert int..ues (a, 1)"
+          columns: [{name: '?', expression: 0}, {name: '?', computed: true}]
+          text: values (a, 1)
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'insert int..ues (a, 1)'}
 
   - name: insert_select_from_target
     catalog:
@@ -1515,27 +1276,18 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 1
-          source: "select * f..re t.a > 0"
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+      inserts: [{target-ref: 1, source: 'select * f..re t.a > 0'}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}]
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-          text: "select * f..re t.a > 0"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "insert int..re t.a > 0"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: b, table-column: 256.65536.1:0.1}]
+          text: select * f..re t.a > 0
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'insert int..re t.a > 0'}
 
   - name: merge_with_cte_source
     catalog:
@@ -1547,34 +1299,28 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/cte, text: "s"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/cte, text: s}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.0", source: "s", text: "s.a"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:1.1", source: "s", text: "s.c"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.0, source: s, text: s.a}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:1.1, source: s, text: s.c}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           correlation-barrier: true
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: c, expression: 1}
-          text: "select a, c from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: a, expression: 0}, {name: c, expression: 1}]
+          text: select a, c from u
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: cte, name: s, scope: 0, text: "s"}
-          clauses:
-            - {sources: except, text: "s"}
-          text: "with s as ..et b = s.c"
+          sources: [{type: table, name: t, text: t}, {type: cte, name: s, scope: 0, text: s}]
+          clauses: [{sources: except, text: s}]
+          text: with s as ..et b = s.c
 
   - name: insert_recursive_cte_source
     catalog:
@@ -1586,53 +1332,38 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/cte, text: "r"}
-        - {type: name/cte, text: "r"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/cte, text: r}
+        - {type: name/cte, text: r}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       inserts:
         - target-ref: 2
-          source: "select n, ..* 2 from r"
-          columns:
-            - {name: a, resolved: true}
-            - {name: b, resolved: true}
+          source: select n, ..* 2 from r
+          columns: [{name: a, resolved: true}, {name: b, resolved: true}]
       expressions:
-        - {id: 0, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
-        - {id: 1, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
-        - {id: 2, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
-        - {id: 3, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
+        - {id: 0, type: colref/local, scope: 2, column: 0, source: r, text: n}
+        - {id: 1, type: colref/local, scope: 2, column: 0, source: r, text: n}
+        - {id: 2, type: colref/local, scope: 2, column: 0, source: r, text: n}
+        - {id: 3, type: colref/local, scope: 2, column: 0, source: r, text: n}
       name-scopes:
-        - scope-id: 0
-          parent: 2
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
+        - {scope-id: 0, parent: 2, columns: [{name: '?', computed: true}], text: 'select 1'}
         - scope-id: 1
           parent: 2
-          sources:
-            - {type: cte, name: r, scope: 2, text: "r"}
-          columns:
-            - {name: '?', computed: true}
-          text: "select n +..here n < 3"
+          sources: [{type: cte, name: r, scope: 2, text: r}]
+          columns: [{name: '?', computed: true}]
+          text: select n +..here n < 3
         - scope-id: 2
           parent: 4
           parent-sources: none
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1 u..here n < 3"
+          columns: [{name: '?', computed: true}]
+          text: select 1 u..here n < 3
         - scope-id: 3
           parent: 4
           correlation-barrier: true
-          sources:
-            - {type: cte, name: r, scope: 2, text: "r"}
-          columns:
-            - {name: n, expression: 2}
-            - {name: '?', computed: true}
-          text: "select n, ..* 2 from r"
-        - scope-id: 4
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "with recur..* 2 from r"
+          sources: [{type: cte, name: r, scope: 2, text: r}]
+          columns: [{name: n, expression: 2}, {name: '?', computed: true}]
+          text: select n, ..* 2 from r
+        - {scope-id: 4, sources: [{type: table, name: t, text: t}], text: 'with recur..* 2 from r'}
 
   - name: delete_cte_does_not_see_target
     catalog:
@@ -1643,32 +1374,24 @@ analyzer-snapshots:
       input: with c as (select t.a as k) delete from t where a in (select k from c)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/cte, text: "c"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+      table-refs: [{type: name/cte, text: c}, {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "t.a"}
-        - {id: 1, type: colref/local, scope: 0, column: 0, source: "c", text: "k"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
+        - {id: 0, type: colref/unresolved, text: t.a}
+        - {id: 1, type: colref/local, scope: 0, column: 0, source: c, text: k}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
       name-scopes:
         - scope-id: 0
           parent: 2
           parent-sources: none
           correlation-barrier: true
-          columns:
-            - {name: k, expression: 0}
-          text: "select t.a as k"
+          columns: [{name: k, expression: 0}]
+          text: select t.a as k
         - scope-id: 1
           parent: 2
-          sources:
-            - {type: cte, name: c, scope: 0, text: "c"}
-          columns:
-            - {name: k, expression: 1}
-          text: "(select k from c)"
-        - scope-id: 2
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "with c as .. k from c)"
+          sources: [{type: cte, name: c, scope: 0, text: c}]
+          columns: [{name: k, expression: 1}]
+          text: (select k from c)
+        - {scope-id: 2, sources: [{type: table, name: t, text: t}], text: 'with c as .. k from c)'}
 
   - name: update_from_same_table
     catalog:
@@ -1680,21 +1403,18 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t as t2"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: 't as t2'}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t as t2", text: "t2.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t as t2", text: "t2.b"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: 't as t2', text: t2.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: 't as t2', text: t2.b}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t2, text: "t as t2"}
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "t as t2"}
-          text: "update t s..t.a = t2.b"
+          sources: [{type: table, name: t2, text: 't as t2'}, {type: table, name: t, text: t}]
+          clauses: [{sources: except, text: 't as t2'}]
+          text: update t s..t.a = t2.b
 
   - name: update_from_target_name_twice
     catalog:
@@ -1704,17 +1424,13 @@ analyzer-snapshots:
     script:
       input: update t set b = 1 from t
       catalog-id: 2
-      errors:
-        - {type: DUPLICATE_TABLE_ALIAS, message: duplicate table alias t, text: "t"}
+      errors: [{type: DUPLICATE_TABLE_ALIAS, message: 'duplicate table alias t', text: t}]
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "b"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+      expressions: [{id: 0, type: colref/unresolved, text: b}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          clauses:
-            - {sources: except, text: "t"}
-          text: "update t s..= 1 from t"
+          sources: [{type: table, name: t, text: t}]
+          clauses: [{sources: except, text: t}]
+          text: update t s..= 1 from t

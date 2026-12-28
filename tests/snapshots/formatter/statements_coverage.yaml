@@ -1,30 +1,24 @@
 formatter-snapshots:
 
   - name: coverage_grant_privileges
-    input: |-
-      grant select (a, b), references, create, usage on table t, s.u to bob, group public with grant option
+    input: grant select (a, b), references, create, usage on table t, s.u to bob, group public with grant option
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
+            expected: grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
           - mode: compact
-            expected: |-
-              grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
+            expected: grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
           - mode: pretty
-            expected: |-
-              grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
+            expected: grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
 
   - name: coverage_grant_privileges_narrow
-    input: |-
-      grant select (a, b), references, create, usage on table t, s.u to bob, group public with grant option
+    input: grant select (a, b), references, create, usage on table t, s.u to bob, group public with grant option
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
+            expected: grant select (a, b), references, create, usage on table t, s.u to bob, public with grant option;
           - mode: compact
             width: 40
             expected: |-
@@ -45,8 +39,7 @@ formatter-snapshots:
                 with grant option;
 
   - name: coverage_grant_all
-    input: |-
-      grant all privileges on all tables in schema s1, s2 to bob; grant all (a) on t to bob
+    input: grant all privileges on all tables in schema s1, s2 to bob; grant all (a) on t to bob
     dialects:
       hyper:
         formatted:
@@ -167,8 +160,7 @@ formatter-snapshots:
               grant execute on all functions in schema s to bob;
 
   - name: coverage_revoke
-    input: |-
-      revoke grant option for select on t from bob cascade; revoke all on all functions in schema s from public restrict; revoke insert on t from bob
+    input: revoke grant option for select on t from bob cascade; revoke all on all functions in schema s from public restrict; revoke insert on t from bob
     dialects:
       hyper:
         formatted:
@@ -195,8 +187,7 @@ formatter-snapshots:
               revoke insert on table t from bob;
 
   - name: coverage_grant_revoke_role
-    input: |-
-      grant r1, r2 to u1, u2 with admin option granted by admin; revoke admin option for r1 from u1 granted by admin cascade; revoke r1, r2 from u1 restrict
+    input: grant r1, r2 to u1, u2 with admin option granted by admin; revoke admin option for r1 from u1 granted by admin cascade; revoke r1, r2 from u1 restrict
     dialects:
       hyper:
         formatted:
@@ -223,8 +214,7 @@ formatter-snapshots:
               revoke r1, r2 from u1 restrict;
 
   - name: coverage_grant_revoke_role_narrow
-    input: |-
-      grant r1, r2 to u1, u2 with admin option granted by admin; revoke admin option for r1 from u1 granted by admin cascade; revoke r1, r2 from u1 restrict
+    input: grant r1, r2 to u1, u2 with admin option granted by admin; revoke admin option for r1 from u1 granted by admin cascade; revoke r1, r2 from u1 restrict
     dialects:
       hyper:
         formatted:
@@ -265,8 +255,7 @@ formatter-snapshots:
               revoke r1, r2 from u1 restrict;
 
   - name: coverage_create_role
-    input: |-
-      create role r with login password 'pw' connection limit 5 valid until '2030-01-01' inherit in role a admin b role c; create user u encrypted password 'x'; create user v unencrypted password 'y'; create group g
+    input: create role r with login password 'pw' connection limit 5 valid until '2030-01-01' inherit in role a admin b role c; create user u encrypted password 'x'; create user v unencrypted password 'y'; create group g
     dialects:
       hyper:
         formatted:
@@ -299,8 +288,7 @@ formatter-snapshots:
               create group g;
 
   - name: coverage_create_role_narrow
-    input: |-
-      create role r with login password 'pw' connection limit 5 valid until '2030-01-01' inherit in role a admin b role c; create user u encrypted password 'x'; create user v unencrypted password 'y'; create group g
+    input: create role r with login password 'pw' connection limit 5 valid until '2030-01-01' inherit in role a admin b role c; create user u encrypted password 'x'; create user v unencrypted password 'y'; create group g
     dialects:
       hyper:
         formatted:
@@ -341,8 +329,7 @@ formatter-snapshots:
               create group g;
 
   - name: coverage_alter_role
-    input: |-
-      alter role r with password null connection limit -1; alter role r in database db set timezone to 'UTC'; alter role all reset all; alter user u nologin; alter user u set search_path = public; alter group g add user a, b; alter group g drop user a
+    input: alter role r with password null connection limit -1; alter role r in database db set timezone to 'UTC'; alter role all reset all; alter user u nologin; alter user u set search_path = public; alter group g add user a, b; alter group g drop user a
     dialects:
       hyper:
         formatted:
@@ -393,8 +380,7 @@ formatter-snapshots:
               alter group g drop user a;
 
   - name: coverage_drop_role
-    input: |-
-      drop role if exists a, b; drop user u; drop group if exists g1, g2
+    input: drop role if exists a, b; drop user u; drop group if exists g1, g2
     dialects:
       hyper:
         formatted:
@@ -514,8 +500,7 @@ formatter-snapshots:
               drop external stream es;
 
   - name: coverage_drop_function
-    input: |-
-      drop function if exists f(integer, text) cascade; drop function h() restrict
+    input: drop function if exists f(integer, text) cascade; drop function h() restrict
     dialects:
       hyper:
         formatted:
@@ -536,8 +521,7 @@ formatter-snapshots:
               drop function h() restrict;
 
   - name: coverage_declare_cursor
-    input: |-
-      declare c no scroll binary insensitive cursor with hold for select 1; declare c2 scroll cursor without hold for select 2
+    input: declare c no scroll binary insensitive cursor with hold for select 1; declare c2 scroll cursor without hold for select 2
     dialects:
       hyper:
         formatted:
@@ -558,14 +542,12 @@ formatter-snapshots:
               declare c2 scroll cursor without hold for select 2;
 
   - name: coverage_declare_cursor_query_on_own_line
-    input: |-
-      declare some_cursor scroll cursor with hold for select some_column, other_column from some_table where some_column > 1
+    input: declare some_cursor scroll cursor with hold for select some_column, other_column from some_table where some_column > 1
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              declare some_cursor scroll cursor with hold for select some_column, other_column from some_table where some_column > 1;
+            expected: declare some_cursor scroll cursor with hold for select some_column, other_column from some_table where some_column > 1;
           - mode: compact
             width: 60
             expected: |-
@@ -582,8 +564,7 @@ formatter-snapshots:
               where some_column > 1;
 
   - name: coverage_fetch_directions
-    input: |-
-      fetch next from c; fetch prior c; fetch first in c; fetch last c; fetch absolute -1 c; fetch relative 2 c; fetch 3 c; fetch all from c; fetch forward c; fetch forward 5 c; fetch backward all c; fetch c; move backward 2 in c; move c
+    input: fetch next from c; fetch prior c; fetch first in c; fetch last c; fetch absolute -1 c; fetch relative 2 c; fetch 3 c; fetch all from c; fetch forward c; fetch forward 5 c; fetch backward all c; fetch c; move backward 2 in c; move c
     dialects:
       hyper:
         formatted:
@@ -676,8 +657,7 @@ formatter-snapshots:
               move c;
 
   - name: coverage_close
-    input: |-
-      close c; close all; close external stream if exists s
+    input: close c; close all; close external stream if exists s
     dialects:
       hyper:
         formatted:
@@ -704,8 +684,7 @@ formatter-snapshots:
               close external stream if exists s;
 
   - name: coverage_prepare_execute_deallocate
-    input: |-
-      prepare p(integer, text) as select $1, $2; execute p(1, x => 'a', y := 2); execute p; deallocate prepare p; deallocate all
+    input: prepare p(integer, text) as select $1, $2; execute p(1, x => 'a', y := 2); execute p; deallocate prepare p; deallocate all
     dialects:
       hyper:
         formatted:
@@ -744,8 +723,7 @@ formatter-snapshots:
               deallocate all;
 
   - name: coverage_show
-    input: |-
-      show timezone; show time zone; show transaction isolation level; show session authorization; show all
+    input: show timezone; show time zone; show transaction isolation level; show session authorization; show all
     dialects:
       hyper:
         formatted:
@@ -784,8 +762,7 @@ formatter-snapshots:
               show all;
 
   - name: coverage_truncate
-    input: |-
-      truncate table only t, u * restart identity cascade; truncate t continue identity restrict
+    input: truncate table only t, u * restart identity cascade; truncate t continue identity restrict
     dialects:
       hyper:
         formatted:
@@ -806,27 +783,17 @@ formatter-snapshots:
               truncate t restrict;
 
   - name: coverage_truncate_validated
-    input: |-
-      truncate table truncate_t
+    input: truncate table truncate_t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              truncate truncate_t;
-          - mode: compact
-            expected: |-
-              truncate truncate_t;
-          - mode: pretty
-            expected: |-
-              truncate truncate_t;
-        validation:
-          setup: |-
-            create table truncate_t(a int);
+          - {mode: inline, expected: 'truncate truncate_t;'}
+          - {mode: compact, expected: 'truncate truncate_t;'}
+          - {mode: pretty, expected: 'truncate truncate_t;'}
+        validation: {setup: 'create table truncate_t(a int);'}
 
   - name: coverage_analyze
-    input: |-
-      analyze verbose t (a, b); analyse s.t
+    input: analyze verbose t (a, b); analyse s.t
     dialects:
       hyper:
         formatted:
@@ -847,8 +814,7 @@ formatter-snapshots:
               analyze s.t;
 
   - name: coverage_comment
-    input: |-
-      comment on column t.x is 'a column'; comment on column s.t.x is null
+    input: comment on column t.x is 'a column'; comment on column s.t.x is null
     dialects:
       hyper:
         formatted:
@@ -869,8 +835,7 @@ formatter-snapshots:
               comment on column s.t.x is null;
 
   - name: coverage_create_sequence
-    input: |-
-      create temp sequence if not exists s as bigint increment by 2 minvalue 1 no maxvalue start with 10 cache 5 cycle owned by t.x; create sequence s2 increment -1 no minvalue maxvalue 100 start 3 no cycle
+    input: create temp sequence if not exists s as bigint increment by 2 minvalue 1 no maxvalue start with 10 cache 5 cycle owned by t.x; create sequence s2 increment -1 no minvalue maxvalue 100 start 3 no cycle
     dialects:
       hyper:
         formatted:
@@ -893,8 +858,7 @@ formatter-snapshots:
               create sequence s2 increment by -1 no minvalue maxvalue 100 start with 3 no cycle;
 
   - name: coverage_create_sequence_narrow
-    input: |-
-      create temp sequence if not exists s as bigint increment by 2 minvalue 1 no maxvalue start with 10 cache 5 cycle owned by t.x; create sequence s2 increment -1 no minvalue maxvalue 100 start 3 no cycle
+    input: create temp sequence if not exists s as bigint increment by 2 minvalue 1 no maxvalue start with 10 cache 5 cycle owned by t.x; create sequence s2 increment -1 no minvalue maxvalue 100 start 3 no cycle
     dialects:
       hyper:
         formatted:
@@ -927,8 +891,7 @@ formatter-snapshots:
                   start with 3 no cycle;
 
   - name: coverage_alter_sequence
-    input: |-
-      alter sequence if exists s restart; alter sequence s restart with 5; alter sequence s restart 7 cache 1
+    input: alter sequence if exists s restart; alter sequence s restart with 5; alter sequence s restart 7 cache 1
     dialects:
       hyper:
         formatted:
@@ -955,8 +918,7 @@ formatter-snapshots:
               alter sequence s restart with 7 cache 1;
 
   - name: coverage_create_index
-    input: |-
-      create unique index concurrently if not exists idx on t using btree (a collate "C" text_pattern_ops desc nulls first, b asc nulls last) with (fillfactor = 70, s.x, y); create index on t (a)
+    input: create unique index concurrently if not exists idx on t using btree (a collate "C" text_pattern_ops desc nulls first, b asc nulls last) with (fillfactor = 70, s.x, y); create index on t (a)
     dialects:
       hyper:
         formatted:
@@ -981,8 +943,7 @@ formatter-snapshots:
               create index on t (a);
 
   - name: coverage_create_index_narrow
-    input: |-
-      create unique index concurrently if not exists idx on t using btree (a collate "C" text_pattern_ops desc nulls first, b asc nulls last) with (fillfactor = 70, s.x, y); create index on t (a)
+    input: create unique index concurrently if not exists idx on t using btree (a collate "C" text_pattern_ops desc nulls first, b asc nulls last) with (fillfactor = 70, s.x, y); create index on t (a)
     dialects:
       hyper:
         formatted:
@@ -1015,8 +976,7 @@ formatter-snapshots:
               create index on t (a);
 
   - name: coverage_define_types
-    input: |-
-      create type t1 as (a int, b text); create type e as enum (); create type e2 as enum ('red', 'blue'); create type r as range (subtype = int); create type shell; create type b (input = f_in, output = f_out, internallength = 16); create domain d as int; create domain d2 as text with (collation => 'C')
+    input: create type t1 as (a int, b text); create type e as enum (); create type e2 as enum ('red', 'blue'); create type r as range (subtype = int); create type shell; create type b (input = f_in, output = f_out, internallength = 16); create domain d as int; create domain d2 as text with (collation => 'C')
     dialects:
       hyper:
         formatted:
@@ -1073,8 +1033,7 @@ formatter-snapshots:
               create domain d2 as text with (collation => 'C');
 
   - name: coverage_define_objects
-    input: |-
-      create aggregate a(int) (sfunc = f, stype = int); create aggregate a2 (basetype = int, sfunc = f, stype = int); create aggregate a3(*) (sfunc = f, stype = int); create aggregate a4(float8 order by float8) (sfunc = f, stype = int); create operator === (procedure = f, leftarg = int, rightarg = int); create collation c (locale = 'de_DE'); create collation c2 from c; create text search parser p (start = f); create text search dictionary d (template = simple); create text search template t (lexize = f); create text search configuration c (parser = p)
+    input: create aggregate a(int) (sfunc = f, stype = int); create aggregate a2 (basetype = int, sfunc = f, stype = int); create aggregate a3(*) (sfunc = f, stype = int); create aggregate a4(float8 order by float8) (sfunc = f, stype = int); create operator === (procedure = f, leftarg = int, rightarg = int); create collation c (locale = 'de_DE'); create collation c2 from c; create text search parser p (start = f); create text search dictionary d (template = simple); create text search template t (lexize = f); create text search configuration c (parser = p)
     dialects:
       hyper:
         formatted:
@@ -1149,14 +1108,12 @@ formatter-snapshots:
               create text search configuration c (parser = p);
 
   - name: coverage_define_narrow
-    input: |-
-      create text search configuration some_configuration (parser = some_parser, copy = other_configuration)
+    input: create text search configuration some_configuration (parser = some_parser, copy = other_configuration)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create text search configuration some_configuration (parser = some_parser, copy = other_configuration);
+            expected: create text search configuration some_configuration (parser = some_parser, copy = other_configuration);
           - mode: compact
             width: 40
             expected: |-
@@ -1392,8 +1349,7 @@ formatter-snapshots:
               alter type ty rename attribute a to b cascade;
 
   - name: coverage_prepare_validated
-    input: |-
-      prepare stmts_p(integer) as select $1 + 1; execute stmts_p(1); deallocate stmts_p
+    input: prepare stmts_p(integer) as select $1 + 1; execute stmts_p(1); deallocate stmts_p
     dialects:
       hyper:
         formatted:
@@ -1418,12 +1374,10 @@ formatter-snapshots:
               execute stmts_p(1);
 
               deallocate stmts_p;
-        validation:
-          setup: |-
+        validation: {setup: ''}
 
   - name: coverage_cursor_validated
-    input: |-
-      begin; declare stmts_c scroll cursor for select 1; fetch next from stmts_c; move first in stmts_c; close stmts_c; commit
+    input: begin; declare stmts_c scroll cursor for select 1; fetch next from stmts_c; move first in stmts_c; close stmts_c; commit
     dialects:
       hyper:
         formatted:
@@ -1466,30 +1420,20 @@ formatter-snapshots:
               close stmts_c;
 
               commit;
-        validation:
-          setup: |-
+        validation: {setup: ''}
 
   - name: coverage_show_validated
-    input: |-
-      show time zone
+    input: show time zone
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              show time zone;
-          - mode: compact
-            expected: |-
-              show time zone;
-          - mode: pretty
-            expected: |-
-              show time zone;
-        validation:
-          setup: |-
+          - {mode: inline, expected: 'show time zone;'}
+          - {mode: compact, expected: 'show time zone;'}
+          - {mode: pretty, expected: 'show time zone;'}
+        validation: {setup: ''}
 
   - name: coverage_copy_from_legacy_options
-    input: |-
-      copy binary t (a, b) with oids from stdin using delimiters '|'; copy t from 'data.csv' with csv header delimiter as ';' null as '' quote '"' escape '\' force not null a, b force null c encoding 'utf8' freeze; copy t from stdin sanitize
+    input: copy binary t (a, b) with oids from stdin using delimiters '|'; copy t from 'data.csv' with csv header delimiter as ';' null as '' quote '"' escape '\' force not null a, b force null c encoding 'utf8' freeze; copy t from stdin sanitize
     dialects:
       hyper:
         formatted:
@@ -1520,8 +1464,7 @@ formatter-snapshots:
               copy t from stdin with sanitize;
 
   - name: coverage_copy_from_legacy_options_narrow
-    input: |-
-      copy binary t (a, b) with oids from stdin using delimiters '|'; copy t from 'data.csv' with csv header delimiter as ';' null as '' quote '"' escape '\' force not null a, b force null c encoding 'utf8' freeze; copy t from stdin sanitize
+    input: copy binary t (a, b) with oids from stdin using delimiters '|'; copy t from 'data.csv' with csv header delimiter as ';' null as '' quote '"' escape '\' force not null a, b force null c encoding 'utf8' freeze; copy t from stdin sanitize
     dialects:
       hyper:
         formatted:
@@ -1562,8 +1505,7 @@ formatter-snapshots:
               copy t from stdin with sanitize;
 
   - name: coverage_copy_to_targets
-    input: |-
-      copy t to stdout with (format csv, header, force_quote *, force_not_null (a, b)); copy t (a) to program 'gzip > out.gz' force quote a; copy t to stdout force quote *; copy (select 1 as a) to 'out.csv' with (format => 'csv', header := true) partition by a
+    input: copy t to stdout with (format csv, header, force_quote *, force_not_null (a, b)); copy t (a) to program 'gzip > out.gz' force quote a; copy t to stdout force quote *; copy (select 1 as a) to 'out.csv' with (format => 'csv', header := true) partition by a
     dialects:
       hyper:
         formatted:
@@ -1596,8 +1538,7 @@ formatter-snapshots:
               copy (select 1 as a) to 'out.csv' with (format => 'csv', header => true) partition by a;
 
   - name: coverage_copy_from_locations
-    input: |-
-      copy t from array['a.csv', 'b.csv']; copy t from array[]; copy t from s3_location('s3://bucket/key', region => 'us-east-1'); copy t from program 'cat data.csv'; copy (select 1) to null
+    input: copy t from array['a.csv', 'b.csv']; copy t from array[]; copy t from s3_location('s3://bucket/key', region => 'us-east-1'); copy t from program 'cat data.csv'; copy (select 1) to null
     dialects:
       hyper:
         formatted:
@@ -1636,14 +1577,12 @@ formatter-snapshots:
               copy (select 1) to null;
 
   - name: coverage_copy_narrow
-    input: |-
-      copy (select some_column, other_column from some_table) to 's3://some-bucket/some/key.parquet' with (format => 'parquet') partition by some_column, other_column
+    input: copy (select some_column, other_column from some_table) to 's3://some-bucket/some/key.parquet' with (format => 'parquet') partition by some_column, other_column
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              copy (select some_column, other_column from some_table) to 's3://some-bucket/some/key.parquet' with (format => 'parquet') partition by some_column, other_column;
+            expected: copy (select some_column, other_column from some_table) to 's3://some-bucket/some/key.parquet' with (format => 'parquet') partition by some_column, other_column;
           - mode: compact
             width: 60
             expected: |-
@@ -1663,26 +1602,17 @@ formatter-snapshots:
                 partition by some_column, other_column;
 
   - name: coverage_copy_validated
-    input: |-
-      copy (select 1 as a) to null with (format => 'csv')
+    input: copy (select 1 as a) to null with (format => 'csv')
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              copy (select 1 as a) to null with (format => 'csv');
-          - mode: compact
-            expected: |-
-              copy (select 1 as a) to null with (format => 'csv');
-          - mode: pretty
-            expected: |-
-              copy (select 1 as a) to null with (format => 'csv');
-        validation:
-          setup: |-
+          - {mode: inline, expected: "copy (select 1 as a) to null with (format => 'csv');"}
+          - {mode: compact, expected: "copy (select 1 as a) to null with (format => 'csv');"}
+          - {mode: pretty, expected: "copy (select 1 as a) to null with (format => 'csv');"}
+        validation: {setup: ''}
 
   - name: coverage_create_database
-    input: |-
-      create local database if not exists db with owner = bob template t0 encoding 'utf8' location 'x' tablespace ts connection limit 5 version 3; create database db2 from db1; create database if not exists db3 with owner bob from db1 with version 2
+    input: create local database if not exists db with owner = bob template t0 encoding 'utf8' location 'x' tablespace ts connection limit 5 version 3; create database db2 from db1; create database if not exists db3 with owner bob from db1 with version 2
     dialects:
       hyper:
         formatted:
@@ -1711,8 +1641,7 @@ formatter-snapshots:
               create database if not exists db3 with owner = bob from db1 with version = 2;
 
   - name: coverage_create_database_narrow
-    input: |-
-      create local database if not exists db with owner = bob template t0 encoding 'utf8' location 'x' tablespace ts connection limit 5 version 3; create database db2 from db1; create database if not exists db3 with owner bob from db1 with version 2
+    input: create local database if not exists db with owner = bob template t0 encoding 'utf8' location 'x' tablespace ts connection limit 5 version 3; create database db2 from db1; create database if not exists db3 with owner bob from db1 with version 2
     dialects:
       hyper:
         formatted:
@@ -1755,8 +1684,7 @@ formatter-snapshots:
                 with version = 2;
 
   - name: coverage_database_import_export_alter
-    input: |-
-      export database db to 'out.hyper'; export local database db with version 2 to 'out.hyper' with version 3; import local database if not exists db from 'in.hyper' with version 1; import database db from stdin; alter database db set timezone to 'UTC'; alter local database db with version 2 set search_path = public
+    input: export database db to 'out.hyper'; export local database db with version 2 to 'out.hyper' with version 3; import local database if not exists db from 'in.hyper' with version 1; import database db from stdin; alter database db set timezone to 'UTC'; alter local database db with version 2 set search_path = public
     dialects:
       hyper:
         formatted:
@@ -1801,8 +1729,7 @@ formatter-snapshots:
               alter local database db with version = 2 set search_path = public;
 
   - name: coverage_database_lifecycle
-    input: |-
-      detach database db; detach database a, b; detach database *; drop local database if exists db; unload database db; unload database db gracefully; unload local database db forcefully with defragmentation; unload release; validate local database db; validate database db with (mode = fast, other = default); alter local database db rename to db2
+    input: detach database db; detach database a, b; detach database *; drop local database if exists db; unload database db; unload database db gracefully; unload local database db forcefully with defragmentation; unload release; validate local database db; validate database db with (mode = fast, other = default); alter local database db rename to db2
     dialects:
       hyper:
         formatted:
@@ -1877,8 +1804,7 @@ formatter-snapshots:
               alter local database db rename to db2;
 
   - name: coverage_create_external_table
-    input: |-
-      create temp external table if not exists ext (x int) for 'f.csv' (with csv header delimiter ';'); create external table e2 like t for array['a.parquet', 'b.parquet']; create external table e3 for 'x.parquet' with (format => 'parquet'); create external table e4 () for s3_location('s3://b/k')
+    input: create temp external table if not exists ext (x int) for 'f.csv' (with csv header delimiter ';'); create external table e2 like t for array['a.parquet', 'b.parquet']; create external table e3 for 'x.parquet' with (format => 'parquet'); create external table e4 () for s3_location('s3://b/k')
     dialects:
       hyper:
         formatted:
@@ -1911,8 +1837,7 @@ formatter-snapshots:
               create external table e4 () for s3_location('s3://b/k');
 
   - name: coverage_create_external_table_narrow
-    input: |-
-      create temp external table if not exists ext (x int) for 'f.csv' (with csv header delimiter ';'); create external table e2 like t for array['a.parquet', 'b.parquet']; create external table e3 for 'x.parquet' with (format => 'parquet'); create external table e4 () for s3_location('s3://b/k')
+    input: create temp external table if not exists ext (x int) for 'f.csv' (with csv header delimiter ';'); create external table e2 like t for array['a.parquet', 'b.parquet']; create external table e3 for 'x.parquet' with (format => 'parquet'); create external table e4 () for s3_location('s3://b/k')
     dialects:
       hyper:
         formatted:
@@ -1963,8 +1888,7 @@ formatter-snapshots:
                 for s3_location('s3://b/k');
 
   - name: coverage_create_external_stream
-    input: |-
-      create temp bounded external stream if not exists s (x int) with (format => 'csv'); create buffered external stream s2 like t; create external stream s3 () (csv)
+    input: create temp bounded external stream if not exists s (x int) with (format => 'csv'); create buffered external stream s2 like t; create external stream s3 () (csv)
     dialects:
       hyper:
         formatted:
@@ -1991,17 +1915,14 @@ formatter-snapshots:
               create external stream s3 () (csv);
 
   - name: coverage_update_from_where
-    input: |-
-      update update_t as x set a = u.a, b = default from update_u as u where x.id = u.id returning x.a
+    input: update update_t as x set a = u.a, b = default from update_u as u where x.id = u.id returning x.a
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              update update_t x set a = u.a, b = default from update_u u where x.id = u.id returning x.a;
+            expected: update update_t x set a = u.a, b = default from update_u u where x.id = u.id returning x.a;
           - mode: compact
-            expected: |-
-              update update_t x set a = u.a, b = default from update_u u where x.id = u.id returning x.a;
+            expected: update update_t x set a = u.a, b = default from update_u u where x.id = u.id returning x.a;
           - mode: pretty
             expected: |-
               update update_t x
@@ -2015,14 +1936,12 @@ formatter-snapshots:
             create table update_u(id int, a int);
 
   - name: coverage_update_from_where_narrow
-    input: |-
-      update update_t as x set a = u.a, b = default from update_u as u where x.id = u.id returning x.a
+    input: update update_t as x set a = u.a, b = default from update_u as u where x.id = u.id returning x.a
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              update update_t x set a = u.a, b = default from update_u u where x.id = u.id returning x.a;
+            expected: update update_t x set a = u.a, b = default from update_u u where x.id = u.id returning x.a;
           - mode: compact
             width: 40
             expected: |-
@@ -2041,17 +1960,14 @@ formatter-snapshots:
               returning x.a;
 
   - name: coverage_update_with_current_of
-    input: |-
-      with v as (select 1 as a) update t set (a, b) = (select a, 2 from v), c = row(1) where current of c
+    input: with v as (select 1 as a) update t set (a, b) = (select a, 2 from v), c = row(1) where current of c
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with v as (select 1 as a) update t set (a, b) = (select a, 2 from v), c = row(1) where current of c;
+            expected: with v as (select 1 as a) update t set (a, b) = (select a, 2 from v), c = row(1) where current of c;
           - mode: compact
-            expected: |-
-              with v as (select 1 as a) update t set (a, b) = (select a, 2 from v), c = row(1) where current of c;
+            expected: with v as (select 1 as a) update t set (a, b) = (select a, 2 from v), c = row(1) where current of c;
           - mode: pretty
             expected: |-
               with v as (
@@ -2066,14 +1982,12 @@ formatter-snapshots:
               where current of c;
 
   - name: coverage_merge
-    input: |-
-      merge into t as x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched by target and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *
+    input: merge into t as x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched by target and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              merge into t x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *;
+            expected: merge into t x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *;
           - mode: compact
             expected: |-
               merge into t x
@@ -2098,14 +2012,12 @@ formatter-snapshots:
               returning *;
 
   - name: coverage_merge_narrow
-    input: |-
-      merge into t as x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched by target and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *
+    input: merge into t as x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched by target and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              merge into t x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *;
+            expected: merge into t x using u on x.id = u.id when matched and u.deleted then delete when matched then do nothing when not matched by source and x.a > 0 then update set a = 0 when not matched and u.a is not null then insert (a) values (u.a) when not matched then insert values (default) returning *;
           - mode: compact
             width: 60
             expected: |-
@@ -2136,17 +2048,12 @@ formatter-snapshots:
               returning *;
 
   - name: coverage_prepare_update
-    input: |-
-      prepare p(integer) as update t set x = $1 returning x
+    input: prepare p(integer) as update t set x = $1 returning x
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              prepare p(integer) as update t set x = $1 returning x;
-          - mode: compact
-            expected: |-
-              prepare p(integer) as update t set x = $1 returning x;
+          - {mode: inline, expected: 'prepare p(integer) as update t set x = $1 returning x;'}
+          - {mode: compact, expected: 'prepare p(integer) as update t set x = $1 returning x;'}
           - mode: pretty
             expected: |-
               prepare p(integer) as
@@ -2155,8 +2062,7 @@ formatter-snapshots:
               returning x;
 
   - name: coverage_drop_table_view_lists
-    input: |-
-      drop table if exists drop_t1, drop_s.drop_t2 cascade; drop view if exists drop_v1, drop_v2 restrict
+    input: drop table if exists drop_t1, drop_s.drop_t2 cascade; drop view if exists drop_v1, drop_v2 restrict
     dialects:
       hyper:
         formatted:
@@ -2175,31 +2081,20 @@ formatter-snapshots:
               drop table if exists drop_t1, drop_s.drop_t2 cascade;
 
               drop view if exists drop_v1, drop_v2 restrict;
-        validation:
-          setup: |-
-            create schema drop_s;
+        validation: {setup: 'create schema drop_s;'}
 
   - name: coverage_drop_schema_list
-    input: |-
-      drop schema if exists drop_s1, drop_s2 cascade
+    input: drop schema if exists drop_s1, drop_s2 cascade
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              drop schema if exists drop_s1, drop_s2 cascade;
-          - mode: compact
-            expected: |-
-              drop schema if exists drop_s1, drop_s2 cascade;
-          - mode: pretty
-            expected: |-
-              drop schema if exists drop_s1, drop_s2 cascade;
-        validation:
-          setup: |-
+          - {mode: inline, expected: 'drop schema if exists drop_s1, drop_s2 cascade;'}
+          - {mode: compact, expected: 'drop schema if exists drop_s1, drop_s2 cascade;'}
+          - {mode: pretty, expected: 'drop schema if exists drop_s1, drop_s2 cascade;'}
+        validation: {setup: ''}
 
   - name: coverage_alter_table_constraints
-    input: |-
-      alter table only t add constraint t_pk primary key (a); alter table t add assumed unique (b); alter table t drop constraint if exists t_pk cascade; alter table t drop constraint c restrict; alter table t rename constraint c to d
+    input: alter table only t add constraint t_pk primary key (a); alter table t add assumed unique (b); alter table t drop constraint if exists t_pk cascade; alter table t drop constraint c restrict; alter table t rename constraint c to d
     dialects:
       hyper:
         formatted:
@@ -2238,8 +2133,7 @@ formatter-snapshots:
               alter table t rename constraint c to d;
 
   - name: coverage_create_schema_statements
-    input: |-
-      create schema s authorization bob create table t (a int) create view v as select 1 create index on t (a) create sequence q grant select on t to bob; create schema if not exists authorization 'bob'
+    input: create schema s authorization bob create table t (a int) create view v as select 1 create index on t (a) create sequence q grant select on t to bob; create schema if not exists authorization 'bob'
     dialects:
       hyper:
         formatted:
@@ -2270,8 +2164,7 @@ formatter-snapshots:
               create schema if not exists authorization 'bob';
 
   - name: coverage_create_schema_statements_narrow
-    input: |-
-      create schema s authorization bob create table t (a int) create view v as select 1 create index on t (a) create sequence q grant select on t to bob; create schema if not exists authorization 'bob'
+    input: create schema s authorization bob create table t (a int) create view v as select 1 create index on t (a) create sequence q grant select on t to bob; create schema if not exists authorization 'bob'
     dialects:
       hyper:
         formatted:

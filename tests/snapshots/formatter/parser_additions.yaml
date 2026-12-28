@@ -1,14 +1,12 @@
 formatter-snapshots:
 
   - name: coverage_order_by_using
-    input: |-
-      select * from t order by a using <, b using > nulls first, c using operator(pg_catalog.<)
+    input: select * from t order by a using <, b using > nulls first, c using operator(pg_catalog.<)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from t order by a using <, b using > nulls first, c using operator(pg_catalog.<);
+            expected: select * from t order by a using <, b using > nulls first, c using operator(pg_catalog.<);
           - mode: compact
             width: 40
             expected: |-
@@ -24,17 +22,14 @@ formatter-snapshots:
               order by a using <, b using > nulls first, c using operator(pg_catalog.<);
 
   - name: coverage_cte_materialized
-    input: |-
-      with a as materialized (select 1), b(x) as not materialized (select 2) select * from a, b
+    input: with a as materialized (select 1), b(x) as not materialized (select 2) select * from a, b
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with a as materialized (select 1), b (x) as not materialized (select 2) select * from a, b;
+            expected: with a as materialized (select 1), b (x) as not materialized (select 2) select * from a, b;
           - mode: compact
-            expected: |-
-              with a as materialized (select 1), b (x) as not materialized (select 2) select * from a, b;
+            expected: with a as materialized (select 1), b (x) as not materialized (select 2) select * from a, b;
           - mode: pretty
             expected: |-
               with a as materialized (
@@ -46,17 +41,12 @@ formatter-snapshots:
               from a, b;
 
   - name: coverage_insert_target_alias
-    input: |-
-      insert into t as x (a) values (1) returning x.a
+    input: insert into t as x (a) values (1) returning x.a
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into t as x(a) values (1) returning x.a;
-          - mode: compact
-            expected: |-
-              insert into t as x(a) values (1) returning x.a;
+          - {mode: inline, expected: 'insert into t as x(a) values (1) returning x.a;'}
+          - {mode: compact, expected: 'insert into t as x(a) values (1) returning x.a;'}
           - mode: pretty
             expected: |-
               insert into t as x(a)
@@ -65,14 +55,11 @@ formatter-snapshots:
               returning x.a;
 
   - name: coverage_explain_analyze_keyword
-    input: |-
-      explain analyze verbose select 1
+    input: explain analyze verbose select 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain (analyze, verbose) select 1;
+          - {mode: inline, expected: 'explain (analyze, verbose) select 1;'}
           - mode: compact
             expected: |-
               explain (analyze, verbose)
@@ -83,14 +70,11 @@ formatter-snapshots:
               select 1;
 
   - name: coverage_explain_format_analyze
-    input: |-
-      explain (format analyze) create table x as select 1
+    input: explain (format analyze) create table x as select 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain (format analyze) create table x as select 1;
+          - {mode: inline, expected: 'explain (format analyze) create table x as select 1;'}
           - mode: compact
             expected: |-
               explain (format analyze)
@@ -101,50 +85,36 @@ formatter-snapshots:
               create table x as select 1;
 
   - name: coverage_default_is_of
-    input: |-
-      create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text))
+    input: create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text))
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text));
+            expected: create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text));
           - mode: compact
-            expected: |-
-              create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text));
+            expected: create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text));
           - mode: pretty
-            expected: |-
-              create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text));
+            expected: create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text));
 
   - name: coverage_select_into_temp
-    input: |-
-      select 1 into temp a
+    input: select 1 into temp a
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1 into temporary a;
-          - mode: compact
-            expected: |-
-              select 1 into temporary a;
+          - {mode: inline, expected: 'select 1 into temporary a;'}
+          - {mode: compact, expected: 'select 1 into temporary a;'}
           - mode: pretty
             expected: |-
               select 1
               into temporary a;
 
   - name: coverage_table_argument_partition_order
-    input: |-
-      select * from f(table(t) as c partition by (x, y) order by (z desc))
+    input: select * from f(table(t) as c partition by (x, y) order by (z desc))
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from f(table(t) as c partition by (x, y) order by (z desc));
-          - mode: compact
-            expected: |-
-              select * from f(table(t) as c partition by (x, y) order by (z desc));
+          - {mode: inline, expected: 'select * from f(table(t) as c partition by (x, y) order by (z desc));'}
+          - {mode: compact, expected: 'select * from f(table(t) as c partition by (x, y) order by (z desc));'}
           - mode: pretty
             expected: |-
               select *

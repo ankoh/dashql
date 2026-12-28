@@ -122,13 +122,13 @@ migration-snapshots:
         SELECT name, country
         FROM customers
         ORDER BY name;
-      workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
+      workbooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: PAR1
       connections/22bdfa32-af01-4a1f-bcb6-36753fb83a33/dashql-catalog-relations.sql: |
         CREATE TABLE customers (id integer, name text, country text);
       connections/22bdfa32-af01-4a1f-bcb6-36753fb83a33/dashql-catalog-state.json: '{"version":1,"questions":[],"gone":[]}'
-      cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.0b5e3b7c-1d2e-4f30-8a41-b2c3d4e5f607.parquet: 'PAR1'
+      cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.0b5e3b7c-1d2e-4f30-8a41-b2c3d4e5f607.parquet: PAR1
       cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.0b5e3b7c-1d2e-4f30-8a41-b2c3d4e5f607.parquet.last_access: ''
-      cache/0b5e3b7c-1d2e-4f30-8a41-b2c3d4e5f607.transient.parquet: 'PAR1'
+      cache/0b5e3b7c-1d2e-4f30-8a41-b2c3d4e5f607.transient.parquet: PAR1
       shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
     native-files:
       /Users/ada/Documents/sales/.gitignore: |
@@ -177,10 +177,8 @@ migration-snapshots:
         GROUP BY 1;
     expected:
       summary: {steps: 1, workbooks: 0}
-      claims:
-        - /Users/ada/Documents/sales
-      log:
-        - 'info: Migrating the storage (version=10, step=Remove the query result cache of the app)'
+      claims: [/Users/ada/Documents/sales]
+      log: ['info: Migrating the storage (version=10, step=Remove the query result cache of the app)']
       files:
         connections/22bdfa32-af01-4a1f-bcb6-36753fb83a33/dashql-catalog-relations.sql: |
           CREATE TABLE customers (id integer, name text, country text);
@@ -352,16 +350,15 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: RemovesTheQueryResultCache
-    description: 'Other files of the root stay'
+    description: Other files of the root stay
     files:
       dashql-manifest.json: '{"connections":[],"storageVersion":9}'
-      cache/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.00000000-0000-4000-8000-000000000001.parquet: 'PAR1'
+      cache/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.00000000-0000-4000-8000-000000000001.parquet: PAR1
       cache/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.00000000-0000-4000-8000-000000000001.parquet.last_access: ''
-      workbooks/notes.txt: 'kept'
+      workbooks/notes.txt: kept
     expected:
       summary: {steps: 1, workbooks: 0}
-      log:
-        - 'info: Migrating the storage (version=10, step=Remove the query result cache of the app)'
+      log: ['info: Migrating the storage (version=10, step=Remove the query result cache of the app)']
       files:
         dashql-manifest.json: |-
           {

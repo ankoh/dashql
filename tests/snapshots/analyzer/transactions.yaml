@@ -1,10 +1,7 @@
 analyzer-snapshots:
 
   - name: transaction_committed
-    catalog:
-      script:
-        input: create table items (id int);
-        errors: []
+    catalog: {script: {input: 'create table items (id int);', errors: []}}
     script:
       input: |
         begin;
@@ -12,25 +9,16 @@ analyzer-snapshots:
         commit;
       catalog-id: 2
       errors: []
-      transactions:
-        - {begin: 0, end: 2}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, role: write, text: "items"}
-      inserts:
-        - statement-id: 1
-          target-ref: 0
-          source: "values (1)"
+      transactions: [{begin: 0, end: 2}]
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 1, role: write, text: items}]
+      inserts: [{statement-id: 1, target-ref: 0, source: 'values (1)'}]
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-          text: "values (1)"
-        - scope-id: 1
-          sources:
-            - {type: table, name: items, text: "items"}
-          text: "insert int..values (1)"
+          columns: [{name: '?', computed: true}]
+          text: values (1)
+        - {scope-id: 1, sources: [{type: table, name: items, text: items}], text: 'insert int..values (1)'}
 
   - name: transaction_aliases
     script:
@@ -42,12 +30,7 @@ analyzer-snapshots:
         begin; prepare transaction 'batch';
       catalog-id: 1
       errors: []
-      transactions:
-        - {begin: 0, end: 1}
-        - {begin: 2, end: 3}
-        - {begin: 4, end: 5}
-        - {begin: 6, end: 7}
-        - {begin: 8, end: 9}
+      transactions: [{begin: 0, end: 1}, {begin: 2, end: 3}, {begin: 4, end: 5}, {begin: 6, end: 7}, {begin: 8, end: 9}]
 
   - name: transaction_prepared_standalone
     script:
@@ -64,14 +47,11 @@ analyzer-snapshots:
         select 1;
       catalog-id: 1
       errors:
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'the transaction is not ended in this script, commit or roll it back', text: "begin"}
-      transactions:
-        - {begin: 0}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: the transaction is not ended in this script, commit or roll it back
+          text: begin
+      transactions: [{begin: 0}]
+      name-scopes: [{scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}]
 
   - name: transaction_not_begun
     script:
@@ -82,14 +62,16 @@ analyzer-snapshots:
         prepare transaction 'batch';
       catalog-id: 1
       errors:
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction to commit, begin it in this script', text: "commit"}
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction to roll back, begin it in this script', text: "rollback"}
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction to prepare, begin it in this script', text: "prepare tr..on 'batch'"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: no transaction to commit, begin it in this script
+          text: commit
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: no transaction to roll back, begin it in this script
+          text: rollback
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: no transaction to prepare, begin it in this script
+          text: prepare tr..on 'batch'
+      name-scopes: [{scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}]
 
   - name: transaction_nested_begin
     script:
@@ -99,9 +81,10 @@ analyzer-snapshots:
         commit;
       catalog-id: 1
       errors:
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: a transaction is already open in this script, text: "start transaction"}
-      transactions:
-        - {begin: 0, end: 2}
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: a transaction is already open in this script
+          text: start transaction
+      transactions: [{begin: 0, end: 2}]
 
   - name: transaction_savepoints
     script:
@@ -117,10 +100,9 @@ analyzer-snapshots:
         commit;
       catalog-id: 1
       errors:
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: no savepoint b in this transaction, text: "release b"}
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: no savepoint A in this transaction, text: "release \"A\""}
-      transactions:
-        - {begin: 0, end: 8}
+        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no savepoint b in this transaction', text: 'release b'}
+        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no savepoint A in this transaction', text: 'release "A"'}
+      transactions: [{begin: 0, end: 8}]
 
   - name: transaction_savepoints_unmatched
     script:
@@ -134,12 +116,17 @@ analyzer-snapshots:
         rollback to a;
       catalog-id: 1
       errors:
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction for the savepoint, begin it in this script', text: "savepoint a"}
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction for the savepoint, begin it in this script', text: "release a"}
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: no savepoint b in this transaction, text: "rollback to b"}
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction for the savepoint, begin it in this script', text: "rollback to a"}
-      transactions:
-        - {begin: 2, end: 5}
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: no transaction for the savepoint, begin it in this script
+          text: savepoint a
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: no transaction for the savepoint, begin it in this script
+          text: release a
+        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no savepoint b in this transaction', text: 'rollback to b'}
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: no transaction for the savepoint, begin it in this script
+          text: rollback to a
+      transactions: [{begin: 2, end: 5}]
 
   - name: transaction_two_blocks
     script:
@@ -152,23 +139,14 @@ analyzer-snapshots:
         select 3;
       catalog-id: 1
       errors:
-        - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'the transaction is not ended in this script, commit or roll it back', text: "begin"}
-      transactions:
-        - {begin: 0, end: 2}
-        - {begin: 4}
+        - type: UNMATCHED_TRANSACTION_CONTROL
+          message: the transaction is not ended in this script, commit or roll it back
+          text: begin
+      transactions: [{begin: 0, end: 2}, {begin: 4}]
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-        - scope-id: 1
-          columns:
-            - {name: '?', computed: true}
-          text: "select 2"
-        - scope-id: 2
-          columns:
-            - {name: '?', computed: true}
-          text: "select 3"
+        - {scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}
+        - {scope-id: 1, columns: [{name: '?', computed: true}], text: 'select 2'}
+        - {scope-id: 2, columns: [{name: '?', computed: true}], text: 'select 3'}
 
   - name: transaction_syntax_error
     script:
@@ -187,5 +165,4 @@ analyzer-snapshots:
         commit;
       catalog-id: 1
       errors: []
-      transactions:
-        - {begin: 1, end: 3}
+      transactions: [{begin: 1, end: 3}]

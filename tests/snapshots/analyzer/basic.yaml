@@ -1,10 +1,7 @@
 analyzer-snapshots:
 
   - name: empty
-    script:
-      input: ''
-      catalog-id: 1
-      errors: []
+    script: {input: '', catalog-id: 1, errors: []}
 
   - name: refs_0
     catalog:
@@ -18,22 +15,20 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "A", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: A, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "select * f..here a = b"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: select * f..here a = b
 
   - name: edges_0
     catalog:
@@ -47,23 +42,21 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "B", text: "e"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: B, text: e}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "select * f.. a + d = e"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: select * f.. a + d = e
 
   - name: edges_1
     catalog:
@@ -77,24 +70,22 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "A", text: "b"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "B", text: "e"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: A, text: b}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.1, source: B, text: e}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "select * f.. and b = e"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: select * f.. and b = e
 
   - name: edges_2
     catalog:
@@ -108,27 +99,25 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "A", text: "b"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.1", source: "B", text: "e"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: A, text: b}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.1, source: B, text: e}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "select * f..nd d = 42)"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: select * f..nd d = 42)
 
   - name: edges_3
     catalog:
@@ -142,22 +131,20 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "select * f..= (d + 42)"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: select * f..= (d + 42)
 
   - name: edges_4
     catalog:
@@ -171,24 +158,21 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "A", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: A, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
-          clauses:
-            - {sources: within, text: "a = b"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
+          clauses: [{sources: within, text: 'a = b'}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "select * f..on (a = b)"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: select * f..on (a = b)
 
   - name: unresolved_0
     catalog:
@@ -201,21 +185,15 @@ analyzer-snapshots:
       input: select * from A, C where a = c;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/unresolved, text: "C"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: A}, {type: name/unresolved, text: C}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "c"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/unresolved, text: c}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: unresolved, name: c, text: "C"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-          text: "select * f..here a = c"
+          sources: [{type: table, name: a, text: A}, {type: unresolved, name: c, text: C}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: b, table-column: 256.65536.1:0.1}]
+          text: select * f..here a = c
 
   - name: unresolved_1
     catalog:
@@ -229,61 +207,42 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "c"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/unresolved, text: c}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "select * f..here a = c"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: select * f..here a = c
 
   - name: unresolved_2
-    catalog:
-      script:
-        input: ''
-        errors: []
+    catalog: {script: {input: '', errors: []}}
     script:
       input: select * from A;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "A"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: unresolved, name: a, text: "A"}
-          text: "select * from A"
+      table-refs: [{type: name/unresolved, text: A}]
+      name-scopes: [{scope-id: 0, sources: [{type: unresolved, name: a, text: A}], text: 'select * from A'}]
 
   - name: unresolved_3
-    catalog:
-      script:
-        input: ''
-        errors: []
+    catalog: {script: {input: '', errors: []}}
     script:
       input: select * from A, B where c = d;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "A"}
-        - {type: name/unresolved, text: "B"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "c"}
-        - {id: 1, type: colref/unresolved, text: "d"}
+      table-refs: [{type: name/unresolved, text: A}, {type: name/unresolved, text: B}]
+      expressions: [{id: 0, type: colref/unresolved, text: c}, {id: 1, type: colref/unresolved, text: d}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: a, text: "A"}
-            - {type: unresolved, name: b, text: "B"}
-          text: "select * f..here c = d"
+          sources: [{type: unresolved, name: a, text: A}, {type: unresolved, name: b, text: B}]
+          text: select * f..here c = d
 
   - name: nesting_1
     catalog:
@@ -297,27 +256,21 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
       name-scopes:
         - scope-id: 0
           parent: 1
-          sources:
-            - {type: table, name: b, text: "B"}
-          columns:
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "(select * ..ere a = d)"
+          sources: [{type: table, name: b, text: B}]
+          columns: [{name: d, table-column: 256.65536.1:1.0}, {name: e, table-column: 256.65536.1:1.1}]
+          text: (select * ..ere a = d)
         - scope-id: 1
-          sources:
-            - {type: table, name: a, text: "A"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-          text: "select * f..ere a = d)"
+          sources: [{type: table, name: a, text: A}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: b, table-column: 256.65536.1:0.1}]
+          text: select * f..ere a = d)
 
   - name: nesting_2
     catalog:
@@ -331,31 +284,26 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
       name-scopes:
         - scope-id: 0
           parent: 1
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "(select * ..ere a = d)"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: d, table-column: 256.65536.1:1.0}
+            - {name: e, table-column: 256.65536.1:1.1}
+          text: (select * ..ere a = d)
         - scope-id: 1
-          sources:
-            - {type: table, name: a, text: "A"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-          text: "select * f..ere a = d)"
+          sources: [{type: table, name: a, text: A}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: b, table-column: 256.65536.1:0.1}]
+          text: select * f..ere a = d)
 
   - name: nesting_correlated_select
     catalog:
@@ -369,29 +317,24 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "customer"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: orders}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: customer}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.1", source: "customer", text: "c_name"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "o_totalprice"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "o_custkey"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.0", source: "customer", text: "c_custkey"}
-        - {id: 4, type: function, name: sum, text: "sum(o_totalprice)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.1, source: customer, text: c_name}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: orders, text: o_totalprice}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: orders, text: o_custkey}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.0, source: customer, text: c_custkey}
+        - {id: 4, type: function, name: sum, text: sum(o_totalprice)}
       name-scopes:
         - scope-id: 0
           parent: 1
-          sources:
-            - {type: table, name: orders, text: "orders"}
-          columns:
-            - {name: '?', expression: 4}
-          text: "(select su..c_custkey)"
+          sources: [{type: table, name: orders, text: orders}]
+          columns: [{name: '?', expression: 4}]
+          text: (select su..c_custkey)
         - scope-id: 1
-          sources:
-            - {type: table, name: customer, text: "customer"}
-          columns:
-            - {name: c_name, expression: 0}
-            - {name: total, computed: true}
-          text: "select c_n..m customer"
+          sources: [{type: table, name: customer, text: customer}]
+          columns: [{name: c_name, expression: 0}, {name: total, computed: true}]
+          text: select c_n..m customer
 
   - name: nesting_correlated_deep
     catalog:
@@ -406,159 +349,111 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "C"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: C}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:2.0", source: "C", text: "f"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: A, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:2.0, source: C, text: f}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: d}
       name-scopes:
         - scope-id: 0
           parent: 1
-          sources:
-            - {type: table, name: c, text: "C"}
-          columns:
-            - {name: f, table-column: "256.65536.1:2.0"}
-            - {name: g, table-column: "256.65536.1:2.1"}
-          text: "(select * ..ere f = d)"
+          sources: [{type: table, name: c, text: C}]
+          columns: [{name: f, table-column: 256.65536.1:2.0}, {name: g, table-column: 256.65536.1:2.1}]
+          text: (select * ..ere f = d)
         - scope-id: 1
           parent: 2
-          sources:
-            - {type: table, name: b, text: "B"}
-          columns:
-            - {name: d, table-column: "256.65536.1:1.0"}
-            - {name: e, table-column: "256.65536.1:1.1"}
-          text: "(select * ..re f = d))"
+          sources: [{type: table, name: b, text: B}]
+          columns: [{name: d, table-column: 256.65536.1:1.0}, {name: e, table-column: 256.65536.1:1.1}]
+          text: (select * ..re f = d))
         - scope-id: 2
-          sources:
-            - {type: table, name: a, text: "A"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-          text: "select * f..re f = d))"
+          sources: [{type: table, name: a, text: A}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: b, table-column: 256.65536.1:0.1}]
+          text: select * f..re f = d))
 
   - name: nesting_derived_table
-    catalog:
-      script:
-        input: |-
-          create table sales (product text, amount int, region text);
-        errors: []
+    catalog: {script: {input: 'create table sales (product text, amount int, region text);', errors: []}}
     script:
       input: select product, total from (select product, sum(amount) as total from sales group by product) as s where total > 100;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "(select pr..duct) as s", text: "product"}
-        - {id: 1, type: colref/local, scope: 0, column: 1, source: "(select pr..duct) as s", text: "total"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "product"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "amount"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "product"}
-        - {id: 5, type: colref/local, scope: 0, column: 1, source: "(select pr..duct) as s", text: "total"}
-        - {id: 6, type: function, name: sum, text: "sum(amount)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: '(select pr..duct) as s', text: product}
+        - {id: 1, type: colref/local, scope: 0, column: 1, source: '(select pr..duct) as s', text: total}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: product}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: amount}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: product}
+        - {id: 5, type: colref/local, scope: 0, column: 1, source: '(select pr..duct) as s', text: total}
+        - {id: 6, type: function, name: sum, text: sum(amount)}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: product, expression: 2}
-            - {name: total, expression: 6}
-          text: "(select pr..y product)"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: product, expression: 2}, {name: total, expression: 6}]
+          text: (select pr..y product)
         - scope-id: 1
-          sources:
-            - {type: subquery, name: s, scope: 0, text: "(select pr..duct) as s"}
-          columns:
-            - {name: product, expression: 0}
-            - {name: total, expression: 1}
-          text: "select pro..otal > 100"
+          sources: [{type: subquery, name: s, scope: 0, text: '(select pr..duct) as s'}]
+          columns: [{name: product, expression: 0}, {name: total, expression: 1}]
+          text: select pro..otal > 100
 
   - name: cte_basic
-    catalog:
-      script:
-        input: |-
-          create table sales (product text, amount int, region text);
-        errors: []
+    catalog: {script: {input: 'create table sales (product text, amount int, region text);', errors: []}}
     script:
       input: with totals as (select product, sum(amount) as total from sales group by product) select product, total from totals;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
-        - {type: name/cte, text: "totals"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}, {type: name/cte, text: totals}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "product"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "amount"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "product"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "totals", text: "product"}
-        - {id: 4, type: colref/local, scope: 0, column: 1, source: "totals", text: "total"}
-        - {id: 5, type: function, name: sum, text: "sum(amount)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: product}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: amount}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: product}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: totals, text: product}
+        - {id: 4, type: colref/local, scope: 0, column: 1, source: totals, text: total}
+        - {id: 5, type: function, name: sum, text: sum(amount)}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: product, expression: 0}
-            - {name: total, expression: 5}
-          text: "select pro..by product"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: product, expression: 0}, {name: total, expression: 5}]
+          text: select pro..by product
         - scope-id: 1
-          sources:
-            - {type: cte, name: totals, scope: 0, text: "totals"}
-          columns:
-            - {name: product, expression: 3}
-            - {name: total, expression: 4}
-          text: "with total..rom totals"
+          sources: [{type: cte, name: totals, scope: 0, text: totals}]
+          columns: [{name: product, expression: 3}, {name: total, expression: 4}]
+          text: with total..rom totals
 
   - name: cte_column_aliases
-    catalog:
-      script:
-        input: |-
-          create table sales (product text, amount int, region text);
-        errors: []
+    catalog: {script: {input: 'create table sales (product text, amount int, region text);', errors: []}}
     script:
       input: with totals(item, revenue) as (select product, sum(amount) from sales group by product) select item, revenue from totals;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
-        - {type: name/cte, text: "totals"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}, {type: name/cte, text: totals}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "product"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "amount"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "product"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "totals", text: "item"}
-        - {id: 4, type: colref/local, scope: 0, column: 1, source: "totals", text: "revenue"}
-        - {id: 5, type: function, name: sum, text: "sum(amount)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: product}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: amount}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: product}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: totals, text: item}
+        - {id: 4, type: colref/local, scope: 0, column: 1, source: totals, text: revenue}
+        - {id: 5, type: function, name: sum, text: sum(amount)}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: product, expression: 0}
-            - {name: '?', expression: 5}
-          text: "select pro..by product"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: product, expression: 0}, {name: '?', expression: 5}]
+          text: select pro..by product
         - scope-id: 1
-          sources:
-            - {type: cte, name: totals, scope: 0, text: "totals"}
-          columns:
-            - {name: item, expression: 3}
-            - {name: revenue, expression: 4}
-          text: "with total..rom totals"
+          sources: [{type: cte, name: totals, scope: 0, text: totals}]
+          columns: [{name: item, expression: 3}, {name: revenue, expression: 4}]
+          text: with total..rom totals
 
   - name: cte_chained
-    catalog:
-      script:
-        input: |-
-          create table orders (customer_id int, amount int, status text);
-        errors: []
+    catalog: {script: {input: 'create table orders (customer_id int, amount int, status text);', errors: []}}
     script:
       input: |-
         with
@@ -568,42 +463,35 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "orders"}
-        - {type: name/cte, text: "completed"}
-        - {type: name/cte, text: "summary"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: orders}
+        - {type: name/cte, text: completed}
+        - {type: name/cte, text: summary}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "customer_id"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "amount"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "orders", text: "status"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "completed", text: "customer_id"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.1", source: "completed", text: "amount"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.0", source: "completed", text: "customer_id"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.0", source: "summary", text: "customer_id"}
-        - {id: 7, type: colref/local, scope: 1, column: 1, source: "summary", text: "total"}
-        - {id: 8, type: function, name: sum, text: "sum(amount)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: orders, text: customer_id}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: orders, text: amount}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: orders, text: status}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: completed, text: customer_id}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.1, source: completed, text: amount}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.0, source: completed, text: customer_id}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.0, source: summary, text: customer_id}
+        - {id: 7, type: colref/local, scope: 1, column: 1, source: summary, text: total}
+        - {id: 8, type: function, name: sum, text: sum(amount)}
       name-scopes:
         - scope-id: 0
           parent: 2
           parent-sources: none
-          sources:
-            - {type: table, name: orders, text: "orders"}
-          columns:
-            - {name: customer_id, expression: 0}
-            - {name: amount, expression: 1}
-          text: "select cus..s = 'done'"
+          sources: [{type: table, name: orders, text: orders}]
+          columns: [{name: customer_id, expression: 0}, {name: amount, expression: 1}]
+          text: select cus..s = 'done'
         - scope-id: 1
           parent: 2
           parent-sources: none
-          sources:
-            - {type: cte, name: completed, scope: 0, text: "completed"}
-          columns:
-            - {name: customer_id, expression: 3}
-            - {name: total, expression: 8}
-          text: "select cus..ustomer_id"
+          sources: [{type: cte, name: completed, scope: 0, text: completed}]
+          columns: [{name: customer_id, expression: 3}, {name: total, expression: 8}]
+          text: select cus..ustomer_id
         - scope-id: 2
-          sources:
-            - {type: cte, name: summary, scope: 1, text: "summary"}
-          columns:
-            - {name: customer_id, expression: 6}
-            - {name: total, expression: 7}
-          text: "with\n  com..om summary"
+          sources: [{type: cte, name: summary, scope: 1, text: summary}]
+          columns: [{name: customer_id, expression: 6}, {name: total, expression: 7}]
+          text: |-
+            with
+              com..om summary

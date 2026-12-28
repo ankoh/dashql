@@ -1,15 +1,16 @@
 //! The visualize snapshots.
 
 use super::analyzer::{analyze_script, complete_catalog};
-use super::{plain, Map};
-use crate::ryml::Node;
+use super::Map;
 use crate::trim_input;
+use crate::yaml::{string, YamlExt};
 use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiSpecT, MarkdownNodeType};
 use dashql_core::analyzer::{DashboardSpec, VisRendererSpec};
 use dashql_core::visualize::{
     compile_markdown_template, generate_vegalite_spec, pack_kpi_spec, suggest_vegalite_spec, ChartColumn,
     MarkdownDocument, MarkdownNode, VegaLiteType,
 };
+use yaml_rust2::Yaml;
 
 /// The snapshot name of a markdown node type
 fn markdown_node_name(node_type: MarkdownNodeType) -> &'static str {
@@ -36,15 +37,15 @@ fn markdown_node_name(node_type: MarkdownNodeType) -> &'static str {
 }
 
 /// Encode a markdown node and its children
-fn encode_markdown_node(node: &MarkdownNode) -> Node {
+fn encode_markdown_node(node: &MarkdownNode) -> Yaml {
     let mut map = Map::new();
-    map.plain("type", markdown_node_name(node.node_type));
+    map.text("type", markdown_node_name(node.node_type));
     match node.node_type {
         MarkdownNodeType::TEXT => {
-            map.plain("value", &node.value);
+            map.text("value", &node.value);
         }
         MarkdownNodeType::FIELD => {
-            map.plain("field", &node.value);
+            map.text("field", &node.value);
         }
         MarkdownNodeType::HEADING => {
             map.int("level", node.level as i64);
@@ -57,34 +58,34 @@ fn encode_markdown_node(node: &MarkdownNode) -> Node {
             }
         }
         MarkdownNodeType::LINK | MarkdownNodeType::IMAGE => {
-            map.plain("url", &node.url);
+            map.text("url", &node.url);
             if !node.title.is_empty() {
-                map.plain("title", &node.title);
+                map.text("title", &node.title);
             }
         }
         MarkdownNodeType::CODE_BLOCK if !node.language.is_empty() => {
-            map.plain("language", &node.language);
+            map.text("language", &node.language);
         }
         _ => {}
     }
     if !node.children.is_empty() {
-        map.insert("children", Node::seq(node.children.iter().map(encode_markdown_node).collect()));
+        map.insert("children", Yaml::Array(node.children.iter().map(encode_markdown_node).collect()));
     }
-    map.into_node()
+    map.into_yaml()
 }
 
 /// Encode a markdown spec
-fn encode_markdown_spec(spec: &MarkdownDocument) -> Node {
+fn encode_markdown_spec(spec: &MarkdownDocument) -> Yaml {
     let mut map = Map::new();
     // Multi-line templates are emitted as block literals
     if spec.template.contains('\n') {
-        map.insert("template", Node::literal(spec.template.as_str()));
+        map.insert("template", string(spec.template.as_str()));
     } else {
-        map.plain("template", &spec.template);
+        map.text("template", &spec.template);
     }
-    map.insert("fields", Node::seq(spec.fields.iter().map(|f| plain(f)).collect()));
+    map.insert("fields", Yaml::Array(spec.fields.iter().map(|f| string(f)).collect()));
     map.insert("document", encode_markdown_node(&spec.document));
-    map.into_node()
+    map.into_yaml()
 }
 
 /// Encode a dashboard spec, its row and column only if set
@@ -103,55 +104,53 @@ pub fn encode_dashboard_spec(spec: &DashboardSpec) -> Map {
 
 /// Encode the packed spec of a KPI card, the one that the app reads. The chart is a line and a rise is good unless the
 /// tag says otherwise.
-pub fn encode_kpi_spec(spec: &KpiSpecT) -> Node {
+pub fn encode_kpi_spec(spec: &KpiSpecT) -> Yaml {
     let mut map = Map::new();
     let name = |name: Option<&str>| name.unwrap_or("?").to_ascii_lowercase();
     if let Some(value) = &spec.value_column {
-        map.plain("value", value);
+        map.text("value", value);
     }
     if let Some(x) = &spec.x_column {
-        map.plain("x", x);
+        map.text("x", x);
     }
-    map.plain("delta", &name(spec.delta.variant_name()));
+    map.text("delta", &name(spec.delta.variant_name()));
     if spec.chart != KpiChart::LINE {
-        map.plain("chart", &name(spec.chart.variant_name()));
+        map.text("chart", &name(spec.chart.variant_name()));
     }
     if let Some(base) = &spec.base_column {
-        map.plain("base", base);
+        map.text("base", base);
     }
     if spec.better != KpiBetter::UP {
-        map.plain("better", &name(spec.better.variant_name()));
+        map.text("better", &name(spec.better.variant_name()));
     }
     if let Some(format) = &spec.format {
-        map.quoted("format", format);
+        map.text("format", format);
     }
-    map.into_node()
+    map.into_yaml()
 }
 
 /// The visualization of the script of a case: its dashboard placement and the spec of its renderer, the packed spec
 /// of `kpi`, the Vega-Lite JSON of `vegalite` and the document of `markdown`. A case with `columns`, the names and
 /// Vega-Lite types of the columns of a result, gets the chart that they suggest.
-pub fn complete(case: &mut Node) -> Result<(), String> {
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
     if let Some(columns) = case.get("columns") {
+        let columns: Vec<_> = columns.items().iter().map(|c| (c.text("name"), c.text("type"))).collect();
         let columns: Vec<_> = columns
-            .children()
-            .into_iter()
-            .map(|c| ChartColumn { name: c.text("name"), vegalite_type: VegaLiteType::from_name(c.text("type")) })
+            .iter()
+            .map(|(name, kind)| ChartColumn { name, vegalite_type: VegaLiteType::from_name(kind) })
             .collect();
         let suggestion = serde_json::to_string_pretty(&suggest_vegalite_spec(&columns)).map_err(|e| e.to_string())?;
-        case.set("suggestion", Node::literal(suggestion));
+        case.set("suggestion", string(suggestion));
         return Ok(());
     }
     let catalog = complete_catalog(case)?;
     let script = case.get("script").ok_or("a case needs a script or columns")?;
-    let analyzed = analyze_script(&catalog, &trim_input(script.text("input")))?;
+    let analyzed = analyze_script(&catalog, &trim_input(&script.text("input")))?;
     let spec = analyzed.visualization_specs.first().ok_or("no visualization spec")?;
-    case.set("dashboard", encode_dashboard_spec(&spec.dashboard).into_node());
+    case.set("dashboard", encode_dashboard_spec(&spec.dashboard).into_yaml());
     match &spec.renderer {
         VisRendererSpec::Kpi(kpi) => case.set("kpi", encode_kpi_spec(&pack_kpi_spec(kpi))),
-        VisRendererSpec::VegaLite { .. } => {
-            case.set("vegalite", Node::literal(generate_vegalite_spec(spec, &analyzed)))
-        }
+        VisRendererSpec::VegaLite { .. } => case.set("vegalite", string(generate_vegalite_spec(spec, &analyzed))),
         VisRendererSpec::Markdown(template) => {
             case.set("markdown", encode_markdown_spec(&compile_markdown_template(template)))
         }

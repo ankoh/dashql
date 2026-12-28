@@ -25,11 +25,7 @@ planner-snapshots:
           select count(*) from orders;
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: load
           connection: local
@@ -38,7 +34,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "7d45d7a7840cca72cf65a0cbddb785610c81899c5754445f4e9752882f36133f"
+          signature: 7d45d7a7840cca72cf65a0cbddb785610c81899c5754445f4e9752882f36133f
         - name: remote
           connection: trino
           text-version: 1
@@ -46,7 +42,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bf644abceaeb061967b97c2b470557c730fe3901572be690d2e7452b87c645ba"
+          signature: bf644abceaeb061967b97c2b470557c730fe3901572be690d2e7452b87c645ba
         - name: report
           connection: local
           text-version: 1
@@ -54,14 +50,10 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "7a321c203a434f57bba40bdaa13a24ee72e217632763ae44bbe4cc53cfed8649"
+          signature: 7a321c203a434f57bba40bdaa13a24ee72e217632763ae44bbe4cc53cfed8649
       entities:
-        - catalog-id: 'local/256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: 'trino/256.65536.4294967296'
-          type: TABLE
-          name: orders
+        - {catalog-id: local/256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: trino/256.65536.4294967296, type: TABLE, name: orders}
       unresolved-references: []
       nodes:
         - id: 0
@@ -69,41 +61,31 @@ planner-snapshots:
           connection: local
           statement-id: 0
           type: INSERT
-          sql: "insert into orders values (1, 10)"
+          sql: insert into orders values (1, 10)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: 'local/256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: local/256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: remote
           connection: trino
           statement-id: 0
           type: SELECT
-          sql: "select * from orders"
+          sql: select * from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: trino/256.65536.4294967296, mode: READ}]
         - id: 2
           script: report
           connection: local
           statement-id: 0
           type: SELECT
-          sql: "select count(*) from orders"
+          sql: select count(*) from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'local/256.65536.4294967296'
-              mode: READ
-      edges:
-        - from: 0
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: 'local/256.65536.4294967296'
+          accesses: [{entity: local/256.65536.4294967296, mode: READ}]
+      edges: [{from: 0, to: 2, reason: READ_AFTER_WRITE, entity: local/256.65536.4294967296}]
       diagnostics: []
 
   - name: BarrierPerConnection
@@ -112,8 +94,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: unresolved
         connection: local
@@ -129,11 +110,7 @@ planner-snapshots:
           select 1;
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: unresolved
           connection: local
@@ -142,7 +119,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "cdce64da3d13e2bbc0a75cde1425f1e7673d49137217be5ba2b23b5ccb5f2864"
+          signature: cdce64da3d13e2bbc0a75cde1425f1e7673d49137217be5ba2b23b5ccb5f2864
         - name: remote
           connection: trino
           text-version: 1
@@ -150,7 +127,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bf644abceaeb061967b97c2b470557c730fe3901572be690d2e7452b87c645ba"
+          signature: bf644abceaeb061967b97c2b470557c730fe3901572be690d2e7452b87c645ba
         - name: after
           connection: local
           text-version: 1
@@ -158,58 +135,42 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "e11ea3b9ec4e099b6077c4d8c7966e6f56639c63e12a4e06cd407ea718907676"
-      entities:
-        - catalog-id: 'trino/256.65536.4294967296'
-          type: TABLE
-          name: orders
-      unresolved-references:
-        - name: missing
-          connection: local
+          signature: e11ea3b9ec4e099b6077c4d8c7966e6f56639c63e12a4e06cd407ea718907676
+      entities: [{catalog-id: trino/256.65536.4294967296, type: TABLE, name: orders}]
+      unresolved-references: [{name: missing, connection: local}]
       nodes:
         - id: 0
           script: unresolved
           connection: local
           statement-id: 0
           type: SELECT
-          sql: "select * from missing"
+          sql: select * from missing
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - unresolved-reference: 0
-              mode: READ
+          accesses: [{unresolved-reference: 0, mode: READ}]
         - id: 1
           script: remote
           connection: trino
           statement-id: 0
           type: SELECT
-          sql: "select * from orders"
+          sql: select * from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: trino/256.65536.4294967296, mode: READ}]
         - id: 2
           script: after
           connection: local
           statement-id: 0
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
-      edges:
-        - from: 0
-          to: 2
-          reason: BARRIER
-      diagnostics:
-        - node: 0
-          script: unresolved
-          error: false
-          message: 'unresolved relation: missing'
+      edges: [{from: 0, to: 2, reason: BARRIER}]
+      diagnostics: [{node: 0, script: unresolved, error: false, message: 'unresolved relation: missing'}]
 
   - name: CatalogEntryIdsPerConnection
     connections:
@@ -217,8 +178,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: first
         connection: local
@@ -230,11 +190,7 @@ planner-snapshots:
           drop table orders;
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: first
           connection: local
@@ -243,7 +199,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "e11ea3b9ec4e099b6077c4d8c7966e6f56639c63e12a4e06cd407ea718907676"
+          signature: e11ea3b9ec4e099b6077c4d8c7966e6f56639c63e12a4e06cd407ea718907676
         - name: drops
           connection: trino
           text-version: 1
@@ -251,11 +207,8 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "af9a2762aa17ad750a63ab14c447d5ec5e6201eba4ccc094d7492fefaa6188c0"
-      entities:
-        - catalog-id: 'trino/256.65536.4294967296'
-          type: TABLE
-          name: orders
+          signature: af9a2762aa17ad750a63ab14c447d5ec5e6201eba4ccc094d7492fefaa6188c0
+      entities: [{catalog-id: trino/256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -263,7 +216,7 @@ planner-snapshots:
           connection: local
           statement-id: 0
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
@@ -273,21 +226,15 @@ planner-snapshots:
           connection: trino
           statement-id: 0
           type: DROP_TABLE
-          sql: "drop table orders"
+          sql: drop table orders
           produces-output: false
           barrier: false
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: trino/256.65536.4294967296, mode: DDL}]
       edges: []
       diagnostics: []
 
   - name: DdlPerConnection
-    connections:
-      - name: trino
-        kind: REMOTE
-      - name: local
-        kind: LOCAL
+    connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
     scripts:
       - name: create_local
         connection: local
@@ -307,11 +254,7 @@ planner-snapshots:
           select * from t;
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: create_local
           connection: local
@@ -320,7 +263,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "f40891db6ced98d348de79b4545975072cee329e5073aa19204d6ad0a4e1b93e"
+          signature: f40891db6ced98d348de79b4545975072cee329e5073aa19204d6ad0a4e1b93e
         - name: create_remote
           connection: trino
           text-version: 1
@@ -328,7 +271,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "f40891db6ced98d348de79b4545975072cee329e5073aa19204d6ad0a4e1b93e"
+          signature: f40891db6ced98d348de79b4545975072cee329e5073aa19204d6ad0a4e1b93e
         - name: read_local
           connection: local
           text-version: 1
@@ -336,7 +279,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61"
+          signature: 9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61
         - name: read_remote
           connection: trino
           text-version: 1
@@ -344,14 +287,10 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61"
+          signature: 9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61
       entities:
-        - catalog-id: 'local/256.65536.4294967296'
-          type: TABLE
-          name: t
-        - catalog-id: 'trino/256.65536.4294967296'
-          type: TABLE
-          name: t
+        - {catalog-id: local/256.65536.4294967296, type: TABLE, name: t}
+        - {catalog-id: trino/256.65536.4294967296, type: TABLE, name: t}
       unresolved-references: []
       nodes:
         - id: 0
@@ -359,56 +298,42 @@ planner-snapshots:
           connection: local
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table t (a int)"
+          sql: create table t (a int)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: 'local/256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: local/256.65536.4294967296, mode: DDL}]
         - id: 1
           script: create_remote
           connection: trino
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table t (a int)"
+          sql: create table t (a int)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: trino/256.65536.4294967296, mode: DDL}]
         - id: 2
           script: read_local
           connection: local
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'local/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: local/256.65536.4294967296, mode: READ}]
         - id: 3
           script: read_remote
           connection: trino
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: trino/256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 2
-          reason: DDL
-          entity: 'local/256.65536.4294967296'
-        - from: 1
-          to: 3
-          reason: DDL
-          entity: 'trino/256.65536.4294967296'
+        - {from: 0, to: 2, reason: DDL, entity: local/256.65536.4294967296}
+        - {from: 1, to: 3, reason: DDL, entity: trino/256.65536.4294967296}
       diagnostics: []
 
   - name: DefaultNamesOfTheConnection
@@ -435,9 +360,7 @@ planner-snapshots:
           select id from db.main.orders;
     expected:
       valid: true
-      connections:
-        - name: hyper
-          kind: REMOTE
+      connections: [{name: hyper, kind: REMOTE}]
       scripts:
         - name: before
           connection: hyper
@@ -446,7 +369,7 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: rebuild
           connection: hyper
           text-version: 1
@@ -454,7 +377,7 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 1
-          signature: "1c6442c72c1fc13e27995ff56b87bd5fd1ffa38d6149e2731441f3ad2297b19b"
+          signature: 1c6442c72c1fc13e27995ff56b87bd5fd1ffa38d6149e2731441f3ad2297b19b
         - name: after
           connection: hyper
           text-version: 1
@@ -462,14 +385,10 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "a55d1d9e2e0f610f7ad1610f88e9ef43b84080fb9c62c9635a851730e8be2917"
+          signature: a55d1d9e2e0f610f7ad1610f88e9ef43b84080fb9c62c9635a851730e8be2917
       entities:
-        - catalog-id: 'hyper/256.65536.4294967296'
-          type: TABLE
-          name: db.main.orders
-        - catalog-id: 'hyper/257.65537.12884901888'
-          type: TABLE
-          name: orders
+        - {catalog-id: hyper/256.65536.4294967296, type: TABLE, name: db.main.orders}
+        - {catalog-id: hyper/257.65537.12884901888, type: TABLE, name: orders}
       unresolved-references: []
       nodes:
         - id: 0
@@ -477,69 +396,46 @@ planner-snapshots:
           connection: hyper
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'hyper/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: hyper/256.65536.4294967296, mode: READ}]
         - id: 1
           script: rebuild
           connection: hyper
           statement-id: 0
           type: DROP_TABLE
-          sql: "drop table orders"
+          sql: drop table orders
           produces-output: false
           barrier: false
-          accesses:
-            - entity: 'hyper/256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: hyper/256.65536.4294967296, mode: DDL}]
         - id: 2
           script: rebuild
           connection: hyper
           statement-id: 1
           type: CREATE_TABLE
-          sql: "create table orders (id int)"
+          sql: create table orders (id int)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: 'hyper/257.65537.12884901888'
-              mode: DDL
+          accesses: [{entity: hyper/257.65537.12884901888, mode: DDL}]
         - id: 3
           script: after
           connection: hyper
           statement-id: 0
           type: SELECT
-          sql: "select id from db.main.orders"
+          sql: select id from db.main.orders
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - entity: 'hyper/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: hyper/256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: 'hyper/256.65536.4294967296'
-        - from: 0
-          to: 3
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: DDL
-          entity: 'hyper/257.65537.12884901888'
-        - from: 1
-          to: 3
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: DDL
-          entity: 'hyper/256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: BARRIER
+        - {from: 0, to: 1, reason: DDL, entity: hyper/256.65536.4294967296}
+        - {from: 0, to: 3, reason: BARRIER}
+        - {from: 1, to: 2, reason: DDL, entity: hyper/257.65537.12884901888}
+        - {from: 1, to: 3, reason: BARRIER}
+        - {from: 2, to: 3, reason: DDL, entity: hyper/256.65536.4294967296}
+        - {from: 2, to: 3, reason: BARRIER}
       diagnostics:
         - node: 3
           script: after

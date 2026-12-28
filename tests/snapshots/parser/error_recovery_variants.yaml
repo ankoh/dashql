@@ -1,60 +1,47 @@
 parser-snapshots:
 
   - name: recovery_unbalanced_paren_open
-    input: |-
-      select (1 + 2
+    input: select (1 + 2
     expected:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected end of input'
-          text: ""
-          hint: a ")" may be missing at the end
+        - {message: 'syntax error, unexpected end of input', text: '', hint: 'a ")" may be missing at the end'}
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_unbalanced_paren_close
-    input: |-
-      select 1 + 2)
+    input: select 1 + 2)
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 7
-          description:
-            text: "select 1 + 2)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1 + 2)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1 + 2)"
+            text: select 1 + 2)
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1 + 2)"
+                text: 1 + 2)
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1 + 2)"
+                    text: 1 + 2)
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_NARY_EXPRESSION
-                        text: "1 + 2)"
+                        text: 1 + 2)
                         children:
-                          - key: SQL_EXPRESSION_OPERATOR
-                            type: ENUM_SQL_EXPRESSION_OPERATOR
-                            value: PLUS
+                          - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: PLUS}
                           - key: SQL_EXPRESSION_ARGS
                             type: ARRAY
-                            text: "1 + 2)"
-                            children:
-                              - type: LITERAL_INTEGER
-                                text: "1"
+                            text: 1 + 2)
+                            children: [{type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ")"'
-          text: ")"
+      parser-errors: [{message: 'syntax error, unexpected ")"', text: )}]
       line-breaks: []
       comments: []
       comment-blocks: []
@@ -69,136 +56,95 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 7
-          description:
-            text: "select 1 +;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1 +;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1 +;"
+            text: select 1 +;
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1 +;"
+                text: 1 +;
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1 +;"
+                    text: 1 +;
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_NARY_EXPRESSION
-                        text: "1 +;"
+                        text: 1 +;
                         children:
-                          - key: SQL_EXPRESSION_OPERATOR
-                            type: ENUM_SQL_EXPRESSION_OPERATOR
-                            value: PLUS
+                          - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: PLUS}
                           - key: SQL_EXPRESSION_ARGS
                             type: ARRAY
-                            text: "1 +;"
-                            children:
-                              - type: LITERAL_INTEGER
-                                text: "1"
+                            text: 1 +;
+                            children: [{type: LITERAL_INTEGER, text: '1'}]
         - type: SELECT
           ast-begin: 7
           ast-size: 4
-          description:
-            text: "select 2"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-      line-breaks:
-        - text: [11,12]
+      parser-errors: [{message: 'syntax error, unexpected ";"', text: ;}]
+      line-breaks: [{text: [11, 12]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_leading_comma
-    input: |-
-      select , a from t
+    input: select , a from t
     expected:
       statements: []
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ","'
-          text: ","
+      parser-errors: [{message: 'syntax error, unexpected ","', text: ','}]
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_double_comma
-    input: |-
-      select a,, b from t
+    input: select a,, b from t
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 12
-          description:
-            text: "select a,, b from t"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select a,, b from t', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select a,, b from t"
+            text: select a,, b from t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "a,, b"
+                text: a,, b
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "a"
+                    text: a
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: ", b"
-                    children:
-                      - key: SQL_RESULT_TARGET_NAME
-                        type: NAME
-                        text: "b"
+                    text: ', b'
+                    children: [{key: SQL_RESULT_TARGET_NAME, type: NAME, text: b}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ","'
-          text: ","
-          hint: 'remove the "," before ","'
+      parser-errors: [{message: 'syntax error, unexpected ","', text: ',', hint: 'remove the "," before ","'}]
       line-breaks: []
       comments: []
       comment-blocks: []
@@ -214,52 +160,36 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 1;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1"
+            text: select 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1"
+                text: '1'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
         - type: SELECT
           ast-begin: 4
           ast-size: 4
-          description:
-            text: "select 2;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected name "foo"'
-          text: "foo"
-      line-breaks:
-        - text: [9,10]
-        - text: [22,23]
+      parser-errors: [{message: 'syntax error, unexpected name "foo"', text: foo}]
+      line-breaks: [{text: [9, 10]}, {text: [22, 23]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -277,187 +207,136 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select * frm t;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * frm t;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * frm t"
+            text: select * frm t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "* frm t"
+                text: '* frm t'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "* frm t"
-                    children:
-                      - key: SQL_RESULT_TARGET_NAME
-                        type: NAME
-                        text: "t"
+                    text: '* frm t'
+                    children: [{key: SQL_RESULT_TARGET_NAME, type: NAME, text: t}]
         - type: SELECT
           ast-begin: 4
           ast-size: 7
-          description:
-            text: "select 1 +..sert into;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1 +..sert into;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1 +;"
+            text: select 1 +;
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1 +;"
+                text: 1 +;
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1 +;"
+                    text: 1 +;
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_NARY_EXPRESSION
-                        text: "1 +;"
+                        text: 1 +;
                         children:
-                          - key: SQL_EXPRESSION_OPERATOR
-                            type: ENUM_SQL_EXPRESSION_OPERATOR
-                            value: PLUS
+                          - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: PLUS}
                           - key: SQL_EXPRESSION_ARGS
                             type: ARRAY
-                            text: "1 +;"
-                            children:
-                              - type: LITERAL_INTEGER
-                                text: "1"
+                            text: 1 +;
+                            children: [{type: LITERAL_INTEGER, text: '1'}]
         - type: SELECT
           ast-begin: 11
           ast-size: 4
-          description:
-            text: "select 3"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 3', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 3"
+            text: select 3
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "3"
+                text: '3'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "3"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "3"
+                    text: '3'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '3'}]
       scanner-errors: []
       parser-errors:
-        - message: expected a table reference after FROM
-          text: "from"
-        - message: 'syntax error, unexpected name "frm"'
-          text: "frm"
-          hint: did you mean FROM?
-        - message: 'syntax error, unexpected ";", expected a name or IF'
-          text: ";"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected ";", expected a name, a parameter, ":" or "$"'
-          text: ";"
-      line-breaks:
-        - text: [12,13]
-        - text: [28,29]
-        - text: [42,43]
-        - text: [54,55]
-        - text: [67,68]
+        - {message: 'expected a table reference after FROM', text: from}
+        - {message: 'syntax error, unexpected name "frm"', text: frm, hint: 'did you mean FROM?'}
+        - {message: 'syntax error, unexpected ";", expected a name or IF', text: ;}
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - {message: 'syntax error, unexpected ";", expected a name, a parameter, ":" or "$"', text: ;}
+      line-breaks: [{text: [12, 13]}, {text: [28, 29]}, {text: [42, 43]}, {text: [54, 55]}, {text: [67, 68]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_create_table_columns
-    input: |-
-      create table t (a int, b, c varchar(, d)
+    input: create table t (a int, b, c varchar(, d)
     expected:
       statements: []
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ","'
-          text: ","
+      parser-errors: [{message: 'syntax error, unexpected ","', text: ','}]
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_create_table_incomplete
-    input: |-
-      create table t (
+    input: create table t (
     expected:
       statements: []
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected end of input'
-          text: ""
+      parser-errors: [{message: 'syntax error, unexpected end of input', text: ''}]
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_insert_values
-    input: |-
-      insert into t (a, b) values (1, , 3), (
+    input: insert into t (a, b) values (1, , 3), (
     expected:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ","'
-          text: ","
-          hint: 'remove the "," before ","'
-        - message: 'syntax error, unexpected end of input'
-          text: ""
+        - {message: 'syntax error, unexpected ","', text: ',', hint: 'remove the "," before ","'}
+        - {message: 'syntax error, unexpected end of input', text: ''}
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_case_expression
-    input: |-
-      select case when then 1 else end from t
+    input: select case when then 1 else end from t
     expected:
       statements: []
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected keyword THEN'
-          text: "then"
+      parser-errors: [{message: 'syntax error, unexpected keyword THEN', text: then}]
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_function_call
-    input: |-
-      select f(1, , 2), g(, h(1
+    input: select f(1, , 2), g(, h(1
     expected:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ","'
-          text: ","
-          hint: 'remove the "," before ","'
-        - message: 'syntax error, unexpected ","'
-          text: ","
+        - {message: 'syntax error, unexpected ","', text: ',', hint: 'remove the "," before ","'}
+        - {message: 'syntax error, unexpected ","', text: ','}
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_subquery
-    input: |-
-      select * from (select from) s where a in (select
+    input: select * from (select from) s where a in (select
     expected:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: expected a table reference after FROM
-          text: "from"
-        - message: 'syntax error, unexpected end of input'
-          text: ""
-          hint: a ")" may be missing at the end
+        - {message: 'expected a table reference after FROM', text: from}
+        - {message: 'syntax error, unexpected end of input', text: '', hint: 'a ")" may be missing at the end'}
       line-breaks: []
       comments: []
       comment-blocks: []
@@ -473,71 +352,48 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 15
-          description:
-            text: "select * f..om a join;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..om a join;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..join b on;"
+            text: select * f..join b on;
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from a join b on;"
+                text: from a join b on;
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "a join b on;"
+                    text: a join b on;
                     children:
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_JOINED_TABLE
-                        text: "a join b on;"
+                        text: a join b on;
                         children:
-                          - key: SQL_JOIN_TYPE
-                            type: ENUM_SQL_JOIN_TYPE
-                            value: INNER
+                          - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: INNER}
                           - key: SQL_JOIN_INPUT
                             type: ARRAY
-                            text: "a join b on;"
+                            text: a join b on;
                             children:
                               - type: OBJECT_SQL_TABLEREF
-                                text: "a"
+                                text: a
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "a"
-                                    children:
-                                      - type: NAME
-                                        text: "a"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
                               - type: OBJECT_SQL_TABLEREF
-                                text: "b"
+                                text: b
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "b"
-                                    children:
-                                      - type: NAME
-                                        text: "b"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: b, children: [{type: NAME, text: b}]}
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected end of input, expected JOIN'
-          text: ""
-      line-breaks:
-        - text: [26,27]
-        - text: [48,49]
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - {message: 'syntax error, unexpected end of input, expected JOIN', text: ''}
+      line-breaks: [{text: [26, 27]}, {text: [48, 49]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -551,192 +407,136 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 13
-          description:
-            text: "select a f.. order by;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select a f.. order by;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select a f..y order by"
+            text: select a f..y order by
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "a"
+                text: a
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "a"
+                    text: a
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
               - key: SQL_SELECT_GROUPS
                 type: ARRAY
-                text: "group by order by"
+                text: group by order by
                 children:
                   - type: OBJECT_SQL_GROUP_BY_ITEM
-                    text: "order by"
-                    children:
-                      - key: SQL_GROUP_BY_ITEM_TYPE
-                        type: ENUM_SQL_GROUP_BY_ITEM_TYPE
-                        value: EXPRESSION
+                    text: order by
+                    children: [{key: SQL_GROUP_BY_ITEM_TYPE, type: ENUM_SQL_GROUP_BY_ITEM_TYPE, value: EXPRESSION}]
         - type: SELECT
           ast-begin: 13
           ast-size: 12
-          description:
-            text: "select a f..desc nulls"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select a f..desc nulls', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select a f..desc nulls"
+            text: select a f..desc nulls
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "a"
+                text: a
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "a"
+                    text: a
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected keyword ORDER'
-          text: "order"
-        - message: 'syntax error, unexpected keyword NULLS'
-          text: "nulls"
-      line-breaks:
-        - text: [34,35]
+        - {message: 'syntax error, unexpected keyword ORDER', text: order}
+        - {message: 'syntax error, unexpected keyword NULLS', text: nulls}
+      line-breaks: [{text: [34, 35]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_window
-    input: |-
-      select sum(a) over (partition by order by b) from t
+    input: select sum(a) over (partition by order by b) from t
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 16
-          description:
-            text: "select sum.. b) from t"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select sum.. b) from t', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select sum.. b) from t"
+            text: select sum.. b) from t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "sum(a) ove..rder by b)"
+                text: sum(a) ove..rder by b)
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "sum(a) ove..rder by b)"
+                    text: sum(a) ove..rder by b)
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "sum(a) ove..rder by b)"
+                        text: sum(a) ove..rder by b)
                         children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ARRAY
-                            text: "sum"
-                            children:
-                              - type: NAME
-                                text: "sum"
+                          - {key: SQL_FUNCTION_NAME, type: ARRAY, text: sum, children: [{type: NAME, text: sum}]}
                           - key: SQL_FUNCTION_ARGUMENTS
                             type: ARRAY
-                            text: "a"
+                            text: a
                             children:
                               - type: OBJECT_SQL_FUNCTION_ARG
-                                text: "a"
+                                text: a
                                 children:
                                   - key: SQL_FUNCTION_ARG_VALUE
                                     type: OBJECT_SQL_COLUMN_REF
-                                    text: "a"
+                                    text: a
                                     children:
                                       - key: SQL_COLUMN_REF_PATH
                                         type: ARRAY
-                                        text: "a"
-                                        children:
-                                          - type: NAME
-                                            text: "a"
+                                        text: a
+                                        children: [{type: NAME, text: a}]
                           - key: SQL_FUNCTION_OVER
                             type: OBJECT_SQL_WINDOW_FRAME
-                            text: "(partition..rder by b)"
+                            text: (partition..rder by b)
                             children: []
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected keyword ORDER'
-          text: "order"
+      parser-errors: [{message: 'syntax error, unexpected keyword ORDER', text: order}]
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_cte
-    input: |-
-      with a as (select 1), b as select 2 select * from a
+    input: with a as (select 1), b as select 2 select * from a
     expected:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected keyword SELECT, expected "(", NOT, MATERIALIZED, PROPERTY or SECURE'
-          text: "select"
+        - message: syntax error, unexpected keyword SELECT, expected "(", NOT, MATERIALIZED, PROPERTY or SECURE
+          text: select
       line-breaks: []
       comments: []
       comment-blocks: []
@@ -751,56 +551,42 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 2
           ast-size: 8
-          description:
-            text: "select 1 u..all select"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1 u..all select', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1 u..all select"
+            text: select 1 u..all select
             children:
-              - key: SQL_COMBINE_OPERATION
-                type: ENUM_SQL_COMBINE_OPERATION
-                value: UNION
-              - key: SQL_COMBINE_MODIFIER
-                type: ENUM_SQL_COMBINE_MODIFIER
-                value: ALL
+              - {key: SQL_COMBINE_OPERATION, type: ENUM_SQL_COMBINE_OPERATION, value: UNION}
+              - {key: SQL_COMBINE_MODIFIER, type: ENUM_SQL_COMBINE_MODIFIER, value: ALL}
               - key: SQL_COMBINE_INPUT
                 type: ARRAY
-                text: "select 1 u..all select"
+                text: select 1 u..all select
                 children:
                   - type: OBJECT_SQL_SELECT
-                    text: "select 1"
+                    text: select 1
                     children:
                       - key: SQL_SELECT_TARGETS
                         type: ARRAY
-                        text: "1"
+                        text: '1'
                         children:
                           - type: OBJECT_SQL_RESULT_TARGET
-                            text: "1"
-                            children:
-                              - key: SQL_RESULT_TARGET_VALUE
-                                type: LITERAL_INTEGER
-                                text: "1"
+                            text: '1'
+                            children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-      line-breaks:
-        - text: [15,16]
+      parser-errors: [{message: 'syntax error, unexpected ";"', text: ;}]
+      line-breaks: [{text: [15, 16]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_keyword_as_identifier
-    input: |-
-      select select, from from from
+    input: select select, from from from
     expected:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected keyword SELECT'
-          text: "select"
+        - message: syntax error, unexpected keyword SELECT
+          text: select
           hint: a ";" may be missing before keyword SELECT
       line-breaks: []
       comments: []
@@ -817,29 +603,40 @@ parser-snapshots:
           ast-begin: 0
           ast-size: 4
           description:
-            text: "select 'ab..\nselect 2;"
+            text: |-
+              select 'ab..
+              select 2;
             description-begin: 0
             description-count: 0
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 'ab..\nselect 2;"
+            text: |-
+              select 'ab..
+              select 2;
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "'abc;\nselect 2;"
+                text: |-
+                  'abc;
+                  select 2;
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "'abc;\nselect 2;"
+                    text: |-
+                      'abc;
+                      select 2;
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: LITERAL_STRING
-                        text: "'abc;\nselect 2;"
+                        text: |-
+                          'abc;
+                          select 2;
       scanner-errors:
         - message: unterminated quoted string
-          text: "'abc;\nselect 2;"
+          text: |-
+            'abc;
+            select 2;
       parser-errors: []
-      line-breaks:
-        - text: [12,13]
+      line-breaks: [{text: [12, 13]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -853,15 +650,10 @@ parser-snapshots:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected end of input'
-          text: ""
-      line-breaks:
-        - text: [5,6]
-        - text: [15,16]
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - {message: 'syntax error, unexpected end of input', text: ''}
+      line-breaks: [{text: [5, 6]}, {text: [15, 16]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -875,14 +667,11 @@ parser-snapshots:
       statements: []
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected keyword SELECT'
-          text: "select"
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - message: syntax error, unexpected keyword SELECT
+          text: select
           hint: a ")" may be missing before keyword SELECT
-      line-breaks:
-        - text: [8,9]
-        - text: [35,36]
+      line-breaks: [{text: [8, 9]}, {text: [35, 36]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -897,29 +686,16 @@ parser-snapshots:
         - type: DROP_TABLE
           ast-begin: 0
           ast-size: 3
-          description:
-            text: "drop table if"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'drop table if', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_DROP_TABLE
-            text: "drop table if"
-            children:
-              - key: SQL_DROP_NAME
-                type: ARRAY
-                text: "if"
-                children:
-                  - type: NAME
-                    text: "if"
+            text: drop table if
+            children: [{key: SQL_DROP_NAME, type: ARRAY, text: if, children: [{type: NAME, text: if}]}]
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected ";", expected a name or IF'
-          text: ";"
-      line-breaks:
-        - text: [5,6]
-        - text: [17,18]
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - {message: 'syntax error, unexpected ";", expected a name or IF', text: ;}
+      line-breaks: [{text: [5, 6]}, {text: [17, 18]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -933,32 +709,20 @@ parser-snapshots:
         - type: DELETE
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "delete from t where"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'delete from t where', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_DELETE
-            text: "delete from t where"
+            text: delete from t where
             children:
               - key: SQL_DELETE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";", expected a name, a parameter, ":", "$" or ONLY'
-          text: ";"
-        - message: 'syntax error, unexpected end of input'
-          text: ""
-      line-breaks:
-        - text: [12,13]
+        - {message: 'syntax error, unexpected ";", expected a name, a parameter, ":", "$" or ONLY', text: ;}
+        - {message: 'syntax error, unexpected end of input', text: ''}
+      line-breaks: [{text: [12, 13]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -973,71 +737,45 @@ parser-snapshots:
         - type: UPDATE
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "update t set;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'update t set;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_UPDATE
-            text: "update t set;"
+            text: update t set;
             children:
               - key: SQL_UPDATE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
         - type: UPDATE
           ast-begin: 4
           ast-size: 7
-          description:
-            text: "update t set a = ;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'update t set a = ;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_UPDATE
-            text: "update t set a = ;"
+            text: update t set a = ;
             children:
               - key: SQL_UPDATE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
               - key: SQL_UPDATE_ASSIGNMENTS
                 type: ARRAY
-                text: "a = ;"
+                text: a = ;
                 children:
                   - type: OBJECT_SQL_ASSIGNMENT
-                    text: "a = ;"
-                    children:
-                      - key: SQL_ASSIGNMENT_COLUMNS
-                        type: NAME
-                        text: "a"
+                    text: a = ;
+                    children: [{key: SQL_ASSIGNMENT_COLUMNS, type: NAME, text: a}]
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";", expected a name or "("'
-          text: ";"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-      line-breaks:
-        - text: [13,14]
-        - text: [32,33]
+        - {message: 'syntax error, unexpected ";", expected a name or "("', text: ;}
+        - {message: 'syntax error, unexpected ";"', text: ;}
+      line-breaks: [{text: [13, 14]}, {text: [32, 33]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: recovery_only_semicolons
-    input: |-
-      ;;;
+    input: ;;;
     expected:
       statements: []
       scanner-errors: []
@@ -1048,188 +786,119 @@ parser-snapshots:
       comment-warnings: []
 
   - name: recovery_eof_in_each_position
-    input: |-
-      select a, b from t where a = 1 and b in (1, 2) group by a having count(*) > 1 order by a limit
+    input: select a, b from t where a = 1 and b in (1, 2) group by a having count(*) > 1 order by a limit
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 52
-          description:
-            text: "select a, ..by a limit"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select a, ..by a limit', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select a, ..by a limit"
+            text: select a, ..by a limit
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "a, b"
+                text: a, b
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "a"
+                    text: a
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "b"
+                    text: b
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "b"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "b"
-                            children:
-                              - type: NAME
-                                text: "b"
+                        text: b
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: b, children: [{type: NAME, text: b}]}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
               - key: SQL_SELECT_WHERE
                 type: OBJECT_SQL_NARY_EXPRESSION
-                text: "a = 1 and .. in (1, 2)"
+                text: a = 1 and .. in (1, 2)
                 children:
-                  - key: SQL_EXPRESSION_OPERATOR
-                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                    value: AND
+                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: AND}
                   - key: SQL_EXPRESSION_ARGS
                     type: ARRAY
-                    text: "a = 1 and .. in (1, 2)"
+                    text: a = 1 and .. in (1, 2)
                     children:
                       - type: OBJECT_SQL_NARY_EXPRESSION
-                        text: "a = 1"
+                        text: a = 1
                         children:
-                          - key: SQL_EXPRESSION_OPERATOR
-                            type: ENUM_SQL_EXPRESSION_OPERATOR
-                            value: EQUAL
+                          - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                           - key: SQL_EXPRESSION_ARGS
                             type: ARRAY
-                            text: "a = 1"
+                            text: a = 1
                             children:
                               - type: OBJECT_SQL_COLUMN_REF
-                                text: "a"
+                                text: a
                                 children:
-                                  - key: SQL_COLUMN_REF_PATH
-                                    type: ARRAY
-                                    text: "a"
-                                    children:
-                                      - type: NAME
-                                        text: "a"
-                              - type: LITERAL_INTEGER
-                                text: "1"
+                                  - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
+                              - {type: LITERAL_INTEGER, text: '1'}
                       - type: OBJECT_SQL_NARY_EXPRESSION
-                        text: "b in (1, 2)"
+                        text: b in (1, 2)
                         children:
-                          - key: SQL_EXPRESSION_OPERATOR
-                            type: ENUM_SQL_EXPRESSION_OPERATOR
-                            value: IN
+                          - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: IN}
                           - key: SQL_EXPRESSION_ARGS
                             type: ARRAY
-                            text: "b in (1, 2)"
+                            text: b in (1, 2)
                             children:
                               - type: OBJECT_SQL_COLUMN_REF
-                                text: "b"
+                                text: b
                                 children:
-                                  - key: SQL_COLUMN_REF_PATH
-                                    type: ARRAY
-                                    text: "b"
-                                    children:
-                                      - type: NAME
-                                        text: "b"
+                                  - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: b, children: [{type: NAME, text: b}]}
                               - type: ARRAY
-                                text: "(1, 2)"
-                                children:
-                                  - type: LITERAL_INTEGER
-                                    text: "1"
-                                  - type: LITERAL_INTEGER
-                                    text: "2"
+                                text: (1, 2)
+                                children: [{type: LITERAL_INTEGER, text: '1'}, {type: LITERAL_INTEGER, text: '2'}]
               - key: SQL_SELECT_GROUPS
                 type: ARRAY
-                text: "group by a"
+                text: group by a
                 children:
                   - type: OBJECT_SQL_GROUP_BY_ITEM
-                    text: "a"
+                    text: a
                     children:
-                      - key: SQL_GROUP_BY_ITEM_TYPE
-                        type: ENUM_SQL_GROUP_BY_ITEM_TYPE
-                        value: EXPRESSION
+                      - {key: SQL_GROUP_BY_ITEM_TYPE, type: ENUM_SQL_GROUP_BY_ITEM_TYPE, value: EXPRESSION}
                       - key: SQL_GROUP_BY_ITEM_ARG
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
               - key: SQL_SELECT_HAVING
                 type: OBJECT_SQL_NARY_EXPRESSION
-                text: "count(*) > 1"
+                text: count(*) > 1
                 children:
-                  - key: SQL_EXPRESSION_OPERATOR
-                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                    value: GREATER_THAN
+                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: GREATER_THAN}
                   - key: SQL_EXPRESSION_ARGS
                     type: ARRAY
-                    text: "count(*) > 1"
+                    text: count(*) > 1
                     children:
                       - type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "count(*)"
+                        text: count(*)
                         children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ARRAY
-                            text: "count"
-                            children:
-                              - type: NAME
-                                text: "count"
-                          - key: SQL_FUNCTION_ARGUMENTS_STAR
-                            type: BOOL
-                            value: 1
-                      - type: LITERAL_INTEGER
-                        text: "1"
+                          - {key: SQL_FUNCTION_NAME, type: ARRAY, text: count, children: [{type: NAME, text: count}]}
+                          - {key: SQL_FUNCTION_ARGUMENTS_STAR, type: BOOL, value: 1}
+                      - {type: LITERAL_INTEGER, text: '1'}
               - key: SQL_SELECT_ORDER
                 type: ARRAY
-                text: "order by a"
+                text: order by a
                 children:
                   - type: OBJECT_SQL_ORDER
-                    text: "a"
+                    text: a
                     children:
                       - key: SQL_ORDER_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected end of input'
-          text: ""
+      parser-errors: [{message: 'syntax error, unexpected end of input', text: ''}]
       line-breaks: []
       comments: []
       comment-blocks: []
@@ -1244,59 +913,44 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 6
-          description:
-            text: "select arr..y[1, , 2];"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select arr..y[1, , 2];', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select arr..ay[1, , 2]"
+            text: select arr..ay[1, , 2]
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "array[1, , 2]"
+                text: array[1, , 2]
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "array[1, , 2]"
+                    text: array[1, , 2]
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_ARRAY_EXPRESSION
-                        text: "array[1, , 2]"
+                        text: array[1, , 2]
                         children:
                           - key: SQL_ARRAY_EXPRESSION_VALUES
                             type: ARRAY
-                            text: "1, , 2"
-                            children:
-                              - type: LITERAL_INTEGER
-                                text: "1"
+                            text: 1, , 2
+                            children: [{type: LITERAL_INTEGER, text: '1'}]
         - type: SELECT
           ast-begin: 6
           ast-size: 4
-          description:
-            text: "select 3"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 3', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 3"
+            text: select 3
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "3"
+                text: '3'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "3"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "3"
+                    text: '3'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '3'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ","'
-          text: ","
-          hint: 'remove the "," before ","'
-      line-breaks:
-        - text: [21,22]
+      parser-errors: [{message: 'syntax error, unexpected ","', text: ',', hint: 'remove the "," before ","'}]
+      line-breaks: [{text: [21, 22]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1310,119 +964,93 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 24
-          description:
-            text: "select * f..m t) x) y;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..m t) x) y;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..om t) x) y"
+            text: select * f..om t) x) y
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from (sele..om t) x) y"
+                text: from (sele..om t) x) y
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "(select * ..om t) x) y"
+                    text: (select * ..om t) x) y
                     children:
-                      - key: SQL_TABLEREF_ALIAS
-                        type: NAME
-                        text: "y"
+                      - {key: SQL_TABLEREF_ALIAS, type: NAME, text: y}
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_SELECT
-                        text: "(select * ..from t) x)"
+                        text: (select * ..from t) x)
                         children:
                           - key: SQL_SELECT_TARGETS
                             type: ARRAY
-                            text: "*"
+                            text: '*'
                             children:
                               - type: OBJECT_SQL_RESULT_TARGET
-                                text: "*"
-                                children:
-                                  - key: SQL_RESULT_TARGET_STAR
-                                    type: BOOL
-                                    value: 1
+                                text: '*'
+                                children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
                           - key: SQL_SELECT_FROM
                             type: ARRAY
-                            text: "from (sele.. from t) x"
+                            text: from (sele.. from t) x
                             children:
                               - type: OBJECT_SQL_TABLEREF
-                                text: "(select a .. from t) x"
+                                text: (select a .. from t) x
                                 children:
-                                  - key: SQL_TABLEREF_ALIAS
-                                    type: NAME
-                                    text: "x"
+                                  - {key: SQL_TABLEREF_ALIAS, type: NAME, text: x}
                                   - key: SQL_TABLEREF_TABLE
                                     type: OBJECT_SQL_SELECT
-                                    text: "(select a + from t)"
+                                    text: (select a + from t)
                                     children:
                                       - key: SQL_SELECT_TARGETS
                                         type: ARRAY
-                                        text: "a + from t"
+                                        text: a + from t
                                         children:
                                           - type: OBJECT_SQL_RESULT_TARGET
-                                            text: "a + from t"
+                                            text: a + from t
                                             children:
                                               - key: SQL_RESULT_TARGET_VALUE
                                                 type: OBJECT_SQL_NARY_EXPRESSION
-                                                text: "a + from"
+                                                text: a + from
                                                 children:
                                                   - key: SQL_EXPRESSION_OPERATOR
                                                     type: ENUM_SQL_EXPRESSION_OPERATOR
                                                     value: PLUS
                                                   - key: SQL_EXPRESSION_ARGS
                                                     type: ARRAY
-                                                    text: "a + from"
+                                                    text: a + from
                                                     children:
                                                       - type: OBJECT_SQL_COLUMN_REF
-                                                        text: "a"
+                                                        text: a
                                                         children:
                                                           - key: SQL_COLUMN_REF_PATH
                                                             type: ARRAY
-                                                            text: "a"
-                                                            children:
-                                                              - type: NAME
-                                                                text: "a"
-                                              - key: SQL_RESULT_TARGET_NAME
-                                                type: NAME
-                                                text: "t"
+                                                            text: a
+                                                            children: [{type: NAME, text: a}]
+                                              - {key: SQL_RESULT_TARGET_NAME, type: NAME, text: t}
         - type: SELECT
           ast-begin: 24
           ast-size: 4
-          description:
-            text: "select 4"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 4', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 4"
+            text: select 4
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "4"
+                text: '4'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "4"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "4"
+                    text: '4'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '4'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected keyword FROM'
-          text: "from"
-      line-breaks:
-        - text: [54,55]
+      parser-errors: [{message: 'syntax error, unexpected keyword FROM', text: from}]
+      line-breaks: [{text: [54, 55]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1437,91 +1065,60 @@ parser-snapshots:
         - type: CREATE_VIEW
           ast-begin: 0
           ast-size: 3
-          description:
-            text: "create vie..rom where;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create vie..rom where;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_VIEW
-            text: "create vie..from where"
-            children:
-              - key: SQL_VIEW_NAME
-                type: ARRAY
-                text: "v"
-                children:
-                  - type: NAME
-                    text: "v"
+            text: create vie..from where
+            children: [{key: SQL_VIEW_NAME, type: ARRAY, text: v, children: [{type: NAME, text: v}]}]
         - type: CREATE_TABLE_AS
           ast-begin: 3
           ast-size: 10
-          description:
-            text: "create tab..elect 1 +;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..elect 1 +;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE_AS
-            text: "create tab..elect 1 +;"
+            text: create tab..elect 1 +;
             children:
-              - key: SQL_CREATE_AS_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_AS_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_AS_STATEMENT
                 type: OBJECT_SQL_SELECT
-                text: "select 1 +;"
+                text: select 1 +;
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "1 +;"
+                    text: 1 +;
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "1 +;"
+                        text: 1 +;
                         children:
                           - key: SQL_RESULT_TARGET_VALUE
                             type: OBJECT_SQL_NARY_EXPRESSION
-                            text: "1 +;"
+                            text: 1 +;
                             children:
-                              - key: SQL_EXPRESSION_OPERATOR
-                                type: ENUM_SQL_EXPRESSION_OPERATOR
-                                value: PLUS
+                              - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: PLUS}
                               - key: SQL_EXPRESSION_ARGS
                                 type: ARRAY
-                                text: "1 +;"
-                                children:
-                                  - type: LITERAL_INTEGER
-                                    text: "1"
+                                text: 1 +;
+                                children: [{type: LITERAL_INTEGER, text: '1'}]
         - type: SELECT
           ast-begin: 13
           ast-size: 4
-          description:
-            text: "select 5"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 5', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 5"
+            text: select 5
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "5"
+                text: '5'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "5"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "5"
+                    text: '5'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '5'}]
       scanner-errors: []
       parser-errors:
-        - message: expected a table reference after FROM
-          text: "from"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-      line-breaks:
-        - text: [35,36]
-        - text: [65,66]
+        - {message: 'expected a table reference after FROM', text: from}
+        - {message: 'syntax error, unexpected ";"', text: ;}
+      line-breaks: [{text: [35, 36]}, {text: [65, 66]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1537,36 +1134,24 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 2
           ast-size: 4
-          description:
-            text: "select 6"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 6', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 6"
+            text: select 6
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "6"
+                text: '6'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "6"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "6"
+                    text: '6'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '6'}]
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-        - message: 'syntax error, unexpected keyword TO'
-          text: "to"
-        - message: 'syntax error, unexpected ";", expected a name'
-          text: ";"
-      line-breaks:
-        - text: [9,10]
-        - text: [31,32]
-        - text: [48,49]
+        - {message: 'syntax error, unexpected ";"', text: ;}
+        - {message: 'syntax error, unexpected keyword TO', text: to}
+        - {message: 'syntax error, unexpected ";", expected a name', text: ;}
+      line-breaks: [{text: [9, 10]}, {text: [31, 32]}, {text: [48, 49]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1580,30 +1165,21 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 5
           ast-size: 4
-          description:
-            text: "select 2"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ";", expected a string'
-          text: ";"
-      line-breaks:
-        - text: [32,33]
+      parser-errors: [{message: 'syntax error, unexpected ";", expected a string', text: ;}]
+      line-breaks: [{text: [32, 33]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1617,30 +1193,21 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 5
           ast-size: 4
-          description:
-            text: "select 2"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-      line-breaks:
-        - text: [21,22]
+      parser-errors: [{message: 'syntax error, unexpected ";"', text: ;}]
+      line-breaks: [{text: [21, 22]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1657,43 +1224,25 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 7
           ast-size: 4
-          description:
-            text: "select 2"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-          hint: a ")" may be missing before ";"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-          hint: a ")" may be missing before ";"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-          hint: a ")" may be missing before ";"
-        - message: 'syntax error, unexpected ";"'
-          text: ";"
-          hint: a ")" may be missing before ";"
-      line-breaks:
-        - text: [10,11]
-        - text: [41,42]
-        - text: [53,54]
-        - text: [78,79]
+        - {message: 'syntax error, unexpected ";"', text: ;, hint: 'a ")" may be missing before ";"'}
+        - {message: 'syntax error, unexpected ";"', text: ;, hint: 'a ")" may be missing before ";"'}
+        - {message: 'syntax error, unexpected ";"', text: ;, hint: 'a ")" may be missing before ";"'}
+        - {message: 'syntax error, unexpected ";"', text: ;, hint: 'a ")" may be missing before ";"'}
+      line-breaks: [{text: [10, 11]}, {text: [41, 42]}, {text: [53, 54]}, {text: [78, 79]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1708,75 +1257,47 @@ parser-snapshots:
         - type: INSERT
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "insert int..ct (a) do;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'insert int..ct (a) do;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_INSERT
-            text: "insert int..ct (a) do;"
+            text: insert int..ct (a) do;
             children:
               - key: SQL_INSERT_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
         - type: INSERT
           ast-begin: 9
           ast-size: 7
-          description:
-            text: "insert int..pdate set;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'insert int..pdate set;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_INSERT
-            text: "insert int..pdate set;"
+            text: insert int..pdate set;
             children:
               - key: SQL_INSERT_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
         - type: SELECT
           ast-begin: 16
           ast-size: 4
-          description:
-            text: "select 2"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
       parser-errors:
-        - message: 'syntax error, unexpected ";", expected NOTHING or UPDATE'
-          text: ";"
-        - message: 'syntax error, unexpected ";", expected a name or "("'
-          text: ";"
-      line-breaks:
-        - text: [44,45]
-        - text: [96,97]
+        - {message: 'syntax error, unexpected ";", expected NOTHING or UPDATE', text: ;}
+        - {message: 'syntax error, unexpected ";", expected a name or "("', text: ;}
+      line-breaks: [{text: [44, 45]}, {text: [96, 97]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1791,195 +1312,139 @@ parser-snapshots:
         - type: MERGE
           ast-begin: 0
           ast-size: 28
-          description:
-            text: "merge into..lues (u.);"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'merge into..lues (u.);', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_MERGE
-            text: "merge into..alues (u.)"
+            text: merge into..alues (u.)
             children:
               - key: SQL_MERGE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
               - key: SQL_MERGE_SOURCE
                 type: OBJECT_SQL_TABLEREF
-                text: "u"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "u"
-                    children:
-                      - type: NAME
-                        text: "u"
+                text: u
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: u, children: [{type: NAME, text: u}]}]
               - key: SQL_MERGE_CONDITION
                 type: OBJECT_SQL_NARY_EXPRESSION
-                text: "t.a = u.a"
+                text: t.a = u.a
                 children:
-                  - key: SQL_EXPRESSION_OPERATOR
-                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                    value: EQUAL
+                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                   - key: SQL_EXPRESSION_ARGS
                     type: ARRAY
-                    text: "t.a = u.a"
+                    text: t.a = u.a
                     children:
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "t.a"
+                        text: t.a
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "t.a"
-                            children:
-                              - type: NAME
-                                text: "t"
-                              - type: NAME
-                                text: "a"
+                            text: t.a
+                            children: [{type: NAME, text: t}, {type: NAME, text: a}]
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "u.a"
+                        text: u.a
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "u.a"
-                            children:
-                              - type: NAME
-                                text: "u"
-                              - type: NAME
-                                text: "a"
+                            text: u.a
+                            children: [{type: NAME, text: u}, {type: NAME, text: a}]
               - key: SQL_MERGE_CLAUSES
                 type: ARRAY
-                text: "when not m..alues (u.)"
+                text: when not m..alues (u.)
                 children:
                   - type: OBJECT_SQL_MERGE_WHEN_CLAUSE
-                    text: "when not m..alues (u.)"
+                    text: when not m..alues (u.)
                     children:
-                      - key: SQL_MERGE_WHEN_CLAUSE_KIND
-                        type: ENUM_SQL_MERGE_MATCH
-                        value: NOT_MATCHED_BY_TARGET
+                      - {key: SQL_MERGE_WHEN_CLAUSE_KIND, type: ENUM_SQL_MERGE_MATCH, value: NOT_MATCHED_BY_TARGET}
                       - key: SQL_MERGE_WHEN_CLAUSE_ACTION
                         type: OBJECT_SQL_MERGE_ACTION
-                        text: "insert values (u.)"
+                        text: insert values (u.)
                         children:
-                          - key: SQL_MERGE_ACTION_KIND
-                            type: ENUM_SQL_MERGE_ACTION
-                            value: INSERT
+                          - {key: SQL_MERGE_ACTION_KIND, type: ENUM_SQL_MERGE_ACTION, value: INSERT}
                           - key: SQL_MERGE_ACTION_VALUES
                             type: ARRAY
-                            text: "(u.)"
+                            text: (u.)
                             children:
                               - type: OBJECT_SQL_COLUMN_REF
-                                text: "u."
+                                text: u.
                                 children:
                                   - key: SQL_COLUMN_REF_PATH
                                     type: ARRAY
-                                    text: "u."
+                                    text: u.
                                     children:
-                                      - type: NAME
-                                        text: "u"
-                                      - type: OBJECT_EXT_TRAILING_DOT
-                                        text: "."
-                                        children: []
+                                      - {type: NAME, text: u}
+                                      - {type: OBJECT_EXT_TRAILING_DOT, text: ., children: []}
         - type: INSERT
           ast-begin: 28
           ast-size: 11
-          description:
-            text: "insert int..lues (u.);"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'insert int..lues (u.);', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_INSERT
-            text: "insert int..alues (u.)"
+            text: insert int..alues (u.)
             children:
               - key: SQL_INSERT_SOURCE
                 type: OBJECT_SQL_SELECT
-                text: "values (u.)"
+                text: values (u.)
                 children:
                   - key: SQL_SELECT_VALUES
                     type: ARRAY
-                    text: "values (u.)"
+                    text: values (u.)
                     children:
                       - type: ARRAY
-                        text: "u."
+                        text: u.
                         children:
                           - type: OBJECT_SQL_COLUMN_REF
-                            text: "u."
+                            text: u.
                             children:
                               - key: SQL_COLUMN_REF_PATH
                                 type: ARRAY
-                                text: "u."
+                                text: u.
                                 children:
-                                  - type: NAME
-                                    text: "u"
-                                  - type: OBJECT_EXT_TRAILING_DOT
-                                    text: "."
-                                    children: []
+                                  - {type: NAME, text: u}
+                                  - {type: OBJECT_EXT_TRAILING_DOT, text: ., children: []}
               - key: SQL_INSERT_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
         - type: SELECT
           ast-begin: 39
           ast-size: 10
-          description:
-            text: "select array[1, u.]"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select array[1, u.]', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select array[1, u.]"
+            text: select array[1, u.]
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "array[1, u.]"
+                text: array[1, u.]
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "array[1, u.]"
+                    text: array[1, u.]
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_ARRAY_EXPRESSION
-                        text: "array[1, u.]"
+                        text: array[1, u.]
                         children:
                           - key: SQL_ARRAY_EXPRESSION_VALUES
                             type: ARRAY
-                            text: "1, u."
+                            text: 1, u.
                             children:
-                              - type: LITERAL_INTEGER
-                                text: "1"
+                              - {type: LITERAL_INTEGER, text: '1'}
                               - type: OBJECT_SQL_COLUMN_REF
-                                text: "u."
+                                text: u.
                                 children:
                                   - key: SQL_COLUMN_REF_PATH
                                     type: ARRAY
-                                    text: "u."
+                                    text: u.
                                     children:
-                                      - type: NAME
-                                        text: "u"
-                                      - type: OBJECT_EXT_TRAILING_DOT
-                                        text: "."
-                                        children: []
+                                      - {type: NAME, text: u}
+                                      - {type: OBJECT_EXT_TRAILING_DOT, text: ., children: []}
       scanner-errors: []
       parser-errors:
-        - message: name has a trailing dot
-          text: "."
-        - message: name has a trailing dot
-          text: "."
-        - message: name has a trailing dot
-          text: "."
-      line-breaks:
-        - text: [75,76]
-        - text: [102,103]
+        - {message: 'name has a trailing dot', text: .}
+        - {message: 'name has a trailing dot', text: .}
+        - {message: 'name has a trailing dot', text: .}
+      line-breaks: [{text: [75, 76]}, {text: [102, 103]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -1993,30 +1458,21 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 2"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, the statement nests too deep'
-          text: "("
-      line-breaks:
-        - text: [2009,2010]
+      parser-errors: [{message: 'syntax error, the statement nests too deep', text: (}]
+      line-breaks: [{text: [2009, 2010]}]
       comments: []
       comment-blocks: []
       comment-warnings: []

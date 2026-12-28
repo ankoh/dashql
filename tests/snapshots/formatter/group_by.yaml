@@ -1,38 +1,26 @@
 formatter-snapshots:
 
   - name: group_by_expression
-    input: |-
-      select a from test group by a
+    input: select a from test group by a
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from test group by a;
-          - mode: compact
-            expected: |-
-              select a from test group by a;
+          - {mode: inline, expected: 'select a from test group by a;'}
+          - {mode: compact, expected: 'select a from test group by a;'}
           - mode: pretty
             expected: |-
               select a
               from test
               group by a;
-        validation:
-          setup: |-
-            create table test (a int);
+        validation: {setup: 'create table test (a int);'}
 
   - name: group_by_empty
-    input: |-
-      select 1 from test group by ()
+    input: select 1 from test group by ()
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1 from test group by ();
-          - mode: compact
-            expected: |-
-              select 1 from test group by ();
+          - {mode: inline, expected: 'select 1 from test group by ();'}
+          - {mode: compact, expected: 'select 1 from test group by ();'}
           - mode: pretty
             expected: |-
               select 1
@@ -40,17 +28,12 @@ formatter-snapshots:
               group by ();
 
   - name: group_by_cube
-    input: |-
-      select a from test group by cube(a, b)
+    input: select a from test group by cube(a, b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from test group by cube(a, b);
-          - mode: compact
-            expected: |-
-              select a from test group by cube(a, b);
+          - {mode: inline, expected: 'select a from test group by cube(a, b);'}
+          - {mode: compact, expected: 'select a from test group by cube(a, b);'}
           - mode: pretty
             expected: |-
               select a
@@ -58,17 +41,12 @@ formatter-snapshots:
               group by cube(a, b);
 
   - name: group_by_rollup
-    input: |-
-      select a from test group by rollup(a, b)
+    input: select a from test group by rollup(a, b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from test group by rollup(a, b);
-          - mode: compact
-            expected: |-
-              select a from test group by rollup(a, b);
+          - {mode: inline, expected: 'select a from test group by rollup(a, b);'}
+          - {mode: compact, expected: 'select a from test group by rollup(a, b);'}
           - mode: pretty
             expected: |-
               select a
@@ -76,17 +54,12 @@ formatter-snapshots:
               group by rollup(a, b);
 
   - name: group_by_grouping_sets
-    input: |-
-      select a from test group by grouping sets(a, b)
+    input: select a from test group by grouping sets(a, b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from test group by grouping sets(a, b);
-          - mode: compact
-            expected: |-
-              select a from test group by grouping sets(a, b);
+          - {mode: inline, expected: 'select a from test group by grouping sets(a, b);'}
+          - {mode: compact, expected: 'select a from test group by grouping sets(a, b);'}
           - mode: pretty
             expected: |-
               select a
@@ -94,51 +67,35 @@ formatter-snapshots:
               group by grouping sets(a, b);
 
   - name: group_by_multiple
-    input: |-
-      select a, b, c from test group by a, b, c
+    input: select a, b, c from test group by a, b, c
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a, b, c from test group by a, b, c;
-          - mode: compact
-            expected: |-
-              select a, b, c from test group by a, b, c;
+          - {mode: inline, expected: 'select a, b, c from test group by a, b, c;'}
+          - {mode: compact, expected: 'select a, b, c from test group by a, b, c;'}
           - mode: pretty
             expected: |-
               select a, b, c
               from test
               group by a, b, c;
-        validation:
-          setup: |-
-            create table test (a int, b int, c int);
+        validation: {setup: 'create table test (a int, b int, c int);'}
 
   - name: group_by_incomplete
-    input: |-
-      select * from "Region" where "r_Name" = 'EUROPE' group by
+    input: select * from "Region" where "r_Name" = 'EUROPE' group by
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from "Region" where "r_Name" = 'EUROPE' group by
-          - mode: compact
-            expected: |-
-              select * from "Region" where "r_Name" = 'EUROPE' group by
-          - mode: pretty
-            expected: |-
-              select * from "Region" where "r_Name" = 'EUROPE' group by
+          - {mode: inline, expected: "select * from \"Region\" where \"r_Name\" = 'EUROPE' group by"}
+          - {mode: compact, expected: "select * from \"Region\" where \"r_Name\" = 'EUROPE' group by"}
+          - {mode: pretty, expected: "select * from \"Region\" where \"r_Name\" = 'EUROPE' group by"}
 
   - name: group_by_grouping_sets_nested
-    input: |-
-      select region, segment, channel, sum(amount) from sales group by grouping sets ((region, segment, channel), (region, segment), (region), cube (channel, segment), rollup (region, channel), ())
+    input: select region, segment, channel, sum(amount) from sales group by grouping sets ((region, segment, channel), (region, segment), (region), cube (channel, segment), rollup (region, channel), ())
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select region, segment, channel, sum(amount) from sales group by grouping sets((region, segment, channel), (region, segment), region, cube(channel, segment), rollup(region, channel), ());
+            expected: select region, segment, channel, sum(amount) from sales group by grouping sets((region, segment, channel), (region, segment), region, cube(channel, segment), rollup(region, channel), ());
           - mode: compact
             width: 80
             expected: |-
@@ -161,6 +118,4 @@ formatter-snapshots:
                 rollup(region, channel),
                 ()
               );
-        validation:
-          setup: |-
-            create table sales(region text, segment text, channel text, amount int);
+        validation: {setup: 'create table sales(region text, segment text, channel text, amount int);'}

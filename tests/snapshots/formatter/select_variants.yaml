@@ -1,17 +1,12 @@
 formatter-snapshots:
 
   - name: combine_distinct
-    input: |-
-      select a, b from t union distinct select c, d from u
+    input: select a, b from t union distinct select c, d from u
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a, b from t union distinct select c, d from u;
-          - mode: compact
-            expected: |-
-              select a, b from t union distinct select c, d from u;
+          - {mode: inline, expected: 'select a, b from t union distinct select c, d from u;'}
+          - {mode: compact, expected: 'select a, b from t union distinct select c, d from u;'}
           - mode: pretty
             expected: |-
               select a, b
@@ -25,17 +20,14 @@ formatter-snapshots:
             create table u(c int, d int);
 
   - name: combine_all_chain
-    input: |-
-      select a from t union all select b from u intersect all select c from v except all select d from w
+    input: select a from t union all select b from u intersect all select c from v except all select d from w
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a from t union all select b from u intersect all select c from v except all select d from w;
+            expected: select a from t union all select b from u intersect all select c from v except all select d from w;
           - mode: compact
-            expected: |-
-              select a from t union all select b from u intersect all select c from v except all select d from w;
+            expected: select a from t union all select b from u intersect all select c from v except all select d from w;
           - mode: pretty
             expected: |-
               select a
@@ -57,58 +49,39 @@ formatter-snapshots:
             create table w(d int);
 
   - name: select_distinct_on
-    input: |-
-      select distinct on (a) a, b from t order by a
+    input: select distinct on (a) a, b from t order by a
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select distinct on (a) a, b from t order by a;
-          - mode: compact
-            expected: |-
-              select distinct on (a) a, b from t order by a;
+          - {mode: inline, expected: 'select distinct on (a) a, b from t order by a;'}
+          - {mode: compact, expected: 'select distinct on (a) a, b from t order by a;'}
           - mode: pretty
             expected: |-
               select distinct on (a) a, b
               from t
               order by a;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: select_distinct_on_multiple
-    input: |-
-      select distinct on (a, b) a, b, c from t
+    input: select distinct on (a, b) a, b, c from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select distinct on (a, b) a, b, c from t;
-          - mode: compact
-            expected: |-
-              select distinct on (a, b) a, b, c from t;
+          - {mode: inline, expected: 'select distinct on (a, b) a, b, c from t;'}
+          - {mode: compact, expected: 'select distinct on (a, b) a, b, c from t;'}
           - mode: pretty
             expected: |-
               select distinct on (a, b) a, b, c
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: select_into
-    input: |-
-      select a into new_t from t
+    input: select a into new_t from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a into new_t from t;
-          - mode: compact
-            expected: |-
-              select a into new_t from t;
+          - {mode: inline, expected: 'select a into new_t from t;'}
+          - {mode: compact, expected: 'select a into new_t from t;'}
           - mode: pretty
             expected: |-
               select a
@@ -116,17 +89,12 @@ formatter-snapshots:
               from t;
 
   - name: row_locking_read_only
-    input: |-
-      select * from t for read only
+    input: select * from t for read only
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t for read only;
-          - mode: compact
-            expected: |-
-              select * from t for read only;
+          - {mode: inline, expected: 'select * from t for read only;'}
+          - {mode: compact, expected: 'select * from t for read only;'}
           - mode: pretty
             expected: |-
               select *
@@ -134,17 +102,12 @@ formatter-snapshots:
               for read only;
 
   - name: row_locking_key_share_nowait
-    input: |-
-      select * from t for key share nowait
+    input: select * from t for key share nowait
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t for key share nowait;
-          - mode: compact
-            expected: |-
-              select * from t for key share nowait;
+          - {mode: inline, expected: 'select * from t for key share nowait;'}
+          - {mode: compact, expected: 'select * from t for key share nowait;'}
           - mode: pretty
             expected: |-
               select *
@@ -152,17 +115,12 @@ formatter-snapshots:
               for key share nowait;
 
   - name: row_locking_share_skip_locked
-    input: |-
-      select * from t for share skip locked
+    input: select * from t for share skip locked
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t for share skip locked;
-          - mode: compact
-            expected: |-
-              select * from t for share skip locked;
+          - {mode: inline, expected: 'select * from t for share skip locked;'}
+          - {mode: compact, expected: 'select * from t for share skip locked;'}
           - mode: pretty
             expected: |-
               select *
@@ -170,17 +128,12 @@ formatter-snapshots:
               for share skip locked;
 
   - name: row_locking_no_key_update_of
-    input: |-
-      select * from t, u for no key update of t, u nowait
+    input: select * from t, u for no key update of t, u nowait
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t, u for no key update of t, u nowait;
-          - mode: compact
-            expected: |-
-              select * from t, u for no key update of t, u nowait;
+          - {mode: inline, expected: 'select * from t, u for no key update of t, u nowait;'}
+          - {mode: compact, expected: 'select * from t, u for no key update of t, u nowait;'}
           - mode: pretty
             expected: |-
               select *
@@ -188,68 +141,48 @@ formatter-snapshots:
               for no key update of t, u nowait;
 
   - name: sample_bernoulli_percent
-    input: |-
-      select * from t tablesample bernoulli (10 percent)
+    input: select * from t tablesample bernoulli (10 percent)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t tablesample bernoulli(10 percent);
-          - mode: compact
-            expected: |-
-              select * from t tablesample bernoulli(10 percent);
+          - {mode: inline, expected: 'select * from t tablesample bernoulli(10 percent);'}
+          - {mode: compact, expected: 'select * from t tablesample bernoulli(10 percent);'}
           - mode: pretty
             expected: |-
               select *
               from t tablesample bernoulli(10 percent);
 
   - name: sample_system_rows
-    input: |-
-      select * from t tablesample system (100 rows)
+    input: select * from t tablesample system (100 rows)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t tablesample system(100 rows);
-          - mode: compact
-            expected: |-
-              select * from t tablesample system(100 rows);
+          - {mode: inline, expected: 'select * from t tablesample system(100 rows);'}
+          - {mode: compact, expected: 'select * from t tablesample system(100 rows);'}
           - mode: pretty
             expected: |-
               select *
               from t tablesample system(100 rows);
 
   - name: sample_repeatable
-    input: |-
-      select * from t tablesample bernoulli (10 percent) repeatable (5)
+    input: select * from t tablesample bernoulli (10 percent) repeatable (5)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t tablesample bernoulli(10 percent) repeatable (5);
-          - mode: compact
-            expected: |-
-              select * from t tablesample bernoulli(10 percent) repeatable (5);
+          - {mode: inline, expected: 'select * from t tablesample bernoulli(10 percent) repeatable (5);'}
+          - {mode: compact, expected: 'select * from t tablesample bernoulli(10 percent) repeatable (5);'}
           - mode: pretty
             expected: |-
               select *
               from t tablesample bernoulli(10 percent) repeatable (5);
 
   - name: select_values_rows
-    input: |-
-      select * from (values (1, 'a'), (2, 'b')) as v(x, y)
+    input: select * from (values (1, 'a'), (2, 'b')) as v(x, y)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from (values (1, 'a'), (2, 'b')) v(x, y);
-          - mode: compact
-            expected: |-
-              select * from (values (1, 'a'), (2, 'b')) v(x, y);
+          - {mode: inline, expected: "select * from (values (1, 'a'), (2, 'b')) v(x, y);"}
+          - {mode: compact, expected: "select * from (values (1, 'a'), (2, 'b')) v(x, y);"}
           - mode: pretty
             expected: |-
               select *
@@ -261,17 +194,14 @@ formatter-snapshots:
         validation: {}
 
   - name: case_simple_and_searched
-    input: |-
-      select case when a > 1 then 'x' when a > 2 then 'y' end, case a when 1 then 'one' else 'other' end from t
+    input: select case when a > 1 then 'x' when a > 2 then 'y' end, case a when 1 then 'one' else 'other' end from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select case when a > 1 then 'x' when a > 2 then 'y' end, case a when 1 then 'one' else 'other' end from t;
+            expected: select case when a > 1 then 'x' when a > 2 then 'y' end, case a when 1 then 'one' else 'other' end from t;
           - mode: compact
-            expected: |-
-              select case when a > 1 then 'x' when a > 2 then 'y' end, case a when 1 then 'one' else 'other' end from t;
+            expected: select case when a > 1 then 'x' when a > 2 then 'y' end, case a when 1 then 'one' else 'other' end from t;
           - mode: pretty
             expected: |-
               select case
@@ -283,70 +213,45 @@ formatter-snapshots:
                   else 'other'
                 end
               from t;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: select_set_operation_parentheses
-    input: |-
-      select 1 union (select 2 union select 3)
+    input: select 1 union (select 2 union select 3)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1 union (select 2 union select 3);
-          - mode: compact
-            expected: |-
-              select 1 union (select 2 union select 3);
-          - mode: pretty
-            expected: |-
-              select 1 union (select 2 union select 3);
+          - {mode: inline, expected: 'select 1 union (select 2 union select 3);'}
+          - {mode: compact, expected: 'select 1 union (select 2 union select 3);'}
+          - {mode: pretty, expected: 'select 1 union (select 2 union select 3);'}
 
   - name: select_set_operation_precedence
-    input: |-
-      (select 1 union select 2) intersect select 3
+    input: (select 1 union select 2) intersect select 3
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              (select 1 union select 2) intersect select 3;
-          - mode: compact
-            expected: |-
-              (select 1 union select 2) intersect select 3;
-          - mode: pretty
-            expected: |-
-              (select 1 union select 2) intersect select 3;
+          - {mode: inline, expected: '(select 1 union select 2) intersect select 3;'}
+          - {mode: compact, expected: '(select 1 union select 2) intersect select 3;'}
+          - {mode: pretty, expected: '(select 1 union select 2) intersect select 3;'}
 
   - name: select_set_operation_chain
-    input: |-
-      (select 1 except select 2) except select 3 union (select 4 intersect select 5) union select 6 intersect select 7
+    input: (select 1 except select 2) except select 3 union (select 4 intersect select 5) union select 6 intersect select 7
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select 1 except select 2 except select 3 union select 4 intersect select 5 union select 6 intersect select 7;
+            expected: select 1 except select 2 except select 3 union select 4 intersect select 5 union select 6 intersect select 7;
           - mode: compact
-            expected: |-
-              select 1 except select 2 except select 3 union select 4 intersect select 5 union select 6 intersect select 7;
+            expected: select 1 except select 2 except select 3 union select 4 intersect select 5 union select 6 intersect select 7;
           - mode: pretty
-            expected: |-
-              select 1 except select 2 except select 3 union select 4 intersect select 5 union select 6 intersect select 7;
+            expected: select 1 except select 2 except select 3 union select 4 intersect select 5 union select 6 intersect select 7;
 
   - name: select_set_operation_order_limit
-    input: |-
-      (select 1) union (select 2) order by 1 limit 1
+    input: (select 1) union (select 2) order by 1 limit 1
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1 union select 2 order by 1 limit 1;
-          - mode: compact
-            expected: |-
-              select 1 union select 2 order by 1 limit 1;
+          - {mode: inline, expected: 'select 1 union select 2 order by 1 limit 1;'}
+          - {mode: compact, expected: 'select 1 union select 2 order by 1 limit 1;'}
           - mode: pretty
             expected: |-
               select 1 union select 2
@@ -354,17 +259,14 @@ formatter-snapshots:
               limit 1;
 
   - name: select_set_operation_operand_clauses
-    input: |-
-      with x as (select 1) (select * from x order by 1 limit 1) union all select 2 order by 1 offset 1
+    input: with x as (select 1) (select * from x order by 1 limit 1) union all select 2 order by 1 offset 1
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with x as (select 1) (select * from x order by 1 limit 1) union all select 2 order by 1 offset 1;
+            expected: with x as (select 1) (select * from x order by 1 limit 1) union all select 2 order by 1 offset 1;
           - mode: compact
-            expected: |-
-              with x as (select 1) (select * from x order by 1 limit 1) union all select 2 order by 1 offset 1;
+            expected: with x as (select 1) (select * from x order by 1 limit 1) union all select 2 order by 1 offset 1;
           - mode: pretty
             expected: |-
               with x as (
@@ -382,17 +284,12 @@ formatter-snapshots:
               offset 1;
 
   - name: select_set_operation_limit_all_locking
-    input: |-
-      select a from t union select b from u limit all offset 2 for update
+    input: select a from t union select b from u limit all offset 2 for update
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from t union select b from u limit all offset 2 for update;
-          - mode: compact
-            expected: |-
-              select a from t union select b from u limit all offset 2 for update;
+          - {mode: inline, expected: 'select a from t union select b from u limit all offset 2 for update;'}
+          - {mode: compact, expected: 'select a from t union select b from u limit all offset 2 for update;'}
           - mode: pretty
             expected: |-
               select a
@@ -405,17 +302,12 @@ formatter-snapshots:
               for update;
 
   - name: row_locking_after_limit
-    input: |-
-      select a from t limit 2 for update skip locked
+    input: select a from t limit 2 for update skip locked
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from t limit 2 for update skip locked;
-          - mode: compact
-            expected: |-
-              select a from t limit 2 for update skip locked;
+          - {mode: inline, expected: 'select a from t limit 2 for update skip locked;'}
+          - {mode: compact, expected: 'select a from t limit 2 for update skip locked;'}
           - mode: pretty
             expected: |-
               select a
@@ -424,44 +316,30 @@ formatter-snapshots:
               for update skip locked;
 
   - name: select_no_targets
-    input: |-
-      select from t
+    input: select from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select from t;
-          - mode: compact
-            expected: |-
-              select from t;
+          - {mode: inline, expected: 'select from t;'}
+          - {mode: compact, expected: 'select from t;'}
           - mode: pretty
             expected: |-
               select
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: select_no_targets_quantifier
-    input: |-
-      select all from t
+    input: select all from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select all from t;
-          - mode: compact
-            expected: |-
-              select all from t;
+          - {mode: inline, expected: 'select all from t;'}
+          - {mode: compact, expected: 'select all from t;'}
           - mode: pretty
             expected: |-
               select all
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: with_options
     input: |-
@@ -473,8 +351,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with a as (select 1), b as (select * from A) options (identifier_resolution 'case_insensitive', identifier_normalization 'verbatim') select * from b;
+            expected: with a as (select 1), b as (select * from A) options (identifier_resolution 'case_insensitive', identifier_normalization 'verbatim') select * from b;
           - mode: compact
             expected: |-
               with a as (select 1), b as (select * from A) options (
@@ -493,14 +370,12 @@ formatter-snapshots:
               from b;
 
   - name: with_recursive_options
-    input: |-
-      with recursive a(n) as (select 1 union all select n + 1 from a where n < 3) options (identifier_resolution 'case_insensitive') select * from a
+    input: with recursive a(n) as (select 1 union all select n + 1 from a where n < 3) options (identifier_resolution 'case_insensitive') select * from a
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with recursive a (n) as (select 1 union all select n + 1 from a where n < 3) options (identifier_resolution 'case_insensitive') select * from a;
+            expected: with recursive a (n) as (select 1 union all select n + 1 from a where n < 3) options (identifier_resolution 'case_insensitive') select * from a;
           - mode: compact
             expected: |-
               with recursive a (n) as (select 1 union all select n + 1 from a where n < 3) options (
@@ -520,36 +395,22 @@ formatter-snapshots:
               from a;
 
   - name: coverage_table_statement
-    input: |-
-      table t
+    input: table t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              table t;
-          - mode: compact
-            expected: |-
-              table t;
-          - mode: pretty
-            expected: |-
-              table t;
-        validation:
-          setup: |-
-            create table t(a int);
+          - {mode: inline, expected: 'table t;'}
+          - {mode: compact, expected: 'table t;'}
+          - {mode: pretty, expected: 'table t;'}
+        validation: {setup: 'create table t(a int);'}
 
   - name: coverage_limit_offset_expressions
-    input: |-
-      select a from t order by a limit 10 + 5 offset (select 1)
+    input: select a from t order by a limit 10 + 5 offset (select 1)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a from t order by a limit 10 + 5 offset (select 1);
-          - mode: compact
-            expected: |-
-              select a from t order by a limit 10 + 5 offset (select 1);
+          - {mode: inline, expected: 'select a from t order by a limit 10 + 5 offset (select 1);'}
+          - {mode: compact, expected: 'select a from t order by a limit 10 + 5 offset (select 1);'}
           - mode: pretty
             expected: |-
               select a
@@ -559,8 +420,7 @@ formatter-snapshots:
               offset (select 1);
 
   - name: coverage_offset_fetch_forms
-    input: |-
-      select a from t offset 10 rows fetch first 5 rows only; select a from t offset 1 row fetch next 1 row only
+    input: select a from t offset 10 rows fetch first 5 rows only; select a from t offset 1 row fetch next 1 row only
     dialects:
       hyper:
         formatted:
@@ -585,39 +445,29 @@ formatter-snapshots:
               from t
               limit 1
               offset 1;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: coverage_star_exclude
-    input: |-
-      select * exclude (a, b), t.* exclude c from t
+    input: select * exclude (a, b), t.* exclude c from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * exclude (a, b), t.* exclude c from t;
-          - mode: compact
-            expected: |-
-              select * exclude (a, b), t.* exclude c from t;
+          - {mode: inline, expected: 'select * exclude (a, b), t.* exclude c from t;'}
+          - {mode: compact, expected: 'select * exclude (a, b), t.* exclude c from t;'}
           - mode: pretty
             expected: |-
               select * exclude (a, b), t.* exclude c
               from t;
 
   - name: case_operand_expression
-    input: |-
-      select case (a + b) % 3 when 0 then 'zero' when 1 then 'one' end, case when p then case b when 1 then 2 end end from t
+    input: select case (a + b) % 3 when 0 then 'zero' when 1 then 'one' end, case when p then case b when 1 then 2 end end from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select case (a + b) % 3 when 0 then 'zero' when 1 then 'one' end, case when p then case b when 1 then 2 end end from t;
+            expected: select case (a + b) % 3 when 0 then 'zero' when 1 then 'one' end, case when p then case b when 1 then 2 end end from t;
           - mode: compact
-            expected: |-
-              select case (a + b) % 3 when 0 then 'zero' when 1 then 'one' end, case when p then case b when 1 then 2 end end from t;
+            expected: select case (a + b) % 3 when 0 then 'zero' when 1 then 'one' end, case when p then case b when 1 then 2 end end from t;
           - mode: pretty
             expected: |-
               select case (a + b) % 3
@@ -630,43 +480,33 @@ formatter-snapshots:
                   end
                 end
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, p bool);
+        validation: {setup: 'create table t(a int, b int, p bool);'}
 
   - name: coverage_subscript_on_expressions
-    input: |-
-      select (a || b)[1], (f(x))[1:2], (array[1, 2, 3])[2:], (select array[1])[1], a[i + 1][j] from t
+    input: select (a || b)[1], (f(x))[1:2], (array[1, 2, 3])[2:], (select array[1])[1], a[i + 1][j] from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select (a || b)[1], (f(x))[1:2], (array[1, 2, 3])[2:], (select array[1])[1], a[i + 1][j] from t;
+            expected: select (a || b)[1], (f(x))[1:2], (array[1, 2, 3])[2:], (select array[1])[1], a[i + 1][j] from t;
           - mode: compact
-            expected: |-
-              select (a || b)[1], (f(x))[1:2], (array[1, 2, 3])[2:], (select array[1])[1], a[i + 1][j] from t;
+            expected: select (a || b)[1], (f(x))[1:2], (array[1, 2, 3])[2:], (select array[1])[1], a[i + 1][j] from t;
           - mode: pretty
             expected: |-
               select (a || b)[1], (f(x))[1:2], (array[1, 2, 3])[2:], (select array[1])[1], a[i + 1][j]
               from t;
 
   - name: interval_arithmetic
-    input: |-
-      select interval '1 day' * 2, current_date - interval '7' day, ts + interval '1' hour * n, -interval '1 day' from t
+    input: select interval '1 day' * 2, current_date - interval '7' day, ts + interval '1' hour * n, -interval '1 day' from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select interval '1 day' * 2, current_date - interval '7' day, ts + interval '1' hour * n, -interval '1 day' from t;
+            expected: select interval '1 day' * 2, current_date - interval '7' day, ts + interval '1' hour * n, -interval '1 day' from t;
           - mode: compact
-            expected: |-
-              select interval '1 day' * 2, current_date - interval '7' day, ts + interval '1' hour * n, -interval '1 day' from t;
+            expected: select interval '1 day' * 2, current_date - interval '7' day, ts + interval '1' hour * n, -interval '1 day' from t;
           - mode: pretty
             expected: |-
               select interval '1 day' * 2, current_date - interval '7' day, ts + interval '1' hour * n, -interval '1 day'
               from t;
-        validation:
-          setup: |-
-            create table t(ts timestamp, n int);
+        validation: {setup: 'create table t(ts timestamp, n int);'}

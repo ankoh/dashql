@@ -1,44 +1,34 @@
 formatter-snapshots:
 
   - name: window_rows_frame
-    input: |-
-      select sum(a) over (partition by b order by c rows between unbounded preceding and current row) from t
+    input: select sum(a) over (partition by b order by c rows between unbounded preceding and current row) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(a) over (partition by b order by c rows between unbounded preceding and current row) from t;
+            expected: select sum(a) over (partition by b order by c rows between unbounded preceding and current row) from t;
           - mode: compact
-            expected: |-
-              select sum(a) over (partition by b order by c rows between unbounded preceding and current row) from t;
+            expected: select sum(a) over (partition by b order by c rows between unbounded preceding and current row) from t;
           - mode: pretty
             expected: |-
               select sum(a) over (partition by b order by c rows between unbounded preceding and current row)
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: window_range_frame
-    input: |-
-      select sum(a) over (order by c range between 1 preceding and 1 following) from t
+    input: select sum(a) over (order by c range between 1 preceding and 1 following) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(a) over (order by c range between 1 preceding and 1 following) from t;
+            expected: select sum(a) over (order by c range between 1 preceding and 1 following) from t;
           - mode: compact
-            expected: |-
-              select sum(a) over (order by c range between 1 preceding and 1 following) from t;
+            expected: select sum(a) over (order by c range between 1 preceding and 1 following) from t;
           - mode: pretty
             expected: |-
               select sum(a) over (order by c range between 1 preceding and 1 following)
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: window_alias_after_frame
     input: |-
@@ -48,8 +38,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select day, avg(visitors) over (order by day rows between 2 preceding and current row) as visitors_3d_avg from visits;
+            expected: select day, avg(visitors) over (order by day rows between 2 preceding and current row) as visitors_3d_avg from visits;
           - mode: compact
             indent: 4
             width: 80
@@ -68,84 +57,60 @@ formatter-snapshots:
                       order by day rows between 2 preceding and current row
                   ) as visitors_3d_avg
               from visits;
-        validation:
-          setup: |-
-            create table visits(day date, visitors int);
+        validation: {setup: 'create table visits(day date, visitors int);'}
 
   - name: window_single_bound
-    input: |-
-      select sum(a) over (order by c rows 2 preceding), sum(a) over (order by c rows unbounded preceding) from t
+    input: select sum(a) over (order by c rows 2 preceding), sum(a) over (order by c rows unbounded preceding) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(a) over (order by c rows 2 preceding), sum(a) over (order by c rows unbounded preceding) from t;
+            expected: select sum(a) over (order by c rows 2 preceding), sum(a) over (order by c rows unbounded preceding) from t;
           - mode: compact
-            expected: |-
-              select sum(a) over (order by c rows 2 preceding), sum(a) over (order by c rows unbounded preceding) from t;
+            expected: select sum(a) over (order by c rows 2 preceding), sum(a) over (order by c rows unbounded preceding) from t;
           - mode: pretty
             expected: |-
               select sum(a) over (order by c rows 2 preceding), sum(a) over (order by c rows unbounded preceding)
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: window_named
-    input: |-
-      select sum(a) over w from t window w as (partition by b order by c)
+    input: select sum(a) over w from t window w as (partition by b order by c)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select sum(a) over w from t window w as (partition by b order by c);
-          - mode: compact
-            expected: |-
-              select sum(a) over w from t window w as (partition by b order by c);
+          - {mode: inline, expected: 'select sum(a) over w from t window w as (partition by b order by c);'}
+          - {mode: compact, expected: 'select sum(a) over w from t window w as (partition by b order by c);'}
           - mode: pretty
             expected: |-
               select sum(a) over w
               from t
               window w as (partition by b order by c);
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: window_named_multiple
-    input: |-
-      select sum(a) over w1, avg(a) over w2 from t window w1 as (partition by b), w2 as (order by c desc nulls first)
+    input: select sum(a) over w1, avg(a) over w2 from t window w1 as (partition by b), w2 as (order by c desc nulls first)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(a) over w1, avg(a) over w2 from t window w1 as (partition by b), w2 as (order by c desc nulls first);
+            expected: select sum(a) over w1, avg(a) over w2 from t window w1 as (partition by b), w2 as (order by c desc nulls first);
           - mode: compact
-            expected: |-
-              select sum(a) over w1, avg(a) over w2 from t window w1 as (partition by b), w2 as (order by c desc nulls first);
+            expected: select sum(a) over w1, avg(a) over w2 from t window w1 as (partition by b), w2 as (order by c desc nulls first);
           - mode: pretty
             expected: |-
               select sum(a) over w1, avg(a) over w2
               from t
               window w1 as (partition by b), w2 as (order by c desc nulls first);
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: window_extends_named
-    input: |-
-      select sum(a) over (w rows 1 preceding) from t window w as (order by c)
+    input: select sum(a) over (w rows 1 preceding) from t window w as (order by c)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select sum(a) over (w rows 1 preceding) from t window w as (order by c);
-          - mode: compact
-            expected: |-
-              select sum(a) over (w rows 1 preceding) from t window w as (order by c);
+          - {mode: inline, expected: 'select sum(a) over (w rows 1 preceding) from t window w as (order by c);'}
+          - {mode: compact, expected: 'select sum(a) over (w rows 1 preceding) from t window w as (order by c);'}
           - mode: pretty
             expected: |-
               select sum(a) over (w rows 1 preceding)
@@ -153,54 +118,40 @@ formatter-snapshots:
               window w as (order by c);
 
   - name: window_empty
-    input: |-
-      select row_number() over () from t
+    input: select row_number() over () from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select row_number() over () from t;
-          - mode: compact
-            expected: |-
-              select row_number() over () from t;
+          - {mode: inline, expected: 'select row_number() over () from t;'}
+          - {mode: compact, expected: 'select row_number() over () from t;'}
           - mode: pretty
             expected: |-
               select row_number() over ()
               from t;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: window_ranking
-    input: |-
-      select rank() over (partition by a order by b), dense_rank() over (order by b desc), ntile(4) over (order by b) from t
+    input: select rank() over (partition by a order by b), dense_rank() over (order by b desc), ntile(4) over (order by b) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select rank() over (partition by a order by b), dense_rank() over (order by b desc), ntile(4) over (order by b) from t;
+            expected: select rank() over (partition by a order by b), dense_rank() over (order by b desc), ntile(4) over (order by b) from t;
           - mode: compact
-            expected: |-
-              select rank() over (partition by a order by b), dense_rank() over (order by b desc), ntile(4) over (order by b) from t;
+            expected: select rank() over (partition by a order by b), dense_rank() over (order by b desc), ntile(4) over (order by b) from t;
           - mode: pretty
             expected: |-
               select rank() over (partition by a order by b), dense_rank() over (order by b desc), ntile(4) over (order by b)
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: window_groups_frame
-    input: |-
-      select sum(a) over (order by a groups between 1 preceding and current row), sum(a) over (order by a groups unbounded preceding) from t
+    input: select sum(a) over (order by a groups between 1 preceding and current row), sum(a) over (order by a groups unbounded preceding) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(a) over (order by a groups between 1 preceding and current row), sum(a) over (order by a groups unbounded preceding) from t;
+            expected: select sum(a) over (order by a groups between 1 preceding and current row), sum(a) over (order by a groups unbounded preceding) from t;
           - mode: compact
             expected: |-
               select sum(a) over (order by a groups between 1 preceding and current row),
@@ -213,17 +164,14 @@ formatter-snapshots:
               from t;
 
   - name: window_reference_forms
-    input: |-
-      select sum(a) over (w), sum(a) over (w order by b) from t window w as (partition by b)
+    input: select sum(a) over (w), sum(a) over (w order by b) from t window w as (partition by b)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(a) over (w), sum(a) over (w order by b) from t window w as (partition by b);
+            expected: select sum(a) over (w), sum(a) over (w order by b) from t window w as (partition by b);
           - mode: compact
-            expected: |-
-              select sum(a) over (w), sum(a) over (w order by b) from t window w as (partition by b);
+            expected: select sum(a) over (w), sum(a) over (w order by b) from t window w as (partition by b);
           - mode: pretty
             expected: |-
               select sum(a) over (w), sum(a) over (w order by b)
@@ -231,46 +179,32 @@ formatter-snapshots:
               window w as (partition by b);
 
   - name: window_empty_definition
-    input: |-
-      select sum(a) over w from t window w as ()
+    input: select sum(a) over w from t window w as ()
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select sum(a) over w from t window w as ();
-          - mode: compact
-            expected: |-
-              select sum(a) over w from t window w as ();
+          - {mode: inline, expected: 'select sum(a) over w from t window w as ();'}
+          - {mode: compact, expected: 'select sum(a) over w from t window w as ();'}
           - mode: pretty
             expected: |-
               select sum(a) over w
               from t
               window w as ();
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: window_reference_name
-    input: |-
-      select sum(a) over w from t window w as (partition by b)
+    input: select sum(a) over w from t window w as (partition by b)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select sum(a) over w from t window w as (partition by b);
-          - mode: compact
-            expected: |-
-              select sum(a) over w from t window w as (partition by b);
+          - {mode: inline, expected: 'select sum(a) over w from t window w as (partition by b);'}
+          - {mode: compact, expected: 'select sum(a) over w from t window w as (partition by b);'}
           - mode: pretty
             expected: |-
               select sum(a) over w
               from t
               window w as (partition by b);
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}
 
   - name: coverage_window_frame_exclude
     input: |-
@@ -283,8 +217,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(a) over (order by c rows between 1 preceding and 1 following exclude current row), sum(a) over (order by c range between unbounded preceding and current row exclude group), sum(a) over (order by c rows 1 preceding exclude ties), sum(a) over (order by c rows unbounded preceding exclude no others) from t;
+            expected: select sum(a) over (order by c rows between 1 preceding and 1 following exclude current row), sum(a) over (order by c range between unbounded preceding and current row exclude group), sum(a) over (order by c rows 1 preceding exclude ties), sum(a) over (order by c rows unbounded preceding exclude no others) from t;
           - mode: compact
             expected: |-
               select sum(a) over (order by c rows between 1 preceding and 1 following exclude current row),
@@ -299,6 +232,4 @@ formatter-snapshots:
                 sum(a) over (order by c rows 1 preceding exclude ties),
                 sum(a) over (order by c rows unbounded preceding exclude no others)
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}

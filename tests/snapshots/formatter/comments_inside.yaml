@@ -7,9 +7,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t where a in (1, 2, 3, 4);
+          - {mode: inline, expected: 'select * from t where a in (1, 2, 3, 4);'}
           - mode: compact
             expected: |-
               select *
@@ -29,9 +27,7 @@ formatter-snapshots:
                 3, -- three
                 4
               );
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: comment_in_case
     input: |-
@@ -43,8 +39,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select case when a = 1 then 'one' when a = 2 then 'two' else 'other' end as k from t;
+            expected: select case when a = 1 then 'one' when a = 2 then 'two' else 'other' end as k from t;
           - mode: compact
             expected: |-
               select case
@@ -64,9 +59,7 @@ formatter-snapshots:
                 else /* fallback */ 'other'
               end as k
               from t;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: comment_in_function_arguments
     input: |-
@@ -75,9 +68,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select coalesce(a, b, c) from t;
+          - {mode: inline, expected: 'select coalesce(a, b, c) from t;'}
           - mode: compact
             expected: |-
               select coalesce(
@@ -92,9 +83,7 @@ formatter-snapshots:
                 b, /* last */ c
               )
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: comment_between_joins
     input: |-
@@ -104,9 +93,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from a join b on a.y = b.y left join c using (x) where a.y > 1;
+          - {mode: inline, expected: 'select * from a join b on a.y = b.y left join c using (x) where a.y > 1;'}
           - mode: compact
             expected: |-
               select *
@@ -139,9 +126,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a, count(*) from t group by a order by count(*) desc, a;
+          - {mode: inline, expected: 'select a, count(*) from t group by a order by count(*) desc, a;'}
           - mode: compact
             expected: |-
               select a, count(*)
@@ -158,9 +143,7 @@ formatter-snapshots:
               order by /* by count */ count(*) desc,
                 -- then
                 a;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: comment_in_window
     input: |-
@@ -170,8 +153,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(x) over (partition by a order by b rows between 1 preceding and current row) from t;
+            expected: select sum(x) over (partition by a order by b rows between 1 preceding and current row) from t;
           - mode: compact
             expected: |-
               select sum(x) over (
@@ -186,9 +168,7 @@ formatter-snapshots:
                   order by b rows between /* ordered */ 1 preceding and current row
               )
               from t;
-        validation:
-          setup: |-
-            create table t(x int, a int, b int);
+        validation: {setup: 'create table t(x int, a int, b int);'}
 
   - name: comment_in_insert_values
     input: |-
@@ -197,9 +177,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into t(a, b) values (1, 'x'), (2, 'y');
+          - {mode: inline, expected: "insert into t(a, b) values (1, 'x'), (2, 'y');"}
           - mode: compact
             expected: |-
               insert into t(a, b)
@@ -217,9 +195,7 @@ formatter-snapshots:
                   2,
                   /* two */ 'y'
                 );
-        validation:
-          setup: |-
-            create table t(a int, b text);
+        validation: {setup: 'create table t(a int, b text);'}
 
   - name: comment_in_create_table
     input: |-
@@ -231,9 +207,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table if not exists t (a integer, b text not null, c integer);
+          - {mode: inline, expected: 'create table if not exists t (a integer, b text not null, c integer);'}
           - mode: compact
             expected: |-
               create table if not exists t (
@@ -260,9 +234,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table if not exists t (a integer, b text);
+          - {mode: inline, expected: 'create table if not exists t (a integer, b text);'}
           - mode: compact
             expected: |-
               create table if not exists t (
@@ -288,9 +260,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from t where a = 1 and b = 2 or c = 3;
+          - {mode: inline, expected: 'select * from t where a = 1 and b = 2 or c = 3;'}
           - mode: compact
             expected: |-
               select *
@@ -304,9 +274,7 @@ formatter-snapshots:
               where a = 1 -- first
                   and /* second */ b = 2
                 or c = 3; -- third
-        validation:
-          setup: |-
-            create table t(a int, b int, c int);
+        validation: {setup: 'create table t(a int, b int, c int);'}
 
   - name: comment_block_before_comma
     input: |-
@@ -315,9 +283,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a, b from t;
+          - {mode: inline, expected: 'select a, b from t;'}
           - mode: compact
             expected: |-
               select a, /* one */ /* two */ b -- three
@@ -326,6 +292,4 @@ formatter-snapshots:
             expected: |-
               select a, /* one */ /* two */ b -- three
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int);
+        validation: {setup: 'create table t(a int, b int);'}

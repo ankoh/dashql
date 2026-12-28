@@ -13,45 +13,15 @@ dataflow-snapshots:
           select * from :b, :a;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,48,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select x from :a"
-          box: [768,0,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select * f..rom :b, :a"
-          box: [1192,48,280,80]
-      connections:
-        - name: default
-          box: [0,48,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 48, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select x from :a'}], box: [768, 0, 280, 80]}
+        - {name: c, statements: [{type: SELECT, text: 'select * f..rom :b, :a'}], box: [1192, 48, 280, 80]}
+      connections: [{name: default, box: [0, 48, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,104],[344,104]]
-        - from: a.0
-          to: b.0
-          kind: inline
-          name: a
-          route: [[624,104],[696,104],[696,56],[768,56]]
-        - from: a.0
-          to: c.0
-          kind: inline
-          name: a
-          route: [[624,104],[1192,104]]
-        - from: b.0
-          to: c.0
-          kind: inline
-          name: b
-          route: [[1048,56],[1120,56],[1120,104],[1192,104]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 104], [344, 104]]}
+        - {from: a.0, to: b.0, kind: inline, name: a, route: [[624, 104], [696, 104], [696, 56], [768, 56]]}
+        - {from: a.0, to: c.0, kind: inline, name: a, route: [[624, 104], [1192, 104]]}
+        - {from: b.0, to: c.0, kind: inline, name: b, route: [[1048, 56], [1120, 56], [1120, 104], [1192, 104]]}
 
   - name: ManualReference
     scripts:
@@ -64,31 +34,12 @@ dataflow-snapshots:
           select x from :a where x > 0;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          manual: true
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select x f..here x > 0"
-          box: [768,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select 1 as x'}], manual: true, box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select x f..here x > 0'}], box: [768, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: a.0
-          to: b.0
-          kind: inline
-          name: a
-          route: [[624,56],[768,56]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: a.0, to: b.0, kind: inline, name: a, route: [[624, 56], [768, 56]]}
 
   - name: InvalidReferenceToScriptWithCommands
     scripts:
@@ -103,36 +54,15 @@ dataflow-snapshots:
       scripts:
         - name: a
           statements:
-            - type: CREATE_TABLE
-              target: t
-              text: "create tab.. t (y int)"
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,0,280,112]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select x from :a"
-          box: [768,32,280,80]
-      connections:
-        - name: default
-          box: [0,32,200,80]
+            - {type: CREATE_TABLE, target: t, text: 'create tab.. t (y int)'}
+            - {type: SELECT, text: 'select 1 as x'}
+          box: [344, 0, 280, 112]
+        - {name: b, statements: [{type: SELECT, text: 'select x from :a'}], box: [768, 32, 280, 80]}
+      connections: [{name: default, box: [0, 32, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,88],[272,88],[272,56],[344,56]]
-        - from: default
-          to: a.1
-          kind: connection
-          name: ''
-          route: [[200,88],[344,88]]
-        - from: a.1
-          to: b.0
-          kind: invalid
-          name: a
-          route: [[624,88],[768,88]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 88], [272, 88], [272, 56], [344, 56]]}
+        - {from: default, to: a.1, kind: connection, name: '', route: [[200, 88], [344, 88]]}
+        - {from: a.1, to: b.0, kind: invalid, name: a, route: [[624, 88], [768, 88]]}
 
   - name: ScanReference
     connections:
@@ -140,8 +70,7 @@ dataflow-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: remote
         connection: trino
@@ -153,39 +82,15 @@ dataflow-snapshots:
           select sum(amount) from :remote;
     expected:
       scripts:
-        - name: remote
-          statements:
-            - type: SELECT
-              text: "select id,..rom orders"
-          box: [344,0,280,80]
-        - name: report
-          statements:
-            - type: SELECT
-              text: "select sum..om :remote"
-          box: [768,0,280,80]
-      connections:
-        - name: trino
-          box: [0,0,200,80]
-        - name: local
-          box: [0,176,200,80]
+        - {name: remote, statements: [{type: SELECT, text: 'select id,..rom orders'}], box: [344, 0, 280, 80]}
+        - {name: report, statements: [{type: SELECT, text: 'select sum..om :remote'}], box: [768, 0, 280, 80]}
+      connections: [{name: trino, box: [0, 0, 200, 80]}, {name: local, box: [0, 176, 200, 80]}]
       edges:
-        - from: trino
-          to: remote.0
-          kind: connection
-          name: orders
-          route: [[200,56],[344,56]]
-        - from: remote.0
-          to: report.0
-          kind: scan
-          name: remote
-          route: [[624,56],[768,56]]
+        - {from: trino, to: remote.0, kind: connection, name: orders, route: [[200, 56], [344, 56]]}
+        - {from: remote.0, to: report.0, kind: scan, name: remote, route: [[624, 56], [768, 56]]}
 
   - name: InvalidReferenceAcrossConnections
-    connections:
-      - name: trino
-        kind: REMOTE
-      - name: local
-        kind: LOCAL
+    connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
     scripts:
       - name: a
         connection: local
@@ -197,32 +102,12 @@ dataflow-snapshots:
           select * from :a;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select * from :a"
-          box: [768,0,280,80]
-      connections:
-        - name: local
-          box: [0,0,200,80]
-        - name: trino
-          box: [0,176,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select * from :a'}], box: [768, 0, 280, 80]}
+      connections: [{name: local, box: [0, 0, 200, 80]}, {name: trino, box: [0, 176, 200, 80]}]
       edges:
-        - from: local
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: a.0
-          to: b.0
-          kind: invalid
-          name: a
-          route: [[624,56],[768,56]]
+        - {from: local, to: a.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: a.0, to: b.0, kind: invalid, name: a, route: [[624, 56], [768, 56]]}
 
   - name: InlinedReadsFlowThroughTheScript
     scripts:
@@ -238,40 +123,15 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: schema
-          statements:
-            - type: CREATE_TABLE
-              target: t
-              text: "create tab.. t (a int)"
-          box: [344,0,280,80]
-        - name: filtered
-          statements:
-            - type: SELECT
-              text: "select a f..here a > 1"
-          box: [768,0,280,80]
-        - name: report
-          statements:
-            - type: SELECT
-              text: "select cou.. :filtered"
-          box: [1192,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+          statements: [{type: CREATE_TABLE, target: t, text: 'create tab.. t (a int)'}]
+          box: [344, 0, 280, 80]
+        - {name: filtered, statements: [{type: SELECT, text: 'select a f..here a > 1'}], box: [768, 0, 280, 80]}
+        - {name: report, statements: [{type: SELECT, text: 'select cou.. :filtered'}], box: [1192, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: schema.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: schema.0
-          to: filtered.0
-          kind: table
-          name: t
-          route: [[624,56],[768,56]]
-        - from: filtered.0
-          to: report.0
-          kind: inline
-          name: filtered
-          route: [[1048,56],[1192,56]]
+        - {from: default, to: schema.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: schema.0, to: filtered.0, kind: table, name: t, route: [[624, 56], [768, 56]]}
+        - {from: filtered.0, to: report.0, kind: inline, name: filtered, route: [[1048, 56], [1192, 56]]}
 
   - name: ReferenceCycle
     scripts:
@@ -283,59 +143,33 @@ dataflow-snapshots:
           select * from :a;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select * from :b"
-          box: [448,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select * from :a"
-          box: [24,0,280,80]
-      connections:
-        - name: default
-          box: [24,176,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select * from :b'}], box: [448, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select * from :a'}], box: [24, 0, 280, 80]}
+      connections: [{name: default, box: [24, 176, 200, 80]}]
       edges:
         - from: a.0
           to: b.0
           kind: invalid
           name: a
-          route: [[728,56],[752,56],[752,104],[0,104],[0,56],[24,56]]
-        - from: b.0
-          to: a.0
-          kind: inline
-          name: b
-          route: [[304,56],[448,56]]
+          route: [[728, 56], [752, 56], [752, 104], [0, 104], [0, 56], [24, 56]]
+        - {from: b.0, to: a.0, kind: inline, name: b, route: [[304, 56], [448, 56]]}
 
   - name: ReferenceToStaleScript
     scripts:
       - name: report
         input: |
           select 1 as x;
-        stale-prepend: "select 2 as y;\n"
+        stale-prepend: |
+          select 2 as y;
       - name: chart
         input: |
           select * from :report;
     expected:
       scripts:
-        - name: report
-          analyzed: false
-          box: [0,176,280,32]
-        - name: chart
-          statements:
-            - type: SELECT
-              text: "select * f..om :report"
-          box: [344,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
-      edges:
-        - from: default
-          to: chart.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
+        - {name: report, analyzed: false, box: [0, 176, 280, 32]}
+        - {name: chart, statements: [{type: SELECT, text: 'select * f..om :report'}], box: [344, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
+      edges: [{from: default, to: chart.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}]
 
   - name: InlinedAndDirectRead
     scripts:
@@ -351,45 +185,20 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: schema
-          statements:
-            - type: CREATE_TABLE
-              target: t
-              text: "create tab.. t (a int)"
-          box: [344,48,280,80]
-        - name: filtered
-          statements:
-            - type: SELECT
-              text: "select a f..here a > 1"
-          box: [768,0,280,80]
-        - name: report
-          statements:
-            - type: SELECT
-              text: "select * f.. t.a = f.a"
-          box: [1192,48,280,80]
-      connections:
-        - name: default
-          box: [0,48,200,80]
+          statements: [{type: CREATE_TABLE, target: t, text: 'create tab.. t (a int)'}]
+          box: [344, 48, 280, 80]
+        - {name: filtered, statements: [{type: SELECT, text: 'select a f..here a > 1'}], box: [768, 0, 280, 80]}
+        - {name: report, statements: [{type: SELECT, text: 'select * f.. t.a = f.a'}], box: [1192, 48, 280, 80]}
+      connections: [{name: default, box: [0, 48, 200, 80]}]
       edges:
-        - from: default
-          to: schema.0
-          kind: connection
-          name: ''
-          route: [[200,104],[344,104]]
-        - from: schema.0
-          to: filtered.0
-          kind: table
-          name: t
-          route: [[624,104],[696,104],[696,56],[768,56]]
-        - from: schema.0
-          to: report.0
-          kind: table
-          name: t
-          route: [[624,104],[1192,104]]
+        - {from: default, to: schema.0, kind: connection, name: '', route: [[200, 104], [344, 104]]}
+        - {from: schema.0, to: filtered.0, kind: table, name: t, route: [[624, 104], [696, 104], [696, 56], [768, 56]]}
+        - {from: schema.0, to: report.0, kind: table, name: t, route: [[624, 104], [1192, 104]]}
         - from: filtered.0
           to: report.0
           kind: inline
           name: filtered
-          route: [[1048,56],[1120,56],[1120,104],[1192,104]]
+          route: [[1048, 56], [1120, 56], [1120, 104], [1192, 104]]
 
   - name: ReferenceDiamond
     scripts:
@@ -407,55 +216,21 @@ dataflow-snapshots:
           select * from :left l, :right r where l.x = r.x;
     expected:
       scripts:
-        - name: base
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,0,280,80]
-        - name: left
-          statements:
-            - type: SELECT
-              text: "select x f..here x > 0"
-          box: [768,0,280,80]
-        - name: right
-          statements:
-            - type: SELECT
-              text: "select x f..ere x < 10"
-          box: [768,128,280,80]
-        - name: joined
-          statements:
-            - type: SELECT
-              text: "select * f.. l.x = r.x"
-          box: [1192,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: base, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 0, 280, 80]}
+        - {name: left, statements: [{type: SELECT, text: 'select x f..here x > 0'}], box: [768, 0, 280, 80]}
+        - {name: right, statements: [{type: SELECT, text: 'select x f..ere x < 10'}], box: [768, 128, 280, 80]}
+        - {name: joined, statements: [{type: SELECT, text: 'select * f.. l.x = r.x'}], box: [1192, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: base.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: base.0
-          to: left.0
-          kind: inline
-          name: base
-          route: [[624,56],[768,56]]
-        - from: base.0
-          to: right.0
-          kind: inline
-          name: base
-          route: [[624,56],[696,56],[696,184],[768,184]]
-        - from: left.0
-          to: joined.0
-          kind: inline
-          name: left
-          route: [[1048,56],[1192,56]]
+        - {from: default, to: base.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: base.0, to: left.0, kind: inline, name: base, route: [[624, 56], [768, 56]]}
+        - {from: base.0, to: right.0, kind: inline, name: base, route: [[624, 56], [696, 56], [696, 184], [768, 184]]}
+        - {from: left.0, to: joined.0, kind: inline, name: left, route: [[1048, 56], [1192, 56]]}
         - from: right.0
           to: joined.0
           kind: inline
           name: right
-          route: [[1048,184],[1120,184],[1120,56],[1192,56]]
+          route: [[1048, 184], [1120, 184], [1120, 56], [1192, 56]]
 
   - name: ReferenceToUnknownScript
     scripts:
@@ -468,37 +243,15 @@ dataflow-snapshots:
           select * from :a;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,81,280,80]
+        - {name: a, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 81, 280, 80]}
         - name: b
-          statements:
-            - type: SELECT
-              text: "select * f..m :missing"
-            - type: SELECT
-              text: "select * from :a"
-          box: [768,0,280,112]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+          statements: [{type: SELECT, text: 'select * f..m :missing'}, {type: SELECT, text: 'select * from :a'}]
+          box: [768, 0, 280, 112]
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,56],[272,56],[272,137],[344,137]]
-        - from: default
-          to: b.0
-          kind: connection
-          name: ''
-          route: [[200,56],[768,56]]
-        - from: a.0
-          to: b.1
-          kind: inline
-          name: a
-          route: [[624,137],[696,137],[696,88],[768,88]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 56], [272, 56], [272, 137], [344, 137]]}
+        - {from: default, to: b.0, kind: connection, name: '', route: [[200, 56], [768, 56]]}
+        - {from: a.0, to: b.1, kind: inline, name: a, route: [[624, 137], [696, 137], [696, 88], [768, 88]]}
 
   - name: SelfReference
     scripts:
@@ -506,20 +259,9 @@ dataflow-snapshots:
         input: |
           select * from :a;
     expected:
-      scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select * from :a"
-          box: [0,0,280,80]
-      connections:
-        - name: default
-          box: [328,0,200,80]
-      edges:
-        - from: a.0
-          to: a.0
-          kind: invalid
-          name: a
+      scripts: [{name: a, statements: [{type: SELECT, text: 'select * from :a'}], box: [0, 0, 280, 80]}]
+      connections: [{name: default, box: [328, 0, 200, 80]}]
+      edges: [{from: a.0, to: a.0, kind: invalid, name: a}]
 
   - name: ReferenceCycleOfThree
     scripts:
@@ -537,50 +279,20 @@ dataflow-snapshots:
           select * from :a;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select * from :c"
-          box: [24,128,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select * from :a"
-          box: [448,0,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select * from :b"
-          box: [872,128,280,80]
-        - name: outside
-          statements:
-            - type: SELECT
-              text: "select * from :a"
-          box: [448,128,280,80]
-      connections:
-        - name: default
-          box: [24,304,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select * from :c'}], box: [24, 128, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select * from :a'}], box: [448, 0, 280, 80]}
+        - {name: c, statements: [{type: SELECT, text: 'select * from :b'}], box: [872, 128, 280, 80]}
+        - {name: outside, statements: [{type: SELECT, text: 'select * from :a'}], box: [448, 128, 280, 80]}
+      connections: [{name: default, box: [24, 304, 200, 80]}]
       edges:
-        - from: a.0
-          to: b.0
-          kind: invalid
-          name: a
-          route: [[304,184],[376,184],[376,56],[448,56]]
-        - from: a.0
-          to: outside.0
-          kind: inline
-          name: a
-          route: [[304,184],[448,184]]
-        - from: b.0
-          to: c.0
-          kind: inline
-          name: b
-          route: [[728,56],[800,56],[800,184],[872,184]]
+        - {from: a.0, to: b.0, kind: invalid, name: a, route: [[304, 184], [376, 184], [376, 56], [448, 56]]}
+        - {from: a.0, to: outside.0, kind: inline, name: a, route: [[304, 184], [448, 184]]}
+        - {from: b.0, to: c.0, kind: inline, name: b, route: [[728, 56], [800, 56], [800, 184], [872, 184]]}
         - from: c.0
           to: a.0
           kind: inline
           name: c
-          route: [[1152,184],[1176,184],[1176,232],[0,232],[0,184],[24,184]]
+          route: [[1152, 184], [1176, 184], [1176, 232], [0, 232], [0, 184], [24, 184]]
 
   - name: SameReferenceTwice
     scripts:
@@ -592,30 +304,12 @@ dataflow-snapshots:
           select * from :a l, :a r where l.x = r.x;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select * f.. l.x = r.x"
-          box: [768,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select * f.. l.x = r.x'}], box: [768, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: a.0
-          to: b.0
-          kind: inline
-          name: a
-          route: [[624,56],[768,56]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: a.0, to: b.0, kind: inline, name: a, route: [[624, 56], [768, 56]]}
 
   - name: ReferenceIgnoresCase
     scripts:
@@ -627,30 +321,12 @@ dataflow-snapshots:
           select id from :ORDERS;
     expected:
       scripts:
-        - name: orders
-          statements:
-            - type: SELECT
-              text: "select 1 as id"
-          box: [344,0,280,80]
-        - name: report
-          statements:
-            - type: SELECT
-              text: "select id ..om :ORDERS"
-          box: [768,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: orders, statements: [{type: SELECT, text: 'select 1 as id'}], box: [344, 0, 280, 80]}
+        - {name: report, statements: [{type: SELECT, text: 'select id ..om :ORDERS'}], box: [768, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: orders.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: orders.0
-          to: report.0
-          kind: inline
-          name: orders
-          route: [[624,56],[768,56]]
+        - {from: default, to: orders.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: orders.0, to: report.0, kind: inline, name: orders, route: [[624, 56], [768, 56]]}
 
   - name: ReferenceToEmptyScript
     scripts:
@@ -662,23 +338,10 @@ dataflow-snapshots:
           select * from :empty;
     expected:
       scripts:
-        - name: empty
-          statements: []
-          box: [0,176,280,32]
-        - name: report
-          statements:
-            - type: SELECT
-              text: "select * f..rom :empty"
-          box: [344,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
-      edges:
-        - from: default
-          to: report.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
+        - {name: empty, statements: [], box: [0, 176, 280, 32]}
+        - {name: report, statements: [{type: SELECT, text: 'select * f..rom :empty'}], box: [344, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
+      edges: [{from: default, to: report.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}]
 
   - name: InlineReferenceChain
     scripts:
@@ -696,50 +359,16 @@ dataflow-snapshots:
           select x + 1 as x from :c;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select x +.. x from :a"
-          box: [768,0,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select x +.. x from :b"
-          box: [1192,0,280,80]
-        - name: d
-          statements:
-            - type: SELECT
-              text: "select x +.. x from :c"
-          box: [1616,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select x +.. x from :a'}], box: [768, 0, 280, 80]}
+        - {name: c, statements: [{type: SELECT, text: 'select x +.. x from :b'}], box: [1192, 0, 280, 80]}
+        - {name: d, statements: [{type: SELECT, text: 'select x +.. x from :c'}], box: [1616, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: a.0
-          to: b.0
-          kind: inline
-          name: a
-          route: [[624,56],[768,56]]
-        - from: b.0
-          to: c.0
-          kind: inline
-          name: b
-          route: [[1048,56],[1192,56]]
-        - from: c.0
-          to: d.0
-          kind: inline
-          name: c
-          route: [[1472,56],[1616,56]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: a.0, to: b.0, kind: inline, name: a, route: [[624, 56], [768, 56]]}
+        - {from: b.0, to: c.0, kind: inline, name: b, route: [[1048, 56], [1192, 56]]}
+        - {from: c.0, to: d.0, kind: inline, name: c, route: [[1472, 56], [1616, 56]]}
 
   - name: InlineAndScanOfOneScript
     connections:
@@ -747,8 +376,7 @@ dataflow-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: big
         connection: trino
@@ -764,42 +392,14 @@ dataflow-snapshots:
           select sum(amount) from :big;
     expected:
       scripts:
-        - name: big
-          statements:
-            - type: SELECT
-              text: "select id,..mount > 10"
-          box: [344,0,280,80]
-        - name: remote_count
-          statements:
-            - type: SELECT
-              text: "select cou.. from :big"
-          box: [768,0,280,80]
-        - name: local_sum
-          statements:
-            - type: SELECT
-              text: "select sum.. from :big"
-          box: [768,128,280,80]
-      connections:
-        - name: trino
-          box: [0,0,200,80]
-        - name: local
-          box: [0,304,200,80]
+        - {name: big, statements: [{type: SELECT, text: 'select id,..mount > 10'}], box: [344, 0, 280, 80]}
+        - {name: remote_count, statements: [{type: SELECT, text: 'select cou.. from :big'}], box: [768, 0, 280, 80]}
+        - {name: local_sum, statements: [{type: SELECT, text: 'select sum.. from :big'}], box: [768, 128, 280, 80]}
+      connections: [{name: trino, box: [0, 0, 200, 80]}, {name: local, box: [0, 304, 200, 80]}]
       edges:
-        - from: trino
-          to: big.0
-          kind: connection
-          name: orders
-          route: [[200,56],[344,56]]
-        - from: big.0
-          to: remote_count.0
-          kind: inline
-          name: big
-          route: [[624,56],[768,56]]
-        - from: big.0
-          to: local_sum.0
-          kind: scan
-          name: big
-          route: [[624,56],[696,56],[696,184],[768,184]]
+        - {from: trino, to: big.0, kind: connection, name: orders, route: [[200, 56], [344, 56]]}
+        - {from: big.0, to: remote_count.0, kind: inline, name: big, route: [[624, 56], [768, 56]]}
+        - {from: big.0, to: local_sum.0, kind: scan, name: big, route: [[624, 56], [696, 56], [696, 184], [768, 184]]}
 
   - name: CreateTableFromReference
     scripts:
@@ -814,48 +414,19 @@ dataflow-snapshots:
           select x from t;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select 1 as x"
-          box: [344,0,280,80]
+        - {name: a, statements: [{type: SELECT, text: 'select 1 as x'}], box: [344, 0, 280, 80]}
         - name: b
-          statements:
-            - type: CREATE_TABLE_AS
-              target: t
-              text: "create tab.. x from :a"
-          box: [768,0,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select x from t"
-          box: [1192,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+          statements: [{type: CREATE_TABLE_AS, target: t, text: 'create tab.. x from :a'}]
+          box: [768, 0, 280, 80]
+        - {name: c, statements: [{type: SELECT, text: 'select x from t'}], box: [1192, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: a.0
-          to: b.0
-          kind: inline
-          name: a
-          route: [[624,56],[768,56]]
-        - from: b.0
-          to: c.0
-          kind: table
-          name: t
-          route: [[1048,56],[1192,56]]
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: a.0, to: b.0, kind: inline, name: a, route: [[624, 56], [768, 56]]}
+        - {from: b.0, to: c.0, kind: table, name: t, route: [[1048, 56], [1192, 56]]}
 
   - name: ManualReferenceAcrossConnections
-    connections:
-      - name: trino
-        kind: REMOTE
-      - name: local
-        kind: LOCAL
+    connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
     scripts:
       - name: all_orders
         connection: trino
@@ -868,33 +439,12 @@ dataflow-snapshots:
           select * from :all_orders;
     expected:
       scripts:
-        - name: all_orders
-          statements:
-            - type: SELECT
-              text: "select 1 as id"
-          manual: true
-          box: [344,0,280,80]
-        - name: west
-          statements:
-            - type: SELECT
-              text: "select * f..all_orders"
-          box: [768,0,280,80]
-      connections:
-        - name: trino
-          box: [0,0,200,80]
-        - name: local
-          box: [0,176,200,80]
+        - {name: all_orders, statements: [{type: SELECT, text: 'select 1 as id'}], manual: true, box: [344, 0, 280, 80]}
+        - {name: west, statements: [{type: SELECT, text: 'select * f..all_orders'}], box: [768, 0, 280, 80]}
+      connections: [{name: trino, box: [0, 0, 200, 80]}, {name: local, box: [0, 176, 200, 80]}]
       edges:
-        - from: trino
-          to: all_orders.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: all_orders.0
-          to: west.0
-          kind: invalid
-          name: all_orders
-          route: [[624,56],[768,56]]
+        - {from: trino, to: all_orders.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: all_orders.0, to: west.0, kind: invalid, name: all_orders, route: [[624, 56], [768, 56]]}
 
   - name: ScriptThatDoesNotParse
     scripts:
@@ -906,30 +456,12 @@ dataflow-snapshots:
           select * from :broken;
     expected:
       scripts:
-        - name: broken
-          statements:
-            - type: SELECT
-              text: "select from where 1"
-          box: [344,0,280,80]
-        - name: after
-          statements:
-            - type: SELECT
-              text: "select * f..om :broken"
-          box: [768,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: broken, statements: [{type: SELECT, text: 'select from where 1'}], box: [344, 0, 280, 80]}
+        - {name: after, statements: [{type: SELECT, text: 'select * f..om :broken'}], box: [768, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: broken.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: broken.0
-          to: after.0
-          kind: invalid
-          name: broken
-          route: [[624,56],[768,56]]
+        - {from: default, to: broken.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: broken.0, to: after.0, kind: invalid, name: broken, route: [[624, 56], [768, 56]]}
 
   - name: ScriptOfStatementsThatDoesNotParse
     scripts:
@@ -942,30 +474,12 @@ dataflow-snapshots:
           select * from :broken;
     expected:
       scripts:
-        - name: broken
-          statements:
-            - type: SELECT
-              text: "select from where 1"
-          box: [344,0,280,80]
-        - name: after
-          statements:
-            - type: SELECT
-              text: "select * f..om :broken"
-          box: [768,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: broken, statements: [{type: SELECT, text: 'select from where 1'}], box: [344, 0, 280, 80]}
+        - {name: after, statements: [{type: SELECT, text: 'select * f..om :broken'}], box: [768, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: broken.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: broken.0
-          to: after.0
-          kind: invalid
-          name: broken
-          route: [[624,56],[768,56]]
+        - {from: default, to: broken.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: broken.0, to: after.0, kind: invalid, name: broken, route: [[624, 56], [768, 56]]}
 
   - name: InlinedReadBeforeTheWriter
     catalog: |
@@ -982,46 +496,21 @@ dataflow-snapshots:
           select * from :base;
     expected:
       scripts:
-        - name: base
-          statements:
-            - type: SELECT
-              text: "select a from t"
-          box: [344,0,280,80]
+        - {name: base, statements: [{type: SELECT, text: 'select a from t'}], box: [344, 0, 280, 80]}
         - name: write
-          statements:
-            - type: INSERT
-              target: t
-              text: "insert int..values (1)"
-          box: [344,128,280,80]
-        - name: top
-          statements:
-            - type: SELECT
-              text: "select * from :base"
-          box: [768,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+          statements: [{type: INSERT, target: t, text: 'insert int..values (1)'}]
+          box: [344, 128, 280, 80]
+        - {name: top, statements: [{type: SELECT, text: 'select * from :base'}], box: [768, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: base.0
-          kind: connection
-          name: t
-          route: [[200,56],[344,56]]
+        - {from: default, to: base.0, kind: connection, name: t, route: [[200, 56], [344, 56]]}
         - from: default
           to: write.0
           kind: connection
           name: ''
-          route: [[200,56],[272,56],[272,184],[344,184]]
-        - from: base.0
-          to: top.0
-          kind: inline
-          name: base
-          route: [[624,56],[768,56]]
-        - from: write.0
-          to: top.0
-          kind: table
-          name: t
-          route: [[624,184],[696,184],[696,56],[768,56]]
+          route: [[200, 56], [272, 56], [272, 184], [344, 184]]
+        - {from: base.0, to: top.0, kind: inline, name: base, route: [[624, 56], [768, 56]]}
+        - {from: write.0, to: top.0, kind: table, name: t, route: [[624, 184], [696, 184], [696, 56], [768, 56]]}
 
   - name: InlinedChainReadsThroughFirstScript
     scripts:
@@ -1040,57 +529,20 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: write
-          statements:
-            - type: CREATE_TABLE
-              target: t
-              text: "create tab.. t (a int)"
-          box: [344,0,280,80]
-        - name: base
-          statements:
-            - type: SELECT
-              text: "select a from t"
-          box: [768,0,280,80]
-        - name: mid
-          statements:
-            - type: SELECT
-              text: "select a +..from :base"
-          box: [1192,0,280,80]
-        - name: top
-          statements:
-            - type: SELECT
-              text: "select * from :mid"
-          box: [1616,0,280,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+          statements: [{type: CREATE_TABLE, target: t, text: 'create tab.. t (a int)'}]
+          box: [344, 0, 280, 80]
+        - {name: base, statements: [{type: SELECT, text: 'select a from t'}], box: [768, 0, 280, 80]}
+        - {name: mid, statements: [{type: SELECT, text: 'select a +..from :base'}], box: [1192, 0, 280, 80]}
+        - {name: top, statements: [{type: SELECT, text: 'select * from :mid'}], box: [1616, 0, 280, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: write.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: write.0
-          to: base.0
-          kind: table
-          name: t
-          route: [[624,56],[768,56]]
-        - from: base.0
-          to: mid.0
-          kind: inline
-          name: base
-          route: [[1048,56],[1192,56]]
-        - from: mid.0
-          to: top.0
-          kind: inline
-          name: mid
-          route: [[1472,56],[1616,56]]
+        - {from: default, to: write.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: write.0, to: base.0, kind: table, name: t, route: [[624, 56], [768, 56]]}
+        - {from: base.0, to: mid.0, kind: inline, name: base, route: [[1048, 56], [1192, 56]]}
+        - {from: mid.0, to: top.0, kind: inline, name: mid, route: [[1472, 56], [1616, 56]]}
 
   - name: ScanChainAcrossConnections
-    connections:
-      - name: trino
-        kind: REMOTE
-      - name: local
-        kind: LOCAL
+    connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
     scripts:
       - name: setup
         connection: trino
@@ -1112,56 +564,19 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: setup
-          statements:
-            - type: CREATE_TABLE
-              target: t
-              text: "create tab.. t (a int)"
-          box: [344,0,280,80]
-        - name: foo
-          statements:
-            - type: SELECT
-              text: "select a from t"
-          box: [768,0,280,80]
-        - name: bar
-          statements:
-            - type: SELECT
-              text: "select * from :foo"
-          box: [1192,0,280,80]
+          statements: [{type: CREATE_TABLE, target: t, text: 'create tab.. t (a int)'}]
+          box: [344, 0, 280, 80]
+        - {name: foo, statements: [{type: SELECT, text: 'select a from t'}], box: [768, 0, 280, 80]}
+        - {name: bar, statements: [{type: SELECT, text: 'select * from :foo'}], box: [1192, 0, 280, 80]}
         - name: baz
           statements:
-            - type: CREATE_TABLE_AS
-              target: u
-              text: "create tab.. from :bar"
-            - type: SELECT
-              text: "select * from u"
-          box: [1616,0,280,112]
-      connections:
-        - name: trino
-          box: [0,0,200,80]
-        - name: local
-          box: [0,208,200,80]
+            - {type: CREATE_TABLE_AS, target: u, text: 'create tab.. from :bar'}
+            - {type: SELECT, text: 'select * from u'}
+          box: [1616, 0, 280, 112]
+      connections: [{name: trino, box: [0, 0, 200, 80]}, {name: local, box: [0, 208, 200, 80]}]
       edges:
-        - from: trino
-          to: setup.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: setup.0
-          to: foo.0
-          kind: table
-          name: t
-          route: [[624,56],[768,56]]
-        - from: foo.0
-          to: bar.0
-          kind: scan
-          name: foo
-          route: [[1048,56],[1192,56]]
-        - from: bar.0
-          to: baz.0
-          kind: inline
-          name: bar
-          route: [[1472,56],[1616,56]]
-        - from: baz.0
-          to: baz.1
-          kind: table
-          name: u
+        - {from: trino, to: setup.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: setup.0, to: foo.0, kind: table, name: t, route: [[624, 56], [768, 56]]}
+        - {from: foo.0, to: bar.0, kind: scan, name: foo, route: [[1048, 56], [1192, 56]]}
+        - {from: bar.0, to: baz.0, kind: inline, name: bar, route: [[1472, 56], [1616, 56]]}
+        - {from: baz.0, to: baz.1, kind: table, name: u}

@@ -2,213 +2,125 @@ completion-snapshots:
 
   - name: s
     catalog: {}
-    editor:
-      input: s
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: s
-        index: 1
+    editor: {input: s, catalog-id: 1, errors: []}
+    cursor: {search: {text: s, index: 1}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: s
+          location-qualified: s
           objects: []
-        - value: set
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
-          objects: []
+        - {value: set, candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH], location: s, location-qualified: s, objects: []}
         - value: savepoint
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "s"
-          location-qualified: "s"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: s
+          location-qualified: s
           objects: []
-      text: "s"
+      text: s
 
   - name: se
     catalog: {}
-    editor:
-      input: se
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: se
-        index: 2
+    editor: {input: se, catalog-id: 1, errors: []}
+    cursor: {search: {text: se, index: 2}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "se"
-          location-qualified: "se"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: se
+          location-qualified: se
           objects: []
         - value: set
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "se"
-          location-qualified: "se"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: se
+          location-qualified: se
           objects: []
-        - value: analyse
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "se"
-          location-qualified: "se"
-          objects: []
-      text: "se"
+        - {value: analyse, candidate-tags: [SUBSTRING_MATCH], location: se, location-qualified: se, objects: []}
+      text: se
 
   - name: sel
     catalog: {}
-    editor:
-      input: sel
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: sel
-        index: 3
+    editor: {input: sel, catalog-id: 1, errors: []}
+    cursor: {search: {text: sel, index: 3}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "sel"
-          location-qualified: "sel"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: sel
+          location-qualified: sel
           objects: []
-        - value: set
-          location: "sel"
-          location-qualified: "sel"
-          objects: []
-        - value: with
-          location: "sel"
-          location-qualified: "sel"
-          objects: []
-      text: "sel"
+        - {value: set, location: sel, location-qualified: sel, objects: []}
+        - {value: with, location: sel, location-qualified: sel, objects: []}
+      text: sel
 
   - name: leading_from
     catalog: {}
-    editor:
-      input: fr
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: fr
-        index: 2
+    editor: {input: fr, catalog-id: 1, errors: []}
+    cursor: {search: {text: fr, index: 2}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
-        - value: select
-          location: "fr"
-          location-qualified: "fr"
-          objects: []
-        - value: set
-          location: "fr"
-          location-qualified: "fr"
-          objects: []
-        - value: with
-          location: "fr"
-          location-qualified: "fr"
-          objects: []
-      text: "fr"
+        - {value: select, location: fr, location-qualified: fr, objects: []}
+        - {value: set, location: fr, location-qualified: fr, objects: []}
+        - {value: with, location: fr, location-qualified: fr, objects: []}
+      text: fr
 
   - name: select_star
     catalog: {}
-    editor:
-      input: select *
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: '*'
-        index: 1
-    completions:
-      limit: 3
-      strategy: DEFAULT
-      symbol: BOOL
-      relative: END_OF_SYMBOL
-      entries: []
-      text: "*"
+    editor: {input: 'select *', catalog-id: 1, errors: []}
+    cursor: {search: {text: '*', index: 1}}
+    completions: {limit: 3, strategy: DEFAULT, symbol: BOOL, relative: END_OF_SYMBOL, entries: [], text: '*'}
 
   - name: select_f
     catalog: {}
-    editor:
-      input: select * f
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: f
-        index: 1
+    editor: {input: 'select * f', catalog-id: 1, errors: []}
+    cursor: {search: {text: f, index: 1}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: from
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: f
+          location-qualified: f
           objects: []
         - value: fetch
           keyword-continuation: first
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: f
+          location-qualified: f
           objects: []
-        - value: for
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "f"
-          location-qualified: "f"
-          objects: []
-      text: "f"
+        - {value: for, candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH], location: f, location-qualified: f, objects: []}
+      text: f
 
   - name: select_fr
     catalog: {}
-    editor:
-      input: select * fr
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: fr
-        index: 2
+    editor: {input: 'select * fr', catalog-id: 1, errors: []}
+    cursor: {search: {text: fr, index: 2}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: from
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fr"
-          location-qualified: "fr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fr
+          location-qualified: fr
           objects: []
-        - value: where
-          location: "fr"
-          location-qualified: "fr"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "fr"
-          location-qualified: "fr"
-          objects: []
-      text: "fr"
+        - {value: where, location: fr, location-qualified: fr, objects: []}
+        - {value: group, keyword-continuation: by, location: fr, location-qualified: fr, objects: []}
+      text: fr
 
   - name: select_from
     catalog: {}
-    editor:
-      input: select * from
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: fr
-        index: 4
+    editor: {input: 'select * from', catalog-id: 1, errors: []}
+    cursor: {search: {text: fr, index: 4}}
     completions:
       limit: 3
       strategy: DEFAULT
@@ -216,20 +128,13 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: from
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
-          location: "from"
-          location-qualified: "from"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH]
+          location: from
+          location-qualified: from
           objects: []
-        - value: where
-          location: "from"
-          location-qualified: "from"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "from"
-          location-qualified: "from"
-          objects: []
-      text: "from"
+        - {value: where, location: from, location-qualified: from, objects: []}
+        - {value: group, keyword-continuation: by, location: from, location-qualified: from, objects: []}
+      text: from
 
   - name: select_from_eof
     catalog: {}
@@ -237,46 +142,23 @@ completion-snapshots:
       input: select * from a xx
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "a xx"}
-    cursor:
-      search:
-        text: xx
-        index: 0
+      table-refs: [{type: name/unresolved, text: 'a xx'}]
+    cursor: {search: {text: xx, index: 0}}
     completions:
       limit: 3
       strategy: TABLE_REF_ALIAS
       symbol: NAME
       relative: BEGIN_OF_SYMBOL
       entries:
-        - value: xx
-          candidate-tags: [IDENTITY]
-          location: "xx"
-          location-qualified: "xx"
-          objects: []
-        - value: where
-          location: "xx"
-          location-qualified: "xx"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "xx"
-          location-qualified: "xx"
-          objects: []
-      text: "xx"
+        - {value: xx, candidate-tags: [IDENTITY], location: xx, location-qualified: xx, objects: []}
+        - {value: where, location: xx, location-qualified: xx, objects: []}
+        - {value: group, keyword-continuation: by, location: xx, location-qualified: xx, objects: []}
+      text: xx
 
   - name: select_from_w
     catalog: {}
-    editor:
-      input: select * from a w
-      catalog-id: 1
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "a w"}
-    cursor:
-      search:
-        text: w
-        index: 1
+    editor: {input: 'select * from a w', catalog-id: 1, errors: [], table-refs: [{type: name/unresolved, text: 'a w'}]}
+    cursor: {search: {text: w, index: 1}}
     completions:
       limit: 3
       strategy: TABLE_REF_ALIAS
@@ -284,21 +166,21 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: where
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "w"
-          location-qualified: "w"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: w
+          location-qualified: w
           objects: []
         - value: with
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "w"
-          location-qualified: "w"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: w
+          location-qualified: w
           objects: []
         - value: while
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "w"
-          location-qualified: "w"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: w
+          location-qualified: w
           objects: []
-      text: "w"
+      text: w
 
   - name: select_from_wh
     catalog: {}
@@ -306,12 +188,8 @@ completion-snapshots:
       input: select * from a wh
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "a wh"}
-    cursor:
-      search:
-        text: wh
-        index: 2
+      table-refs: [{type: name/unresolved, text: 'a wh'}]
+    cursor: {search: {text: wh, index: 2}}
     completions:
       limit: 3
       strategy: TABLE_REF_ALIAS
@@ -319,50 +197,38 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: where
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "wh"
-          location-qualified: "wh"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: wh
+          location-qualified: wh
           objects: []
         - value: while
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "wh"
-          location-qualified: "wh"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: wh
+          location-qualified: wh
           objects: []
         - value: whitespace
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "wh"
-          location-qualified: "wh"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: wh
+          location-qualified: wh
           objects: []
-      text: "wh"
+      text: wh
 
   - name: selec
     catalog: {}
-    editor:
-      input: selec
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: selec
-        index: 5
+    editor: {input: selec, catalog-id: 1, errors: []}
+    cursor: {search: {text: selec, index: 5}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "selec"
-          location-qualified: "selec"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: selec
+          location-qualified: selec
           objects: []
-        - value: set
-          location: "selec"
-          location-qualified: "selec"
-          objects: []
-        - value: with
-          location: "selec"
-          location-qualified: "selec"
-          objects: []
-      text: "selec"
+        - {value: set, location: selec, location-qualified: selec, objects: []}
+        - {value: with, location: selec, location-qualified: selec, objects: []}
+      text: selec
 
   - name: gr
     catalog: {}
@@ -370,12 +236,8 @@ completion-snapshots:
       input: select * from foo gr
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo gr"}
-    cursor:
-      search:
-        text: gr
-        index: 1
+      table-refs: [{type: name/unresolved, text: 'foo gr'}]
+    cursor: {search: {text: gr, index: 1}}
     completions:
       limit: 3
       strategy: TABLE_REF_ALIAS
@@ -384,94 +246,64 @@ completion-snapshots:
       entries:
         - value: group
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "gr"
-          location-qualified: "gr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: gr
+          location-qualified: gr
           objects: []
         - value: generated
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "gr"
-          location-qualified: "gr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: gr
+          location-qualified: gr
           objects: []
         - value: glob
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "g"
-          location-qualified: "g"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: g
+          location-qualified: g
           objects: []
-      text: "gr"
+      text: gr
 
   - name: group
     catalog: {}
-    editor:
-      input: select * from foo group
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: group
-        index: 4
+    editor: {input: 'select * from foo group', catalog-id: 1, errors: []}
+    cursor: {search: {text: group, index: 4}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
-        - value: group
-          candidate-tags: [IDENTITY]
-          location: "group"
-          location-qualified: "group"
-          objects: []
+        - {value: group, candidate-tags: [IDENTITY], location: group, location-qualified: group, objects: []}
         - value: group
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "group"
-          location-qualified: "group"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: group
+          location-qualified: group
           objects: []
         - value: grouping
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "group"
-          location-qualified: "group"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: group
+          location-qualified: group
           objects: []
-      text: "group"
+      text: group
 
   - name: group_b
     catalog: {}
-    editor:
-      input: select * from foo group b
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: b
-        index: 1
+    editor: {input: 'select * from foo group b', catalog-id: 1, errors: []}
+    cursor: {search: {text: b, index: 1}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
-        - value: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "b"
-          location-qualified: "b"
-          objects: []
-      text: "b"
+        - {value: by, candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH], location: b, location-qualified: b, objects: []}
+      text: b
 
   - name: group_eof
     catalog: {}
-    editor:
-      input: select * from foo group xx
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: xx
-        index: 0
+    editor: {input: 'select * from foo group xx', catalog-id: 1, errors: []}
+    cursor: {search: {text: xx, index: 0}}
     completions:
       limit: 3
       strategy: DEFAULT
-      entries:
-        - value: by
-          location: "xx"
-          location-qualified: "xx"
-          objects: []
-      text: "xx"
+      entries: [{value: by, location: xx, location-qualified: xx, objects: []}]
+      text: xx
 
   - name: from_o
     catalog: {}
@@ -479,12 +311,8 @@ completion-snapshots:
       input: select * from foo o
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo o"}
-    cursor:
-      search:
-        text: foo o
-        index: 5
+      table-refs: [{type: name/unresolved, text: 'foo o'}]
+    cursor: {search: {text: 'foo o', index: 5}}
     completions:
       limit: 3
       strategy: TABLE_REF_ALIAS
@@ -493,53 +321,43 @@ completion-snapshots:
       entries:
         - value: order
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "o"
-          location-qualified: "o"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: o
+          location-qualified: o
           objects: []
         - value: offset
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "o"
-          location-qualified: "o"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: o
+          location-qualified: o
           objects: []
         - value: object
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "o"
-          location-qualified: "o"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: o
+          location-qualified: o
           objects: []
-      text: "o"
+      text: o
 
   - name: from_or
     catalog: {}
-    editor:
-      input: select * from foo or
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: or
-        index: 1
+    editor: {input: 'select * from foo or', catalog-id: 1, errors: []}
+    cursor: {search: {text: or, index: 1}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
-        - value: or
-          candidate-tags: [IDENTITY]
-          location: "or"
-          location-qualified: "or"
-          objects: []
+        - {value: or, candidate-tags: [IDENTITY], location: or, location-qualified: or, objects: []}
         - value: order
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "or"
-          location-qualified: "or"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: or
+          location-qualified: or
           objects: []
         - value: offset
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "o"
-          location-qualified: "o"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: o
+          location-qualified: o
           objects: []
-      text: "or"
+      text: or
 
   - name: from_order
     catalog: {}
@@ -547,32 +365,21 @@ completion-snapshots:
       input: select * from foo order
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
-    cursor:
-      search:
-        text: order
-        index: 5
+      table-refs: [{type: name/unresolved, text: foo}]
+    cursor: {search: {text: order, index: 5}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
-        - value: order
-          candidate-tags: [IDENTITY]
-          location: "order"
-          location-qualified: "order"
-          objects: []
+        - {value: order, candidate-tags: [IDENTITY], location: order, location-qualified: order, objects: []}
         - value: order
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
-          location: "order"
-          location-qualified: "order"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH]
+          location: order
+          location-qualified: order
           objects: []
-        - value: where
-          location: "order"
-          location-qualified: "order"
-          objects: []
-      text: "order"
+        - {value: where, location: order, location-qualified: order, objects: []}
+      text: order
 
   - name: limit_vs_alias
     catalog:
@@ -585,12 +392,8 @@ completion-snapshots:
       input: select * from hyperdb_queries li
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "hyperdb_queries li"}
-    cursor:
-      search:
-        text: ' li'
-        index: 3
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: 'hyperdb_queries li'}]
+    cursor: {search: {text: ' li', index: 3}}
     completions:
       limit: 3
       strategy: TABLE_REF_ALIAS
@@ -598,52 +401,32 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: limit
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "li"
-          location-qualified: "li"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: li
+          location-qualified: li
           objects: []
         - value: listen
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "li"
-          location-qualified: "li"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: li
+          location-qualified: li
           objects: []
-        - value: li
-          candidate-tags: [IDENTITY]
-          location: "li"
-          location-qualified: "li"
-          objects: []
-      text: "li"
+        - {value: li, candidate-tags: [IDENTITY], location: li, location-qualified: li, objects: []}
+      text: li
 
   - name: kw_parameter_name
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select * from t where a = :fo
+      input: select * from t where a = :fo
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-      parameters:
-        - {kind: scalar, name: fo, text: ":fo"}
-    cursor:
-      search:
-        text: ':fo'
-        index: 3
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}]
+      parameters: [{kind: scalar, name: fo, text: ':fo'}]
+    cursor: {search: {text: ':fo', index: 3}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: NAME
       relative: END_OF_SYMBOL
-      entries:
-        - value: fo
-          candidate-tags: [IDENTITY]
-          location: "fo"
-          location-qualified: "fo"
-          objects: []
-      text: "fo"
+      entries: [{value: fo, candidate-tags: [IDENTITY], location: fo, location-qualified: fo, objects: []}]
+      text: fo

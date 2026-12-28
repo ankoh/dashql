@@ -1,60 +1,43 @@
 formatter-snapshots:
 
   - name: coverage_insert_values
-    input: |-
-      INSERT INTO insert_target VALUES(1,'one'),(2,'two')
+    input: INSERT INTO insert_target VALUES(1,'one'),(2,'two')
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into insert_target values (1, 'one'), (2, 'two');
-          - mode: compact
-            expected: |-
-              insert into insert_target values (1, 'one'), (2, 'two');
+          - {mode: inline, expected: "insert into insert_target values (1, 'one'), (2, 'two');"}
+          - {mode: compact, expected: "insert into insert_target values (1, 'one'), (2, 'two');"}
           - mode: pretty
             expected: |-
               insert into insert_target
               values
                 (1, 'one'),
                 (2, 'two');
-        validation:
-          setup: |-
-            create table insert_target(id int, label text);
+        validation: {setup: 'create table insert_target(id int, label text);'}
 
   - name: coverage_insert_columns_default
-    input: |-
-      INSERT INTO insert_target(id,label) VALUES(DEFAULT,'generated')
+    input: INSERT INTO insert_target(id,label) VALUES(DEFAULT,'generated')
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into insert_target(id, label) values (default, 'generated');
-          - mode: compact
-            expected: |-
-              insert into insert_target(id, label) values (default, 'generated');
+          - {mode: inline, expected: "insert into insert_target(id, label) values (default, 'generated');"}
+          - {mode: compact, expected: "insert into insert_target(id, label) values (default, 'generated');"}
           - mode: pretty
             expected: |-
               insert into insert_target(id, label)
               values
                 (default, 'generated');
-        validation:
-          setup: |-
-            create table insert_target(id int default 42, label text);
+        validation: {setup: 'create table insert_target(id int default 42, label text);'}
 
   - name: coverage_insert_select
-    input: |-
-      INSERT INTO insert_target(id,label) SELECT id,label FROM insert_source WHERE active
+    input: INSERT INTO insert_target(id,label) SELECT id,label FROM insert_source WHERE active
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              insert into insert_target(id, label) select id, label from insert_source where active;
+            expected: insert into insert_target(id, label) select id, label from insert_source where active;
           - mode: compact
-            expected: |-
-              insert into insert_target(id, label) select id, label from insert_source where active;
+            expected: insert into insert_target(id, label) select id, label from insert_source where active;
           - mode: pretty
             expected: |-
               insert into insert_target(id, label)
@@ -67,17 +50,12 @@ formatter-snapshots:
             create table insert_source(id int, label text, active boolean);
 
   - name: coverage_insert_table
-    input: |-
-      INSERT INTO insert_target TABLE insert_source
+    input: INSERT INTO insert_target TABLE insert_source
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into insert_target table insert_source;
-          - mode: compact
-            expected: |-
-              insert into insert_target table insert_source;
+          - {mode: inline, expected: 'insert into insert_target table insert_source;'}
+          - {mode: compact, expected: 'insert into insert_target table insert_source;'}
           - mode: pretty
             expected: |-
               insert into insert_target
@@ -88,37 +66,27 @@ formatter-snapshots:
             create table insert_source(id int);
 
   - name: coverage_insert_default_values
-    input: |-
-      INSERT INTO insert_target DEFAULT VALUES
+    input: INSERT INTO insert_target DEFAULT VALUES
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into insert_target default values;
-          - mode: compact
-            expected: |-
-              insert into insert_target default values;
+          - {mode: inline, expected: 'insert into insert_target default values;'}
+          - {mode: compact, expected: 'insert into insert_target default values;'}
           - mode: pretty
             expected: |-
               insert into insert_target
               default values;
-        validation:
-          setup: |-
-            create table insert_target(id int default 42);
+        validation: {setup: 'create table insert_target(id int default 42);'}
 
   - name: coverage_insert_with
-    input: |-
-      WITH source AS(SELECT id,label FROM insert_source) INSERT INTO insert_target(id,label) SELECT id,label FROM source
+    input: WITH source AS(SELECT id,label FROM insert_source) INSERT INTO insert_target(id,label) SELECT id,label FROM source
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with source as (select id, label from insert_source) insert into insert_target(id, label) select id, label from source;
+            expected: with source as (select id, label from insert_source) insert into insert_target(id, label) select id, label from source;
           - mode: compact
-            expected: |-
-              with source as (select id, label from insert_source) insert into insert_target(id, label) select id, label from source;
+            expected: with source as (select id, label from insert_source) insert into insert_target(id, label) select id, label from source;
           - mode: pretty
             expected: |-
               with source as (
@@ -134,14 +102,12 @@ formatter-snapshots:
             create table insert_source(id int, label text);
 
   - name: coverage_insert_with_options
-    input: |-
-      WITH source AS(SELECT id,label FROM insert_source) OPTIONS(identifier_resolution 'case_insensitive') INSERT INTO insert_target(id,label) SELECT id,label FROM SOURCE
+    input: WITH source AS(SELECT id,label FROM insert_source) OPTIONS(identifier_resolution 'case_insensitive') INSERT INTO insert_target(id,label) SELECT id,label FROM SOURCE
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with source as (select id, label from insert_source) options (identifier_resolution 'case_insensitive') insert into insert_target(id, label) select id, label from SOURCE;
+            expected: with source as (select id, label from insert_source) options (identifier_resolution 'case_insensitive') insert into insert_target(id, label) select id, label from SOURCE;
           - mode: compact
             expected: |-
               with source as (select id, label from insert_source) options (identifier_resolution 'case_insensitive')
@@ -157,39 +123,29 @@ formatter-snapshots:
               from SOURCE;
 
   - name: coverage_insert_returning
-    input: |-
-      INSERT INTO insert_target(id,label) VALUES(1,'one') RETURNING id,label AS inserted_label
+    input: INSERT INTO insert_target(id,label) VALUES(1,'one') RETURNING id,label AS inserted_label
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              insert into insert_target(id, label) values (1, 'one') returning id, label as inserted_label;
+            expected: insert into insert_target(id, label) values (1, 'one') returning id, label as inserted_label;
           - mode: compact
-            expected: |-
-              insert into insert_target(id, label) values (1, 'one') returning id, label as inserted_label;
+            expected: insert into insert_target(id, label) values (1, 'one') returning id, label as inserted_label;
           - mode: pretty
             expected: |-
               insert into insert_target(id, label)
               values
                 (1, 'one')
               returning id, label as inserted_label;
-        validation:
-          setup: |-
-            create table insert_target(id int, label text);
+        validation: {setup: 'create table insert_target(id int, label text);'}
 
   - name: coverage_insert_qualified_target_returning_star
-    input: |-
-      INSERT INTO insert_schema.insert_target DEFAULT VALUES RETURNING *
+    input: INSERT INTO insert_schema.insert_target DEFAULT VALUES RETURNING *
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into insert_schema.insert_target default values returning *;
-          - mode: compact
-            expected: |-
-              insert into insert_schema.insert_target default values returning *;
+          - {mode: inline, expected: 'insert into insert_schema.insert_target default values returning *;'}
+          - {mode: compact, expected: 'insert into insert_schema.insert_target default values returning *;'}
           - mode: pretty
             expected: |-
               insert into insert_schema.insert_target
@@ -201,38 +157,26 @@ formatter-snapshots:
             create table insert_schema.insert_target(id int default 42);
 
   - name: coverage_explain_insert
-    input: |-
-      EXPLAIN INSERT INTO insert_target VALUES(1)
+    input: EXPLAIN INSERT INTO insert_target VALUES(1)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              explain insert into insert_target values (1);
-          - mode: compact
-            expected: |-
-              explain insert into insert_target values (1);
+          - {mode: inline, expected: 'explain insert into insert_target values (1);'}
+          - {mode: compact, expected: 'explain insert into insert_target values (1);'}
           - mode: pretty
             expected: |-
               explain insert into insert_target
               values
                 (1);
-        validation:
-          setup: |-
-            create table insert_target(id int);
+        validation: {setup: 'create table insert_target(id int);'}
 
   - name: coverage_insert_bulk
-    input: |-
-      INSERT BULK INTO insert_target(id,label) SELECT id,label FROM insert_source
+    input: INSERT BULK INTO insert_target(id,label) SELECT id,label FROM insert_source
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert bulk into insert_target(id, label) select id, label from insert_source;
-          - mode: compact
-            expected: |-
-              insert bulk into insert_target(id, label) select id, label from insert_source;
+          - {mode: inline, expected: 'insert bulk into insert_target(id, label) select id, label from insert_source;'}
+          - {mode: compact, expected: 'insert bulk into insert_target(id, label) select id, label from insert_source;'}
           - mode: pretty
             expected: |-
               insert bulk into insert_target(id, label)
@@ -244,17 +188,12 @@ formatter-snapshots:
             create table insert_source(id int, label text);
 
   - name: coverage_insert_on_conflict_do_nothing
-    input: |-
-      INSERT INTO insert_target VALUES(1,'one') ON CONFLICT DO NOTHING
+    input: INSERT INTO insert_target VALUES(1,'one') ON CONFLICT DO NOTHING
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              insert into insert_target values (1, 'one') on conflict do nothing;
-          - mode: compact
-            expected: |-
-              insert into insert_target values (1, 'one') on conflict do nothing;
+          - {mode: inline, expected: "insert into insert_target values (1, 'one') on conflict do nothing;"}
+          - {mode: compact, expected: "insert into insert_target values (1, 'one') on conflict do nothing;"}
           - mode: pretty
             expected: |-
               insert into insert_target
@@ -263,17 +202,14 @@ formatter-snapshots:
               on conflict do nothing;
 
   - name: coverage_insert_on_conflict_target_do_nothing
-    input: |-
-      INSERT INTO insert_target(id,label) SELECT id,label FROM insert_source ON CONFLICT(id) DO NOTHING
+    input: INSERT INTO insert_target(id,label) SELECT id,label FROM insert_source ON CONFLICT(id) DO NOTHING
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              insert into insert_target(id, label) select id, label from insert_source on conflict (id) do nothing;
+            expected: insert into insert_target(id, label) select id, label from insert_source on conflict (id) do nothing;
           - mode: compact
-            expected: |-
-              insert into insert_target(id, label) select id, label from insert_source on conflict (id) do nothing;
+            expected: insert into insert_target(id, label) select id, label from insert_source on conflict (id) do nothing;
           - mode: pretty
             expected: |-
               insert into insert_target(id, label)
@@ -282,14 +218,12 @@ formatter-snapshots:
               on conflict (id) do nothing;
 
   - name: coverage_insert_on_conflict_do_update
-    input: |-
-      INSERT INTO insert_target(id,label) VALUES(1,'one') ON CONFLICT(id) DO UPDATE SET label=excluded.label||insert_target.label WHERE insert_target.label<>excluded.label RETURNING id
+    input: INSERT INTO insert_target(id,label) VALUES(1,'one') ON CONFLICT(id) DO UPDATE SET label=excluded.label||insert_target.label WHERE insert_target.label<>excluded.label RETURNING id
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              insert into insert_target(id, label) values (1, 'one') on conflict (id) do update set label = excluded.label || insert_target.label where insert_target.label <> excluded.label returning id;
+            expected: insert into insert_target(id, label) values (1, 'one') on conflict (id) do update set label = excluded.label || insert_target.label where insert_target.label <> excluded.label returning id;
           - mode: compact
             expected: |-
               insert into insert_target(id, label)
@@ -309,14 +243,12 @@ formatter-snapshots:
               returning id;
 
   - name: coverage_insert_on_conflict_index_predicate
-    input: |-
-      INSERT INTO insert_target(id,label) VALUES(1,'one') ON CONFLICT(id COLLATE "C" DESC NULLS LAST,label text_pattern_ops) WHERE id>0 DO UPDATE SET(id,label)=(excluded.id,DEFAULT),label=(SELECT max(label) FROM insert_source)
+    input: INSERT INTO insert_target(id,label) VALUES(1,'one') ON CONFLICT(id COLLATE "C" DESC NULLS LAST,label text_pattern_ops) WHERE id>0 DO UPDATE SET(id,label)=(excluded.id,DEFAULT),label=(SELECT max(label) FROM insert_source)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              insert into insert_target(id, label) values (1, 'one') on conflict (id collate "C" desc nulls last, label text_pattern_ops) where id > 0 do update set (id, label) = (excluded.id, default), label = (select max(label) from insert_source);
+            expected: insert into insert_target(id, label) values (1, 'one') on conflict (id collate "C" desc nulls last, label text_pattern_ops) where id > 0 do update set (id, label) = (excluded.id, default), label = (select max(label) from insert_source);
           - mode: compact
             expected: |-
               insert into insert_target(id, label)
@@ -336,14 +268,12 @@ formatter-snapshots:
                 );
 
   - name: coverage_insert_on_conflict_explicit_row
-    input: |-
-      INSERT INTO insert_target(id,label) VALUES(1,'one') ON CONFLICT(id) DO UPDATE SET(id)=ROW(excluded.id),(id,label)=ROW(DEFAULT,'two')
+    input: INSERT INTO insert_target(id,label) VALUES(1,'one') ON CONFLICT(id) DO UPDATE SET(id)=ROW(excluded.id),(id,label)=ROW(DEFAULT,'two')
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              insert into insert_target(id, label) values (1, 'one') on conflict (id) do update set (id) = row(excluded.id), (id, label) = row(default, 'two');
+            expected: insert into insert_target(id, label) values (1, 'one') on conflict (id) do update set (id) = row(excluded.id), (id, label) = row(default, 'two');
           - mode: compact
             expected: |-
               insert into insert_target(id, label)
@@ -358,14 +288,12 @@ formatter-snapshots:
               do update set (id) = row(excluded.id), (id, label) = row(default, 'two');
 
   - name: coverage_insert_on_conflict_on_constraint
-    input: |-
-      WITH source AS(SELECT 1 AS id) INSERT INTO insert_target(id) SELECT id FROM source ON CONFLICT ON CONSTRAINT insert_target_pkey DO NOTHING
+    input: WITH source AS(SELECT 1 AS id) INSERT INTO insert_target(id) SELECT id FROM source ON CONFLICT ON CONSTRAINT insert_target_pkey DO NOTHING
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with source as (select 1 as id) insert into insert_target(id) select id from source on conflict on constraint insert_target_pkey do nothing;
+            expected: with source as (select 1 as id) insert into insert_target(id) select id from source on conflict on constraint insert_target_pkey do nothing;
           - mode: compact
             expected: |-
               with source as (select 1 as id)
@@ -381,14 +309,12 @@ formatter-snapshots:
               on conflict on constraint insert_target_pkey do nothing;
 
   - name: insert_on_conflict_narrow
-    input: |-
-      INSERT INTO insert_target(id,label,amount) VALUES(1,'one',10) ON CONFLICT(id,label) DO UPDATE SET amount=insert_target.amount+excluded.amount,label=excluded.label WHERE insert_target.amount<excluded.amount
+    input: INSERT INTO insert_target(id,label,amount) VALUES(1,'one',10) ON CONFLICT(id,label) DO UPDATE SET amount=insert_target.amount+excluded.amount,label=excluded.label WHERE insert_target.amount<excluded.amount
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              insert into insert_target(id, label, amount) values (1, 'one', 10) on conflict (id, label) do update set amount = insert_target.amount + excluded.amount, label = excluded.label where insert_target.amount < excluded.amount;
+            expected: insert into insert_target(id, label, amount) values (1, 'one', 10) on conflict (id, label) do update set amount = insert_target.amount + excluded.amount, label = excluded.label where insert_target.amount < excluded.amount;
           - mode: compact
             width: 60
             expected: |-

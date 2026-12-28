@@ -6,12 +6,8 @@ completion-snapshots:
       input: select * from foo gro
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo gro"}
-    cursor:
-      search:
-        text: gro
-        index: 3
+      table-refs: [{type: name/unresolved, text: 'foo gro'}]
+    cursor: {search: {text: gro, index: 3}}
     completions:
       limit: 5
       strategy: TABLE_REF_ALIAS
@@ -20,30 +16,23 @@ completion-snapshots:
       entries:
         - value: group
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "gro"
-          location-qualified: "gro"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: gro
+          location-qualified: gro
           objects: []
         - value: grouping
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "gro"
-          location-qualified: "gro"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: gro
+          location-qualified: gro
           objects: []
         - value: groups
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "gro"
-          location-qualified: "gro"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: gro
+          location-qualified: gro
           objects: []
-        - value: gro
-          candidate-tags: [IDENTITY]
-          location: "gro"
-          location-qualified: "gro"
-          objects: []
-        - value: where
-          location: "gro"
-          location-qualified: "gro"
-          objects: []
-      text: "gro"
+        - {value: gro, candidate-tags: [IDENTITY], location: gro, location-qualified: gro, objects: []}
+        - {value: where, location: gro, location-qualified: gro, objects: []}
+      text: gro
 
   - name: order_by
     catalog: {}
@@ -51,12 +40,8 @@ completion-snapshots:
       input: select * from foo ord
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo ord"}
-    cursor:
-      search:
-        text: ord
-        index: 3
+      table-refs: [{type: name/unresolved, text: 'foo ord'}]
+    cursor: {search: {text: ord, index: 3}}
     completions:
       limit: 5
       strategy: TABLE_REF_ALIAS
@@ -65,30 +50,19 @@ completion-snapshots:
       entries:
         - value: order
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "ord"
-          location-qualified: "ord"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: ord
+          location-qualified: ord
           objects: []
         - value: ordinality
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "ord"
-          location-qualified: "ord"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: ord
+          location-qualified: ord
           objects: []
-        - value: ord
-          candidate-tags: [IDENTITY]
-          location: "ord"
-          location-qualified: "ord"
-          objects: []
-        - value: password
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "ord"
-          location-qualified: "ord"
-          objects: []
-        - value: where
-          location: "ord"
-          location-qualified: "ord"
-          objects: []
-      text: "ord"
+        - {value: ord, candidate-tags: [IDENTITY], location: ord, location-qualified: ord, objects: []}
+        - {value: password, candidate-tags: [SUBSTRING_MATCH], location: ord, location-qualified: ord, objects: []}
+        - {value: where, location: ord, location-qualified: ord, objects: []}
+      text: ord
 
   - name: partition_by
     catalog: {}
@@ -96,42 +70,27 @@ completion-snapshots:
       input: select sum(x) over (part
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "x"}
-    cursor:
-      search:
-        text: part
-        index: 4
+      expressions: [{id: 0, type: colref/unresolved, text: x}]
+    cursor: {search: {text: part, index: 4}}
     completions:
       limit: 5
       strategy: DEFAULT
       entries:
-        - value: part
-          candidate-tags: [IDENTITY]
-          location: "part"
-          location-qualified: "part"
-          objects: []
+        - {value: part, candidate-tags: [IDENTITY], location: part, location-qualified: part, objects: []}
         - value: partial
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "part"
-          location-qualified: "part"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: part
+          location-qualified: part
           objects: []
         - value: partition
           keyword-continuation: by
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "part"
-          location-qualified: "part"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: part
+          location-qualified: part
           objects: []
-        - value: order
-          keyword-continuation: by
-          location: "part"
-          location-qualified: "part"
-          objects: []
-        - value: by
-          location: "part"
-          location-qualified: "part"
-          objects: []
-      text: "part"
+        - {value: order, keyword-continuation: by, location: part, location-qualified: part, objects: []}
+        - {value: by, location: part, location-qualified: part, objects: []}
+      text: part
 
   - name: inner_join
     catalog: {}
@@ -139,12 +98,8 @@ completion-snapshots:
       input: select * from foo inn
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo inn"}
-    cursor:
-      search:
-        text: inn
-        index: 3
+      table-refs: [{type: name/unresolved, text: 'foo inn'}]
+    cursor: {search: {text: inn, index: 3}}
     completions:
       limit: 5
       strategy: TABLE_REF_ALIAS
@@ -153,30 +108,15 @@ completion-snapshots:
       entries:
         - value: inner
           keyword-continuation: join
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "inn"
-          location-qualified: "inn"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: inn
+          location-qualified: inn
           objects: []
-        - value: inn
-          candidate-tags: [IDENTITY]
-          location: "inn"
-          location-qualified: "inn"
-          objects: []
-        - value: where
-          location: "inn"
-          location-qualified: "inn"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "inn"
-          location-qualified: "inn"
-          objects: []
-        - value: order
-          keyword-continuation: by
-          location: "inn"
-          location-qualified: "inn"
-          objects: []
-      text: "inn"
+        - {value: inn, candidate-tags: [IDENTITY], location: inn, location-qualified: inn, objects: []}
+        - {value: where, location: inn, location-qualified: inn, objects: []}
+        - {value: group, keyword-continuation: by, location: inn, location-qualified: inn, objects: []}
+        - {value: order, keyword-continuation: by, location: inn, location-qualified: inn, objects: []}
+      text: inn
 
   - name: left_join
     catalog: {}
@@ -184,12 +124,8 @@ completion-snapshots:
       input: select * from foo lef
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo lef"}
-    cursor:
-      search:
-        text: lef
-        index: 3
+      table-refs: [{type: name/unresolved, text: 'foo lef'}]
+    cursor: {search: {text: lef, index: 3}}
     completions:
       limit: 5
       strategy: TABLE_REF_ALIAS
@@ -198,161 +134,80 @@ completion-snapshots:
       entries:
         - value: left
           keyword-continuation: outer
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "lef"
-          location-qualified: "lef"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: lef
+          location-qualified: lef
           objects: []
-        - value: lef
-          candidate-tags: [IDENTITY]
-          location: "lef"
-          location-qualified: "lef"
-          objects: []
-        - value: where
-          location: "lef"
-          location-qualified: "lef"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "lef"
-          location-qualified: "lef"
-          objects: []
-        - value: order
-          keyword-continuation: by
-          location: "lef"
-          location-qualified: "lef"
-          objects: []
-      text: "lef"
+        - {value: lef, candidate-tags: [IDENTITY], location: lef, location-qualified: lef, objects: []}
+        - {value: where, location: lef, location-qualified: lef, objects: []}
+        - {value: group, keyword-continuation: by, location: lef, location-qualified: lef, objects: []}
+        - {value: order, keyword-continuation: by, location: lef, location-qualified: lef, objects: []}
+      text: lef
 
   - name: insert_into
     catalog: {}
-    editor:
-      input: inser
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: inser
-        index: 5
+    editor: {input: inser, catalog-id: 1, errors: []}
+    cursor: {search: {text: inser, index: 5}}
     completions:
       limit: 5
       strategy: DEFAULT
       entries:
         - value: insert
           keyword-continuation: into
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "inser"
-          location-qualified: "inser"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: inser
+          location-qualified: inser
           objects: []
-        - value: select
-          location: "inser"
-          location-qualified: "inser"
-          objects: []
-        - value: set
-          location: "inser"
-          location-qualified: "inser"
-          objects: []
-        - value: with
-          location: "inser"
-          location-qualified: "inser"
-          objects: []
-        - value: abort
-          location: "inser"
-          location-qualified: "inser"
-          objects: []
-      text: "inser"
+        - {value: select, location: inser, location-qualified: inser, objects: []}
+        - {value: set, location: inser, location-qualified: inser, objects: []}
+        - {value: with, location: inser, location-qualified: inser, objects: []}
+        - {value: abort, location: inser, location-qualified: inser, objects: []}
+      text: inser
 
   - name: create_table
     catalog: {}
-    editor:
-      input: creat
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: creat
-        index: 5
+    editor: {input: creat, catalog-id: 1, errors: []}
+    cursor: {search: {text: creat, index: 5}}
     completions:
       limit: 5
       strategy: DEFAULT
       entries:
         - value: create
           keyword-continuation: table
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "creat"
-          location-qualified: "creat"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: creat
+          location-qualified: creat
           objects: []
-        - value: select
-          location: "creat"
-          location-qualified: "creat"
-          objects: []
-        - value: set
-          location: "creat"
-          location-qualified: "creat"
-          objects: []
-        - value: with
-          location: "creat"
-          location-qualified: "creat"
-          objects: []
-        - value: abort
-          location: "creat"
-          location-qualified: "creat"
-          objects: []
-      text: "creat"
+        - {value: select, location: creat, location-qualified: creat, objects: []}
+        - {value: set, location: creat, location-qualified: creat, objects: []}
+        - {value: with, location: creat, location-qualified: creat, objects: []}
+        - {value: abort, location: creat, location-qualified: creat, objects: []}
+      text: creat
 
   - name: foreign_key
     catalog: {}
-    editor:
-      input: create table t(a int, fore
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: fore
-        index: 4
+    editor: {input: 'create table t(a int, fore', catalog-id: 1, errors: []}
+    cursor: {search: {text: fore, index: 4}}
     completions:
       limit: 5
       strategy: DEFAULT
       entries:
-        - value: fore
-          candidate-tags: [IDENTITY]
-          location: "fore"
-          location-qualified: "fore"
-          objects: []
+        - {value: fore, candidate-tags: [IDENTITY], location: fore, location-qualified: fore, objects: []}
         - value: foreign
           keyword-continuation: key
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fore"
-          location-qualified: "fore"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fore
+          location-qualified: fore
           objects: []
-        - value: before
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "fore"
-          location-qualified: "fore"
-          objects: []
-        - value: xmlforest
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "fore"
-          location-qualified: "fore"
-          objects: []
-        - value: by
-          location: "fore"
-          location-qualified: "fore"
-          objects: []
-      text: "fore"
+        - {value: before, candidate-tags: [SUBSTRING_MATCH], location: fore, location-qualified: fore, objects: []}
+        - {value: xmlforest, candidate-tags: [SUBSTRING_MATCH], location: fore, location-qualified: fore, objects: []}
+        - {value: by, location: fore, location-qualified: fore, objects: []}
+      text: fore
 
   - name: cte_as
-    catalog:
-      script:
-        input: create table foo(a int);
-        errors: []
-    editor:
-      input: with fo
-      catalog-id: 2
-      errors: []
-    cursor:
-      search:
-        text: fo
-        index: 2
+    catalog: {script: {input: 'create table foo(a int);', errors: []}}
+    editor: {input: 'with fo', catalog-id: 2, errors: []}
+    cursor: {search: {text: fo, index: 2}}
     completions:
       limit: 5
       strategy: DEFAULT
@@ -360,133 +215,92 @@ completion-snapshots:
         - value: fo
           keyword-continuation: as
           candidate-tags: [IDENTITY]
-          location: "fo"
-          location-qualified: "fo"
+          location: fo
+          location-qualified: fo
           objects: []
         - value: foo
           keyword-continuation: as
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: fo
+          location-qualified: fo
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: foo
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["a integer"]
+              detail: 1 column
+              columns: ['a integer']
         - value: following
           keyword-continuation: as
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fo
+          location-qualified: fo
           objects: []
         - value: force
           keyword-continuation: as
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fo
+          location-qualified: fo
           objects: []
         - value: forcefully
           keyword-continuation: as
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fo
+          location-qualified: fo
           objects: []
-      text: "fo"
+      text: fo
 
   - name: fetch_first
     catalog: {}
-    editor:
-      input: fetc
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: fetc
-        index: 4
+    editor: {input: fetc, catalog-id: 1, errors: []}
+    cursor: {search: {text: fetc, index: 4}}
     completions:
       limit: 5
       strategy: DEFAULT
       entries:
         - value: fetch
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fetc"
-          location-qualified: "fetc"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fetc
+          location-qualified: fetc
           objects: []
-        - value: select
-          location: "fetc"
-          location-qualified: "fetc"
-          objects: []
-        - value: set
-          location: "fetc"
-          location-qualified: "fetc"
-          objects: []
-        - value: with
-          location: "fetc"
-          location-qualified: "fetc"
-          objects: []
-        - value: abort
-          location: "fetc"
-          location-qualified: "fetc"
-          objects: []
-      text: "fetc"
+        - {value: select, location: fetc, location-qualified: fetc, objects: []}
+        - {value: set, location: fetc, location-qualified: fetc, objects: []}
+        - {value: with, location: fetc, location-qualified: fetc, objects: []}
+        - {value: abort, location: fetc, location-qualified: fetc, objects: []}
+      text: fetc
 
   - name: no_continuation_select_expr
-    catalog:
-      script:
-        input: create table foo(bar int);
-        errors: []
-    editor:
-      input: select ba
-      catalog-id: 2
-      errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "ba"}
-    cursor:
-      search:
-        text: ba
-        index: 2
+    catalog: {script: {input: 'create table foo(bar int);', errors: []}}
+    editor: {input: 'select ba', catalog-id: 2, errors: [], expressions: [{id: 0, type: colref/unresolved, text: ba}]}
+    cursor: {search: {text: ba, index: 2}}
     completions:
       limit: 5
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: ba
-          candidate-tags: [IDENTITY]
-          location: "ba"
-          location-qualified: "ba"
-          objects: []
+        - {value: ba, candidate-tags: [IDENTITY], location: ba, location-qualified: ba, objects: []}
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: ba
+          location-qualified: ba
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · foo"
+              detail: integer · foo
         - value: backward
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: ba
+          location-qualified: ba
           objects: []
-        - value: database
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "ba"
-          location-qualified: "ba"
-          objects: []
-        - value: global
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "ba"
-          location-qualified: "ba"
-          objects: []
-      text: "ba"
+        - {value: database, candidate-tags: [SUBSTRING_MATCH], location: ba, location-qualified: ba, objects: []}
+        - {value: global, candidate-tags: [SUBSTRING_MATCH], location: ba, location-qualified: ba, objects: []}
+      text: ba

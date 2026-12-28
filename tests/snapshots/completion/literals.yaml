@@ -1,24 +1,17 @@
 completion-snapshots:
 
   - name: literals_vs_keywords
-    catalog:
-      script:
-        input: create table dbname.schemaname.foo(a int);
-        errors: []
+    catalog: {script: {input: 'create table dbname.schemaname.foo(a int);', errors: []}}
     editor:
       input: select * from dbname.schemaname.foo limit 10
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "dbname.sch..maname.foo"}
-    cursor:
-      search:
-        text: limit 10
-        index: 8
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: dbname.sch..maname.foo}]
+    cursor: {search: {text: 'limit 10', index: 8}}
     completions:
       limit: 3
       strategy: DEFAULT
       symbol: LITERAL_INTEGER
       relative: END_OF_SYMBOL
       entries: []
-      text: "10"
+      text: '10'

@@ -116,7 +116,7 @@ migration-snapshots:
         SELECT name, country
         FROM customers
         ORDER BY name;
-      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: PAR1
       sessions/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-session.json: |-
         {
           "formatVersion": 7,
@@ -190,7 +190,7 @@ migration-snapshots:
       connections/c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5/dashql-catalog-relations.sql: |
         CREATE TABLE tpch.tiny.nation (n_nationkey bigint, n_name varchar);
       dashql-shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
-      dashql-session-9d8c7b6a-5f4e-4d3c-8b2a-190807060504/session.hyper: 'HYPER'
+      dashql-session-9d8c7b6a-5f4e-4d3c-8b2a-190807060504/session.hyper: HYPER
     expected:
       summary: {steps: 6, workbooks: 2}
       log:
@@ -391,13 +391,13 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: MovesTheShellFolder
-    description: 'A file that shell/ holds already is kept'
+    description: A file that shell/ holds already is kept
     files:
       dashql-manifest.json: '{"sessions":[],"connections":[],"storageVersion":4}'
       dashql-shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
-      dashql-shell/nested/notes.txt: 'nested'
-      dashql-shell/kept.txt: 'replaced'
-      shell/kept.txt: 'kept'
+      dashql-shell/nested/notes.txt: nested
+      dashql-shell/kept.txt: replaced
+      shell/kept.txt: kept
     expected:
       summary: {steps: 6, workbooks: 0}
       log:

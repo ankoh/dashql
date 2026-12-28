@@ -1,50 +1,32 @@
 parser-snapshots:
 
   - name: on_commit_drop
-    input: |-
-      create temp table t (a int) on commit drop
+    input: create temp table t (a int) on commit drop
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 10
-          description:
-            text: "create tem..ommit drop"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tem..ommit drop', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tem..ommit drop"
+            text: create tem..ommit drop
             children:
-              - key: SQL_CREATE_TABLE_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: LOCAL
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_TEMP, type: ENUM_SQL_TEMP_TYPE, value: LOCAL}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int)"
+                text: (a int)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int"
+                    text: a int
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
-              - key: SQL_CREATE_TABLE_ON_COMMIT
-                type: ENUM_SQL_ON_COMMIT_OPTION
-                value: DROP
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
+              - {key: SQL_CREATE_TABLE_ON_COMMIT, type: ENUM_SQL_ON_COMMIT_OPTION, value: DROP}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -53,50 +35,32 @@ parser-snapshots:
       comment-warnings: []
 
   - name: on_commit_delete_rows
-    input: |-
-      create temporary table t (a int) on commit delete rows
+    input: create temporary table t (a int) on commit delete rows
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 10
-          description:
-            text: "create tem..elete rows"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tem..elete rows', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tem..elete rows"
+            text: create tem..elete rows
             children:
-              - key: SQL_CREATE_TABLE_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: LOCAL
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_TEMP, type: ENUM_SQL_TEMP_TYPE, value: LOCAL}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int)"
+                text: (a int)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int"
+                    text: a int
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
-              - key: SQL_CREATE_TABLE_ON_COMMIT
-                type: ENUM_SQL_ON_COMMIT_OPTION
-                value: DELETE_ROWS
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
+              - {key: SQL_CREATE_TABLE_ON_COMMIT, type: ENUM_SQL_ON_COMMIT_OPTION, value: DELETE_ROWS}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -105,53 +69,33 @@ parser-snapshots:
       comment-warnings: []
 
   - name: on_commit_preserve_rows
-    input: |-
-      create temp table if not exists t (a int) on commit preserve rows
+    input: create temp table if not exists t (a int) on commit preserve rows
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 11
-          description:
-            text: "create tem..serve rows"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tem..serve rows', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tem..serve rows"
+            text: create tem..serve rows
             children:
-              - key: SQL_CREATE_TABLE_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: LOCAL
-              - key: SQL_CREATE_TABLE_IF_NOT_EXISTS
-                type: BOOL
-                value: 1
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_TEMP, type: ENUM_SQL_TEMP_TYPE, value: LOCAL}
+              - {key: SQL_CREATE_TABLE_IF_NOT_EXISTS, type: BOOL, value: 1}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int)"
+                text: (a int)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int"
+                    text: a int
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
-              - key: SQL_CREATE_TABLE_ON_COMMIT
-                type: ENUM_SQL_ON_COMMIT_OPTION
-                value: PRESERVE_ROWS
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
+              - {key: SQL_CREATE_TABLE_ON_COMMIT, type: ENUM_SQL_ON_COMMIT_OPTION, value: PRESERVE_ROWS}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -160,47 +104,31 @@ parser-snapshots:
       comment-warnings: []
 
   - name: ctas_on_commit
-    input: |-
-      create temp table t on commit drop as select 1
+    input: create temp table t on commit drop as select 1
     expected:
       statements:
         - type: CREATE_TABLE_AS
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "create tem..s select 1"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tem..s select 1', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE_AS
-            text: "create tem..s select 1"
+            text: create tem..s select 1
             children:
-              - key: SQL_CREATE_AS_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
-              - key: SQL_CREATE_AS_ON_COMMIT
-                type: ENUM_SQL_ON_COMMIT_OPTION
-                value: DROP
-              - key: SQL_CREATE_AS_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: LOCAL
+              - {key: SQL_CREATE_AS_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
+              - {key: SQL_CREATE_AS_ON_COMMIT, type: ENUM_SQL_ON_COMMIT_OPTION, value: DROP}
+              - {key: SQL_CREATE_AS_TEMP, type: ENUM_SQL_TEMP_TYPE, value: LOCAL}
               - key: SQL_CREATE_AS_STATEMENT
                 type: OBJECT_SQL_SELECT
-                text: "select 1"
+                text: select 1
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "1"
+                    text: '1'
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "1"
-                        children:
-                          - key: SQL_RESULT_TARGET_VALUE
-                            type: LITERAL_INTEGER
-                            text: "1"
+                        text: '1'
+                        children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -209,131 +137,83 @@ parser-snapshots:
       comment-warnings: []
 
   - name: explain_option_values
-    input: |-
-      explain (analyze, verbose true, buffers off, timing false, rows 10, cost 1.5, format 'json', cols (a, b), mode fast, w on) select 1
+    input: explain (analyze, verbose true, buffers off, timing false, rows 10, cost 1.5, format 'json', cols (a, b), mode fast, w on) select 1
     expected:
       statements:
         - type: EXPLAIN
           ast-begin: 0
           ast-size: 37
-          description:
-            text: "explain (a..) select 1"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'explain (a..) select 1', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_EXT_EXPLAIN
-            text: "explain (a..) select 1"
+            text: explain (a..) select 1
             children:
               - key: EXT_EXPLAIN_STATEMENT
                 type: OBJECT_SQL_SELECT
-                text: "select 1"
+                text: select 1
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "1"
+                    text: '1'
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "1"
-                        children:
-                          - key: SQL_RESULT_TARGET_VALUE
-                            type: LITERAL_INTEGER
-                            text: "1"
+                        text: '1'
+                        children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
               - key: EXT_EXPLAIN_OPTIONS
                 type: ARRAY
-                text: "(analyze, ..ast, w on)"
+                text: (analyze, ..ast, w on)
                 children:
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "analyze"
-                    children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "analyze"
+                    text: analyze
+                    children: [{key: SQL_GENERIC_OPTION_KEY, type: NAME, text: analyze}]
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "verbose true"
+                    text: verbose true
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "verbose"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: BOOL
-                        value: 1
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: verbose}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: BOOL, value: 1}
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "buffers off"
+                    text: buffers off
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "buffers"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: NAME
-                        text: "off"
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: buffers}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: NAME, text: off}
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "timing false"
+                    text: timing false
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "timing"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: BOOL
-                        value: 0
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: timing}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: BOOL, value: 0}
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "rows 10"
+                    text: rows 10
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "rows"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: LITERAL_INTEGER
-                        text: "10"
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: rows}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: LITERAL_INTEGER, text: '10'}
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "cost 1.5"
+                    text: cost 1.5
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "cost"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: LITERAL_FLOAT
-                        text: "1.5"
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: cost}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: LITERAL_FLOAT, text: '1.5'}
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "format 'json'"
+                    text: format 'json'
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "format"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: LITERAL_STRING
-                        text: "'json'"
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: format}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: LITERAL_STRING, text: "'json'"}
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "cols (a, b)"
+                    text: cols (a, b)
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "cols"
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: cols}
                       - key: SQL_GENERIC_OPTION_VALUE
                         type: ARRAY
-                        text: "(a, b)"
-                        children:
-                          - type: NAME
-                            text: "a"
-                          - type: NAME
-                            text: "b"
+                        text: (a, b)
+                        children: [{type: NAME, text: a}, {type: NAME, text: b}]
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "mode fast"
+                    text: mode fast
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "mode"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: NAME
-                        text: "fast"
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: mode}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: NAME, text: fast}
                   - type: OBJECT_SQL_GENERIC_OPTION
-                    text: "w on"
+                    text: w on
                     children:
-                      - key: SQL_GENERIC_OPTION_KEY
-                        type: NAME
-                        text: "w"
-                      - key: SQL_GENERIC_OPTION_VALUE
-                        type: BOOL
-                        value: 1
+                      - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: w}
+                      - {key: SQL_GENERIC_OPTION_VALUE, type: BOOL, value: 1}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -351,39 +231,23 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 1;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1"
+            text: select 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1"
+                text: '1'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected name "foo"'
-          text: "foo"
-      line-breaks:
-        - text: [9,10]
-        - text: [23,24]
-      comments:
-        - text: "-- c1"
-      comment-blocks:
-        - type: COMMENT
-          text: "-- c1"
-          comments: [0,1]
-          lines:
-            - "c1"
+      parser-errors: [{message: 'syntax error, unexpected name "foo"', text: foo}]
+      line-breaks: [{text: [9, 10]}, {text: [23, 24]}]
+      comments: [{text: '-- c1'}]
+      comment-blocks: [{type: COMMENT, text: '-- c1', comments: [0, 1], lines: [c1]}]
       comment-warnings: []
 
   - name: description_between_garbage
@@ -398,47 +262,25 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 1;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1"
+            text: select 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1"
+                text: '1'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
-      parser-errors:
-        - message: 'syntax error, unexpected name "foo"'
-          text: "foo"
-      line-breaks:
-        - text: [9,10]
-        - text: [14,15]
-        - text: [18,19]
-        - text: [23,24]
-      comments:
-        - text: "-- a"
-        - text: "-- b"
+      parser-errors: [{message: 'syntax error, unexpected name "foo"', text: foo}]
+      line-breaks: [{text: [9, 10]}, {text: [14, 15]}, {text: [18, 19]}, {text: [23, 24]}]
+      comments: [{text: '-- a'}, {text: '-- b'}]
       comment-blocks:
-        - type: COMMENT
-          text: "-- a"
-          comments: [0,1]
-          lines:
-            - "a"
-        - type: COMMENT
-          text: "-- b"
-          comments: [1,1]
-          lines:
-            - "b"
+        - {type: COMMENT, text: '-- a', comments: [0, 1], lines: [a]}
+        - {type: COMMENT, text: '-- b', comments: [1, 1], lines: [b]}
       comment-warnings: []
 
   - name: description_trailing_comment
@@ -452,99 +294,57 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 1; ..- trailing"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1; ..- trailing', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1"
+            text: select 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1"
+                text: '1'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
         - type: SELECT
           ast-begin: 4
           ast-size: 4
-          description:
-            text: "select 2; ..*/ /* b */"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 2; ..*/ /* b */', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
         - type: SELECT
           ast-begin: 8
           ast-size: 4
-          description:
-            text: "select 3;"
-            description-begin: 3
-            description-count: 1
-            description-blocks: [3,1]
+          description: {text: 'select 3;', description-begin: 3, description-count: 1, description-blocks: [3, 1]}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 3"
+            text: select 3
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "3"
+                text: '3'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "3"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "3"
+                    text: '3'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '3'}]
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [21,22]
-        - text: [47,48]
-        - text: [58,59]
-      comments:
-        - text: "-- trailing"
-        - text: "/* a */"
-        - text: "/* b */"
-        - text: "-- leading"
+      line-breaks: [{text: [21, 22]}, {text: [47, 48]}, {text: [58, 59]}]
+      comments: [{text: '-- trailing'}, {text: '/* a */'}, {text: '/* b */'}, {text: '-- leading'}]
       comment-blocks:
-        - type: COMMENT
-          text: "-- trailing"
-          comments: [0,1]
-          lines:
-            - "trailing"
-        - type: COMMENT
-          text: "/* a */"
-          comments: [1,1]
-          lines:
-            - "a"
-        - type: COMMENT
-          text: "/* b */"
-          comments: [2,1]
-          lines:
-            - "b"
-        - type: COMMENT
-          text: "-- leading"
-          comments: [3,1]
-          lines:
-            - "leading"
+        - {type: COMMENT, text: '-- trailing', comments: [0, 1], lines: [trailing]}
+        - {type: COMMENT, text: '/* a */', comments: [1, 1], lines: [a]}
+        - {type: COMMENT, text: '/* b */', comments: [2, 1], lines: [b]}
+        - {type: COMMENT, text: '-- leading', comments: [3, 1], lines: [leading]}
       comment-warnings: []
 
   - name: description_blank_lines
@@ -561,76 +361,51 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 1;"
-            description-begin: 0
-            description-count: 1
-            description-blocks: [0,1]
+          description: {text: 'select 1;', description-begin: 0, description-count: 1, description-blocks: [0, 1]}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1"
+            text: select 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1"
+                text: '1'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
         - type: SELECT
           ast-begin: 4
           ast-size: 4
           description:
-            text: "select 2; -- end"
+            text: select 2; -- end
             description-begin: 1
             description-count: 1
-            description-blocks: [1,1]
+            description-blocks: [1, 1]
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 2"
+            text: select 2
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "2"
+                text: '2'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "2"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "2"
+                    text: '2'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
       scanner-errors: []
       parser-errors: []
       line-breaks:
-        - text: [6,7]
-        - text: [7,8]
-        - text: [8,9]
-        - text: [18,19]
-        - text: [19,20]
-        - text: [27,28]
-      comments:
-        - text: "-- far"
-        - text: "-- near"
-        - text: "-- end"
+        - {text: [6, 7]}
+        - {text: [7, 8]}
+        - {text: [8, 9]}
+        - {text: [18, 19]}
+        - {text: [19, 20]}
+        - {text: [27, 28]}
+      comments: [{text: '-- far'}, {text: '-- near'}, {text: '-- end'}]
       comment-blocks:
-        - type: COMMENT
-          text: "-- far"
-          comments: [0,1]
-          lines:
-            - "far"
-        - type: COMMENT
-          text: "-- near"
-          comments: [1,1]
-          lines:
-            - "near"
-        - type: COMMENT
-          text: "-- end"
-          comments: [2,1]
-          lines:
-            - "end"
+        - {type: COMMENT, text: '-- far', comments: [0, 1], lines: [far]}
+        - {type: COMMENT, text: '-- near', comments: [1, 1], lines: [near]}
+        - {type: COMMENT, text: '-- end', comments: [2, 1], lines: [end]}
       comment-warnings: []
 
   - name: tagged_dashql_block
@@ -644,139 +419,99 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 4
-          description:
-            text: "select 1;"
-            description-begin: 0
-            description-count: 3
-            description-blocks: [0,1]
+          description: {text: 'select 1;', description-begin: 0, description-count: 3, description-blocks: [0, 1]}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1"
+            text: select 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1"
+                text: '1'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1"
-                    children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
+                    text: '1'
+                    children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [9,10]
-        - text: [22,23]
-        - text: [30,31]
-      comments:
-        - text: "-- @param"
-        - text: "-- Some text"
-        - text: "-- @end"
+      line-breaks: [{text: [9, 10]}, {text: [22, 23]}, {text: [30, 31]}]
+      comments: [{text: '-- @param'}, {text: '-- Some text'}, {text: '-- @end'}]
       comment-blocks:
         - type: DASHQL_TAG
-          text: "-- @param\n..xt\n-- @end"
-          tag: "param"
-          comments: [0,3]
-          lines:
-            - "Some text"
+          text: |-
+            -- @param
+            ..xt
+            -- @end
+          tag: param
+          comments: [0, 3]
+          lines: ['Some text']
       comment-warnings: []
 
   - name: insert_table_param
-    input: |-
-      insert into :target (a, b) select a, b from :source
+    input: insert into :target (a, b) select a, b from :source
     expected:
       statements:
         - type: INSERT
           ast-begin: 0
           ast-size: 25
-          description:
-            text: "insert int..om :source"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'insert int..om :source', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_INSERT
-            text: "insert int..om :source"
+            text: insert int..om :source
             children:
               - key: SQL_INSERT_COLUMNS
                 type: ARRAY
-                text: "(a, b)"
-                children:
-                  - type: NAME
-                    text: "a"
-                  - type: NAME
-                    text: "b"
+                text: (a, b)
+                children: [{type: NAME, text: a}, {type: NAME, text: b}]
               - key: SQL_INSERT_SOURCE
                 type: OBJECT_SQL_SELECT
-                text: "select a, ..om :source"
+                text: select a, ..om :source
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "a, b"
+                    text: a, b
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "a"
+                        text: a
                         children:
                           - key: SQL_RESULT_TARGET_VALUE
                             type: OBJECT_SQL_COLUMN_REF
-                            text: "a"
+                            text: a
                             children:
-                              - key: SQL_COLUMN_REF_PATH
-                                type: ARRAY
-                                text: "a"
-                                children:
-                                  - type: NAME
-                                    text: "a"
+                              - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "b"
+                        text: b
                         children:
                           - key: SQL_RESULT_TARGET_VALUE
                             type: OBJECT_SQL_COLUMN_REF
-                            text: "b"
+                            text: b
                             children:
-                              - key: SQL_COLUMN_REF_PATH
-                                type: ARRAY
-                                text: "b"
-                                children:
-                                  - type: NAME
-                                    text: "b"
+                              - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: b, children: [{type: NAME, text: b}]}
                   - key: SQL_SELECT_FROM
                     type: ARRAY
-                    text: "from :source"
+                    text: from :source
                     children:
                       - type: OBJECT_SQL_TABLEREF
-                        text: ":source"
+                        text: ':source'
                         children:
                           - key: SQL_TABLEREF_TABLE
                             type: OBJECT_SQL_PARAMETER_REF
-                            text: ":source"
+                            text: ':source'
                             children:
-                              - key: SQL_PARAMETER_PREFIX
-                                type: OPERATOR
-                                text: ":"
+                              - {key: SQL_PARAMETER_PREFIX, type: OPERATOR, text: ':'}
                               - key: SQL_PARAMETER_NAME
                                 type: ARRAY
-                                text: "source"
-                                children:
-                                  - type: NAME
-                                    text: "source"
+                                text: source
+                                children: [{type: NAME, text: source}]
               - key: SQL_INSERT_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: ":target"
+                text: ':target'
                 children:
                   - key: SQL_TABLEREF_TABLE
                     type: OBJECT_SQL_PARAMETER_REF
-                    text: ":target"
+                    text: ':target'
                     children:
-                      - key: SQL_PARAMETER_PREFIX
-                        type: OPERATOR
-                        text: ":"
-                      - key: SQL_PARAMETER_NAME
-                        type: ARRAY
-                        text: "target"
-                        children:
-                          - type: NAME
-                            text: "target"
+                      - {key: SQL_PARAMETER_PREFIX, type: OPERATOR, text: ':'}
+                      - {key: SQL_PARAMETER_NAME, type: ARRAY, text: target, children: [{type: NAME, text: target}]}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -785,75 +520,49 @@ parser-snapshots:
       comment-warnings: []
 
   - name: delete_table_param
-    input: |-
-      delete from :target t where t.a = :a
+    input: delete from :target t where t.a = :a
     expected:
       statements:
         - type: DELETE
           ast-begin: 0
           ast-size: 18
-          description:
-            text: "delete fro..e t.a = :a"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'delete fro..e t.a = :a', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_DELETE
-            text: "delete fro..e t.a = :a"
+            text: delete fro..e t.a = :a
             children:
               - key: SQL_DELETE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: ":target t"
+                text: ':target t'
                 children:
                   - key: SQL_TABLEREF_TABLE
                     type: OBJECT_SQL_PARAMETER_REF
-                    text: ":target"
+                    text: ':target'
                     children:
-                      - key: SQL_PARAMETER_PREFIX
-                        type: OPERATOR
-                        text: ":"
-                      - key: SQL_PARAMETER_NAME
-                        type: ARRAY
-                        text: "target"
-                        children:
-                          - type: NAME
-                            text: "target"
-                  - key: SQL_TABLEREF_ALIAS
-                    type: NAME
-                    text: "t"
+                      - {key: SQL_PARAMETER_PREFIX, type: OPERATOR, text: ':'}
+                      - {key: SQL_PARAMETER_NAME, type: ARRAY, text: target, children: [{type: NAME, text: target}]}
+                  - {key: SQL_TABLEREF_ALIAS, type: NAME, text: t}
               - key: SQL_DELETE_WHERE
                 type: OBJECT_SQL_NARY_EXPRESSION
-                text: "t.a = :a"
+                text: t.a = :a
                 children:
-                  - key: SQL_EXPRESSION_OPERATOR
-                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                    value: EQUAL
+                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                   - key: SQL_EXPRESSION_ARGS
                     type: ARRAY
-                    text: "t.a = :a"
+                    text: t.a = :a
                     children:
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "t.a"
+                        text: t.a
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "t.a"
-                            children:
-                              - type: NAME
-                                text: "t"
-                              - type: NAME
-                                text: "a"
+                            text: t.a
+                            children: [{type: NAME, text: t}, {type: NAME, text: a}]
                       - type: OBJECT_SQL_PARAMETER_REF
-                        text: ":a"
+                        text: ':a'
                         children:
-                          - key: SQL_PARAMETER_PREFIX
-                            type: OPERATOR
-                            text: ":"
-                          - key: SQL_PARAMETER_NAME
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                          - {key: SQL_PARAMETER_PREFIX, type: OPERATOR, text: ':'}
+                          - {key: SQL_PARAMETER_NAME, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -862,55 +571,36 @@ parser-snapshots:
       comment-warnings: []
 
   - name: delete_where_current_of
-    input: |-
-      delete from t where current of c returning a
+    input: delete from t where current of c returning a
     expected:
       statements:
         - type: DELETE
           ast-begin: 0
           ast-size: 11
-          description:
-            text: "delete fro..eturning a"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'delete fro..eturning a', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_DELETE
-            text: "delete fro..eturning a"
+            text: delete fro..eturning a
             children:
               - key: SQL_DELETE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
               - key: SQL_DELETE_WHERE
                 type: OBJECT_SQL_CURRENT_OF
-                text: "where current of c"
-                children:
-                  - key: SQL_CURRENT_OF_NAME
-                    type: NAME
-                    text: "c"
+                text: where current of c
+                children: [{key: SQL_CURRENT_OF_NAME, type: NAME, text: c}]
               - key: SQL_DELETE_RETURNING
                 type: ARRAY
-                text: "a"
+                text: a
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "a"
+                    text: a
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -927,161 +617,104 @@ parser-snapshots:
         - type: INSERT
           ast-begin: 0
           ast-size: 22
-          description:
-            text: "insert bul.. b from u;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'insert bul.. b from u;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_INSERT
-            text: "insert bul.., b from u"
+            text: insert bul.., b from u
             children:
               - key: SQL_INSERT_COLUMNS
                 type: ARRAY
-                text: "(a, b)"
-                children:
-                  - type: NAME
-                    text: "a"
-                  - type: NAME
-                    text: "b"
+                text: (a, b)
+                children: [{type: NAME, text: a}, {type: NAME, text: b}]
               - key: SQL_INSERT_SOURCE
                 type: OBJECT_SQL_SELECT
-                text: "select a, b from u"
+                text: select a, b from u
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "a, b"
+                    text: a, b
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "a"
+                        text: a
                         children:
                           - key: SQL_RESULT_TARGET_VALUE
                             type: OBJECT_SQL_COLUMN_REF
-                            text: "a"
+                            text: a
                             children:
-                              - key: SQL_COLUMN_REF_PATH
-                                type: ARRAY
-                                text: "a"
-                                children:
-                                  - type: NAME
-                                    text: "a"
+                              - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "b"
+                        text: b
                         children:
                           - key: SQL_RESULT_TARGET_VALUE
                             type: OBJECT_SQL_COLUMN_REF
-                            text: "b"
+                            text: b
                             children:
-                              - key: SQL_COLUMN_REF_PATH
-                                type: ARRAY
-                                text: "b"
-                                children:
-                                  - type: NAME
-                                    text: "b"
+                              - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: b, children: [{type: NAME, text: b}]}
                   - key: SQL_SELECT_FROM
                     type: ARRAY
-                    text: "from u"
+                    text: from u
                     children:
                       - type: OBJECT_SQL_TABLEREF
-                        text: "u"
-                        children:
-                          - key: SQL_TABLEREF_NAME
-                            type: ARRAY
-                            text: "u"
-                            children:
-                              - type: NAME
-                                text: "u"
+                        text: u
+                        children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: u, children: [{type: NAME, text: u}]}]
               - key: SQL_INSERT_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
-              - key: SQL_INSERT_BULK
-                type: BOOL
-                value: 1
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
+              - {key: SQL_INSERT_BULK, type: BOOL, value: 1}
         - type: INSERT
           ast-begin: 22
           ast-size: 20
-          description:
-            text: "with x as .. * from x;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'with x as .. * from x;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_INSERT
-            text: "with x as ..t * from x"
+            text: with x as ..t * from x
             children:
               - key: SQL_SELECT_WITH_CTES
                 type: ARRAY
-                text: "x as (select 1)"
+                text: x as (select 1)
                 children:
                   - type: OBJECT_SQL_CTE
-                    text: "x as (select 1)"
+                    text: x as (select 1)
                     children:
-                      - key: SQL_CTE_NAME
-                        type: NAME
-                        text: "x"
+                      - {key: SQL_CTE_NAME, type: NAME, text: x}
                       - key: SQL_CTE_STATEMENT
                         type: OBJECT_SQL_SELECT
-                        text: "select 1"
+                        text: select 1
                         children:
                           - key: SQL_SELECT_TARGETS
                             type: ARRAY
-                            text: "1"
+                            text: '1'
                             children:
                               - type: OBJECT_SQL_RESULT_TARGET
-                                text: "1"
-                                children:
-                                  - key: SQL_RESULT_TARGET_VALUE
-                                    type: LITERAL_INTEGER
-                                    text: "1"
+                                text: '1'
+                                children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
               - key: SQL_INSERT_SOURCE
                 type: OBJECT_SQL_SELECT
-                text: "select * from x"
+                text: select * from x
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "*"
+                    text: '*'
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "*"
-                        children:
-                          - key: SQL_RESULT_TARGET_STAR
-                            type: BOOL
-                            value: 1
+                        text: '*'
+                        children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
                   - key: SQL_SELECT_FROM
                     type: ARRAY
-                    text: "from x"
+                    text: from x
                     children:
                       - type: OBJECT_SQL_TABLEREF
-                        text: "x"
-                        children:
-                          - key: SQL_TABLEREF_NAME
-                            type: ARRAY
-                            text: "x"
-                            children:
-                              - type: NAME
-                                text: "x"
+                        text: x
+                        children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: x, children: [{type: NAME, text: x}]}]
               - key: SQL_INSERT_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
-              - key: SQL_INSERT_BULK
-                type: BOOL
-                value: 1
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
+              - {key: SQL_INSERT_BULK, type: BOOL, value: 1}
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [45,46]
+      line-breaks: [{text: [45, 46]}]
       comments: []
       comment-blocks: []
       comment-warnings: []

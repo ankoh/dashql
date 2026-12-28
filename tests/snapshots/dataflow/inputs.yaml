@@ -14,45 +14,19 @@ dataflow-snapshots:
           select count(*) from orders where amount > :min::int;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select id .. :min::int"
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select cou.. :min::int"
-          box: [344,128,280,80]
-      inputs:
-        - name: min
-          type: "integer"
-          value: "10"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select id .. :min::int'}], box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select cou.. :min::int'}], box: [344, 128, 280, 80]}
+      inputs: [{name: min, type: integer, value: '10', box: [0, 0, 200, 80]}]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":min"
-          to: a.0
-          kind: input
-          name: min
-          route: [[200,56],[344,56]]
+        - {from: ':min', to: a.0, kind: input, name: min, route: [[200, 56], [344, 56]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
-        - from: ":min"
-          to: b.0
-          kind: input
-          name: min
-          route: [[200,56],[272,56],[272,184],[344,184]]
-        - from: default
-          to: b.0
-          kind: connection
-          name: orders
-          route: [[200,184],[344,184]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
+        - {from: ':min', to: b.0, kind: input, name: min, route: [[200, 56], [272, 56], [272, 184], [344, 184]]}
+        - {from: default, to: b.0, kind: connection, name: orders, route: [[200, 184], [344, 184]]}
 
   - name: InputsOfOneScript
     catalog: |
@@ -67,45 +41,22 @@ dataflow-snapshots:
       scripts:
         - name: a
           statements:
-            - type: CREATE_TABLE_AS
-              target: t
-              text: "create tem.. = :region"
-            - type: SELECT
-              text: "select * f..unt > :min"
-          box: [344,128,280,112]
+            - {type: CREATE_TABLE_AS, target: t, text: 'create tem.. = :region'}
+            - {type: SELECT, text: 'select * f..unt > :min'}
+          box: [344, 128, 280, 112]
       inputs:
-        - name: region
-          type: "text"
-          cast: false
-          value: "'EU'"
-          box: [0,128,200,80]
-        - name: min
-          type: "text"
-          cast: false
-          box: [0,256,200,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: region, type: text, cast: false, value: "'EU'", box: [0, 128, 200, 80]}
+        - {name: min, type: text, cast: false, box: [0, 256, 200, 80]}
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: ":region"
-          to: a.0
-          kind: input
-          name: region
-          route: [[200,184],[344,184]]
+        - {from: ':region', to: a.0, kind: input, name: region, route: [[200, 184], [344, 184]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,56],[272,56],[272,184],[344,184]]
-        - from: a.0
-          to: a.1
-          kind: table
-          name: t
-        - from: ":min"
-          to: a.1
-          kind: input
-          name: min
-          route: [[200,312],[272,312],[272,216],[344,216]]
+          route: [[200, 56], [272, 56], [272, 184], [344, 184]]
+        - {from: a.0, to: a.1, kind: table, name: t}
+        - {from: ':min', to: a.1, kind: input, name: min, route: [[200, 312], [272, 312], [272, 216], [344, 216]]}
 
   - name: InputWithReferences
     catalog: |
@@ -123,51 +74,20 @@ dataflow-snapshots:
           select 1;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select id,..unt > :min"
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select cou..*) from :a"
-          box: [768,0,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select 1"
-          box: [344,128,280,80]
-      inputs:
-        - name: min
-          type: "bigint"
-          cast: false
-          value: "10"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+        - {name: a, statements: [{type: SELECT, text: 'select id,..unt > :min'}], box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select cou..*) from :a'}], box: [768, 0, 280, 80]}
+        - {name: c, statements: [{type: SELECT, text: 'select 1'}], box: [344, 128, 280, 80]}
+      inputs: [{name: min, type: bigint, cast: false, value: '10', box: [0, 0, 200, 80]}]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":min"
-          to: a.0
-          kind: input
-          name: min
-          route: [[200,56],[344,56]]
+        - {from: ':min', to: a.0, kind: input, name: min, route: [[200, 56], [344, 56]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
-        - from: a.0
-          to: b.0
-          kind: inline
-          name: a
-          route: [[624,56],[768,56]]
-        - from: default
-          to: c.0
-          kind: connection
-          name: ''
-          route: [[200,184],[344,184]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
+        - {from: a.0, to: b.0, kind: inline, name: a, route: [[624, 56], [768, 56]]}
+        - {from: default, to: c.0, kind: connection, name: '', route: [[200, 184], [344, 184]]}
 
   - name: InputCastToTwoTypes
     catalog: |
@@ -185,62 +105,31 @@ dataflow-snapshots:
           select count(*) from orders where amount > cast(:min as bigint) and id < :min::int;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select id ..nd id > $1"
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select cou..in::bigint"
-          box: [344,128,280,80]
-        - name: c
-          statements:
-            - type: SELECT
-              text: "select cou.. :min::int"
-          box: [344,256,280,80]
+        - {name: a, statements: [{type: SELECT, text: 'select id ..nd id > $1'}], box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select cou..in::bigint'}], box: [344, 128, 280, 80]}
+        - {name: c, statements: [{type: SELECT, text: 'select cou.. :min::int'}], box: [344, 256, 280, 80]}
       inputs:
         - name: min
-          type: "integer"
-          value: "10"
-          warnings:
-            - "input :min is cast to integer and to bigint"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+          type: integer
+          value: '10'
+          warnings: ['input :min is cast to integer and to bigint']
+          box: [0, 0, 200, 80]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":min"
-          to: a.0
-          kind: input
-          name: min
-          route: [[200,56],[344,56]]
+        - {from: ':min', to: a.0, kind: input, name: min, route: [[200, 56], [344, 56]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
-        - from: ":min"
-          to: b.0
-          kind: input
-          name: min
-          route: [[200,56],[272,56],[272,184],[344,184]]
-        - from: default
-          to: b.0
-          kind: connection
-          name: orders
-          route: [[200,184],[344,184]]
-        - from: ":min"
-          to: c.0
-          kind: input
-          name: min
-          route: [[200,56],[272,56],[272,312],[344,312]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
+        - {from: ':min', to: b.0, kind: input, name: min, route: [[200, 56], [272, 56], [272, 184], [344, 184]]}
+        - {from: default, to: b.0, kind: connection, name: orders, route: [[200, 184], [344, 184]]}
+        - {from: ':min', to: c.0, kind: input, name: min, route: [[200, 56], [272, 56], [272, 312], [344, 312]]}
         - from: default
           to: c.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,312],[344,312]]
+          route: [[200, 184], [272, 184], [272, 312], [344, 312]]
 
   - name: UnusedParamTag
     catalog: |
@@ -254,31 +143,16 @@ dataflow-snapshots:
            */
           select id from orders where amount > :min::int;
     expected:
-      scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select id .. :min::int"
-          box: [344,0,280,80]
-      inputs:
-        - name: min
-          type: "integer"
-          value: "10"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+      scripts: [{name: a, statements: [{type: SELECT, text: 'select id .. :min::int'}], box: [344, 0, 280, 80]}]
+      inputs: [{name: min, type: integer, value: '10', box: [0, 0, 200, 80]}]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":min"
-          to: a.0
-          kind: input
-          name: min
-          route: [[200,56],[344,56]]
+        - {from: ':min', to: a.0, kind: input, name: min, route: [[200, 56], [344, 56]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
 
   - name: InputUsedTwice
     catalog: |
@@ -292,42 +166,23 @@ dataflow-snapshots:
     expected:
       scripts:
         - name: a
-          statements:
-            - type: SELECT
-              text: "select id ..nd id < :n"
-            - type: SELECT
-              text: "select cou..mount > :n"
-          box: [344,0,280,112]
-      inputs:
-        - name: n
-          type: "bigint"
-          cast: false
-          value: "5"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+          statements: [{type: SELECT, text: 'select id ..nd id < :n'}, {type: SELECT, text: 'select cou..mount > :n'}]
+          box: [344, 0, 280, 112]
+      inputs: [{name: n, type: bigint, cast: false, value: '5', box: [0, 0, 200, 80]}]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":n"
-          to: a.0
-          kind: input
-          name: n
-          route: [[200,56],[344,56]]
+        - {from: ':n', to: a.0, kind: input, name: n, route: [[200, 56], [344, 56]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
-        - from: ":n"
-          to: a.1
-          kind: input
-          name: n
-          route: [[200,56],[272,56],[272,88],[344,88]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
+        - {from: ':n', to: a.1, kind: input, name: n, route: [[200, 56], [272, 56], [272, 88], [344, 88]]}
         - from: default
           to: a.1
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,88],[344,88]]
+          route: [[200, 184], [272, 184], [272, 88], [344, 88]]
 
   - name: InputLiteralTypes
     scripts:
@@ -344,92 +199,29 @@ dataflow-snapshots:
            */
           select :i, :neg, :s, :b, :d, :span, :nothing;
     expected:
-      scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select :i,.., :nothing"
-          box: [344,384,280,80]
+      scripts: [{name: a, statements: [{type: SELECT, text: 'select :i,.., :nothing'}], box: [344, 384, 280, 80]}]
       inputs:
-        - name: i
-          type: "bigint"
-          cast: false
-          value: "10"
-          box: [0,0,200,80]
-        - name: neg
-          type: "numeric"
-          cast: false
-          value: "-2.5"
-          box: [0,128,200,80]
-        - name: s
-          type: "text"
-          cast: false
-          value: "'EU'"
-          box: [0,256,200,80]
-        - name: b
-          type: "boolean"
-          cast: false
-          value: "true"
-          box: [0,384,200,80]
-        - name: d
-          type: "date"
-          cast: false
-          value: "date '2024-01-01'"
-          box: [0,512,200,80]
-        - name: span
-          type: "interval"
-          cast: false
-          value: "interval '3' day"
-          box: [0,640,200,80]
-        - name: nothing
-          type: "text"
-          cast: false
-          value: "null"
-          box: [0,768,200,80]
-      connections:
-        - name: default
-          box: [0,896,200,80]
+        - {name: i, type: bigint, cast: false, value: '10', box: [0, 0, 200, 80]}
+        - {name: neg, type: numeric, cast: false, value: '-2.5', box: [0, 128, 200, 80]}
+        - {name: s, type: text, cast: false, value: "'EU'", box: [0, 256, 200, 80]}
+        - {name: b, type: boolean, cast: false, value: 'true', box: [0, 384, 200, 80]}
+        - {name: d, type: date, cast: false, value: "date '2024-01-01'", box: [0, 512, 200, 80]}
+        - {name: span, type: interval, cast: false, value: "interval '3' day", box: [0, 640, 200, 80]}
+        - {name: nothing, type: text, cast: false, value: 'null', box: [0, 768, 200, 80]}
+      connections: [{name: default, box: [0, 896, 200, 80]}]
       edges:
-        - from: ":i"
-          to: a.0
-          kind: input
-          name: i
-          route: [[200,56],[272,56],[272,440],[344,440]]
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,952],[272,952],[272,440],[344,440]]
-        - from: ":neg"
-          to: a.0
-          kind: input
-          name: neg
-          route: [[200,184],[272,184],[272,440],[344,440]]
-        - from: ":s"
-          to: a.0
-          kind: input
-          name: s
-          route: [[200,312],[272,312],[272,440],[344,440]]
-        - from: ":b"
-          to: a.0
-          kind: input
-          name: b
-          route: [[200,440],[344,440]]
-        - from: ":d"
-          to: a.0
-          kind: input
-          name: d
-          route: [[200,568],[272,568],[272,440],[344,440]]
-        - from: ":span"
-          to: a.0
-          kind: input
-          name: span
-          route: [[200,696],[272,696],[272,440],[344,440]]
-        - from: ":nothing"
+        - {from: ':i', to: a.0, kind: input, name: i, route: [[200, 56], [272, 56], [272, 440], [344, 440]]}
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 952], [272, 952], [272, 440], [344, 440]]}
+        - {from: ':neg', to: a.0, kind: input, name: neg, route: [[200, 184], [272, 184], [272, 440], [344, 440]]}
+        - {from: ':s', to: a.0, kind: input, name: s, route: [[200, 312], [272, 312], [272, 440], [344, 440]]}
+        - {from: ':b', to: a.0, kind: input, name: b, route: [[200, 440], [344, 440]]}
+        - {from: ':d', to: a.0, kind: input, name: d, route: [[200, 568], [272, 568], [272, 440], [344, 440]]}
+        - {from: ':span', to: a.0, kind: input, name: span, route: [[200, 696], [272, 696], [272, 440], [344, 440]]}
+        - from: ':nothing'
           to: a.0
           kind: input
           name: nothing
-          route: [[200,824],[272,824],[272,440],[344,440]]
+          route: [[200, 824], [272, 824], [272, 440], [344, 440]]
 
   - name: InputNamedLikeAScript
     catalog: |
@@ -444,40 +236,18 @@ dataflow-snapshots:
           select id from orders where amount > :min::int;
     expected:
       scripts:
-        - name: min
-          statements:
-            - type: SELECT
-              text: "select 10 as min"
-          box: [344,0,280,80]
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select id .. :min::int"
-          box: [344,128,280,80]
-      inputs:
-        - name: min
-          type: "integer"
-          value: "5"
-          box: [0,128,200,80]
-      connections:
-        - name: default
-          box: [0,0,200,80]
+        - {name: min, statements: [{type: SELECT, text: 'select 10 as min'}], box: [344, 0, 280, 80]}
+        - {name: a, statements: [{type: SELECT, text: 'select id .. :min::int'}], box: [344, 128, 280, 80]}
+      inputs: [{name: min, type: integer, value: '5', box: [0, 128, 200, 80]}]
+      connections: [{name: default, box: [0, 0, 200, 80]}]
       edges:
-        - from: default
-          to: min.0
-          kind: connection
-          name: ''
-          route: [[200,56],[344,56]]
-        - from: ":min"
-          to: a.0
-          kind: input
-          name: min
-          route: [[200,184],[344,184]]
+        - {from: default, to: min.0, kind: connection, name: '', route: [[200, 56], [344, 56]]}
+        - {from: ':min', to: a.0, kind: input, name: min, route: [[200, 184], [344, 184]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,56],[272,56],[272,184],[344,184]]
+          route: [[200, 56], [272, 56], [272, 184], [344, 184]]
 
   - name: QuotedInputName
     catalog: |
@@ -488,32 +258,16 @@ dataflow-snapshots:
           /* @param :"the region" = 'EU' */
           select id from orders where region = :"the region";
     expected:
-      scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select id ..he region\""
-          box: [344,0,280,80]
-      inputs:
-        - name: the region
-          type: "text"
-          cast: false
-          value: "'EU'"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+      scripts: [{name: a, statements: [{type: SELECT, text: 'select id ..he region"'}], box: [344, 0, 280, 80]}]
+      inputs: [{name: 'the region', type: text, cast: false, value: "'EU'", box: [0, 0, 200, 80]}]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":the region"
-          to: a.0
-          kind: input
-          name: the region
-          route: [[200,56],[344,56]]
+        - {from: ':the region', to: a.0, kind: input, name: 'the region', route: [[200, 56], [344, 56]]}
         - from: default
           to: a.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
 
   - name: InputInCommands
     catalog: |
@@ -531,56 +285,27 @@ dataflow-snapshots:
       scripts:
         - name: load
           statements:
-            - type: CREATE_TABLE_AS
-              target: big
-              text: "create tab.. :min::int"
-            - type: INSERT
-              target: big
-              text: "insert int.. :min::int"
-          box: [344,0,280,112]
-        - name: report
-          statements:
-            - type: SELECT
-              text: "select cou..) from big"
-          box: [768,32,280,80]
-      inputs:
-        - name: min
-          type: "integer"
-          value: "10"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+            - {type: CREATE_TABLE_AS, target: big, text: 'create tab.. :min::int'}
+            - {type: INSERT, target: big, text: 'insert int.. :min::int'}
+          box: [344, 0, 280, 112]
+        - {name: report, statements: [{type: SELECT, text: 'select cou..) from big'}], box: [768, 32, 280, 80]}
+      inputs: [{name: min, type: integer, value: '10', box: [0, 0, 200, 80]}]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":min"
-          to: load.0
-          kind: input
-          name: min
-          route: [[200,56],[344,56]]
+        - {from: ':min', to: load.0, kind: input, name: min, route: [[200, 56], [344, 56]]}
         - from: default
           to: load.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
-        - from: load.0
-          to: load.1
-          kind: table
-          name: big
-        - from: ":min"
-          to: load.1
-          kind: input
-          name: min
-          route: [[200,56],[272,56],[272,88],[344,88]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
+        - {from: load.0, to: load.1, kind: table, name: big}
+        - {from: ':min', to: load.1, kind: input, name: min, route: [[200, 56], [272, 56], [272, 88], [344, 88]]}
         - from: default
           to: load.1
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,88],[344,88]]
-        - from: load.1
-          to: report.0
-          kind: table
-          name: big
-          route: [[624,88],[768,88]]
+          route: [[200, 184], [272, 184], [272, 88], [344, 88]]
+        - {from: load.1, to: report.0, kind: table, name: big, route: [[624, 88], [768, 88]]}
 
   - name: InputOfStaleScript
     catalog: |
@@ -590,40 +315,25 @@ dataflow-snapshots:
         input: |
           /* @param :min = 10 */
           select id from orders where amount > :min::int;
-        stale-prepend: "select 1;\n"
+        stale-prepend: |
+          select 1;
       - name: b
         input: |
           /* @param :max = 20 */
           select id from orders where amount < :max::int;
     expected:
       scripts:
-        - name: a
-          analyzed: false
-          box: [0,304,280,32]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select id .. :max::int"
-          box: [344,0,280,80]
-      inputs:
-        - name: max
-          type: "integer"
-          value: "20"
-          box: [0,0,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+        - {name: a, analyzed: false, box: [0, 304, 280, 32]}
+        - {name: b, statements: [{type: SELECT, text: 'select id .. :max::int'}], box: [344, 0, 280, 80]}
+      inputs: [{name: max, type: integer, value: '20', box: [0, 0, 200, 80]}]
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":max"
-          to: b.0
-          kind: input
-          name: max
-          route: [[200,56],[344,56]]
+        - {from: ':max', to: b.0, kind: input, name: max, route: [[200, 56], [344, 56]]}
         - from: default
           to: b.0
           kind: connection
           name: orders
-          route: [[200,184],[272,184],[272,56],[344,56]]
+          route: [[200, 184], [272, 184], [272, 56], [344, 56]]
 
   - name: InputOrderOfFirstUse
     scripts:
@@ -639,51 +349,15 @@ dataflow-snapshots:
           select :first::int, :second::int;
     expected:
       scripts:
-        - name: a
-          statements:
-            - type: SELECT
-              text: "select :second::int"
-          box: [344,0,280,80]
-        - name: b
-          statements:
-            - type: SELECT
-              text: "select :fi..econd::int"
-          box: [344,128,280,80]
+        - {name: a, statements: [{type: SELECT, text: 'select :second::int'}], box: [344, 0, 280, 80]}
+        - {name: b, statements: [{type: SELECT, text: 'select :fi..econd::int'}], box: [344, 128, 280, 80]}
       inputs:
-        - name: second
-          type: "integer"
-          value: "2"
-          box: [0,0,200,80]
-        - name: first
-          type: "integer"
-          value: "1"
-          box: [0,256,200,80]
-      connections:
-        - name: default
-          box: [0,128,200,80]
+        - {name: second, type: integer, value: '2', box: [0, 0, 200, 80]}
+        - {name: first, type: integer, value: '1', box: [0, 256, 200, 80]}
+      connections: [{name: default, box: [0, 128, 200, 80]}]
       edges:
-        - from: ":second"
-          to: a.0
-          kind: input
-          name: second
-          route: [[200,56],[344,56]]
-        - from: default
-          to: a.0
-          kind: connection
-          name: ''
-          route: [[200,184],[272,184],[272,56],[344,56]]
-        - from: ":second"
-          to: b.0
-          kind: input
-          name: second
-          route: [[200,56],[272,56],[272,184],[344,184]]
-        - from: default
-          to: b.0
-          kind: connection
-          name: ''
-          route: [[200,184],[344,184]]
-        - from: ":first"
-          to: b.0
-          kind: input
-          name: first
-          route: [[200,312],[272,312],[272,184],[344,184]]
+        - {from: ':second', to: a.0, kind: input, name: second, route: [[200, 56], [344, 56]]}
+        - {from: default, to: a.0, kind: connection, name: '', route: [[200, 184], [272, 184], [272, 56], [344, 56]]}
+        - {from: ':second', to: b.0, kind: input, name: second, route: [[200, 56], [272, 56], [272, 184], [344, 184]]}
+        - {from: default, to: b.0, kind: connection, name: '', route: [[200, 184], [344, 184]]}
+        - {from: ':first', to: b.0, kind: input, name: first, route: [[200, 312], [272, 312], [272, 184], [344, 184]]}

@@ -19,21 +19,17 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 2
-          signature: "5474e706dd49157cc01f2b09c0cf2ef03051d1bacf86403f58b51fb04118e237"
+          signature: 5474e706dd49157cc01f2b09c0cf2ef03051d1bacf86403f58b51fb04118e237
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: u
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: t}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: u}
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           accesses: []
@@ -41,32 +37,20 @@ planner-snapshots:
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "select a from t, u"
+          sql: select a from t, u
           produces-output: true
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: READ}]
         - id: 2
           script: queries
           statement-id: 2
           type: SELECT
-          sql: "select b from t"
+          sql: select b from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
+      edges: [{from: 0, to: 1, reason: BARRIER}, {from: 1, to: 2, reason: BARRIER}]
       diagnostics:
         - node: 1
           script: queries
@@ -88,7 +72,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 1
-          signature: "d87155e109bdca602203955880ad663e1e779a519e718f419837b1f3960f4635"
+          signature: d87155e109bdca602203955880ad663e1e779a519e718f419837b1f3960f4635
       entities: []
       unresolved-references: []
       nodes:
@@ -96,7 +80,7 @@ planner-snapshots:
           script: queries
           statement-id: 0
           type: SELECT
-          sql: "select * from generate_series(1, 3)"
+          sql: select * from generate_series(1, 3)
           produces-output: true
           barrier: false
           accesses: []
@@ -104,7 +88,7 @@ planner-snapshots:
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
@@ -130,41 +114,29 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 1
-          signature: "7f706f599a0835e71b7593e6cbc3fbf5b856370b2a9dea5715efb70b767167b8"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: s1.t
+          signature: 7f706f599a0835e71b7593e6cbc3fbf5b856370b2a9dea5715efb70b767167b8
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: s1.t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-      diagnostics:
-        - node: 0
-          script: queries
-          error: false
-          message: ambiguous relation reference
+      edges: [{from: 0, to: 1, reason: BARRIER}]
+      diagnostics: [{node: 0, script: queries, error: false, message: 'ambiguous relation reference'}]
 
   - name: AmbiguousDropTarget
     catalog: |
@@ -184,43 +156,31 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "6ae3f5627cb01003d06f32a66e17f9c4d1e906f736d5f99d9edde3cb32ebd174"
+          signature: 6ae3f5627cb01003d06f32a66e17f9c4d1e906f736d5f99d9edde3cb32ebd174
       entities: []
-      unresolved-references:
-        - name: t
+      unresolved-references: [{name: t}]
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: DROP_TABLE
-          sql: "drop table t"
+          sql: drop table t
           produces-output: false
           barrier: true
-          accesses:
-            - unresolved-reference: 0
-              mode: DDL
+          accesses: [{unresolved-reference: 0, mode: DDL}]
         - id: 1
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
+      edges: [{from: 0, to: 1, reason: BARRIER}]
       diagnostics:
-        - node: 0
-          script: queries
-          error: false
-          message: ambiguous DROP target
-        - node: 0
-          script: queries
-          error: false
-          message: unresolved DROP target; conservative access barrier
+        - {node: 0, script: queries, error: false, message: 'ambiguous DROP target'}
+        - {node: 0, script: queries, error: false, message: 'unresolved DROP target; conservative access barrier'}
 
   - name: ReadAfterDrop
     catalog: |
@@ -239,42 +199,28 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "dd06a3d1aebc3051ba504f78211e1dd7ca4cda3ffcc8208829bca507a86a244f"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
+          signature: dd06a3d1aebc3051ba504f78211e1dd7ca4cda3ffcc8208829bca507a86a244f
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: a}]
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: DROP_TABLE
-          sql: "drop table a"
+          sql: drop table a
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: DDL}]
         - id: 1
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "select * from a"
+          sql: select * from a
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-      edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 1
-          reason: BARRIER
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
+      edges: [{from: 0, to: 1, reason: DDL, entity: 256.65536.4294967296}, {from: 0, to: 1, reason: BARRIER}]
       diagnostics:
         - node: 1
           script: queries
@@ -300,49 +246,37 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 2
-          signature: "ce83ace2a6192f37672938c3b3618d08ea00edd5b9e17b79dc258248a48e5f87"
+          signature: ce83ace2a6192f37672938c3b3618d08ea00edd5b9e17b79dc258248a48e5f87
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: b
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: a}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: b}
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: SELECT
-          sql: "select x.id from a x join b y on x.id = y.id"
+          sql: select x.id from a x join b y on x.id = y.id
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: READ}]
         - id: 1
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "select s.id from (select id from a) s"
+          sql: select s.id from (select id from a) s
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: queries
           statement-id: 2
           type: SELECT
-          sql: "select * from a, a as a2"
+          sql: select * from a, a as a2
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       diagnostics: []
 
@@ -350,12 +284,9 @@ planner-snapshots:
     catalog: |
       create table base (id int);
     scripts:
-      - name: table_producer
-        input: create table shared as select * from base;
-      - name: view_producer
-        input: create view shared as select * from base;
-      - name: consumer
-        input: select * from shared;
+      - {name: table_producer, input: 'create table shared as select * from base;'}
+      - {name: view_producer, input: 'create view shared as select * from base;'}
+      - {name: consumer, input: 'select * from shared;'}
     expected:
       valid: true
       scripts:
@@ -365,88 +296,59 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 0
-          signature: "a9dc9e83fc193a5b83e9e31f20029ebdd7bbc775424f9e26f4a8ddb6454450e2"
+          signature: a9dc9e83fc193a5b83e9e31f20029ebdd7bbc775424f9e26f4a8ddb6454450e2
         - name: view_producer
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 0
-          signature: "a6e2b3b0522a21176a5f6039bb06e983a90f5d7df4c43e15631c4f4acb866aed"
+          signature: a6e2b3b0522a21176a5f6039bb06e983a90f5d7df4c43e15631c4f4acb866aed
         - name: consumer
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "e96fa1fa1c0b9e32a7daf2bd8e3909ba47deff39b0ae9ddb84bea723649c6b1c"
+          signature: e96fa1fa1c0b9e32a7daf2bd8e3909ba47deff39b0ae9ddb84bea723649c6b1c
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: base
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: shared
-        - catalog-id: '256.65536.12884901888'
-          type: TABLE
-          name: shared
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: base}
+        - {catalog-id: 256.65536.8589934592, type: TABLE, name: shared}
+        - {catalog-id: 256.65536.12884901888, type: TABLE, name: shared}
       unresolved-references: []
       nodes:
         - id: 0
           script: table_producer
           statement-id: 0
           type: CREATE_TABLE_AS
-          sql: "create table shared as select * from base"
+          sql: create table shared as select * from base
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.8589934592, mode: DDL}]
         - id: 1
           script: view_producer
           statement-id: 0
           type: CREATE_VIEW
-          sql: "create view shared as select * from base"
+          sql: create view shared as select * from base
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.12884901888'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.12884901888, mode: DDL}]
         - id: 2
           script: consumer
           statement-id: 0
           type: SELECT
-          sql: "select * from shared"
+          sql: select * from shared
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - entity: '256.65536.12884901888'
-              mode: READ
+          accesses: [{entity: 256.65536.12884901888, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.12884901888'
-        - from: 0
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: DDL
-          entity: '256.65536.12884901888'
-        - from: 1
-          to: 2
-          reason: BARRIER
+        - {from: 0, to: 1, reason: DDL, entity: 256.65536.12884901888}
+        - {from: 0, to: 2, reason: BARRIER}
+        - {from: 1, to: 2, reason: DDL, entity: 256.65536.12884901888}
+        - {from: 1, to: 2, reason: BARRIER}
       diagnostics:
-        - node: 2
-          script: consumer
-          error: false
-          message: ambiguous relation reference
+        - {node: 2, script: consumer, error: false, message: 'ambiguous relation reference'}
         - node: 2
           script: consumer
           error: false
@@ -474,44 +376,35 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 2
-          signature: "7f5263ee9dfd3d57abd2d6ac9e6006926ab31f03036bdd5e43c2c68ec84f58b1"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: sales
+          signature: 7f5263ee9dfd3d57abd2d6ac9e6006926ab31f03036bdd5e43c2c68ec84f58b1
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: sales}]
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: SELECT
-          sql: "select category, revenue from sales"
+          sql: select category, revenue from sales
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "select category, revenue from sales"
+          sql: select category, revenue from sales
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: queries
           statement-id: 2
           type: SELECT
-          sql: "select category from sales"
+          sql: select category from sales
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       diagnostics: []
 
@@ -534,10 +427,7 @@ planner-snapshots:
       unresolved-references: []
       nodes: []
       edges: []
-      diagnostics:
-        - script: queries
-          error: true
-          message: 'parser: syntax error, unexpected ";"'
+      diagnostics: [{script: queries, error: true, message: 'parser: syntax error, unexpected ";"'}]
 
   - name: ExplainOptions
     catalog: |
@@ -557,28 +447,23 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 2
-          signature: "dec199722e0836557d652e3e872d7af8234f4321e2b30735b20dba540ab5d887"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
+          signature: dec199722e0836557d652e3e872d7af8234f4321e2b30735b20dba540ab5d887
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: a}]
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: EXPLAIN
-          sql: "explain (analyze, verbose) select * from a"
+          sql: explain (analyze, verbose) select * from a
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: queries
           statement-id: 1
           type: EXPLAIN
-          sql: "explain (costs off) select 1"
+          sql: explain (costs off) select 1
           produces-output: true
           barrier: false
           accesses: []
@@ -586,13 +471,11 @@ planner-snapshots:
           script: queries
           statement-id: 2
           type: EXPLAIN
-          sql: "explain select * from a where id = 1"
+          sql: explain select * from a where id = 1
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       diagnostics: []
 
@@ -614,53 +497,39 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 2
-          signature: "4dccd8fe1109bd3a3d2ae14d3649eb265c10ff722d71d606a28ffc41ed601c14"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
+          signature: 4dccd8fe1109bd3a3d2ae14d3649eb265c10ff722d71d606a28ffc41ed601c14
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: a}]
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: EXPLAIN
-          sql: "explain analyze insert into a values (1)"
+          sql: explain analyze insert into a values (1)
           produces-output: true
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: queries
           statement-id: 1
           type: EXPLAIN
-          sql: "explain (analyze) insert into a values (2)"
+          sql: explain (analyze) insert into a values (2)
           produces-output: true
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: queries
           statement-id: 2
           type: EXPLAIN
-          sql: "explain (format analyze) create table x as select 1"
+          sql: explain (format analyze) create table x as select 1
           produces-output: true
           barrier: true
           script-result: true
           accesses: []
       edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
+        - {from: 0, to: 1, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: BARRIER}
       diagnostics:
         - node: 0
           script: queries
@@ -693,96 +562,62 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 4
-          signature: "e5c8f7a9f20adb9b3485d9e4775b77905d72ceebfbf00ed630e139ea7b51ef45"
+          signature: e5c8f7a9f20adb9b3485d9e4775b77905d72ceebfbf00ed630e139ea7b51ef45
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: x
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: y
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: x}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: y}
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table x (a int)"
+          sql: create table x (a int)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: DDL}]
         - id: 1
           script: queries
           statement-id: 1
           type: CREATE_VIEW
-          sql: "create view y as select * from x"
+          sql: create view y as select * from x
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: DDL}]
         - id: 2
           script: queries
           statement-id: 2
           type: DROP_VIEW
-          sql: "drop view y"
+          sql: drop view y
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967297, mode: DDL}]
         - id: 3
           script: queries
           statement-id: 3
           type: DROP_TABLE
-          sql: "drop table x"
+          sql: drop table x
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: DDL}]
         - id: 4
           script: queries
           statement-id: 4
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
       edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 2
-          reason: BARRIER
-        - from: 0
-          to: 3
-          reason: DDL
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: DDL
-          entity: '256.65536.4294967297'
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 3
-          reason: DDL
-          entity: '256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: BARRIER
-        - from: 2
-          to: 4
-          reason: BARRIER
+        - {from: 0, to: 1, reason: DDL, entity: 256.65536.4294967296}
+        - {from: 0, to: 2, reason: BARRIER}
+        - {from: 0, to: 3, reason: DDL, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: DDL, entity: 256.65536.4294967297}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 1, to: 3, reason: DDL, entity: 256.65536.4294967296}
+        - {from: 2, to: 3, reason: BARRIER}
+        - {from: 2, to: 4, reason: BARRIER}
       diagnostics:
         - node: 2
           script: queries
@@ -810,95 +645,60 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 4
-          signature: "e435288fbe5d1c602ff943ffb504e8e2aa14d76d12097ad3a935fbedd2f995ee"
+          signature: e435288fbe5d1c602ff943ffb504e8e2aa14d76d12097ad3a935fbedd2f995ee
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: b
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: c
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: a}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: b}
+        - {catalog-id: 256.65536.8589934592, type: TABLE, name: c}
       unresolved-references: []
       nodes:
         - id: 0
           script: writes
           statement-id: 0
           type: INSERT
-          sql: "insert into a values (1)"
+          sql: insert into a values (1)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: writes
           statement-id: 1
           type: INSERT
-          sql: "insert into b select * from a"
+          sql: insert into b select * from a
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: WRITE}]
         - id: 2
           script: writes
           statement-id: 2
           type: DELETE
-          sql: "delete from a where id = 1"
+          sql: delete from a where id = 1
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 3
           script: writes
           statement-id: 3
           type: CREATE_TABLE_AS
-          sql: "create table c as select * from b"
+          sql: create table c as select * from b
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967297, mode: READ}, {entity: 256.65536.8589934592, mode: DDL}]
         - id: 4
           script: writes
           statement-id: 4
           type: SELECT
-          sql: "select * from c"
+          sql: select * from c
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: READ
+          accesses: [{entity: 256.65536.8589934592, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 2
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967297'
-        - from: 3
-          to: 4
-          reason: DDL
-          entity: '256.65536.8589934592'
+        - {from: 0, to: 1, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 2, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 1, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967297}
+        - {from: 3, to: 4, reason: DDL, entity: 256.65536.8589934592}
       diagnostics: []
 
   - name: CrossScriptWriters
@@ -926,93 +726,70 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "7a3b51f45bb9ce25713ddec01fdac85039a83f106f065d5330077bfd5281a0ff"
+          signature: 7a3b51f45bb9ce25713ddec01fdac85039a83f106f065d5330077bfd5281a0ff
         - name: second
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "3d209ca88d75e11ba71d55882224c8b81c965bf69628f1eb12b3cae878ac450b"
+          signature: 3d209ca88d75e11ba71d55882224c8b81c965bf69628f1eb12b3cae878ac450b
         - name: third
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "be5c308671dee1bb60f217585c068514e720de38135b117c0f34eef774ba2c92"
+          signature: be5c308671dee1bb60f217585c068514e720de38135b117c0f34eef774ba2c92
         - name: fourth
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "3d209ca88d75e11ba71d55882224c8b81c965bf69628f1eb12b3cae878ac450b"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
+          signature: 3d209ca88d75e11ba71d55882224c8b81c965bf69628f1eb12b3cae878ac450b
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: a}]
       unresolved-references: []
       nodes:
         - id: 0
           script: first
           statement-id: 0
           type: INSERT
-          sql: "insert into a values (1)"
+          sql: insert into a values (1)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: second
           statement-id: 0
           type: SELECT
-          sql: "select * from a"
+          sql: select * from a
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: third
           statement-id: 0
           type: INSERT
-          sql: "insert into a values (2)"
+          sql: insert into a values (2)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 3
           script: fourth
           statement-id: 0
           type: SELECT
-          sql: "select * from a"
+          sql: select * from a
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 2
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
+        - {from: 0, to: 1, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 2, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 2, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
       diagnostics: []
 
   - name: RepeatedUnresolvedReference
@@ -1035,105 +812,70 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 1
-          signature: "31b0115ddcff8e59043af19097e464f45dff85a2a73a498cf9d50c3272879044"
+          signature: 31b0115ddcff8e59043af19097e464f45dff85a2a73a498cf9d50c3272879044
         - name: second
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 2
-          signature: "8848f130c72e7df9f777b8cbc7e114abc57788a1ea21a6c173d4315b8d73f0a5"
+          signature: 8848f130c72e7df9f777b8cbc7e114abc57788a1ea21a6c173d4315b8d73f0a5
       entities: []
-      unresolved-references:
-        - name: missing
-        - name: db.sch.missing
+      unresolved-references: [{name: missing}, {name: db.sch.missing}]
       nodes:
         - id: 0
           script: first
           statement-id: 0
           type: SELECT
-          sql: "select * from missing"
+          sql: select * from missing
           produces-output: true
           barrier: true
-          accesses:
-            - unresolved-reference: 0
-              mode: READ
+          accesses: [{unresolved-reference: 0, mode: READ}]
         - id: 1
           script: first
           statement-id: 1
           type: SELECT
-          sql: "select * from missing"
+          sql: select * from missing
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - unresolved-reference: 0
-              mode: READ
+          accesses: [{unresolved-reference: 0, mode: READ}]
         - id: 2
           script: second
           statement-id: 0
           type: SELECT
-          sql: "select * from missing"
+          sql: select * from missing
           produces-output: true
           barrier: true
-          accesses:
-            - unresolved-reference: 0
-              mode: READ
+          accesses: [{unresolved-reference: 0, mode: READ}]
         - id: 3
           script: second
           statement-id: 1
           type: SELECT
-          sql: "select * from db.sch.missing"
+          sql: select * from db.sch.missing
           produces-output: true
           barrier: true
-          accesses:
-            - unresolved-reference: 1
-              mode: READ
+          accesses: [{unresolved-reference: 1, mode: READ}]
         - id: 4
           script: second
           statement-id: 2
           type: SELECT
-          sql: "select * from db.sch.missing"
+          sql: select * from db.sch.missing
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - unresolved-reference: 1
-              mode: READ
+          accesses: [{unresolved-reference: 1, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
-        - from: 3
-          to: 4
-          reason: BARRIER
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 2, to: 3, reason: BARRIER}
+        - {from: 3, to: 4, reason: BARRIER}
       diagnostics:
-        - node: 0
-          script: first
-          error: false
-          message: 'unresolved relation: missing'
-        - node: 1
-          script: first
-          error: false
-          message: 'unresolved relation: missing'
-        - node: 2
-          script: second
-          error: false
-          message: 'unresolved relation: missing'
-        - node: 3
-          script: second
-          error: false
-          message: 'unresolved relation: db.sch.missing'
-        - node: 4
-          script: second
-          error: false
-          message: 'unresolved relation: db.sch.missing'
+        - {node: 0, script: first, error: false, message: 'unresolved relation: missing'}
+        - {node: 1, script: first, error: false, message: 'unresolved relation: missing'}
+        - {node: 2, script: second, error: false, message: 'unresolved relation: missing'}
+        - {node: 3, script: second, error: false, message: 'unresolved relation: db.sch.missing'}
+        - {node: 4, script: second, error: false, message: 'unresolved relation: db.sch.missing'}
 
   - name: CteAliases
     catalog: |
@@ -1152,34 +894,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 1
-          signature: "f89340d11871f496d36f4b2000ac0e9fd2493c80a87df1784757eedea44b2cea"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
+          signature: f89340d11871f496d36f4b2000ac0e9fd2493c80a87df1784757eedea44b2cea
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: a}]
       unresolved-references: []
       nodes:
         - id: 0
           script: queries
           statement-id: 0
           type: SELECT
-          sql: "with c as (select * from a) select * from c x"
+          sql: with c as (select * from a) select * from c x
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: queries
           statement-id: 1
           type: SELECT
-          sql: "with c as (select * from a), d as (select * from c) select * from d, c as y"
+          sql: with c as (select * from a), d as (select * from c) select * from d, c as y
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       diagnostics: []
 
@@ -1199,8 +934,7 @@ planner-snapshots:
             edge tables (knows key (src, dst) source key (src) references people (id) destination key (dst) references people (id))
           )
           select * from graph_table(pg match (a)-[e]->(b) columns (a.name as from_name, b.name as to_name)) gt;
-      - name: count
-        input: select count(*) from people;
+      - {name: count, input: 'select count(*) from people;'}
     expected:
       valid: true
       scripts:
@@ -1210,50 +944,42 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "d804b6e70c5cf3c59e8ced5d335f30f52eb9e87f6558169eb87153a00d64dd06"
+          signature: d804b6e70c5cf3c59e8ced5d335f30f52eb9e87f6558169eb87153a00d64dd06
         - name: friends
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "94234b5c917be6fdba86f84a9abaa37bde761115928c4f7662abbb5d90a86cfe"
+          signature: 94234b5c917be6fdba86f84a9abaa37bde761115928c4f7662abbb5d90a86cfe
         - name: count
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "176e8f1f525d42c240628650efe4fee431d548821599dba75d75a97532227b99"
+          signature: 176e8f1f525d42c240628650efe4fee431d548821599dba75d75a97532227b99
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: people
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: knows
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: people}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: knows}
       unresolved-references: []
       nodes:
         - id: 0
           script: load
           statement-id: 0
           type: INSERT
-          sql: "insert into people values (1, 'a'), (2, 'b')"
+          sql: insert into people values (1, 'a'), (2, 'b')
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: load
           statement-id: 1
           type: INSERT
-          sql: "insert into knows values (1, 2)"
+          sql: insert into knows values (1, 2)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967297, mode: WRITE}]
         - id: 2
           script: friends
           statement-id: 0
@@ -1272,32 +998,21 @@ planner-snapshots:
           script: count
           statement-id: 0
           type: SELECT
-          sql: "select count(*) from people"
+          sql: select count(*) from people
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 2
-          reason: BARRIER
-        - from: 0
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
+        - {from: 0, to: 2, reason: BARRIER}
+        - {from: 0, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 2, to: 3, reason: BARRIER}
       diagnostics:
         - node: 2
           script: friends
           error: false
-          message: 'unsupported session, locking, constraint, or graph effects'
+          message: unsupported session, locking, constraint, or graph effects
 
   - name: TransactionBlock
     catalog: |
@@ -1326,46 +1041,40 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "adefb3e1c315b5efc8ebc93e82fd3fa642d06e4621bce6108c4c0d78c8ff3873"
+          signature: adefb3e1c315b5efc8ebc93e82fd3fa642d06e4621bce6108c4c0d78c8ff3873
         - name: load
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 4
-          signature: "583ef92918fb20822ae3ef5b64c933e1dfe1e6f5368eb8f02c9ab488254cc62f"
+          signature: 583ef92918fb20822ae3ef5b64c933e1dfe1e6f5368eb8f02c9ab488254cc62f
         - name: after
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a35a15c2237e639cabd3412556b1abc3b5602e5e26ec6d55e2237359d49dc2d8"
+          signature: a35a15c2237e639cabd3412556b1abc3b5602e5e26ec6d55e2237359d49dc2d8
       entities:
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: other
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: items
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: other}
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: items}
       unresolved-references: []
       nodes:
         - id: 0
           script: before
           statement-id: 0
           type: SELECT
-          sql: "select * from other"
+          sql: select * from other
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 1
           script: load
           statement-id: 0
           type: TRANSACTION
-          sql: "begin"
+          sql: begin
           produces-output: false
           barrier: true
           accesses: []
@@ -1373,27 +1082,23 @@ planner-snapshots:
           script: load
           statement-id: 1
           type: INSERT
-          sql: "insert into items values (1)"
+          sql: insert into items values (1)
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 3
           script: load
           statement-id: 2
           type: DELETE
-          sql: "delete from items where id = 2"
+          sql: delete from items where id = 2
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 4
           script: load
           statement-id: 3
           type: TRANSACTION
-          sql: "commit"
+          sql: commit
           produces-output: false
           barrier: true
           accesses: []
@@ -1401,51 +1106,29 @@ planner-snapshots:
           script: load
           statement-id: 4
           type: SELECT
-          sql: "select * from other"
+          sql: select * from other
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 6
           script: after
           statement-id: 0
           type: SELECT
-          sql: "select * from items"
+          sql: select * from items
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: BARRIER
-        - from: 3
-          to: 4
-          reason: BARRIER
-        - from: 3
-          to: 6
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 4
-          to: 5
-          reason: BARRIER
-        - from: 4
-          to: 6
-          reason: BARRIER
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 2, to: 3, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 2, to: 3, reason: BARRIER}
+        - {from: 3, to: 4, reason: BARRIER}
+        - {from: 3, to: 6, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 4, to: 5, reason: BARRIER}
+        - {from: 4, to: 6, reason: BARRIER}
       diagnostics: []
 
   - name: TransactionNotEnded
@@ -1466,18 +1149,15 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 2
-          signature: "74f07e1adb575832342e446bb1db4b0d9fd59a478fa2e81d869ef03407b5965b"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: items
+          signature: 74f07e1adb575832342e446bb1db4b0d9fd59a478fa2e81d869ef03407b5965b
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: items}]
       unresolved-references: []
       nodes:
         - id: 0
           script: load
           statement-id: 0
           type: TRANSACTION
-          sql: "begin"
+          sql: begin
           produces-output: false
           barrier: true
           accesses: []
@@ -1485,34 +1165,23 @@ planner-snapshots:
           script: load
           statement-id: 1
           type: INSERT
-          sql: "insert into items values (1)"
+          sql: insert into items values (1)
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: load
           statement-id: 2
           type: SELECT
-          sql: "select * from items"
+          sql: select * from items
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: BARRIER
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: BARRIER}
       diagnostics:
         - node: 0
           script: load
@@ -1539,28 +1208,23 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 4
-          signature: "cfbdc68adc9cf9e1573a79b2099a967d768f6dddc7054908de3b44b2d571d609"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+          signature: cfbdc68adc9cf9e1573a79b2099a967d768f6dddc7054908de3b44b2d571d609
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: s
           statement-id: 1
           type: ALTER_TABLE
-          sql: "alter table t add column b int"
+          sql: alter table t add column b int
           produces-output: false
           barrier: true
           accesses: []
@@ -1568,7 +1232,7 @@ planner-snapshots:
           script: s
           statement-id: 2
           type: CREATE_SCHEMA
-          sql: "create schema s2"
+          sql: create schema s2
           produces-output: false
           barrier: true
           accesses: []
@@ -1576,7 +1240,7 @@ planner-snapshots:
           script: s
           statement-id: 3
           type: CREATE_INDEX
-          sql: "create index i on t (a)"
+          sql: create index i on t (a)
           produces-output: false
           barrier: true
           accesses: []
@@ -1584,26 +1248,16 @@ planner-snapshots:
           script: s
           statement-id: 4
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
-        - from: 3
-          to: 4
-          reason: BARRIER
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 2, to: 3, reason: BARRIER}
+        - {from: 3, to: 4, reason: BARRIER}
       diagnostics:
         - node: 1
           script: s
@@ -1637,76 +1291,49 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 3
-          signature: "ffc3836e504645e6c86bed31b73a911dafd2924f08551c664a0fc1a7456e8427"
+          signature: ffc3836e504645e6c86bed31b73a911dafd2924f08551c664a0fc1a7456e8427
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: u
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: t}
+        - {catalog-id: 256.65536.8589934592, type: TABLE, name: u}
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: s
           statement-id: 1
           type: SELECT
-          sql: "select * from t for update"
+          sql: select * from t for update
           produces-output: true
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: s
           statement-id: 2
           type: CREATE_TABLE
-          sql: "create table u (a int, foreign key (a) references t (a))"
+          sql: create table u (a int, foreign key (a) references t (a))
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.8589934592, mode: DDL}]
         - id: 3
           script: s
           statement-id: 3
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
+      edges: [{from: 0, to: 1, reason: BARRIER}, {from: 1, to: 2, reason: BARRIER}, {from: 2, to: 3, reason: BARRIER}]
       diagnostics:
-        - node: 1
-          script: s
-          error: false
-          message: 'unsupported session, locking, constraint, or graph effects'
-        - node: 2
-          script: s
-          error: false
-          message: 'unsupported session, locking, constraint, or graph effects'
+        - {node: 1, script: s, error: false, message: 'unsupported session, locking, constraint, or graph effects'}
+        - {node: 2, script: s, error: false, message: 'unsupported session, locking, constraint, or graph effects'}
 
   - name: TemporaryView
     catalog: |
@@ -1725,46 +1352,32 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 1
-          signature: "2f023b14182292de11c4110ed2f03b279416223cbe41b6121d7d89403aa6aed3"
+          signature: 2f023b14182292de11c4110ed2f03b279416223cbe41b6121d7d89403aa6aed3
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: base
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: v
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: base}
+        - {catalog-id: 256.65536.8589934592, type: TABLE, name: v}
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: CREATE_VIEW
-          sql: "create temp view v as select x from base"
+          sql: create temp view v as select x from base
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.8589934592, mode: DDL}]
         - id: 1
           script: s
           statement-id: 1
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
+      edges: [{from: 0, to: 1, reason: BARRIER}]
       diagnostics:
-        - node: 0
-          script: s
-          error: false
-          message: 'unsupported session, locking, constraint, or graph effects'
+        - {node: 0, script: s, error: false, message: 'unsupported session, locking, constraint, or graph effects'}
 
   - name: TwoTransactions
     catalog: |
@@ -1791,21 +1404,17 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 8
-          signature: "ec983eeddadf9e869996c8f896958a78806191408d73f39d3dfb909f1ec83b13"
+          signature: ec983eeddadf9e869996c8f896958a78806191408d73f39d3dfb909f1ec83b13
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: u
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: t}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: u}
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: TRANSACTION
-          sql: "begin"
+          sql: begin
           produces-output: false
           barrier: true
           accesses: []
@@ -1813,17 +1422,15 @@ planner-snapshots:
           script: s
           statement-id: 1
           type: INSERT
-          sql: "insert into t values (1)"
+          sql: insert into t values (1)
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: s
           statement-id: 2
           type: TRANSACTION
-          sql: "commit"
+          sql: commit
           produces-output: false
           barrier: true
           accesses: []
@@ -1831,27 +1438,23 @@ planner-snapshots:
           script: s
           statement-id: 3
           type: SELECT
-          sql: "select * from u"
+          sql: select * from u
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 4
           script: s
           statement-id: 4
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 5
           script: s
           statement-id: 5
           type: TRANSACTION
-          sql: "start transaction"
+          sql: start transaction
           produces-output: false
           barrier: true
           accesses: []
@@ -1859,17 +1462,15 @@ planner-snapshots:
           script: s
           statement-id: 6
           type: DELETE
-          sql: "delete from u"
+          sql: delete from u
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967297, mode: WRITE}]
         - id: 7
           script: s
           statement-id: 7
           type: TRANSACTION
-          sql: "rollback"
+          sql: rollback
           produces-output: false
           barrier: true
           accesses: []
@@ -1877,56 +1478,25 @@ planner-snapshots:
           script: s
           statement-id: 8
           type: SELECT
-          sql: "select * from u"
+          sql: select * from u
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 4
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: BARRIER
-        - from: 2
-          to: 4
-          reason: BARRIER
-        - from: 2
-          to: 5
-          reason: BARRIER
-        - from: 3
-          to: 5
-          reason: BARRIER
-        - from: 3
-          to: 6
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967297'
-        - from: 4
-          to: 5
-          reason: BARRIER
-        - from: 5
-          to: 6
-          reason: BARRIER
-        - from: 6
-          to: 7
-          reason: BARRIER
-        - from: 6
-          to: 8
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967297'
-        - from: 7
-          to: 8
-          reason: BARRIER
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 1, to: 4, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 2, to: 3, reason: BARRIER}
+        - {from: 2, to: 4, reason: BARRIER}
+        - {from: 2, to: 5, reason: BARRIER}
+        - {from: 3, to: 5, reason: BARRIER}
+        - {from: 3, to: 6, reason: WRITE_AFTER_READ, entity: 256.65536.4294967297}
+        - {from: 4, to: 5, reason: BARRIER}
+        - {from: 5, to: 6, reason: BARRIER}
+        - {from: 6, to: 7, reason: BARRIER}
+        - {from: 6, to: 8, reason: READ_AFTER_WRITE, entity: 256.65536.4294967297}
+        - {from: 7, to: 8, reason: BARRIER}
       diagnostics: []
 
   - name: TransactionAcrossScripts
@@ -1950,25 +1520,22 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "35891f0ad2c2eb34df01e1d055b60ad69c5ce05bb2766082a355772f992ce9e0"
+          signature: 35891f0ad2c2eb34df01e1d055b60ad69c5ce05bb2766082a355772f992ce9e0
         - name: close
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "b313f07b074f85850bcbfc87f435861a9196b62ba3dfe944fbb1ec541a553e96"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+          signature: b313f07b074f85850bcbfc87f435861a9196b62ba3dfe944fbb1ec541a553e96
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: open
           statement-id: 0
           type: TRANSACTION
-          sql: "begin"
+          sql: begin
           produces-output: false
           barrier: true
           accesses: []
@@ -1976,56 +1543,38 @@ planner-snapshots:
           script: open
           statement-id: 1
           type: INSERT
-          sql: "insert into t values (1)"
+          sql: insert into t values (1)
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: close
           statement-id: 0
           type: INSERT
-          sql: "insert into t values (2)"
+          sql: insert into t values (2)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 3
           script: close
           statement-id: 1
           type: TRANSACTION
-          sql: "commit"
+          sql: commit
           produces-output: false
           barrier: true
           accesses: []
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 3
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 1, to: 3, reason: BARRIER}
+        - {from: 2, to: 3, reason: BARRIER}
       diagnostics:
         - node: 0
           script: open
           error: false
           message: 'analyzer: the transaction is not ended in this script, commit or roll it back'
-        - node: 3
-          script: close
-          error: false
-          message: 'analyzer: no transaction to commit, begin it in this script'
+        - {node: 3, script: close, error: false, message: 'analyzer: no transaction to commit, begin it in this script'}
 
   - name: TransactionTarget
     catalog: |
@@ -2051,31 +1600,25 @@ planner-snapshots:
           target: true
           cacheable: false
           terminal-statement-id: 5
-          signature: "45dd0492f36a82ae8120e07c7300f7d9d2809c986614021e9ad6797d7e3d91e7"
+          signature: 45dd0492f36a82ae8120e07c7300f7d9d2809c986614021e9ad6797d7e3d91e7
       entities:
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: u
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: u}
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: t}
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: SELECT
-          sql: "select * from u"
+          sql: select * from u
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 1
           script: s
           statement-id: 1
           type: TRANSACTION
-          sql: "begin"
+          sql: begin
           produces-output: false
           barrier: true
           accesses: []
@@ -2083,17 +1626,15 @@ planner-snapshots:
           script: s
           statement-id: 2
           type: INSERT
-          sql: "insert into t values (1)"
+          sql: insert into t values (1)
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 3
           script: s
           statement-id: 3
           type: TRANSACTION
-          sql: "commit"
+          sql: commit
           produces-output: false
           barrier: true
           accesses: []
@@ -2101,58 +1642,31 @@ planner-snapshots:
           script: s
           statement-id: 4
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 5
           script: s
           statement-id: 5
           type: SELECT
-          sql: "select * from u"
+          sql: select * from u
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 0
-          to: 1
-          reason: SEQUENCE
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: SEQUENCE
-        - from: 2
-          to: 3
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: SEQUENCE
-        - from: 2
-          to: 4
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 3
-          to: 4
-          reason: BARRIER
-        - from: 3
-          to: 4
-          reason: SEQUENCE
-        - from: 3
-          to: 5
-          reason: BARRIER
-        - from: 4
-          to: 5
-          reason: SEQUENCE
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 0, to: 1, reason: SEQUENCE}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 1, to: 2, reason: SEQUENCE}
+        - {from: 2, to: 3, reason: BARRIER}
+        - {from: 2, to: 3, reason: SEQUENCE}
+        - {from: 2, to: 4, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 3, to: 4, reason: BARRIER}
+        - {from: 3, to: 4, reason: SEQUENCE}
+        - {from: 3, to: 5, reason: BARRIER}
+        - {from: 4, to: 5, reason: SEQUENCE}
       diagnostics: []
 
   - name: ReferencesConstraints
@@ -2172,49 +1686,32 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 1
-          signature: "95c9346b3236085e52de4c51f4b3aced41a9a5c4c6b4b60fd6df657b37ac5577"
+          signature: 95c9346b3236085e52de4c51f4b3aced41a9a5c4c6b4b60fd6df657b37ac5577
       entities:
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: u
-        - catalog-id: '256.65536.8589934593'
-          type: TABLE
-          name: v
+        - {catalog-id: 256.65536.8589934592, type: TABLE, name: u}
+        - {catalog-id: 256.65536.8589934593, type: TABLE, name: v}
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table u (a int, foreign key (a) references t (a))"
+          sql: create table u (a int, foreign key (a) references t (a))
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.8589934592, mode: DDL}]
         - id: 1
           script: s
           statement-id: 1
           type: CREATE_TABLE
-          sql: "create table v (a int references t (a))"
+          sql: create table v (a int references t (a))
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.8589934593'
-              mode: DDL
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
+          accesses: [{entity: 256.65536.8589934593, mode: DDL}]
+      edges: [{from: 0, to: 1, reason: BARRIER}]
       diagnostics:
-        - node: 0
-          script: s
-          error: false
-          message: 'unsupported session, locking, constraint, or graph effects'
-        - node: 1
-          script: s
-          error: false
-          message: 'unsupported session, locking, constraint, or graph effects'
+        - {node: 0, script: s, error: false, message: 'unsupported session, locking, constraint, or graph effects'}
+        - {node: 1, script: s, error: false, message: 'unsupported session, locking, constraint, or graph effects'}
 
   - name: TruncateWritesItsRelation
     catalog: |
@@ -2234,59 +1731,40 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 2
-          signature: "4a3a669fa3bf35bc73a83d84a116a6f509b4277be654fc6539a9564d08fd25b5"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+          signature: 4a3a669fa3bf35bc73a83d84a116a6f509b4277be654fc6539a9564d08fd25b5
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: s
           statement-id: 1
           type: TRUNCATE
-          sql: "truncate t"
+          sql: truncate t
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: s
           statement-id: 2
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: BARRIER
+        - {from: 0, to: 1, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: BARRIER}
       diagnostics:
         - node: 1
           script: s
@@ -2316,85 +1794,58 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "3d209ca88d75e11ba71d55882224c8b81c965bf69628f1eb12b3cae878ac450b"
+          signature: 3d209ca88d75e11ba71d55882224c8b81c965bf69628f1eb12b3cae878ac450b
         - name: truncate
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "1f1271460234fd1ab8c22514a448bd8348a174cd061f51db6ceb9e35505e3470"
+          signature: 1f1271460234fd1ab8c22514a448bd8348a174cd061f51db6ceb9e35505e3470
         - name: after
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a7bbd9db20cc5534ad314288da8c663a920374d2dbaa86d4f67b15960a84d37a"
+          signature: a7bbd9db20cc5534ad314288da8c663a920374d2dbaa86d4f67b15960a84d37a
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: a
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: b
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: a}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: b}
       unresolved-references: []
       nodes:
         - id: 0
           script: read
           statement-id: 0
           type: SELECT
-          sql: "select * from a"
+          sql: select * from a
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: truncate
           statement-id: 0
           type: TRUNCATE
-          sql: "truncate a, b"
+          sql: truncate a, b
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
-            - entity: '256.65536.4294967297'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}, {entity: 256.65536.4294967297, mode: WRITE}]
         - id: 2
           script: after
           statement-id: 0
           type: SELECT
-          sql: "select * from a, b"
+          sql: select * from a, b
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967297'
-        - from: 1
-          to: 2
-          reason: BARRIER
+        - {from: 0, to: 1, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967297}
+        - {from: 1, to: 2, reason: BARRIER}
       diagnostics:
         - node: 1
           script: truncate
@@ -2416,43 +1867,34 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: false
           terminal-statement-id: 1
-          signature: "eff6ad95d1c477cdb913bf9f980ec1ec74a7a2134181ecddb86369b6d57a7b91"
+          signature: eff6ad95d1c477cdb913bf9f980ec1ec74a7a2134181ecddb86369b6d57a7b91
       entities: []
-      unresolved-references:
-        - name: missing
+      unresolved-references: [{name: missing}]
       nodes:
         - id: 0
           script: truncate
           statement-id: 0
           type: TRUNCATE
-          sql: "truncate missing"
+          sql: truncate missing
           produces-output: false
           barrier: true
-          accesses:
-            - unresolved-reference: 0
-              mode: WRITE
+          accesses: [{unresolved-reference: 0, mode: WRITE}]
         - id: 1
           script: truncate
           statement-id: 1
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
+      edges: [{from: 0, to: 1, reason: BARRIER}]
       diagnostics:
         - node: 0
           script: truncate
           error: false
           message: unsupported statement effects; backend session semantics are not guaranteed
-        - node: 0
-          script: truncate
-          error: false
-          message: 'unresolved relation: missing'
+        - {node: 0, script: truncate, error: false, message: 'unresolved relation: missing'}
 
   - name: TruncateTarget
     catalog: |
@@ -2483,65 +1925,42 @@ planner-snapshots:
           target: true
           cacheable: false
           terminal-statement-id: 2
-          signature: "94ec798a0954a94d3f5b7abb5284f0c150ef353763a0e47be5d83dd65887432c"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+          signature: 94ec798a0954a94d3f5b7abb5284f0c150ef353763a0e47be5d83dd65887432c
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: TRUNCATE
-          sql: "truncate t"
+          sql: truncate t
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: s
           statement-id: 1
           type: INSERT
-          sql: "insert into t values (2)"
+          sql: insert into t values (2)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: s
           statement-id: 2
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 0
-          to: 1
-          reason: SEQUENCE
-        - from: 0
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: SEQUENCE
+        - {from: 0, to: 1, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 0, to: 1, reason: SEQUENCE}
+        - {from: 0, to: 2, reason: BARRIER}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: SEQUENCE}
       diagnostics:
         - node: 0
           script: s
@@ -2569,21 +1988,17 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 4
-          signature: "6987822c03dc53607794970eca216f25c23f38fe5dc6157134d82212db1c5dab"
+          signature: 6987822c03dc53607794970eca216f25c23f38fe5dc6157134d82212db1c5dab
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: u
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: t}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: u}
       unresolved-references: []
       nodes:
         - id: 0
           script: s
           statement-id: 0
           type: TRANSACTION
-          sql: "begin"
+          sql: begin
           produces-output: false
           barrier: true
           accesses: []
@@ -2591,29 +2006,23 @@ planner-snapshots:
           script: s
           statement-id: 1
           type: TRUNCATE
-          sql: "truncate t"
+          sql: truncate t
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: s
           statement-id: 2
           type: INSERT
-          sql: "insert into t select * from u"
+          sql: insert into t select * from u
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}, {entity: 256.65536.4294967297, mode: READ}]
         - id: 3
           script: s
           statement-id: 3
           type: TRANSACTION
-          sql: "commit"
+          sql: commit
           produces-output: false
           barrier: true
           accesses: []
@@ -2621,30 +2030,17 @@ planner-snapshots:
           script: s
           statement-id: 4
           type: SELECT
-          sql: "select * from u"
+          sql: select * from u
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
-        - from: 3
-          to: 4
-          reason: BARRIER
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 1, to: 2, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 2, to: 3, reason: BARRIER}
+        - {from: 3, to: 4, reason: BARRIER}
       diagnostics:
         - node: 1
           script: s
@@ -2675,116 +2071,82 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "e7e78fb777c18514961c72e639680755d161c68f69a139ccabfa5bac044dbb30"
+          signature: e7e78fb777c18514961c72e639680755d161c68f69a139ccabfa5bac044dbb30
         - name: child
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "599ff7105ea92842d61832997e52918364dd092b41d600e607805fe2e083af17"
+          signature: 599ff7105ea92842d61832997e52918364dd092b41d600e607805fe2e083af17
         - name: read
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "e0e780d59382d9f076f8c1717c9cd2d6031f20c7377f322e2a14be361372897d"
+          signature: e0e780d59382d9f076f8c1717c9cd2d6031f20c7377f322e2a14be361372897d
         - name: other
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "eaf41128cc20d003e6fa3e8176cf989df717d750e6d75bab25b2263da5a86d9c"
+          signature: eaf41128cc20d003e6fa3e8176cf989df717d750e6d75bab25b2263da5a86d9c
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: p
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: c
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: p}
+        - {catalog-id: 256.65536.8589934592, type: TABLE, name: c}
       unresolved-references: []
       nodes:
         - id: 0
           script: parent
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table p (id int primary key)"
+          sql: create table p (id int primary key)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: DDL}]
         - id: 1
           script: child
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table c (id int, p_id int references p (id))"
+          sql: create table c (id int, p_id int references p (id))
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.8589934592, mode: DDL}]
         - id: 2
           script: child
           statement-id: 1
           type: INSERT
-          sql: "insert into c values (1, 1)"
+          sql: insert into c values (1, 1)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: WRITE
+          accesses: [{entity: 256.65536.8589934592, mode: WRITE}]
         - id: 3
           script: read
           statement-id: 0
           type: SELECT
-          sql: "select * from c"
+          sql: select * from c
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: READ
+          accesses: [{entity: 256.65536.8589934592, mode: READ}]
         - id: 4
           script: other
           statement-id: 0
           type: SELECT
-          sql: "select * from p"
+          sql: select * from p
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 0
-          to: 4
-          reason: DDL
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: DDL
-          entity: '256.65536.8589934592'
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 3
-          reason: BARRIER
-        - from: 1
-          to: 4
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.8589934592'
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 0, to: 4, reason: DDL, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: DDL, entity: 256.65536.8589934592}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 1, to: 3, reason: BARRIER}
+        - {from: 1, to: 4, reason: BARRIER}
+        - {from: 2, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.8589934592}
       diagnostics:
-        - node: 1
-          script: child
-          error: false
-          message: 'unsupported session, locking, constraint, or graph effects'
+        - {node: 1, script: child, error: false, message: 'unsupported session, locking, constraint, or graph effects'}

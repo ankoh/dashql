@@ -28,47 +28,30 @@ planner-snapshots:
           target: true
           cacheable: false
           terminal-statement-id: 1
-          signature: "5dfcb80ac66788ce9a3a3a5307e4a55a0a7e5d089d9900dd18aff2dc298dd335"
+          signature: 5dfcb80ac66788ce9a3a3a5307e4a55a0a7e5d089d9900dd18aff2dc298dd335
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.12884901888'
-          type: TABLE
-          name: t
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.12884901888, type: TABLE, name: t}
       unresolved-references: []
       nodes:
         - id: 0
           script: bar
           statement-id: 0
           type: CREATE_TABLE_AS
-          sql: "create table t as select * from orders"
+          sql: create table t as select * from orders
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.12884901888'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.12884901888, mode: DDL}]
         - id: 1
           script: bar
           statement-id: 1
           type: SELECT
-          sql: "select count(*) from t"
+          sql: select count(*) from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.12884901888'
-              mode: READ
-      edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.12884901888'
-        - from: 0
-          to: 1
-          reason: SEQUENCE
+          accesses: [{entity: 256.65536.12884901888, mode: READ}]
+      edges: [{from: 0, to: 1, reason: DDL, entity: 256.65536.12884901888}, {from: 0, to: 1, reason: SEQUENCE}]
       diagnostics: []
 
   - name: TargetInlinesProducer
@@ -101,7 +84,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150"
+          signature: 1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150
         - name: bar
           text-version: 1
           analyzed-text-version: 1
@@ -109,12 +92,9 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -130,23 +110,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 0
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 0, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: TargetScans
     connections:
@@ -154,8 +122,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: base
         connection: trino
@@ -172,11 +139,7 @@ planner-snapshots:
     targets: [bar]
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: base
           connection: trino
@@ -186,7 +149,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "db2beb9fb4ec962ebec3c70691d577481a87aaf8b994979bf396028e82954222"
+          signature: db2beb9fb4ec962ebec3c70691d577481a87aaf8b994979bf396028e82954222
         - name: foo
           connection: trino
           text-version: 1
@@ -195,7 +158,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "e735687541921e933040dbf2fc9b324673aee1d75b1da010af43855b3a9f22d9"
+          signature: e735687541921e933040dbf2fc9b324673aee1d75b1da010af43855b3a9f22d9
           references: [base]
         - name: bar
           connection: local
@@ -205,12 +168,9 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: 'trino/256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: trino/256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -228,9 +188,7 @@ planner-snapshots:
           script-result: true
           materialization: 0
           inlined-scripts: [0]
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: trino/256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           connection: local
@@ -244,38 +202,15 @@ planner-snapshots:
           script-result: true
           inputs: [0]
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: MATERIALIZATION
-      materializations:
-        - script: foo
-          node: 0
-          path: /mnt/external/dashql-run-test/s1.parquet
+      edges: [{from: 0, to: 1, reason: MATERIALIZATION}]
+      materializations: [{script: foo, node: 0, path: /mnt/external/dashql-run-test/s1.parquet}]
       references:
-        - node: 0
-          script: foo
-          text: ":base"
-          target: base
-          cte: base
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-          materialization: 0
+        - {node: 0, script: foo, text: ':base', target: base, cte: base}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo, materialization: 0}
       diagnostics: []
       checked-references:
-        - script: foo
-          references:
-            - text: ":base"
-              target: base
-              kind: inline
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: scan
+        - {script: foo, references: [{text: ':base', target: base, kind: inline}]}
+        - {script: bar, references: [{text: ':foo', target: foo, kind: scan}]}
 
   - name: TargetReusesMaterialization
     connections:
@@ -283,8 +218,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: foo
         connection: trino
@@ -298,11 +232,7 @@ planner-snapshots:
     materialized: [foo]
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: foo
           connection: trino
@@ -312,7 +242,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           connection: local
           text-version: 1
@@ -321,7 +251,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
       entities: []
       unresolved-references: []
@@ -340,24 +270,10 @@ planner-snapshots:
           inputs: [0]
           accesses: []
       edges: []
-      materializations:
-        - script: foo
-          reused: true
-          path: /mnt/external/dashql-run-test/s0.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-          materialization: 0
+      materializations: [{script: foo, reused: true, path: /mnt/external/dashql-run-test/s0.parquet}]
+      references: [{node: 0, script: bar, text: ':foo', target: foo, cte: foo, materialization: 0}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: scan
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: scan}]}]
 
   - name: TargetReusesMaterializationWithReferences
     connections:
@@ -365,8 +281,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: base
         connection: trino
@@ -384,11 +299,7 @@ planner-snapshots:
     materialized: [foo]
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: base
           connection: trino
@@ -398,7 +309,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: foo
           connection: trino
           text-version: 1
@@ -407,7 +318,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "73d36ffef9b85f35915d0e08b894d9911c736ccde5dd0419b8c07d4c27a3b217"
+          signature: 73d36ffef9b85f35915d0e08b894d9911c736ccde5dd0419b8c07d4c27a3b217
           references: [base]
         - name: bar
           connection: local
@@ -417,7 +328,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
       entities: []
       unresolved-references: []
@@ -436,29 +347,12 @@ planner-snapshots:
           inputs: [0]
           accesses: []
       edges: []
-      materializations:
-        - script: foo
-          reused: true
-          path: /mnt/external/dashql-run-test/s1.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-          materialization: 0
+      materializations: [{script: foo, reused: true, path: /mnt/external/dashql-run-test/s1.parquet}]
+      references: [{node: 0, script: bar, text: ':foo', target: foo, cte: foo, materialization: 0}]
       diagnostics: []
       checked-references:
-        - script: foo
-          references:
-            - text: ":base"
-              target: base
-              kind: inline
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: scan
+        - {script: foo, references: [{text: ':base', target: base, kind: inline}]}
+        - {script: bar, references: [{text: ':foo', target: foo, kind: scan}]}
 
   - name: SessionReusesMaterialization
     connections:
@@ -466,8 +360,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: foo
         connection: trino
@@ -480,11 +373,7 @@ planner-snapshots:
     materialized: [foo]
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: foo
           connection: trino
@@ -493,7 +382,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           connection: local
           text-version: 1
@@ -501,7 +390,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
       entities: []
       unresolved-references: []
@@ -520,24 +409,10 @@ planner-snapshots:
           inputs: [0]
           accesses: []
       edges: []
-      materializations:
-        - script: foo
-          reused: true
-          path: /mnt/external/dashql-run-test/s0.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-          materialization: 0
+      materializations: [{script: foo, reused: true, path: /mnt/external/dashql-run-test/s0.parquet}]
+      references: [{node: 0, script: bar, text: ':foo', target: foo, cte: foo, materialization: 0}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: scan
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: scan}]}]
 
   - name: SessionInlinesProvidedScript
     connections:
@@ -545,8 +420,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: base
         connection: trino
@@ -563,11 +437,7 @@ planner-snapshots:
     materialized: [base]
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: base
           connection: trino
@@ -576,7 +446,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: foo
           connection: trino
           text-version: 1
@@ -584,7 +454,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "73d36ffef9b85f35915d0e08b894d9911c736ccde5dd0419b8c07d4c27a3b217"
+          signature: 73d36ffef9b85f35915d0e08b894d9911c736ccde5dd0419b8c07d4c27a3b217
           references: [base]
         - name: bar
           connection: local
@@ -593,12 +463,9 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: 'trino/256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: trino/256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -616,9 +483,7 @@ planner-snapshots:
           script-result: true
           materialization: 0
           inlined-scripts: [0]
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: trino/256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           connection: local
@@ -632,38 +497,15 @@ planner-snapshots:
           script-result: true
           inputs: [0]
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: MATERIALIZATION
-      materializations:
-        - script: foo
-          node: 0
-          path: /mnt/external/dashql-run-test/s1.parquet
+      edges: [{from: 0, to: 1, reason: MATERIALIZATION}]
+      materializations: [{script: foo, node: 0, path: /mnt/external/dashql-run-test/s1.parquet}]
       references:
-        - node: 0
-          script: foo
-          text: ":base"
-          target: base
-          cte: base
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-          materialization: 0
+        - {node: 0, script: foo, text: ':base', target: base, cte: base}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo, materialization: 0}
       diagnostics: []
       checked-references:
-        - script: foo
-          references:
-            - text: ":base"
-              target: base
-              kind: inline
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: scan
+        - {script: foo, references: [{text: ':base', target: base, kind: inline}]}
+        - {script: bar, references: [{text: ':foo', target: foo, kind: scan}]}
 
   - name: TargetWithSyntaxErrors
     scripts:
@@ -687,17 +529,13 @@ planner-snapshots:
           script: bar
           statement-id: 0
           type: NONE
-          sql: "select from where;"
+          sql: select from where;
           produces-output: true
           barrier: true
           script-result: true
           accesses: []
       edges: []
-      diagnostics:
-        - node: 0
-          script: bar
-          error: false
-          message: 'the script does not parse, it runs as written'
+      diagnostics: [{node: 0, script: bar, error: false, message: 'the script does not parse, it runs as written'}]
 
   - name: TargetWithUnsupportedStatement
     scripts:
@@ -716,7 +554,7 @@ planner-snapshots:
           target: true
           cacheable: false
           terminal-statement-id: 1
-          signature: "5ddd521e16320f1102f6b449efc1f55bb4b67cddc3237286ad58e08fbdf1fbc1"
+          signature: 5ddd521e16320f1102f6b449efc1f55bb4b67cddc3237286ad58e08fbdf1fbc1
       entities: []
       unresolved-references: []
       nodes:
@@ -724,7 +562,7 @@ planner-snapshots:
           script: bar
           statement-id: 0
           type: SET
-          sql: "set search_path = foo"
+          sql: set search_path = foo
           produces-output: false
           barrier: true
           accesses: []
@@ -732,18 +570,12 @@ planner-snapshots:
           script: bar
           statement-id: 1
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 0
-          to: 1
-          reason: SEQUENCE
+      edges: [{from: 0, to: 1, reason: BARRIER}, {from: 0, to: 1, reason: SEQUENCE}]
       diagnostics:
         - node: 0
           script: bar
@@ -755,7 +587,7 @@ planner-snapshots:
       - name: stale
         input: |
           select 1;
-        stale-prepend: "select 2; "
+        stale-prepend: 'select 2; '
       - name: bar
         input: |
           select 3;
@@ -776,7 +608,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "7d0282aa76cdad6510eef9825bbf1dcfac0e75d2dd46b62503c506ef4341bcaa"
+          signature: 7d0282aa76cdad6510eef9825bbf1dcfac0e75d2dd46b62503c506ef4341bcaa
       entities: []
       unresolved-references: []
       nodes:
@@ -784,23 +616,21 @@ planner-snapshots:
           script: bar
           statement-id: 0
           type: SELECT
-          sql: "select 3"
+          sql: select 3
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
       edges: []
       diagnostics: []
-      checked-references:
-        - script: stale
-          checked: false
+      checked-references: [{script: stale, checked: false}]
 
   - name: TargetWithStaleProducer
     scripts:
       - name: foo
         input: |
           select 1 as a;
-        stale-prepend: "select 2 as a; "
+        stale-prepend: 'select 2 as a; '
       - name: bar
         input: |
           select * from :foo;
@@ -821,24 +651,16 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
-      diagnostics:
-        - script: foo
-          error: true
-          message: missing or stale script analysis
+      diagnostics: [{script: foo, error: true, message: 'missing or stale script analysis'}]
       checked-references:
-        - script: foo
-          checked: false
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+        - {script: foo, checked: false}
+        - {script: bar, references: [{text: ':foo', target: foo, kind: inline}]}
 
   - name: TargetCacheability
     scripts:
@@ -852,7 +674,7 @@ planner-snapshots:
       - name: baz
         input: |
           select * from :reads;
-    targets: [bar,baz]
+    targets: [bar, baz]
     expected:
       valid: true
       scripts:
@@ -863,7 +685,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625"
+          signature: 8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625
         - name: bar
           text-version: 1
           analyzed-text-version: 1
@@ -871,7 +693,7 @@ planner-snapshots:
           target: true
           cacheable: false
           terminal-statement-id: 1
-          signature: "0782c6493b378a5a7f3c38b2e0cfc107c3cade49a2110639dcae6a4606a3cae8"
+          signature: 0782c6493b378a5a7f3c38b2e0cfc107c3cade49a2110639dcae6a4606a3cae8
           references: [reads]
         - name: baz
           text-version: 1
@@ -880,12 +702,9 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "d1ea197edffe9e0a8aaa360de132d115d32d25ae08622d40362311a8d194c1f0"
+          signature: d1ea197edffe9e0a8aaa360de132d115d32d25ae08622d40362311a8d194c1f0
           references: [reads]
-      entities:
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.8589934592, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -900,20 +719,16 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.8589934592, mode: DDL}]
         - id: 1
           script: bar
           statement-id: 1
           type: SELECT
-          sql: "select a from t"
+          sql: select a from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: READ
+          accesses: [{entity: 256.65536.8589934592, mode: READ}]
         - id: 2
           script: baz
           statement-id: 0
@@ -928,42 +743,19 @@ planner-snapshots:
           script-result: true
           inlined-scripts: [0]
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.8589934592'
-        - from: 0
-          to: 1
-          reason: SEQUENCE
+      edges: [{from: 0, to: 1, reason: DDL, entity: 256.65536.8589934592}, {from: 0, to: 1, reason: SEQUENCE}]
       references:
-        - node: 0
-          script: bar
-          text: ":reads"
-          target: reads
-          cte: reads
-        - node: 2
-          script: baz
-          text: ":reads"
-          target: reads
-          cte: reads
+        - {node: 0, script: bar, text: ':reads', target: reads, cte: reads}
+        - {node: 2, script: baz, text: ':reads', target: reads, cte: reads}
       diagnostics: []
       checked-references:
-        - script: bar
-          references:
-            - text: ":reads"
-              target: reads
-              kind: inline
-        - script: baz
-          references:
-            - text: ":reads"
-              target: reads
-              kind: inline
+        - {script: bar, references: [{text: ':reads', target: reads, kind: inline}]}
+        - {script: baz, references: [{text: ':reads', target: reads, kind: inline}]}
 
   - name: TwoTargets
     catalog: |
       create table t (a int);
-    targets: [load,report]
+    targets: [load, report]
     scripts:
       - name: load
         input: |
@@ -986,7 +778,7 @@ planner-snapshots:
           target: true
           cacheable: false
           terminal-statement-id: 1
-          signature: "28559b077cf92432f644c43e994abc47ea810d28c90cde9864bfe934eda34bec"
+          signature: 28559b077cf92432f644c43e994abc47ea810d28c90cde9864bfe934eda34bec
         - name: other
           text-version: 1
           analyzed-text-version: 1
@@ -1000,73 +792,49 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 1
-          signature: "66903c360799942c5917cc4d25cb098806cd61602f12fe9ba2624f1e10884828"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+          signature: 66903c360799942c5917cc4d25cb098806cd61602f12fe9ba2624f1e10884828
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: load
           statement-id: 0
           type: INSERT
-          sql: "insert into t values (1)"
+          sql: insert into t values (1)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: load
           statement-id: 1
           type: INSERT
-          sql: "insert into t values (2)"
+          sql: insert into t values (2)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: report
           statement-id: 0
           type: SELECT
-          sql: "select count(*) from t"
+          sql: select count(*) from t
           produces-output: true
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 3
           script: report
           statement-id: 1
           type: SELECT
-          sql: "select max(a) from t"
+          sql: select max(a) from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 1
-          reason: SEQUENCE
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: SEQUENCE
+        - {from: 0, to: 1, reason: WRITE_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 1, reason: SEQUENCE}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 2, to: 3, reason: SEQUENCE}
       diagnostics: []
 
   - name: TargetEmpty
@@ -1075,8 +843,7 @@ planner-snapshots:
       - name: empty
         input: |
           /* nothing */
-      - name: other
-        input: select 1;
+      - {name: other, input: 'select 1;'}
     expected:
       valid: true
       scripts:
@@ -1086,7 +853,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           target: true
           cacheable: false
-          signature: "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+          signature: df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
         - name: other
           text-version: 1
           analyzed-text-version: 1
@@ -1100,11 +867,7 @@ planner-snapshots:
       diagnostics: []
 
   - name: TargetScansScriptBelow
-    connections:
-      - name: trino
-        kind: REMOTE
-      - name: local
-        kind: LOCAL
+    connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
     targets: [bar]
     scripts:
       - name: bar
@@ -1117,11 +880,7 @@ planner-snapshots:
           select 1 as a;
     expected:
       valid: false
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: bar
           connection: local
@@ -1131,7 +890,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
         - name: foo
           connection: trino
@@ -1141,7 +900,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625"
+          signature: 8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625
       entities: []
       unresolved-references: []
       nodes:
@@ -1163,40 +922,26 @@ planner-snapshots:
           connection: trino
           statement-id: 0
           type: SELECT
-          sql: "select 1 as a"
+          sql: select 1 as a
           produces-output: true
           barrier: false
           script-result: true
           materialization: 0
           accesses: []
       edges: []
-      materializations:
-        - script: foo
-          node: 1
-          path: /mnt/external/dashql-run-test/s1.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-          materialization: 0
+      materializations: [{script: foo, node: 1, path: /mnt/external/dashql-run-test/s1.parquet}]
+      references: [{node: 0, script: bar, text: ':foo', target: foo, cte: foo, materialization: 0}]
       diagnostics:
         - node: 0
           script: bar
           error: true
-          message: 'bar.sql references foo.sql, which runs later; move foo.sql above bar.sql'
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: scan
+          message: bar.sql references foo.sql, which runs later; move foo.sql above bar.sql
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: scan}]}]
 
   - name: TargetInlinesTarget
     catalog: |
       create table t (a int);
-    targets: [foo,bar]
+    targets: [foo, bar]
     scripts:
       - name: foo
         input: |
@@ -1214,7 +959,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150"
+          signature: 1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150
         - name: bar
           text-version: 1
           analyzed-text-version: 1
@@ -1222,25 +967,20 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select a from t"
+          sql: select a from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -1254,31 +994,15 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: TargetWhoseResultIsProvided
-    connections:
-      - name: trino
-        kind: REMOTE
-      - name: local
-        kind: LOCAL
-    targets: [foo,bar]
+    connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
+    targets: [foo, bar]
     materialized: [foo]
     scripts:
       - name: foo
@@ -1291,11 +1015,7 @@ planner-snapshots:
           select * from :foo;
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: foo
           connection: trino
@@ -1305,7 +1025,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625"
+          signature: 8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625
         - name: bar
           connection: local
           text-version: 1
@@ -1314,7 +1034,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
       entities: []
       unresolved-references: []
@@ -1324,7 +1044,7 @@ planner-snapshots:
           connection: trino
           statement-id: 0
           type: SELECT
-          sql: "select 1 as a"
+          sql: select 1 as a
           produces-output: true
           barrier: false
           script-result: true
@@ -1343,25 +1063,8 @@ planner-snapshots:
           script-result: true
           inputs: [0]
           accesses: []
-      edges:
-        - from: 0
-          to: 1
-          reason: MATERIALIZATION
-      materializations:
-        - script: foo
-          node: 0
-          path: /mnt/external/dashql-run-test/s0.parquet
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-          materialization: 0
+      edges: [{from: 0, to: 1, reason: MATERIALIZATION}]
+      materializations: [{script: foo, node: 0, path: /mnt/external/dashql-run-test/s0.parquet}]
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo, materialization: 0}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: scan
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: scan}]}]

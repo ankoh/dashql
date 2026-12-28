@@ -9,7 +9,7 @@
 
 use super::planner::{prepare_fixture, Fixture};
 use super::{location_text, Map};
-use crate::ryml::Node;
+use crate::yaml::{int, string, YamlExt};
 use dashql_core::script::Script;
 use dashql_core_runtime::planner::dataflow::{derive_session_dataflow, Dataflow, DataflowEdgeKind};
 use dashql_core_runtime::workbook::compile_script_visualization;
@@ -17,6 +17,7 @@ use dashql_dataflow::layout::{
     compute_dataflow_layout_with_routes, compute_dense_dataflow_layout_with_routes, dense_columns_for_width,
     DataflowEdgeRoute, DataflowLayoutBox, DataflowLayoutConfig, DataflowLayoutEdge,
 };
+use yaml_rust2::Yaml;
 
 /// The box of an edge source or target in the layout: the scripts, then the inputs, then the attachments, then the
 /// connections
@@ -84,14 +85,14 @@ fn layout(
 }
 
 /// The box of the layout as `[x, y, width, height]`
-fn box_node((x, y, w, h): (f64, f64, f64, f64)) -> Node {
-    Node::flow_seq([x, y, w, h].iter().map(|v| Node::int(v.round() as i64)).collect())
+fn box_node((x, y, w, h): (f64, f64, f64, f64)) -> Yaml {
+    Yaml::Array([x, y, w, h].iter().map(|v| int(v.round() as i64)).collect())
 }
 
 /// Derive the dataflow of a case
-pub fn complete(case: &mut Node) -> Result<(), String> {
-    let dense = case.get("dense").and_then(Node::val).and_then(|width| width.parse().ok());
-    let mut prepared = prepare_fixture(&Fixture::from_yaml(&case.to_yaml()))?;
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
+    let dense = case["dense"].as_f64().or(case["dense"].as_i64().map(|width| width as f64));
+    let mut prepared = prepare_fixture(&Fixture::from_yaml(case))?;
     let dataflow = prepared.with_request(None, derive_session_dataflow);
     // The chart of an analyzed script is the one of its visualization, the views of the app show it
     let charts: Vec<Option<u32>> = prepared
@@ -116,7 +117,7 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
         .enumerate()
         .map(|(i, script)| {
             let mut m = Map::new();
-            m.plain("name", &names[i]);
+            m.text("name", &names[i]);
             if !script.analyzed {
                 m.boolean("analyzed", false);
             } else {
@@ -126,21 +127,21 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
                     .iter()
                     .map(|s| {
                         let mut m = Map::new();
-                        m.plain("type", s.statement_type.variant_name().unwrap_or(""));
+                        m.text("type", s.statement_type.variant_name().unwrap_or(""));
                         if let Some(target) = &s.target {
-                            m.plain("target", target);
+                            m.text("target", target);
                         }
-                        m.quoted("text", &location_text(&text, s.text_span.offset, s.text_span.length));
-                        m.into_node()
+                        m.text("text", &location_text(&text, s.text_span.offset, s.text_span.length));
+                        m.into_yaml()
                     })
                     .collect();
-                m.insert("statements", Node::seq(statements));
+                m.insert("statements", Yaml::Array(statements));
                 if script.manual {
                     m.boolean("manual", true);
                 }
             }
             m.insert("box", box_node(boxes[i]));
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
     let edges = dataflow
@@ -149,17 +150,17 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
         .map(|e| {
             let mut m = Map::new();
             if e.kind == DataflowEdgeKind::Input {
-                m.quoted("from", &format!(":{}", dataflow.inputs[e.from.script as usize].name));
+                m.text("from", &format!(":{}", dataflow.inputs[e.from.script as usize].name));
             } else if e.kind == DataflowEdgeKind::Attachment {
-                m.plain("from", &dataflow.attachments[e.from.script as usize].file);
+                m.text("from", &dataflow.attachments[e.from.script as usize].file);
             } else if e.kind == DataflowEdgeKind::Connection {
                 let connection = dataflow.connections[e.from.script as usize].connection;
-                m.plain("from", &prepared.connections[connection as usize].name);
+                m.text("from", &prepared.connections[connection as usize].name);
             } else {
-                m.plain("from", &port(e.from.script, e.from.statement));
+                m.text("from", &port(e.from.script, e.from.statement));
             }
-            m.plain("to", &port(e.to.script, e.to.statement));
-            m.plain(
+            m.text("to", &port(e.to.script, e.to.statement));
+            m.text(
                 "kind",
                 match e.kind {
                     DataflowEdgeKind::InlineReference => "inline",
@@ -171,76 +172,74 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
                     DataflowEdgeKind::Connection => "connection",
                 },
             );
-            m.plain("name", &e.name);
+            m.text("name", &e.name);
             // The route of an edge between boxes, its points from the right border of the source box to the left
             // border of the target box
             let key = (layout_box(&dataflow, e.kind, e.from.script), e.from.statement, e.to.script, e.to.statement);
             if let Some((_, points)) = routes.iter().find(|(k, _)| *k == key) {
-                let point = |&(x, y): &(f64, f64)| {
-                    Node::flow_seq(vec![Node::int(x.round() as i64), Node::int(y.round() as i64)])
-                };
-                m.insert("route", Node::flow_seq(points.iter().map(point).collect()));
+                let point = |&(x, y): &(f64, f64)| Yaml::Array(vec![int(x.round() as i64), int(y.round() as i64)]);
+                m.insert("route", Yaml::Array(points.iter().map(point).collect()));
             }
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
     let box_of = |kind: DataflowEdgeKind, i: usize| box_node(boxes[layout_box(&dataflow, kind, i as u32) as usize]);
-    let input_nodes: Vec<Node> = dataflow
+    let input_nodes: Vec<Yaml> = dataflow
         .inputs
         .iter()
         .enumerate()
         .map(|(i, input)| {
             let mut m = Map::new();
-            m.plain("name", &input.name);
-            m.quoted("type", &input.sql_type.to_string());
+            m.text("name", &input.name);
+            m.text("type", &input.sql_type.to_string());
             if input.type_source != dashql_core_runtime::planner::session_inputs::InputTypeSource::Cast {
                 m.boolean("cast", false);
             }
             if let Some(literal) = &input.literal {
-                m.quoted("value", &literal.to_hyper());
+                m.text("value", &literal.to_hyper());
             }
             if !input.warnings.is_empty() {
-                m.insert("warnings", Node::seq(input.warnings.iter().map(|w| Node::dquo(w.clone())).collect()));
+                m.insert("warnings", Yaml::Array(input.warnings.iter().map(|w| string(w.clone())).collect()));
             }
             m.insert("box", box_of(DataflowEdgeKind::Input, i));
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    let attachment_nodes: Vec<Node> = dataflow
+    let attachment_nodes: Vec<Yaml> = dataflow
         .attachments
         .iter()
         .enumerate()
         .map(|(i, attachment)| {
             let mut m = Map::new();
-            m.plain("name", &attachment.name);
-            m.plain("file", &attachment.file);
+            m.text("name", &attachment.name);
+            m.text("file", &attachment.file);
             m.insert("box", box_of(DataflowEdgeKind::Attachment, i));
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    let connection_nodes: Vec<Node> = dataflow
+    let connection_nodes: Vec<Yaml> = dataflow
         .connections
         .iter()
         .enumerate()
         .map(|(i, connection)| {
             let mut m = Map::new();
-            m.plain("name", &prepared.connections[connection.connection as usize].name);
+            m.text("name", &prepared.connections[connection.connection as usize].name);
             m.insert("box", box_of(DataflowEdgeKind::Connection, i));
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
     let mut out = Map::new();
-    out.insert("scripts", Node::seq(scripts));
+    out.insert("scripts", Yaml::Array(scripts));
     if !input_nodes.is_empty() {
-        out.insert("inputs", Node::seq(input_nodes));
+        out.insert("inputs", Yaml::Array(input_nodes));
     }
     if !attachment_nodes.is_empty() {
-        out.insert("attachments", Node::seq(attachment_nodes));
+        out.insert("attachments", Yaml::Array(attachment_nodes));
     }
     if !connection_nodes.is_empty() {
-        out.insert("connections", Node::seq(connection_nodes));
+        out.insert("connections", Yaml::Array(connection_nodes));
     }
-    out.insert("edges", Node::seq(edges));
-    case.set("expected", out.into_node());
+    out.insert("edges", Yaml::Array(edges));
+    case.set("expected", out.into_yaml());
     Ok(())
 }

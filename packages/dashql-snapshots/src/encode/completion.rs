@@ -1,9 +1,9 @@
 //! The completion snapshots.
 
-use super::{encode_location_text, object_id_text, plain, Map};
+use super::{encode_location_text, object_id_text, Map};
 use crate::encode::analyzer::{analyze_script, complete_catalog, encode_script, table_catalog_id};
-use crate::ryml::Node;
 use crate::trim_input;
+use crate::yaml::{string, YamlExt};
 use dashql_buffers::analyzer::NameTag;
 use dashql_buffers::completion::CandidateTag;
 use dashql_core::catalog::CatalogObjectRef;
@@ -11,29 +11,30 @@ use dashql_core::completion::{CandidateInfo, Completion};
 use dashql_core::cursor::{ScriptCursor, ScriptView};
 use dashql_core::utils::quote_identifier;
 use std::sync::Arc;
+use yaml_rust2::Yaml;
 
 /// The names of the set bits of a tag bitset, in bit order
-fn tag_names(value: u32, bits: u32, name: impl Fn(u32) -> Option<&'static str>) -> Vec<Node> {
-    (0..bits).map(|b| 1u32 << b).filter(|tag| value & tag != 0).map(|tag| plain(name(tag).unwrap_or(""))).collect()
+fn tag_names(value: u32, bits: u32, name: impl Fn(u32) -> Option<&'static str>) -> Vec<Yaml> {
+    (0..bits).map(|b| 1u32 << b).filter(|tag| value & tag != 0).map(|tag| string(name(tag).unwrap_or(""))).collect()
 }
 
-fn insert_tags(map: &mut Map, key: &str, tags: Vec<Node>) {
+fn insert_tags(map: &mut Map, key: &str, tags: Vec<Yaml>) {
     if !tags.is_empty() {
-        map.insert(key, Node::flow_seq(tags));
+        map.insert(key, Yaml::Array(tags));
     }
 }
 
-fn candidate_tag_names(value: u32) -> Vec<Node> {
+fn candidate_tag_names(value: u32) -> Vec<Yaml> {
     tag_names(value, 32, |t| CandidateTag(t).variant_name())
 }
 
 /// Encode what a list shows about a catalog object: its detail and its columns, a table of names and types on one line
 fn insert_info(out: &mut Map, info: &CandidateInfo) {
     if let Some(detail) = &info.detail {
-        out.quoted("detail", detail);
+        out.text("detail", detail);
     }
     if let Some(description) = &info.description {
-        out.quoted("description", description);
+        out.text("description", description);
     }
     for (key, fields) in [("columns", &info.columns), ("parameters", &info.parameters)] {
         if fields.is_empty() {
@@ -44,10 +45,10 @@ fn insert_info(out: &mut Map, info: &CandidateInfo) {
             .map(|field| {
                 let detail = field.detail.iter().map(|detail| format!(" {detail}"));
                 let description = field.description.iter().map(|description| format!(": {description}"));
-                Node::dquo(detail.chain(description).fold(field.name.clone(), |text, part| text + &part))
+                string(detail.chain(description).fold(field.name.clone(), |text, part| text + &part))
             })
             .collect();
-        out.insert(key, Node::flow_seq(fields));
+        out.insert(key, Yaml::Array(fields));
     }
 }
 
@@ -55,33 +56,33 @@ fn insert_info(out: &mut Map, info: &CandidateInfo) {
 pub fn encode_completion(out: &mut Map, completion: &Completion) {
     let cursor = completion.cursor;
     let text = &cursor.script.scanned.unwrap().text;
-    out.plain("strategy", completion.strategy.variant_name().unwrap_or(""));
+    out.text("strategy", completion.strategy.variant_name().unwrap_or(""));
     if completion.dot_completion {
         out.int("dot", 1);
     }
     if let (Some(node_id), Some(parsed)) = (cursor.ast_node_id, cursor.script.parsed) {
-        out.plain("symbol", parsed.nodes[node_id as usize].node_type().variant_name().unwrap_or(""));
+        out.text("symbol", parsed.nodes[node_id as usize].node_type().variant_name().unwrap_or(""));
         let relative = completion.target_symbol.map(|t| t.relative_pos.variant_name().unwrap_or("")).unwrap_or("");
-        out.plain("relative", relative);
+        out.text("relative", relative);
     }
     if let Some(error) = &completion.syntax_error {
         let mut e = Map::new();
         e.int("line", error.line as i64);
-        e.quoted("message", &error.message);
+        e.text("message", &error.message);
         if !error.hint.is_empty() {
-            e.quoted("hint", &error.hint);
+            e.text("hint", &error.hint);
         }
         encode_location_text(&mut e, text, error.location.offset, error.location.length, "text");
-        out.insert("syntax-error", e.into_node());
+        out.insert("syntax-error", e.into_yaml());
     }
     let entries = completion
         .top_candidates
         .iter()
         .map(|candidate| {
             let mut m = Map::new();
-            m.plain("value", &candidate.completion_text);
+            m.text("value", &candidate.completion_text);
             if let Some(continuation) = candidate.keyword_continuation {
-                m.plain("keyword-continuation", continuation);
+                m.text("keyword-continuation", continuation);
             }
             insert_tags(
                 &mut m,
@@ -121,38 +122,38 @@ pub fn encode_completion(out: &mut Map, completion: &Completion) {
                             ("function", format!("{}.{}.{id}", schema.database, schema.schema))
                         }
                     };
-                    o.plain("type", kind);
-                    o.quoted("id", &id);
+                    o.text("type", kind);
+                    o.text("id", &id);
                     insert_tags(&mut o, "candidate-tags", candidate_tag_names(object.candidate_tags));
                     if !object.qualified_name.is_empty() {
                         let name: Vec<String> = object.qualified_name.iter().map(|n| quote_identifier(n)).collect();
-                        o.plain("qualified", &name.join("."));
+                        o.text("qualified", &name.join("."));
                         o.int("qualified-idx", object.qualified_name_target_idx as i64);
                         o.int("prefer-qualified", object.prefer_qualified as i64);
                     }
                     insert_info(&mut o, &object.info);
-                    o.into_node()
+                    o.into_yaml()
                 })
                 .collect();
-            m.insert("objects", Node::seq(objects));
-            m.into_node()
+            m.insert("objects", Yaml::Array(objects));
+            m.into_yaml()
         })
         .collect();
-    out.insert("entries", Node::seq(entries));
+    out.insert("entries", Yaml::Array(entries));
 }
 
 /// Analyze the catalog and the editor script of a case, and complete at its cursor, `index` bytes after the beginning
 /// of the first occurrence of `text` (`cursor.search`)
-pub fn complete(case: &mut Node) -> Result<(), String> {
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
     let catalog = complete_catalog(case)?;
     let editor = case.get_mut("editor").ok_or("a case needs an editor")?;
-    let analyzed = Arc::new(analyze_script(&catalog, &trim_input(editor.text("input")))?);
+    let analyzed = Arc::new(analyze_script(&catalog, &trim_input(&editor.text("input")))?);
     editor.extend(encode_script(&analyzed, None));
 
     let (parsed, scanned) = (&analyzed.parsed, &analyzed.parsed.scanned);
     let search = case.get("cursor").and_then(|c| c.get("search")).ok_or("a case needs a cursor")?;
     let search_text = search.text("text");
-    let found = scanned.text.find(search_text).ok_or_else(|| format!("couldn't locate cursor `{search_text}`"))?;
+    let found = scanned.text.find(&search_text).ok_or_else(|| format!("couldn't locate cursor `{search_text}`"))?;
     let offset = found + search.text("index").parse::<usize>().map_err(|e| format!("cursor index: {e}"))?;
     if offset > scanned.text.len() {
         return Err("cursor index out of bounds".into());
@@ -178,6 +179,6 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
         let loc = target.symbol.location;
         encode_location_text(&mut out, &scanned.text, loc.offset, loc.length, "text");
     }
-    completions.extend(out.into_node());
+    completions.extend(out.into_yaml());
     Ok(())
 }

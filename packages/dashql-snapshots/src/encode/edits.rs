@@ -13,8 +13,8 @@ use super::analyzer::{analyze_script, encode_script as encode_analyzed_script};
 use super::completion::encode_completion;
 use super::parser::encode_script as encode_parsed_script;
 use super::{encode_location_text, Map};
-use crate::ryml::{ContainerStyle, Node, Scalar, ScalarStyle};
 use crate::trim_input;
+use crate::yaml::{string, YamlExt};
 use dashql_buffers::editor::{
     EditorCursorSemanticKind, EditorEventAction, EditorEventIntent, EditorEventOrigin, EditorEventT, EditorOffsetUnit,
     EditorSelectionT, EditorSemanticReferenceKind, EditorTextChangeT, EditorUpdateStatus, EditorUpdateT,
@@ -74,7 +74,7 @@ struct Fixture {
 }
 
 /// A string of a step
-fn string(step: &Yaml, key: &str) -> Result<String, String> {
+fn text_of(step: &Yaml, key: &str) -> Result<String, String> {
     step[key].as_str().map(str::to_string).ok_or_else(|| format!("`{key}` is not a string"))
 }
 
@@ -83,8 +83,8 @@ fn position(node: &Yaml) -> Result<Position, String> {
         Yaml::BadValue => Ok(Position::Cursor),
         Yaml::String(s) if s == "start" => Ok(Position::Start),
         Yaml::String(s) if s == "end" => Ok(Position::End),
-        Yaml::Hash(_) if node["after"].as_str().is_some() => Ok(Position::After(string(node, "after")?)),
-        Yaml::Hash(_) if node["before"].as_str().is_some() => Ok(Position::Before(string(node, "before")?)),
+        Yaml::Hash(_) if node["after"].as_str().is_some() => Ok(Position::After(text_of(node, "after")?)),
+        Yaml::Hash(_) if node["before"].as_str().is_some() => Ok(Position::Before(text_of(node, "before")?)),
         _ => Err(format!("invalid position {node:?}, expected start, end, {{after: text}} or {{before: text}}")),
     }
 }
@@ -93,13 +93,13 @@ impl Step {
     fn from_yaml(step: &Yaml) -> Result<Self, String> {
         let all = step["all"].as_bool().unwrap_or(false);
         let action = if !step["insert"].is_badvalue() {
-            Action::Insert { text: string(step, "insert")?, at: position(&step["at"])? }
+            Action::Insert { text: text_of(step, "insert")?, at: position(&step["at"])? }
         } else if !step["type"].is_badvalue() {
-            Action::Type { text: string(step, "type")?, at: position(&step["at"])? }
+            Action::Type { text: text_of(step, "type")?, at: position(&step["at"])? }
         } else if !step["delete"].is_badvalue() {
-            Action::Delete { text: string(step, "delete")?, all }
+            Action::Delete { text: text_of(step, "delete")?, all }
         } else if !step["replace"].is_badvalue() {
-            Action::Replace { text: string(step, "replace")?, with: string(step, "with")?, all }
+            Action::Replace { text: text_of(step, "replace")?, with: text_of(step, "with")?, all }
         } else if !step["cursor"].is_badvalue() {
             Action::Cursor(position(&step["cursor"])?)
         } else {
@@ -267,7 +267,7 @@ impl Editor {
     }
 
     /// Complete at the cursor of the session, like the editor asks for it
-    fn complete(&self, limit: usize) -> Result<Node, String> {
+    fn complete(&self, limit: usize) -> Result<Yaml, String> {
         let script = self.session.script();
         let cursor = script.cursor(&self.catalog).ok_or("no cursor to complete at")?;
         let completion = Script::complete_at_cursor(&cursor, limit).map_err(|e| e.message)?;
@@ -293,14 +293,14 @@ impl Editor {
         if completion.target_symbol.is_some() || !completion.top_candidates.is_empty() {
             encode_completion(&mut out, &completion);
         }
-        Ok(out.into_node())
+        Ok(out.into_yaml())
     }
 
     /// Everything that the session shows after a step, for the comparison with a session of the final text
     fn full_state(&self) -> Result<Yaml, String> {
         let (_, parsed, analyzed) = self.session.script().current_analysis().ok_or("the analysis is not current")?;
         let mut out = Map::new();
-        out.insert("text", Node::dquo(self.session.text()));
+        out.insert("text", string(self.session.text()));
         out.insert("parsed", encode_parsed_script(parsed, &parsed.scanned.text));
         out.insert("analyzed", encode_analyzed_script(analyzed, Some(&self.catalog)));
         if self.session.script().cursor_offset().is_some() {
@@ -405,15 +405,6 @@ impl OwnIds {
     }
 }
 
-/// The text of a step: a block literal, quoted if a line ends with whitespace that a block would lose
-fn text_node(text: &str) -> Node {
-    if text.contains('\r') || text.lines().any(|line| line.ends_with([' ', '\t'])) || !text.contains('\n') {
-        Node::auto(text)
-    } else {
-        Node::literal(text)
-    }
-}
-
 /// The analyzer keys that a step shows
 const ANALYZER_KEYS: [&str; 11] = [
     "tables",
@@ -429,33 +420,20 @@ const ANALYZER_KEYS: [&str; 11] = [
     "manual",
 ];
 
-/// A mapping on one line
-fn flow(node: &Node) -> Node {
-    match node {
-        Node::Map(entries, _) => Node::Map(entries.clone(), ContainerStyle::Flow),
-        other => other.clone(),
-    }
-}
-
-/// A list on one line per item
-fn flow_items(node: &Node) -> Node {
-    Node::seq(node.children().into_iter().map(flow).collect())
-}
-
 /// The state after a step: the text, the statements, the errors and resolved names, the completion at the cursor
-fn encode_state(editor: &Editor, complete: Option<usize>) -> Result<Node, String> {
+fn encode_state(editor: &Editor, complete: Option<usize>) -> Result<Yaml, String> {
     let (_, parsed, analyzed) = editor.session.script().current_analysis().ok_or("the analysis is not current")?;
     let text = &parsed.scanned.text;
     let mut out = Map::new();
-    out.insert("text", text_node(text));
+    out.text("text", text);
 
     // The statements by their type and text, and the errors of the scanner and parser
     let parsed = encode_parsed_script(parsed, text);
-    let statements: Vec<Node> = parsed
+    let statements: Vec<Yaml> = parsed
         .get("statements")
-        .map(Node::children)
+        .map(YamlExt::items)
         .unwrap_or_default()
-        .into_iter()
+        .iter()
         .map(|statement| {
             let mut s = Map::new();
             if let Some(kind) = statement.get("type") {
@@ -464,15 +442,15 @@ fn encode_state(editor: &Editor, complete: Option<usize>) -> Result<Node, String
             if let Some(text) = statement.get("description").and_then(|d| d.get("text")) {
                 s.insert("text", text.clone());
             }
-            s.into_flow_node()
+            s.into_yaml()
         })
         .collect();
     if !statements.is_empty() {
-        out.insert("statements", Node::seq(statements));
+        out.insert("statements", Yaml::Array(statements));
     }
     for key in ["scanner-errors", "parser-errors"] {
-        if let Some(errors) = parsed.get(key).filter(|e| !e.children().is_empty()) {
-            out.insert(key, flow_items(errors));
+        if let Some(errors) = parsed.get(key).filter(|e| !e.items().is_empty()) {
+            out.insert(key, errors.clone());
         }
     }
 
@@ -481,17 +459,12 @@ fn encode_state(editor: &Editor, complete: Option<usize>) -> Result<Node, String
     for key in ANALYZER_KEYS {
         let Some(value) = analyzed.get(key) else { continue };
         let value = match key {
-            "expressions" => Node::seq(
-                value
-                    .children()
-                    .into_iter()
-                    .filter(|e| e.get("type").and_then(Node::val).is_some_and(|t| t.starts_with("colref")))
-                    .cloned()
-                    .collect(),
-            ),
+            "expressions" => {
+                Yaml::Array(value.items().iter().filter(|e| e.text("type").starts_with("colref")).cloned().collect())
+            }
             _ => value.clone(),
         };
-        if matches!(&value, Node::Seq(items, _) if items.is_empty()) {
+        if matches!(&value, Yaml::Array(items) if items.is_empty()) {
             continue;
         }
         out.insert(if key == "expressions" { "column-refs" } else { key }, value);
@@ -500,12 +473,12 @@ fn encode_state(editor: &Editor, complete: Option<usize>) -> Result<Node, String
     if let Some(limit) = complete {
         let mut completion = editor.complete(limit)?;
         if let Some(entries) = completion.get_mut("entries") {
-            let values = entries.children().into_iter().filter_map(|entry| entry.get("value").cloned()).collect();
-            *entries = Node::flow_seq(values);
+            let values = entries.items().iter().filter_map(|entry| entry.get("value").cloned()).collect();
+            *entries = Yaml::Array(values);
         }
         out.insert("completions", completion);
     }
-    Ok(out.into_node())
+    Ok(out.into_yaml())
 }
 
 /// The first lines where two texts differ, with some context
@@ -533,16 +506,23 @@ fn check_fresh(fixture: &Fixture, incremental: &mut Editor) -> Result<(), String
 
 /// Run the steps of a case, add the state of the initial text and of each step, and check the final state against a
 /// session of the final text
-pub fn complete(case: &mut Node) -> Result<(), String> {
-    let fixture = Fixture::from_yaml(&case.to_yaml())?;
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
+    let fixture = Fixture::from_yaml(case)?;
     let mut editor = Editor::new(fixture.catalog.as_deref())?;
     editor.apply(vec![change(0, 0, &fixture.input)], fixture.input.len(), EditorEventAction::APPLY)?;
     // The state of the initial text follows the input
-    let entries = case.entries_mut().ok_or("a case is a mapping")?;
-    let at = entries.iter().position(|(key, _)| key.as_str() == "input").map_or(entries.len(), |i| i + 1);
-    entries.insert(at, (Scalar::new("expected", ScalarStyle::Auto), encode_state(&editor, None)?));
-    let steps = case.get_mut("steps").map(Node::children_mut).unwrap_or_default();
-    for (i, (node, step)) in steps.into_iter().zip(&fixture.steps).enumerate() {
+    let mut entries = std::mem::take(case.as_mut_hash().ok_or("a case is a mapping")?);
+    let mut out = Map::new();
+    while let Some((key, value)) = entries.pop_front() {
+        let key = key.as_str().unwrap_or_default();
+        out.insert(key, value);
+        if key == "input" {
+            out.insert("expected", encode_state(&editor, None)?);
+        }
+    }
+    *case = out.into_yaml();
+    let steps = case.get_mut("steps").and_then(Yaml::as_mut_vec).into_iter().flatten();
+    for (i, (node, step)) in steps.zip(&fixture.steps).enumerate() {
         let state = editor.step(&step.action).and_then(|()| encode_state(&editor, step.complete));
         node.set("expected", state.map_err(|e| format!("step {}: {e}", i + 1))?);
     }

@@ -22,14 +22,14 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "bdfa0fa4e9ed3c819fc15f697ee00f1a4c3b7e64457793efc9427c7599fe7479"
+          signature: bdfa0fa4e9ed3c819fc15f697ee00f1a4c3b7e64457793efc9427c7599fe7479
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a5d9fcee283b3912aed3094dff3e12b2005ad07b6f0aa8e167d1cf3d83c2e651"
+          signature: a5d9fcee283b3912aed3094dff3e12b2005ad07b6f0aa8e167d1cf3d83c2e651
           references: [gone]
         - name: after
           text-version: 1
@@ -37,24 +37,23 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61"
+          signature: 9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
         - script: bar
-          text: ":gone"
+          text: ':gone'
           error: true
-          message: 'gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing'
+          message: gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing
       checked-references:
         - script: bar
           references:
-            - text: ":gone"
+            - text: ':gone'
               target: gone
               kind: invalid
-              errors:
-                - 'gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing'
+              errors: ['gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing']
 
   - name: ReferenceToDataModifyingWithTolerant
     scope: tolerant
@@ -76,37 +75,32 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "bdfa0fa4e9ed3c819fc15f697ee00f1a4c3b7e64457793efc9427c7599fe7479"
+          signature: bdfa0fa4e9ed3c819fc15f697ee00f1a4c3b7e64457793efc9427c7599fe7479
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a5d9fcee283b3912aed3094dff3e12b2005ad07b6f0aa8e167d1cf3d83c2e651"
+          signature: a5d9fcee283b3912aed3094dff3e12b2005ad07b6f0aa8e167d1cf3d83c2e651
           references: [gone]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: gone
           statement-id: 0
           type: SELECT
-          sql: "with g as (delete from t returning a) select * from g"
+          sql: with g as (delete from t returning a) select * from g
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: bar
           statement-id: 0
           type: SELECT
-          sql: "select count(*) from :gone"
+          sql: select count(*) from :gone
           produces-output: true
           barrier: false
           script-result: true
@@ -114,17 +108,16 @@ planner-snapshots:
       edges: []
       diagnostics:
         - script: bar
-          text: ":gone"
+          text: ':gone'
           error: true
-          message: 'gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing'
+          message: gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing
       checked-references:
         - script: bar
           references:
-            - text: ":gone"
+            - text: ':gone'
               target: gone
               kind: invalid
-              errors:
-                - 'gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing'
+              errors: ['gone.sql writes with a data-modifying WITH, bar.sql can only read a query that writes nothing']
 
   - name: CopyFromWritesCopyToReads
     catalog: |
@@ -151,100 +144,72 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "66826441db4290fbcee089343a5dac035d72f6d44517c5d8977554081c815e14"
+          signature: 66826441db4290fbcee089343a5dac035d72f6d44517c5d8977554081c815e14
         - name: read
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61"
+          signature: 9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61
         - name: unload
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "d821b0f8386e441f8d7a862631c68a6cce879789e6eb6192d311dfa5fc33df46"
+          signature: d821b0f8386e441f8d7a862631c68a6cce879789e6eb6192d311dfa5fc33df46
         - name: query
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "d372ac7ad077091cf3f3be02e2b4812b205bea5e63429a2e757c9ab62502d4a0"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+          signature: d372ac7ad077091cf3f3be02e2b4812b205bea5e63429a2e757c9ab62502d4a0
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: load
           statement-id: 0
           type: COPY
-          sql: "copy t from '/tmp/t.csv'"
+          sql: copy t from '/tmp/t.csv'
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: read
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: unload
           statement-id: 0
           type: COPY
-          sql: "copy t to '/tmp/t2.csv'"
+          sql: copy t to '/tmp/t2.csv'
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 3
           script: query
           statement-id: 0
           type: COPY
-          sql: "copy (select * from t) to '/tmp/t3.csv'"
+          sql: copy (select * from t) to '/tmp/t3.csv'
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 0
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 2
-          reason: BARRIER
-        - from: 0
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
+        - {from: 0, to: 1, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 0, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 2, reason: BARRIER}
+        - {from: 0, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 2, to: 3, reason: BARRIER}
       diagnostics:
         - node: 0
           script: load
@@ -277,28 +242,20 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "fbe9a77b39668775e516a3ae085d3c6b87df3f588a4ebe1df4f4a4a193be025d"
+          signature: fbe9a77b39668775e516a3ae085d3c6b87df3f588a4ebe1df4f4a4a193be025d
       entities:
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: v8
-        - catalog-id: '256.65536.4294967298'
-          type: TABLE
-          name: v2
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: v8}
+        - {catalog-id: 256.65536.4294967298, type: TABLE, name: v2}
       unresolved-references: []
       nodes:
         - id: 0
           script: drop
           statement-id: 0
           type: DROP_VIEW
-          sql: "drop view if exists v8, v2"
+          sql: drop view if exists v8, v2
           produces-output: false
           barrier: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: DDL
-            - entity: '256.65536.4294967298'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967297, mode: DDL}, {entity: 256.65536.4294967298, mode: DDL}]
       edges: []
       diagnostics:
         - node: 0

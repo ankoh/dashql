@@ -46,15 +46,15 @@ compiler-snapshots:
             select 2 as b
           result: true
       events:
-        - {script: scalar.sql, event: "failed: input :min has no value"}
-        - {script: table.sql, event: "failed: analyzer: the table parameter :foo is not available here"}
-      failure: "input :min has no value"
+        - {script: scalar.sql, event: 'failed: input :min has no value'}
+        - {script: table.sql, event: 'failed: analyzer: the table parameter :foo is not available here'}
+      failure: input :min has no value
       diagnostics:
-        - {script: chart.sql, severity: WARNING, message: "@vis is not available here, the tag is ignored"}
-        - {script: on_request.sql, severity: WARNING, message: "@manual is not available here, the tag is ignored"}
-        - {script: scalar.sql, severity: ERROR, message: "the parameter :min is not available here"}
-        - {script: scalar.sql, severity: WARNING, message: "@param is not available here, the tag is ignored"}
-        - {script: table.sql, severity: ERROR, message: "the table parameter :foo is not available here"}
+        - {script: chart.sql, severity: WARNING, message: '@vis is not available here, the tag is ignored'}
+        - {script: on_request.sql, severity: WARNING, message: '@manual is not available here, the tag is ignored'}
+        - {script: scalar.sql, severity: ERROR, message: 'the parameter :min is not available here'}
+        - {script: scalar.sql, severity: WARNING, message: '@param is not available here, the tag is ignored'}
+        - {script: table.sql, severity: ERROR, message: 'the table parameter :foo is not available here'}
 
   - name: AfterARefusedTableParameter
     capabilities: []
@@ -76,14 +76,13 @@ compiler-snapshots:
             select 1 as a
           result: true
       events:
-        - {script: table.sql, event: "failed: analyzer: the table parameter :foo is not available here"}
-        - {script: later.sql, event: "blocked by table.sql: analyzer: the table parameter :foo is not available here"}
-      failure: "analyzer: the table parameter :foo is not available here"
-      diagnostics:
-        - {script: table.sql, severity: ERROR, message: "the table parameter :foo is not available here"}
+        - {script: table.sql, event: 'failed: analyzer: the table parameter :foo is not available here'}
+        - {script: later.sql, event: 'blocked by table.sql: analyzer: the table parameter :foo is not available here'}
+      failure: 'analyzer: the table parameter :foo is not available here'
+      diagnostics: [{script: table.sql, severity: ERROR, message: 'the table parameter :foo is not available here'}]
 
   - name: WithoutTableParameters
-    capabilities: [params,vis,board,flow,manual]
+    capabilities: [params, vis, board, flow, manual]
     scripts:
       - name: foo
         input: |
@@ -107,11 +106,9 @@ compiler-snapshots:
           sql: |
             select 3
           result: true
-      events:
-        - {script: table.sql, event: "failed: analyzer: the table parameter :foo is not available here"}
-      failure: "analyzer: the table parameter :foo is not available here"
-      diagnostics:
-        - {script: table.sql, severity: ERROR, message: "the table parameter :foo is not available here"}
+      events: [{script: table.sql, event: 'failed: analyzer: the table parameter :foo is not available here'}]
+      failure: 'analyzer: the table parameter :foo is not available here'
+      diagnostics: [{script: table.sql, severity: ERROR, message: 'the table parameter :foo is not available here'}]
 
   - name: ParametersOnly
     capabilities: [params]
@@ -133,9 +130,9 @@ compiler-snapshots:
             select 3 as a
           result: true
       diagnostics:
-        - {script: placed.sql, severity: WARNING, message: "@vis is not available here, the tag is ignored"}
-        - {script: placed.sql, severity: WARNING, message: "@board is not available here, the tag is ignored"}
-        - {script: placed.sql, severity: WARNING, message: "@flow is not available here, the tag is ignored"}
+        - {script: placed.sql, severity: WARNING, message: '@vis is not available here, the tag is ignored'}
+        - {script: placed.sql, severity: WARNING, message: '@board is not available here, the tag is ignored'}
+        - {script: placed.sql, severity: WARNING, message: '@flow is not available here, the tag is ignored'}
 
   - name: ManualScriptsWaitForARequest
     scripts:
@@ -153,15 +150,10 @@ compiler-snapshots:
           sql: |
             select 1 as a
           result: true
-      events:
-        - {script: on_request.sql, event: "skipped: runs only on request"}
+      events: [{script: on_request.sql, event: 'skipped: runs only on request'}]
 
   - name: CapabilitiesPerConnection
-    connections:
-      - name: dashql
-        kind: LOCAL
-      - name: console
-        capabilities: []
+    connections: [{name: dashql, kind: LOCAL}, {name: console, capabilities: []}]
     scripts:
       - name: on_dashql
         connection: dashql
@@ -181,9 +173,8 @@ compiler-snapshots:
           sql: |
             select 3 as a
           result: true
-      events:
-        - {script: on_console.sql, event: "failed: analyzer: the parameter :min is not available here"}
-      failure: "analyzer: the parameter :min is not available here"
+      events: [{script: on_console.sql, event: 'failed: analyzer: the parameter :min is not available here'}]
+      failure: 'analyzer: the parameter :min is not available here'
       diagnostics:
-        - {script: on_console.sql, severity: ERROR, message: "the parameter :min is not available here"}
-        - {script: on_console.sql, severity: WARNING, message: "@param is not available here, the tag is ignored"}
+        - {script: on_console.sql, severity: ERROR, message: 'the parameter :min is not available here'}
+        - {script: on_console.sql, severity: WARNING, message: '@param is not available here, the tag is ignored'}

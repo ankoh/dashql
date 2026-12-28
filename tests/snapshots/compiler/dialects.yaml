@@ -1,11 +1,7 @@
 compiler-snapshots:
 
   - name: LiteralsInHyperAndTrino
-    connections:
-      - name: hyper
-        kind: LOCAL
-      - name: trino
-        dialect: trino
+    connections: [{name: hyper, kind: LOCAL}, {name: trino, dialect: trino}]
     scripts:
       - name: on_hyper
         connection: hyper

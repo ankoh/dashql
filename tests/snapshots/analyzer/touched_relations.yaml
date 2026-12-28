@@ -12,30 +12,25 @@ analyzer-snapshots:
         drop view other.reporting.report;
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: orders
-          text: "create tab..omer text)"
+          text: create tab..omer text)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: id, text: "id int"}
-            - {catalog-id: "256.65536.1:0.1", name: amount, text: "amount double"}
-            - {catalog-id: "256.65536.1:0.2", name: customer, text: "customer text"}
-        - catalog-id: "256.65537.1:1"
+            - {catalog-id: 256.65536.1:0.0, name: id, text: 'id int'}
+            - {catalog-id: 256.65536.1:0.1, name: amount, text: 'amount double'}
+            - {catalog-id: 256.65536.1:0.2, name: customer, text: 'customer text'}
+        - catalog-id: 256.65537.1:1
           name: totals
-          text: "create tab..rom orders"
-          columns:
-            - {catalog-id: "256.65537.1:1.0", name: id}
-            - {catalog-id: "256.65537.1:1.1", name: total}
-        - catalog-id: "257.65538.1:2"
+          text: create tab..rom orders
+          columns: [{catalog-id: 256.65537.1:1.0, name: id}, {catalog-id: 256.65537.1:1.1, name: total}]
+        - catalog-id: 257.65538.1:2
           name: report
-          text: "create vie..rom orders"
-          columns:
-            - {catalog-id: "257.65538.1:2.0", name: id}
-            - {catalog-id: "257.65538.1:2.1", name: amount}
-        - catalog-id: "256.65536.1:3"
+          text: create vie..rom orders
+          columns: [{catalog-id: 257.65538.1:2.0, name: id}, {catalog-id: 257.65538.1:2.1, name: amount}]
+        - catalog-id: 256.65536.1:3
           name: copies
-          text: "copies"
-          columns:
-            - {catalog-id: "256.65536.1:3.0", name: copied_id}
+          text: copies
+          columns: [{catalog-id: 256.65536.1:3.0, name: copied_id}]
       touched-relations:
         - {statement-id: 0, name: orders}
         - {statement-id: 1, name: sales.totals}
@@ -45,57 +40,37 @@ analyzer-snapshots:
         - {statement-id: 6, name: other.reporting.report}
       errors: []
       table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "orders"}
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 2, text: "orders"}
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 3, text: "orders"}
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 4, role: write, text: "orders"}
-      inserts:
-        - statement-id: 4
-          target-ref: 3
-          source: "values (1,.. 2.0, 'a')"
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: orders}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 2, text: orders}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 3, text: orders}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 4, role: write, text: orders}
+      inserts: [{statement-id: 4, target-ref: 3, source: "values (1,.. 2.0, 'a')"}]
       expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.0", source: "orders", statement-id: 1, text: "id"}
-        - {id: 1, type: colref/internal, catalog: "256.65536.1:0.1", source: "orders", statement-id: 1, text: "amount"}
-        - {id: 2, type: colref/internal, catalog: "256.65536.1:0.0", source: "orders", statement-id: 2, text: "id"}
-        - {id: 3, type: colref/internal, catalog: "256.65536.1:0.1", source: "orders", statement-id: 2, text: "amount"}
-        - {id: 4, type: colref/internal, catalog: "256.65536.1:0.0", source: "orders", statement-id: 3, text: "id"}
+        - {id: 0, type: colref/internal, catalog: 256.65536.1:0.0, source: orders, statement-id: 1, text: id}
+        - {id: 1, type: colref/internal, catalog: 256.65536.1:0.1, source: orders, statement-id: 1, text: amount}
+        - {id: 2, type: colref/internal, catalog: 256.65536.1:0.0, source: orders, statement-id: 2, text: id}
+        - {id: 3, type: colref/internal, catalog: 256.65536.1:0.1, source: orders, statement-id: 2, text: amount}
+        - {id: 4, type: colref/internal, catalog: 256.65536.1:0.0, source: orders, statement-id: 3, text: id}
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: orders, text: "orders"}
-          text: "create tab..omer text)"
+        - {scope-id: 0, sources: [{type: table, name: orders, text: orders}], text: 'create tab..omer text)'}
         - scope-id: 1
-          sources:
-            - {type: table, name: orders, text: "orders"}
-          columns:
-            - {name: id, expression: 0}
-            - {name: total, expression: 1}
-          text: "select id,..rom orders"
+          sources: [{type: table, name: orders, text: orders}]
+          columns: [{name: id, expression: 0}, {name: total, expression: 1}]
+          text: select id,..rom orders
         - scope-id: 2
-          sources:
-            - {type: table, name: orders, text: "orders"}
-          columns:
-            - {name: id, expression: 2}
-            - {name: amount, expression: 3}
-          text: "select id,..rom orders"
+          sources: [{type: table, name: orders, text: orders}]
+          columns: [{name: id, expression: 2}, {name: amount, expression: 3}]
+          text: select id,..rom orders
         - scope-id: 3
-          sources:
-            - {type: table, name: orders, text: "orders"}
-          columns:
-            - {name: copied_id, expression: 4}
-          text: "select id ..rom orders"
+          sources: [{type: table, name: orders, text: orders}]
+          columns: [{name: copied_id, expression: 4}]
+          text: select id ..rom orders
         - scope-id: 4
           parent: 5
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1,.. 2.0, 'a')"
-        - scope-id: 5
-          sources:
-            - {type: table, name: orders, text: "orders"}
-          text: "insert int.. 2.0, 'a')"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1,.. 2.0, 'a')
+        - {scope-id: 5, sources: [{type: table, name: orders, text: orders}], text: "insert int.. 2.0, 'a')"}
 
   - name: catalog_changes_modifiers
     script:
@@ -109,42 +84,36 @@ analyzer-snapshots:
         select id into temp copied from events;
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: events
-          text: "create tab..load text)"
+          text: create tab..load text)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: id, text: "id int"}
-            - {catalog-id: "256.65536.1:0.1", name: payload, text: "payload text"}
-        - catalog-id: "256.65536.1:1"
+            - {catalog-id: 256.65536.1:0.0, name: id, text: 'id int'}
+            - {catalog-id: 256.65536.1:0.1, name: payload, text: 'payload text'}
+        - catalog-id: 256.65536.1:1
           name: summary
-          text: "create tab..rom events"
-          columns:
-            - {catalog-id: "256.65536.1:1.0", name: id}
-        - catalog-id: "256.65536.1:2"
+          text: create tab..rom events
+          columns: [{catalog-id: 256.65536.1:1.0, name: id}]
+        - catalog-id: 256.65536.1:2
           name: latest
-          text: "create or ..rom events"
-          columns:
-            - {catalog-id: "256.65536.1:2.0", name: payload}
-        - catalog-id: "256.65536.1:3"
+          text: create or ..rom events
+          columns: [{catalog-id: 256.65536.1:2.0, name: payload}]
+        - catalog-id: 256.65536.1:3
           name: staging
-          text: "create unl..g (id int)"
-          columns:
-            - {catalog-id: "256.65536.1:3.0", name: id, text: "id int"}
-        - catalog-id: "256.65536.1:4"
+          text: create unl..g (id int)
+          columns: [{catalog-id: 256.65536.1:3.0, name: id, text: 'id int'}]
+        - catalog-id: 256.65536.1:4
           name: session_only
-          text: "create tem..y (id int)"
-          columns:
-            - {catalog-id: "256.65536.1:4.0", name: id, text: "id int"}
-        - catalog-id: "256.65536.1:5"
+          text: create tem..y (id int)
+          columns: [{catalog-id: 256.65536.1:4.0, name: id, text: 'id int'}]
+        - catalog-id: 256.65536.1:5
           name: session_view
-          text: "create tem..rom events"
-          columns:
-            - {catalog-id: "256.65536.1:5.0", name: id}
-        - catalog-id: "256.65536.1:6"
+          text: create tem..rom events
+          columns: [{catalog-id: 256.65536.1:5.0, name: id}]
+        - catalog-id: 256.65536.1:6
           name: copied
-          text: "temp copied"
-          columns:
-            - {catalog-id: "256.65536.1:6.0", name: id}
+          text: temp copied
+          columns: [{catalog-id: 256.65536.1:6.0, name: id}]
       touched-relations:
         - {statement-id: 0, name: events}
         - {statement-id: 1, name: summary}
@@ -155,52 +124,37 @@ analyzer-snapshots:
         - {statement-id: 6, name: copied}
       errors: []
       table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "events"}
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 2, text: "events"}
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 5, text: "events"}
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 6, text: "events"}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: events}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 2, text: events}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 5, text: events}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 6, text: events}
       expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.0", source: "events", statement-id: 1, text: "id"}
-        - {id: 1, type: colref/internal, catalog: "256.65536.1:0.1", source: "events", statement-id: 2, text: "payload"}
-        - {id: 2, type: colref/internal, catalog: "256.65536.1:0.0", source: "events", statement-id: 5, text: "id"}
-        - {id: 3, type: colref/internal, catalog: "256.65536.1:0.0", source: "events", statement-id: 6, text: "id"}
+        - {id: 0, type: colref/internal, catalog: 256.65536.1:0.0, source: events, statement-id: 1, text: id}
+        - {id: 1, type: colref/internal, catalog: 256.65536.1:0.1, source: events, statement-id: 2, text: payload}
+        - {id: 2, type: colref/internal, catalog: 256.65536.1:0.0, source: events, statement-id: 5, text: id}
+        - {id: 3, type: colref/internal, catalog: 256.65536.1:0.0, source: events, statement-id: 6, text: id}
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: events, text: "events"}
-          text: "create tab..load text)"
+        - {scope-id: 0, sources: [{type: table, name: events, text: events}], text: 'create tab..load text)'}
         - scope-id: 1
-          sources:
-            - {type: table, name: events, text: "events"}
-          columns:
-            - {name: id, expression: 0}
-          text: "select id ..rom events"
+          sources: [{type: table, name: events, text: events}]
+          columns: [{name: id, expression: 0}]
+          text: select id ..rom events
         - scope-id: 2
-          sources:
-            - {type: table, name: events, text: "events"}
-          columns:
-            - {name: payload, expression: 1}
-          text: "select pay..rom events"
-        - scope-id: 3
-          sources:
-            - {type: table, name: staging, text: "staging"}
-          text: "create unl..g (id int)"
+          sources: [{type: table, name: events, text: events}]
+          columns: [{name: payload, expression: 1}]
+          text: select pay..rom events
+        - {scope-id: 3, sources: [{type: table, name: staging, text: staging}], text: 'create unl..g (id int)'}
         - scope-id: 4
-          sources:
-            - {type: table, name: session_only, text: "session_only"}
-          text: "create tem..y (id int)"
+          sources: [{type: table, name: session_only, text: session_only}]
+          text: create tem..y (id int)
         - scope-id: 5
-          sources:
-            - {type: table, name: events, text: "events"}
-          columns:
-            - {name: id, expression: 2}
-          text: "select id ..rom events"
+          sources: [{type: table, name: events, text: events}]
+          columns: [{name: id, expression: 2}]
+          text: select id ..rom events
         - scope-id: 6
-          sources:
-            - {type: table, name: events, text: "events"}
-          columns:
-            - {name: id, expression: 3}
-          text: "select id ..rom events"
+          sources: [{type: table, name: events, text: events}]
+          columns: [{name: id, expression: 3}]
+          text: select id ..rom events
 
   - name: touched_relations_explain_analyze
     script:
@@ -211,50 +165,28 @@ analyzer-snapshots:
         explain create table w as select 1;
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: x
-          text: "create tab..s select 1"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: '?column?'}
-        - catalog-id: "256.65536.1:1"
+          text: create tab..s select 1
+          columns: [{catalog-id: 256.65536.1:0.0, name: '?column?'}]
+        - catalog-id: 256.65536.1:1
           name: y
-          text: "create tab..s select 1"
-          columns:
-            - {catalog-id: "256.65536.1:1.0", name: '?column?'}
-        - catalog-id: "256.65536.1:2"
+          text: create tab..s select 1
+          columns: [{catalog-id: 256.65536.1:1.0, name: '?column?'}]
+        - catalog-id: 256.65536.1:2
           name: z
-          text: "create tab..s select 1"
-          columns:
-            - {catalog-id: "256.65536.1:2.0", name: '?column?'}
-      touched-relations:
-        - {statement-id: 0, name: x}
-        - {statement-id: 1, name: y}
-        - {statement-id: 2, name: z}
+          text: create tab..s select 1
+          columns: [{catalog-id: 256.65536.1:2.0, name: '?column?'}]
+      touched-relations: [{statement-id: 0, name: x}, {statement-id: 1, name: y}, {statement-id: 2, name: z}]
       errors: []
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-        - scope-id: 1
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-        - scope-id: 2
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-        - scope-id: 3
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
+        - {scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}
+        - {scope-id: 1, columns: [{name: '?', computed: true}], text: 'select 1'}
+        - {scope-id: 2, columns: [{name: '?', computed: true}], text: 'select 1'}
+        - {scope-id: 3, columns: [{name: '?', computed: true}], text: 'select 1'}
 
   - name: catalog_changes_catalog_columns
-    catalog:
-      script:
-        input: |-
-          create table base (a int, b int);
-        errors: []
+    catalog: {script: {input: 'create table base (a int, b int);', errors: []}}
     script:
       input: |-
         create table derived as select * from base;
@@ -262,44 +194,34 @@ analyzer-snapshots:
         drop table base;
       catalog-id: 2
       tables:
-        - catalog-id: "256.65536.2:0"
+        - catalog-id: 256.65536.2:0
           name: derived
-          text: "create tab.. from base"
-          columns:
-            - {catalog-id: "256.65536.2:0.0", name: a}
-            - {catalog-id: "256.65536.2:0.1", name: b}
-        - catalog-id: "256.65536.2:1"
+          text: create tab.. from base
+          columns: [{catalog-id: 256.65536.2:0.0, name: a}, {catalog-id: 256.65536.2:0.1, name: b}]
+        - catalog-id: 256.65536.2:1
           name: narrowed
-          text: "create vie.. from base"
-          columns:
-            - {catalog-id: "256.65536.2:1.0", name: x}
-            - {catalog-id: "256.65536.2:1.1", name: b}
+          text: create vie.. from base
+          columns: [{catalog-id: 256.65536.2:1.0, name: x}, {catalog-id: 256.65536.2:1.1, name: b}]
       touched-relations:
         - {statement-id: 0, name: derived}
         - {statement-id: 1, name: narrowed}
         - {statement-id: 2, name: base}
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "base"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "base"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 0, text: base}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 1, text: base}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "base", statement-id: 1, text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "base", statement-id: 1, text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: base, statement-id: 1, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: base, statement-id: 1, text: b}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: base, text: "base"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-          text: "select * from base"
+          sources: [{type: table, name: base, text: base}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: b, table-column: 256.65536.1:0.1}]
+          text: select * from base
         - scope-id: 1
-          sources:
-            - {type: table, name: base, text: "base"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: b, expression: 1}
-          text: "select a, .. from base"
+          sources: [{type: table, name: base, text: base}]
+          columns: [{name: a, expression: 0}, {name: b, expression: 1}]
+          text: select a, .. from base
 
   - name: touched_relations_alter_table
     script:
@@ -317,11 +239,7 @@ analyzer-snapshots:
       errors: []
 
   - name: touched_relations_alter_declarations
-    catalog:
-      script:
-        input: |-
-          create table db.s.base (a int, b int);
-        errors: []
+    catalog: {script: {input: 'create table db.s.base (a int, b int);', errors: []}}
     script:
       input: |-
         create table t (a int, b int);
@@ -332,24 +250,24 @@ analyzer-snapshots:
         select e from db.s.base;
       catalog-id: 2
       tables:
-        - catalog-id: "257.65537.2:0"
+        - catalog-id: 257.65537.2:0
           name: t
-          text: "create tab..nt, b int)"
+          text: create tab..nt, b int)
           columns:
-            - {catalog-id: "257.65537.2:0.0", name: a, text: "a int"}
-            - {catalog-id: "257.65537.2:0.1", name: b, text: "b int"}
-        - catalog-id: "257.65537.2:1"
+            - {catalog-id: 257.65537.2:0.0, name: a, text: 'a int'}
+            - {catalog-id: 257.65537.2:0.1, name: b, text: 'b int'}
+        - catalog-id: 257.65537.2:1
           name: t
-          text: "alter tabl..umn b to d"
+          text: alter tabl..umn b to d
           columns:
-            - {catalog-id: "257.65537.2:1.3", name: d, text: "b int"}
-            - {catalog-id: "257.65537.2:1.2", name: c, text: "c int"}
-        - catalog-id: "257.65537.2:2"
+            - {catalog-id: 257.65537.2:1.3, name: d, text: 'b int'}
+            - {catalog-id: 257.65537.2:1.2, name: c, text: 'c int'}
+        - catalog-id: 257.65537.2:2
           name: u
-          text: "alter tabl..ename to u"
+          text: alter tabl..ename to u
           columns:
-            - {catalog-id: "257.65537.2:2.0", name: d, text: "b int"}
-            - {catalog-id: "257.65537.2:2.1", name: c, text: "c int"}
+            - {catalog-id: 257.65537.2:2.0, name: d, text: 'b int'}
+            - {catalog-id: 257.65537.2:2.1, name: c, text: 'c int'}
       touched-relations:
         - {statement-id: 0, name: t}
         - {statement-id: 1, name: t}
@@ -358,30 +276,22 @@ analyzer-snapshots:
         - {statement-id: 4, name: db.s.base}
       errors: []
       table-refs:
-        - {type: name/internal, catalog-id: "257.65537.2:2", statement-id: 3, text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 5, text: "db.s.base"}
+        - {type: name/internal, catalog-id: 257.65537.2:2, statement-id: 3, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 5, text: db.s.base}
       expressions:
-        - {id: 0, type: colref/internal, catalog: "257.65537.2:2.1", source: "u", statement-id: 3, text: "c"}
-        - {id: 1, type: colref/internal, catalog: "257.65537.2:2.0", source: "u", statement-id: 3, text: "d"}
-        - {id: 2, type: colref/unresolved, statement-id: 5, text: "e"}
+        - {id: 0, type: colref/internal, catalog: 257.65537.2:2.1, source: u, statement-id: 3, text: c}
+        - {id: 1, type: colref/internal, catalog: 257.65537.2:2.0, source: u, statement-id: 3, text: d}
+        - {id: 2, type: colref/unresolved, statement-id: 5, text: e}
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "create tab..nt, b int)"
+        - {scope-id: 0, sources: [{type: table, name: t, text: t}], text: 'create tab..nt, b int)'}
         - scope-id: 1
-          sources:
-            - {type: table, name: u, text: "u"}
-          columns:
-            - {name: c, expression: 0}
-            - {name: d, expression: 1}
-          text: "select c, d from u"
+          sources: [{type: table, name: u, text: u}]
+          columns: [{name: c, expression: 0}, {name: d, expression: 1}]
+          text: select c, d from u
         - scope-id: 2
-          sources:
-            - {type: table, name: base, text: "db.s.base"}
-          columns:
-            - {name: e, expression: 2}
-          text: "select e f.. db.s.base"
+          sources: [{type: table, name: base, text: db.s.base}]
+          columns: [{name: e, expression: 2}]
+          text: select e f.. db.s.base
 
   - name: touched_relations_schemas
     script:
@@ -390,10 +300,7 @@ analyzer-snapshots:
         alter schema s rename to o;
         drop schema o cascade;
       catalog-id: 1
-      touched-relations:
-        - {statement-id: 1, name: s.}
-        - {statement-id: 1, name: o.}
-        - {statement-id: 2, name: o.}
+      touched-relations: [{statement-id: 1, name: s.}, {statement-id: 1, name: o.}, {statement-id: 2, name: o.}]
       errors: []
 
   - name: explain_analyze_create_table_as_declares
@@ -405,46 +312,36 @@ analyzer-snapshots:
       input: explain (analyze) create table z1 as select a from t; select a from z1; explain create table z2 as select a from t; select a from z2
       catalog-id: 2
       tables:
-        - catalog-id: "256.65536.2:0"
+        - catalog-id: 256.65536.2:0
           name: z1
-          text: "create tab..t a from t"
-          columns:
-            - {catalog-id: "256.65536.2:0.0", name: a}
-      touched-relations:
-        - {statement-id: 0, name: z1}
+          text: create tab..t a from t
+          columns: [{catalog-id: 256.65536.2:0.0, name: a}]
+      touched-relations: [{statement-id: 0, name: z1}]
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "t"}
-        - {type: name/internal, catalog-id: "256.65536.2:0", statement-id: 1, text: "z1"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "t"}
-        - {type: name/unresolved, statement-id: 3, text: "z2"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 0, text: t}
+        - {type: name/internal, catalog-id: 256.65536.2:0, statement-id: 1, text: z1}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 2, text: t}
+        - {type: name/unresolved, statement-id: 3, text: z2}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", statement-id: 0, text: "a"}
-        - {id: 1, type: colref/internal, catalog: "256.65536.2:0.0", source: "z1", statement-id: 1, text: "a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", statement-id: 2, text: "a"}
-        - {id: 3, type: colref/unresolved, statement-id: 3, text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, statement-id: 0, text: a}
+        - {id: 1, type: colref/internal, catalog: 256.65536.2:0.0, source: z1, statement-id: 1, text: a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, statement-id: 2, text: a}
+        - {id: 3, type: colref/unresolved, statement-id: 3, text: a}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-          text: "select a from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}]
+          text: select a from t
         - scope-id: 1
-          sources:
-            - {type: table, name: z1, text: "z1"}
-          columns:
-            - {name: a, expression: 1}
-          text: "select a from z1"
+          sources: [{type: table, name: z1, text: z1}]
+          columns: [{name: a, expression: 1}]
+          text: select a from z1
         - scope-id: 2
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 2}
-          text: "select a from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 2}]
+          text: select a from t
         - scope-id: 3
-          sources:
-            - {type: unresolved, name: z2, text: "z2"}
-          columns:
-            - {name: a, expression: 3}
-          text: "select a from z2"
+          sources: [{type: unresolved, name: z2, text: z2}]
+          columns: [{name: a, expression: 3}]
+          text: select a from z2

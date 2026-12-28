@@ -2,10 +2,7 @@ visualize-snapshots:
 
   - name: vis_markdown_rows
     catalog:
-      script:
-        input: |-
-          create table product_summary (product text, revenue decimal, growth float);
-        errors: []
+      script: {input: 'create table product_summary (product text, revenue decimal, growth float);', errors: []}
     script:
       input: |
         /* @vis markdown
@@ -16,9 +13,7 @@ visualize-snapshots:
            **Growth:** {{growth}}
         */
         SELECT product, revenue, growth FROM product_summary;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: |-
         ## {{product}}
@@ -26,38 +21,21 @@ visualize-snapshots:
         **Revenue:** {{revenue}}
 
         **Growth:** {{growth}}
-      fields:
-        - product
-        - revenue
-        - growth
+      fields: [product, revenue, growth]
       document:
         type: document
         children:
-          - type: heading
-            level: 2
-            children:
-              - type: field
-                field: product
+          - {type: heading, level: 2, children: [{type: field, field: product}]}
           - type: paragraph
             children:
-              - type: strong
-                children:
-                  - type: text
-                    value: 'Revenue:'
-              - type: text
-                value: " "
-              - type: field
-                field: revenue
+              - {type: strong, children: [{type: text, value: 'Revenue:'}]}
+              - {type: text, value: ' '}
+              - {type: field, field: revenue}
           - type: paragraph
             children:
-              - type: strong
-                children:
-                  - type: text
-                    value: 'Growth:'
-              - type: text
-                value: " "
-              - type: field
-                field: growth
+              - {type: strong, children: [{type: text, value: 'Growth:'}]}
+              - {type: text, value: ' '}
+              - {type: field, field: growth}
 
   - name: vis_markdown_escaping
     script:
@@ -66,28 +44,20 @@ visualize-snapshots:
            It's by {{ author }}. Repeated: {{author}}. Literal: {value}.
         */
         SELECT 'Ada' AS author;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
-      template: 'It''s by {{ author }}. Repeated: {{author}}. Literal: {value}.'
-      fields:
-        - author
+      template: "It's by {{ author }}. Repeated: {{author}}. Literal: {value}."
+      fields: [author]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: text
-                value: "It's by "
-              - type: field
-                field: author
-              - type: text
-                value: ". Repeated: "
-              - type: field
-                field: author
-              - type: text
-                value: '. Literal: {value}.'
+              - {type: text, value: "It's by "}
+              - {type: field, field: author}
+              - {type: text, value: '. Repeated: '}
+              - {type: field, field: author}
+              - {type: text, value: '. Literal: {value}.'}
 
   - name: vis_markdown_safe_ast
     script:
@@ -106,9 +76,7 @@ visualize-snapshots:
            <script>bad()</script>
         */
         SELECT 'Ada' AS author;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: |-
         # Report
@@ -122,28 +90,18 @@ visualize-snapshots:
         `{{author}}`
 
         <script>bad()</script>
-      fields:
-        - author
+      fields: [author]
       document:
         type: document
         children:
-          - type: heading
-            level: 1
-            children:
-              - type: text
-                value: Report
+          - {type: heading, level: 1, children: [{type: text, value: Report}]}
           - type: blockquote
             children:
               - type: paragraph
                 children:
-                  - type: strong
-                    children:
-                      - type: text
-                        value: 'Author:'
-                  - type: text
-                    value: " "
-                  - type: field
-                    field: author
+                  - {type: strong, children: [{type: text, value: 'Author:'}]}
+                  - {type: text, value: ' '}
+                  - {type: field, field: author}
           - type: list
             ordered: true
             tight: true
@@ -151,30 +109,10 @@ visualize-snapshots:
             children:
               - type: listItem
                 children:
-                  - type: link
-                    url: 'https://example.com'
-                    title: Details
-                    children:
-                      - type: text
-                        value: Safe
-              - type: listItem
-                children:
-                  - type: span
-                    children:
-                      - type: text
-                        value: Unsafe
-              - type: listItem
-                children:
-                  - type: span
-                    children:
-                      - type: text
-                        value: Dynamic
-          - type: paragraph
-            children:
-              - type: inlineCode
-                children:
-                  - type: field
-                    field: author
+                  - {type: link, url: https://example.com, title: Details, children: [{type: text, value: Safe}]}
+              - {type: listItem, children: [{type: span, children: [{type: text, value: Unsafe}]}]}
+              - {type: listItem, children: [{type: span, children: [{type: text, value: Dynamic}]}]}
+          - {type: paragraph, children: [{type: inlineCode, children: [{type: field, field: author}]}]}
 
   - name: vis_markdown_javadoc_gutter
     script:
@@ -189,40 +127,24 @@ visualize-snapshots:
          * * second
          */
         SELECT 'm' AS metric, 1 AS value;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: |-
         ### {{metric}}
 
         * first {{value}}
         * second
-      fields:
-        - metric
-        - value
+      fields: [metric, value]
       document:
         type: document
         children:
-          - type: heading
-            level: 3
-            children:
-              - type: field
-                field: metric
+          - {type: heading, level: 3, children: [{type: field, field: metric}]}
           - type: list
             ordered: false
             tight: true
             children:
-              - type: listItem
-                children:
-                  - type: text
-                    value: "first "
-                  - type: field
-                    field: value
-              - type: listItem
-                children:
-                  - type: text
-                    value: second
+              - {type: listItem, children: [{type: text, value: 'first '}, {type: field, field: value}]}
+              - {type: listItem, children: [{type: text, value: second}]}
 
   - name: vis_markdown_line_comments
     script:
@@ -231,54 +153,35 @@ visualize-snapshots:
         -- # {{title}}
         -- body with */ inside
         SELECT 'x' AS title;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: |-
         # {{title}}
         body with */ inside
-      fields:
-        - title
+      fields: [title]
       document:
         type: document
         children:
-          - type: heading
-            level: 1
-            children:
-              - type: field
-                field: title
-          - type: paragraph
-            children:
-              - type: text
-                value: body with */ inside
+          - {type: heading, level: 1, children: [{type: field, field: title}]}
+          - {type: paragraph, children: [{type: text, value: 'body with */ inside'}]}
 
   - name: vis_markdown_same_line
     script:
       input: |
         /* @vis markdown **{{a}}** of {{b}} */
         SELECT 1 AS a, 2 AS b;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: '**{{a}}** of {{b}}'
-      fields:
-        - a
-        - b
+      fields: [a, b]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: strong
-                children:
-                  - type: field
-                    field: a
-              - type: text
-                value: " of "
-              - type: field
-                field: b
+              - {type: strong, children: [{type: field, field: a}]}
+              - {type: text, value: ' of '}
+              - {type: field, field: b}
 
   - name: vis_markdown_field_names
     script:
@@ -288,42 +191,26 @@ visualize-snapshots:
            split }}
         */
         SELECT 'Ada' AS author;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: |-
         {{Author}} {{ Total Revenue }} {{info.kind}} {{missing}} {{
         split }}
-      fields:
-        - Author
-        - Total Revenue
-        - info.kind
-        - missing
-        - split
+      fields: [Author, 'Total Revenue', info.kind, missing, split]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: field
-                field: Author
-              - type: text
-                value: " "
-              - type: field
-                field: Total Revenue
-              - type: text
-                value: " "
-              - type: field
-                field: info.kind
-              - type: text
-                value: " "
-              - type: field
-                field: missing
-              - type: text
-                value: " "
-              - type: field
-                field: split
+              - {type: field, field: Author}
+              - {type: text, value: ' '}
+              - {type: field, field: 'Total Revenue'}
+              - {type: text, value: ' '}
+              - {type: field, field: info.kind}
+              - {type: text, value: ' '}
+              - {type: field, field: missing}
+              - {type: text, value: ' '}
+              - {type: field, field: split}
 
   - name: vis_markdown_brace_edges
     script:
@@ -332,24 +219,18 @@ visualize-snapshots:
            Empty {{}} and {{  }}, single {a}, close }} first, {{a}} then unclosed {{a
         */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
-      template: 'Empty {{}} and {{  }}, single {a}, close }} first, {{a}} then unclosed {{a'
-      fields:
-        - a
+      template: Empty {{}} and {{  }}, single {a}, close }} first, {{a}} then unclosed {{a
+      fields: [a]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: text
-                value: "Empty {{}} and {{  }}, single {a}, close }} first, "
-              - type: field
-                field: a
-              - type: text
-                value: " then unclosed {{a"
+              - {type: text, value: 'Empty {{}} and {{  }}, single {a}, close }} first, '}
+              - {type: field, field: a}
+              - {type: text, value: ' then unclosed {{a'}
 
   - name: vis_markdown_escapes_entities
     script:
@@ -358,24 +239,18 @@ visualize-snapshots:
            \*not emphasis\* \# \[x\] &amp; &copy; &#35; &lt;b&gt; {{a}}&amp;
         */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
-      template: '\*not emphasis\* \# \[x\] &amp; &copy; &#35; &lt;b&gt; {{a}}&amp;'
-      fields:
-        - a
+      template: \*not emphasis\* \# \[x\] &amp; &copy; &#35; &lt;b&gt; {{a}}&amp;
+      fields: [a]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: text
-                value: "*not emphasis* # [x] & © # <b> "
-              - type: field
-                field: a
-              - type: text
-                value: '&'
+              - {type: text, value: '*not emphasis* # [x] & © # <b> '}
+              - {type: field, field: a}
+              - {type: text, value: '&'}
 
   - name: vis_markdown_fields_inline
     script:
@@ -386,44 +261,26 @@ visualize-snapshots:
            *{{a}}* [see {{b}}](https://example.com/b)
         */
         SELECT 1 AS a, 2 AS b;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: |-
         # {{a}} and {{b}}
 
         *{{a}}* [see {{b}}](https://example.com/b)
-      fields:
-        - a
-        - b
+      fields: [a, b]
       document:
         type: document
         children:
           - type: heading
             level: 1
-            children:
-              - type: field
-                field: a
-              - type: text
-                value: " and "
-              - type: field
-                field: b
+            children: [{type: field, field: a}, {type: text, value: ' and '}, {type: field, field: b}]
           - type: paragraph
             children:
-              - type: emphasis
-                children:
-                  - type: field
-                    field: a
-              - type: text
-                value: " "
+              - {type: emphasis, children: [{type: field, field: a}]}
+              - {type: text, value: ' '}
               - type: link
-                url: 'https://example.com/b'
-                children:
-                  - type: text
-                    value: "see "
-                  - type: field
-                    field: b
+                url: https://example.com/b
+                children: [{type: text, value: 'see '}, {type: field, field: b}]
 
   - name: vis_markdown_triple_braces
     script:
@@ -432,32 +289,22 @@ visualize-snapshots:
            Set {{{a}}}, nested {{{{a}}}}, open {{x {{a}}, braced {{a}b}}
         */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
-      template: 'Set {{{a}}}, nested {{{{a}}}}, open {{x {{a}}, braced {{a}b}}'
-      fields:
-        - a
+      template: Set {{{a}}}, nested {{{{a}}}}, open {{x {{a}}, braced {{a}b}}
+      fields: [a]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: text
-                value: 'Set {'
-              - type: field
-                field: a
-              - type: text
-                value: '}, nested {{'
-              - type: field
-                field: a
-              - type: text
-                value: "}}, open {{x "
-              - type: field
-                field: a
-              - type: text
-                value: ', braced {{a}b}}'
+              - {type: text, value: 'Set {'}
+              - {type: field, field: a}
+              - {type: text, value: '}, nested {{'}
+              - {type: field, field: a}
+              - {type: text, value: '}}, open {{x '}
+              - {type: field, field: a}
+              - {type: text, value: ', braced {{a}b}}'}
 
   - name: vis_markdown_escaped_placeholder
     script:
@@ -466,38 +313,24 @@ visualize-snapshots:
            Write \{{a}} for {{a}}, \\{{a}} after a backslash, \{{{a}}} in braces, `\{{a}}` in code
         */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
-      template: 'Write \{{a}} for {{a}}, \\{{a}} after a backslash, \{{{a}}} in braces, `\{{a}}` in code'
-      fields:
-        - a
+      template: Write \{{a}} for {{a}}, \\{{a}} after a backslash, \{{{a}}} in braces, `\{{a}}` in code
+      fields: [a]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: text
-                value: "Write {{a}} for "
-              - type: field
-                field: a
-              - type: text
-                value: ', \'
-              - type: field
-                field: a
-              - type: text
-                value: " after a backslash, {"
-              - type: field
-                field: a
-              - type: text
-                value: "} in braces, "
-              - type: inlineCode
-                children:
-                  - type: text
-                    value: '\{{a}}'
-              - type: text
-                value: " in code"
+              - {type: text, value: 'Write {{a}} for '}
+              - {type: field, field: a}
+              - {type: text, value: ', \'}
+              - {type: field, field: a}
+              - {type: text, value: ' after a backslash, {'}
+              - {type: field, field: a}
+              - {type: text, value: '} in braces, '}
+              - {type: inlineCode, children: [{type: text, value: '\{{a}}'}]}
+              - {type: text, value: ' in code'}
 
   - name: vis_markdown_token_collision
     script:
@@ -506,24 +339,18 @@ visualize-snapshots:
            DASHQLMARKDOWNFIELD0TOKEN and {{a}} and DASHQLMARKDOWNFIELDX0TOKEN
         */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
-      template: 'DASHQLMARKDOWNFIELD0TOKEN and {{a}} and DASHQLMARKDOWNFIELDX0TOKEN'
-      fields:
-        - a
+      template: DASHQLMARKDOWNFIELD0TOKEN and {{a}} and DASHQLMARKDOWNFIELDX0TOKEN
+      fields: [a]
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: text
-                value: "DASHQLMARKDOWNFIELD0TOKEN and "
-              - type: field
-                field: a
-              - type: text
-                value: " and DASHQLMARKDOWNFIELDX0TOKEN"
+              - {type: text, value: 'DASHQLMARKDOWNFIELD0TOKEN and '}
+              - {type: field, field: a}
+              - {type: text, value: ' and DASHQLMARKDOWNFIELDX0TOKEN'}
 
   - name: vis_markdown_non_ascii_fields
     script:
@@ -532,27 +359,17 @@ visualize-snapshots:
            {{Größe}} · {{日本}} · {{ü x}}
         */
         SELECT 1 AS "Größe";
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: '{{Größe}} · {{日本}} · {{ü x}}'
-      fields:
-        - Größe
-        - 日本
-        - ü x
+      fields: [Größe, 日本, 'ü x']
       document:
         type: document
         children:
           - type: paragraph
             children:
-              - type: field
-                field: Größe
-              - type: text
-                value: " · "
-              - type: field
-                field: 日本
-              - type: text
-                value: " · "
-              - type: field
-                field: ü x
+              - {type: field, field: Größe}
+              - {type: text, value: ' · '}
+              - {type: field, field: 日本}
+              - {type: text, value: ' · '}
+              - {type: field, field: 'ü x'}

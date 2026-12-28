@@ -1,34 +1,26 @@
 parser-snapshots:
 
   - name: backtick_column_alias
-    input: |-
-      select 1 as `one`
+    input: select 1 as `one`
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 5
-          description:
-            text: "select 1 as `one`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1 as `one`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1 as `one`"
+            text: select 1 as `one`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1 as `one`"
+                text: 1 as `one`
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1 as `one`"
+                    text: 1 as `one`
                     children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
-                      - key: SQL_RESULT_TARGET_NAME
-                        type: NAME
-                        text: "`one`"
+                      - {key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}
+                      - {key: SQL_RESULT_TARGET_NAME, type: NAME, text: '`one`'}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -37,47 +29,33 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_table_alias
-    input: |-
-      select * from foo as `bar`
+    input: select * from foo as `bar`
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "select * f..o as `bar`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..o as `bar`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..o as `bar`"
+            text: select * f..o as `bar`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from foo as `bar`"
+                text: from foo as `bar`
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "foo as `bar`"
+                    text: foo as `bar`
                     children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "foo"
-                        children:
-                          - type: NAME
-                            text: "foo"
-                      - key: SQL_TABLEREF_ALIAS
-                        type: NAME
-                        text: "`bar`"
+                      - {key: SQL_TABLEREF_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
+                      - {key: SQL_TABLEREF_ALIAS, type: NAME, text: '`bar`'}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -86,44 +64,35 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_table_name
-    input: |-
-      select * from `my_table`
+    input: select * from `my_table`
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 8
-          description:
-            text: "select * f..`my_table`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..`my_table`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..`my_table`"
+            text: select * f..`my_table`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from `my_table`"
+                text: from `my_table`
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "`my_table`"
+                    text: '`my_table`'
                     children:
                       - key: SQL_TABLEREF_NAME
                         type: ARRAY
-                        text: "`my_table`"
-                        children:
-                          - type: NAME
-                            text: "`my_table`"
+                        text: '`my_table`'
+                        children: [{type: NAME, text: '`my_table`'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -132,55 +101,43 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_qualified_name
-    input: |-
-      select `schema`.`table` from `schema`.`table`
+    input: select `schema`.`table` from `schema`.`table`
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 12
-          description:
-            text: "select `sc..a`.`table`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select `sc..a`.`table`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select `sc..a`.`table`"
+            text: select `sc..a`.`table`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "`schema`.`table`"
+                text: '`schema`.`table`'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "`schema`.`table`"
+                    text: '`schema`.`table`'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "`schema`.`table`"
+                        text: '`schema`.`table`'
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "`schema`.`table`"
-                            children:
-                              - type: NAME
-                                text: "`schema`"
-                              - type: NAME
-                                text: "`table`"
+                            text: '`schema`.`table`'
+                            children: [{type: NAME, text: '`schema`'}, {type: NAME, text: '`table`'}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from `sche..a`.`table`"
+                text: from `sche..a`.`table`
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "`schema`.`table`"
+                    text: '`schema`.`table`'
                     children:
                       - key: SQL_TABLEREF_NAME
                         type: ARRAY
-                        text: "`schema`.`table`"
-                        children:
-                          - type: NAME
-                            text: "`schema`"
-                          - type: NAME
-                            text: "`table`"
+                        text: '`schema`.`table`'
+                        children: [{type: NAME, text: '`schema`'}, {type: NAME, text: '`table`'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -189,64 +146,50 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_column_name
-    input: |-
-      select `col_a`, `col_b` from t
+    input: select `col_a`, `col_b` from t
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 14
-          description:
-            text: "select `co.._b` from t"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select `co.._b` from t', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select `co.._b` from t"
+            text: select `co.._b` from t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "`col_a`, `col_b`"
+                text: '`col_a`, `col_b`'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "`col_a`"
+                    text: '`col_a`'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "`col_a`"
+                        text: '`col_a`'
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "`col_a`"
-                            children:
-                              - type: NAME
-                                text: "`col_a`"
+                            text: '`col_a`'
+                            children: [{type: NAME, text: '`col_a`'}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "`col_b`"
+                    text: '`col_b`'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "`col_b`"
+                        text: '`col_b`'
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "`col_b`"
-                            children:
-                              - type: NAME
-                                text: "`col_b`"
+                            text: '`col_b`'
+                            children: [{type: NAME, text: '`col_b`'}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -255,77 +198,51 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_mixed_quoting
-    input: |-
-      select `a`, "b", c from t
+    input: select `a`, "b", c from t
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 18
-          description:
-            text: "select `a`.., c from t"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select `a`.., c from t', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select `a`.., c from t"
+            text: select `a`.., c from t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "`a`, \"b\", c"
+                text: '`a`, "b", c'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "`a`"
+                    text: '`a`'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "`a`"
+                        text: '`a`'
                         children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "`a`"
-                            children:
-                              - type: NAME
-                                text: "`a`"
+                          - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: '`a`', children: [{type: NAME, text: '`a`'}]}
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "\"b\""
+                    text: '"b"'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "\"b\""
+                        text: '"b"'
                         children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "\"b\""
-                            children:
-                              - type: NAME
-                                text: "\"b\""
+                          - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: '"b"', children: [{type: NAME, text: '"b"'}]}
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "c"
+                    text: c
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "c"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "c"
-                            children:
-                              - type: NAME
-                                text: "c"
+                        text: c
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: c, children: [{type: NAME, text: c}]}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -334,64 +251,50 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_reserved_word
-    input: |-
-      select `select`, `from` from t
+    input: select `select`, `from` from t
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 14
-          description:
-            text: "select `se..om` from t"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select `se..om` from t', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select `se..om` from t"
+            text: select `se..om` from t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "`select`, `from`"
+                text: '`select`, `from`'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "`select`"
+                    text: '`select`'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "`select`"
+                        text: '`select`'
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "`select`"
-                            children:
-                              - type: NAME
-                                text: "`select`"
+                            text: '`select`'
+                            children: [{type: NAME, text: '`select`'}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "`from`"
+                    text: '`from`'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "`from`"
+                        text: '`from`'
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "`from`"
-                            children:
-                              - type: NAME
-                                text: "`from`"
+                            text: '`from`'
+                            children: [{type: NAME, text: '`from`'}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -400,51 +303,43 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_spaces_in_name
-    input: |-
-      select `my column` from `my table`
+    input: select `my column` from `my table`
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 10
-          description:
-            text: "select `my..`my table`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select `my..`my table`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select `my..`my table`"
+            text: select `my..`my table`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "`my column`"
+                text: '`my column`'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "`my column`"
+                    text: '`my column`'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "`my column`"
+                        text: '`my column`'
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "`my column`"
-                            children:
-                              - type: NAME
-                                text: "`my column`"
+                            text: '`my column`'
+                            children: [{type: NAME, text: '`my column`'}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from `my table`"
+                text: from `my table`
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "`my table`"
+                    text: '`my table`'
                     children:
                       - key: SQL_TABLEREF_NAME
                         type: ARRAY
-                        text: "`my table`"
-                        children:
-                          - type: NAME
-                            text: "`my table`"
+                        text: '`my table`'
+                        children: [{type: NAME, text: '`my table`'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -453,34 +348,26 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_numeric_name
-    input: |-
-      select 1 as `1`
+    input: select 1 as `1`
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 5
-          description:
-            text: "select 1 as `1`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1 as `1`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1 as `1`"
+            text: select 1 as `1`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1 as `1`"
+                text: 1 as `1`
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1 as `1`"
+                    text: 1 as `1`
                     children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
-                      - key: SQL_RESULT_TARGET_NAME
-                        type: NAME
-                        text: "`1`"
+                      - {key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}
+                      - {key: SQL_RESULT_TARGET_NAME, type: NAME, text: '`1`'}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -489,34 +376,26 @@ parser-snapshots:
       comment-warnings: []
 
   - name: backtick_escaped_backtick
-    input: |-
-      select 1 as `a``b`
+    input: select 1 as `a``b`
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 5
-          description:
-            text: "select 1 as `a``b`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select 1 as `a``b`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select 1 as `a``b`"
+            text: select 1 as `a``b`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "1 as `a``b`"
+                text: 1 as `a``b`
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "1 as `a``b`"
+                    text: 1 as `a``b`
                     children:
-                      - key: SQL_RESULT_TARGET_VALUE
-                        type: LITERAL_INTEGER
-                        text: "1"
-                      - key: SQL_RESULT_TARGET_NAME
-                        type: NAME
-                        text: "`a``b`"
+                      - {key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}
+                      - {key: SQL_RESULT_TARGET_NAME, type: NAME, text: '`a``b`'}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -534,95 +413,78 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 23
-          description:
-            text: "SELECT CAS.. `table_2`"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'SELECT CAS.. `table_2`', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "SELECT CAS.. `table_2`"
+            text: SELECT CAS.. `table_2`
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "CAST('1' A..ER) AS `1`"
+                text: CAST('1' A..ER) AS `1`
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "CAST('1' A..ER) AS `1`"
+                    text: CAST('1' A..ER) AS `1`
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "CAST('1' A..S INTEGER)"
+                        text: CAST('1' A..S INTEGER)
                         children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: CAST
+                          - {key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: CAST}
                           - key: SQL_FUNCTION_CAST_ARGS
                             type: OBJECT_SQL_FUNCTION_CAST_ARGS
-                            text: "('1' AS INTEGER)"
+                            text: ('1' AS INTEGER)
                             children:
-                              - key: SQL_FUNCTION_CAST_VALUE
-                                type: LITERAL_STRING
-                                text: "'1'"
+                              - {key: SQL_FUNCTION_CAST_VALUE, type: LITERAL_STRING, text: "'1'"}
                               - key: SQL_FUNCTION_CAST_TYPE
                                 type: OBJECT_SQL_TYPENAME
-                                text: "INTEGER"
-                                children:
-                                  - key: SQL_TYPENAME_TYPE
-                                    type: ENUM_SQL_NUMERIC_TYPE
-                                    value: INT4
-                      - key: SQL_RESULT_TARGET_NAME
-                        type: NAME
-                        text: "`1`"
+                                text: INTEGER
+                                children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
+                      - {key: SQL_RESULT_TARGET_NAME, type: NAME, text: '`1`'}
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "FROM (\n  S.. `table_2`"
+                text: |-
+                  FROM (
+                    S.. `table_2`
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "(\n  SELECT.. `table_2`"
+                    text: |-
+                      (
+                        SELECT.. `table_2`
                     children:
-                      - key: SQL_TABLEREF_ALIAS
-                        type: NAME
-                        text: "`table_2`"
+                      - {key: SQL_TABLEREF_ALIAS, type: NAME, text: '`table_2`'}
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_SELECT
-                        text: "(\n  SELECT..const_1`\n)"
+                        text: |-
+                          (
+                            SELECT..const_1`
+                          )
                         children:
                           - key: SQL_SELECT_TARGETS
                             type: ARRAY
-                            text: "CAST('true..2_const_1`"
+                            text: CAST('true..2_const_1`
                             children:
                               - type: OBJECT_SQL_RESULT_TARGET
-                                text: "CAST('true..2_const_1`"
+                                text: CAST('true..2_const_1`
                                 children:
                                   - key: SQL_RESULT_TARGET_VALUE
                                     type: OBJECT_SQL_FUNCTION_EXPRESSION
-                                    text: "CAST('true..S BOOLEAN)"
+                                    text: CAST('true..S BOOLEAN)
                                     children:
-                                      - key: SQL_FUNCTION_NAME
-                                        type: ENUM_SQL_KNOWN_FUNCTION
-                                        value: CAST
+                                      - {key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: CAST}
                                       - key: SQL_FUNCTION_CAST_ARGS
                                         type: OBJECT_SQL_FUNCTION_CAST_ARGS
-                                        text: "('true' AS BOOLEAN)"
+                                        text: ('true' AS BOOLEAN)
                                         children:
-                                          - key: SQL_FUNCTION_CAST_VALUE
-                                            type: LITERAL_STRING
-                                            text: "'true'"
+                                          - {key: SQL_FUNCTION_CAST_VALUE, type: LITERAL_STRING, text: "'true'"}
                                           - key: SQL_FUNCTION_CAST_TYPE
                                             type: OBJECT_SQL_TYPENAME
-                                            text: "BOOLEAN"
+                                            text: BOOLEAN
                                             children:
-                                              - key: SQL_TYPENAME_TYPE
-                                                type: ENUM_SQL_NUMERIC_TYPE
-                                                value: BOOL
-                                  - key: SQL_RESULT_TARGET_NAME
-                                    type: NAME
-                                    text: "`table_2_const_1`"
+                                              - {key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: BOOL}
+                                  - {key: SQL_RESULT_TARGET_NAME, type: NAME, text: '`table_2_const_1`'}
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [41,42]
-        - text: [95,96]
+      line-breaks: [{text: [41, 42]}, {text: [95, 96]}]
       comments: []
       comment-blocks: []
       comment-warnings: []

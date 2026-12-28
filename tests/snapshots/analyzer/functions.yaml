@@ -5,47 +5,34 @@ analyzer-snapshots:
       input: select regexp_extract(a, '[0-9a-zA-Z]+\.[0-9a-zA-Z]+\.([0-9a-zA-Z]+)', 1) from foo
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
+      table-refs: [{type: name/unresolved, text: foo}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "a"}
+        - {id: 0, type: colref/unresolved, text: a}
         - {id: 1, type: function, name: regexp_extract, text: "regexp_ext..-Z]+)', 1)"}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: foo, text: "foo"}
-          columns:
-            - {name: '?', expression: 1}
-          text: "select reg..) from foo"
+          sources: [{type: unresolved, name: foo, text: foo}]
+          columns: [{name: '?', expression: 1}]
+          text: select reg..) from foo
 
   - name: func_restrict_time
     script:
       input: select * from foo where event_timestamp > current_timestamp - interval '30 days'
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
+      table-refs: [{type: name/unresolved, text: foo}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "event_timestamp"}
-        - {id: 1, type: function, known-function: CURRENT_TIMESTAMP, text: "current_timestamp"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: unresolved, name: foo, text: "foo"}
-          text: "select * f.. '30 days'"
+        - {id: 0, type: colref/unresolved, text: event_timestamp}
+        - {id: 1, type: function, known-function: CURRENT_TIMESTAMP, text: current_timestamp}
+      name-scopes: [{scope-id: 0, sources: [{type: unresolved, name: foo, text: foo}], text: "select * f.. '30 days'"}]
 
   - name: func_restrict_time_minus_interval
     script:
       input: select * from foo where event_timestamp > current_timestamp - interval '30 days'
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
+      table-refs: [{type: name/unresolved, text: foo}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "event_timestamp"}
-        - {id: 1, type: function, known-function: CURRENT_TIMESTAMP, text: "current_timestamp"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: unresolved, name: foo, text: "foo"}
-          text: "select * f.. '30 days'"
+        - {id: 0, type: colref/unresolved, text: event_timestamp}
+        - {id: 1, type: function, known-function: CURRENT_TIMESTAMP, text: current_timestamp}
+      name-scopes: [{scope-id: 0, sources: [{type: unresolved, name: foo, text: foo}], text: "select * f.. '30 days'"}]

@@ -152,8 +152,8 @@ migration-snapshots:
         SELECT name, country
         FROM customers
         ORDER BY name;
-      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
-      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow: 'ARROW1'
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: PAR1
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow: ARROW1
       sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow.last_access: ''
       sessions/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-session.json: |-
         {
@@ -227,9 +227,9 @@ migration-snapshots:
         CREATE TABLE customers (id integer, name text, country text);
       connections/c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5/dashql-catalog-relations.sql: |
         CREATE TABLE tpch.tiny.nation (n_nationkey bigint, n_name varchar);
-      connections/c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5/monitoring.hyper: 'HYPER'
+      connections/c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5/monitoring.hyper: HYPER
       shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
-      instances/6f5e4d3c-2b1a-4098-8776-655443322110/compute.hyper: 'HYPER'
+      instances/6f5e4d3c-2b1a-4098-8776-655443322110/compute.hyper: HYPER
     native-files:
       /Users/ada/Documents/sales/.gitignore: |
         cache/
@@ -282,8 +282,7 @@ migration-snapshots:
         CREATE TABLE tpch.tiny.orders (o_orderkey bigint, o_orderdate date, o_totalprice double);
     expected:
       summary: {steps: 4, workbooks: 3}
-      claims:
-        - /Users/ada/Documents/sales
+      claims: [/Users/ada/Documents/sales]
       log:
         - 'info: Migrating the storage (version=7, step=Move the sessions of the app manifest into the session tree)'
         - 'info: Migrating the storage (version=8, step=Rename the connection params of the SIDB connector to dbcom)'
@@ -567,14 +566,13 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: SessionTreeOfAnInterruptedStep
-    description: 'An interrupted step registered the native session in a folder already, it stays there'
+    description: An interrupted step registered the native session in a folder already, it stays there
     files:
       dashql-manifest.json: '{"sessions":[{"path":"11111111-0000-4000-8000-00000000000a","storageType":"opfs"},{"path":"11111111-0000-4000-8000-00000000000b","storageType":"native","nativePath":"/home/user/session"}],"connections":[],"appSettings":{"keywordCase":"upper"},"storageVersion":6}'
       sessiontree/clients/dashql-folder.json: '{"sessions":[{"path":"11111111-0000-4000-8000-00000000000b","storageType":"native","nativePath":"/home/user/session"}]}'
     expected:
       summary: {steps: 4, workbooks: 0}
-      claims:
-        - /home/user/session
+      claims: [/home/user/session]
       log:
         - 'info: Migrating the storage (version=7, step=Move the sessions of the app manifest into the session tree)'
         - 'info: Migrating the storage (version=8, step=Rename the connection params of the SIDB connector to dbcom)'

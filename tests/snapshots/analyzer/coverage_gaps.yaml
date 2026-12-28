@@ -1,64 +1,52 @@
 analyzer-snapshots:
 
   - name: func_nested_calls
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int); create table u (a int, c int);', errors: []}}
     script:
       input: select now(), upper('a'), lower(upper('b')), length(a), coalesce(1, 2) from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: function, name: now, text: "now()"}
-        - {id: 2, type: function, name: upper, text: "upper('a')"}
-        - {id: 3, type: function, name: upper, text: "upper('b')"}
-        - {id: 4, type: function, name: lower, text: "lower(upper('b'))"}
-        - {id: 5, type: function, name: length, text: "length(a)"}
-        - {id: 6, type: function, known-function: COALESCE, text: "coalesce(1, 2)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: function, name: now, text: now()}
+        - {id: 2, type: function, name: upper, text: upper('a')}
+        - {id: 3, type: function, name: upper, text: upper('b')}
+        - {id: 4, type: function, name: lower, text: lower(upper('b'))}
+        - {id: 5, type: function, name: length, text: length(a)}
+        - {id: 6, type: function, known-function: COALESCE, text: 'coalesce(1, 2)'}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
+          sources: [{type: table, name: t, text: t}]
           columns:
             - {name: '?', expression: 1}
             - {name: '?', expression: 2}
             - {name: '?', expression: 4}
             - {name: '?', expression: 5}
             - {name: '?', expression: 6}
-          text: "select now.. 2) from t"
+          text: select now.. 2) from t
 
   - name: func_modifiers
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int); create table u (a int, c int);', errors: []}}
     script:
       input: select count(*), count(distinct 1), sum(1) over (), sum(1) over w from t window w as ()
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: function, name: count, text: "count(*)"}
-        - {id: 1, type: function, name: count, text: "count(distinct 1)"}
-        - {id: 2, type: function, name: sum, text: "sum(1) over ()"}
-        - {id: 3, type: function, name: sum, text: "sum(1) over w"}
+        - {id: 0, type: function, name: count, text: count(*)}
+        - {id: 1, type: function, name: count, text: 'count(distinct 1)'}
+        - {id: 2, type: function, name: sum, text: 'sum(1) over ()'}
+        - {id: 3, type: function, name: sum, text: 'sum(1) over w'}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
+          sources: [{type: table, name: t, text: t}]
           columns:
             - {name: '?', expression: 0}
             - {name: '?', expression: 1}
             - {name: '?', expression: 2}
             - {name: '?', expression: 3}
-          text: "select cou..ow w as ()"
+          text: select cou..ow w as ()
 
   - name: func_named_arguments
     script:
@@ -67,13 +55,11 @@ analyzer-snapshots:
       errors: []
       expressions:
         - {id: 0, type: function, name: f, text: "f(a => 1, b => 'x')"}
-        - {id: 1, type: function, name: g, text: "g(1, name => 2)"}
+        - {id: 1, type: function, name: g, text: 'g(1, name => 2)'}
       name-scopes:
         - scope-id: 0
-          columns:
-            - {name: '?', expression: 0}
-            - {name: '?', expression: 1}
-          text: "select f(a..name => 2)"
+          columns: [{name: '?', expression: 0}, {name: '?', expression: 1}]
+          text: select f(a..name => 2)
 
   - name: func_qualified_name
     script:
@@ -81,16 +67,13 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, name: pg_catalog.length, text: "pg_catalog..ength('a')"}
-        - {id: 1, type: function, name: db.sch.f, text: "db.sch.f(1)"}
-        - {id: 2, type: function, name: s.f, text: "s.f()"}
+        - {id: 0, type: function, name: pg_catalog.length, text: pg_catalog..ength('a')}
+        - {id: 1, type: function, name: db.sch.f, text: db.sch.f(1)}
+        - {id: 2, type: function, name: s.f, text: s.f()}
       name-scopes:
         - scope-id: 0
-          columns:
-            - {name: '?', expression: 0}
-            - {name: '?', expression: 1}
-            - {name: '?', expression: 2}
-          text: "select pg_..(1), s.f()"
+          columns: [{name: '?', expression: 0}, {name: '?', expression: 1}, {name: '?', expression: 2}]
+          text: select pg_..(1), s.f()
 
   - name: func_known_functions
     script:
@@ -98,17 +81,17 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, known-function: EXTRACT, text: "extract(ye..20-01-01')"}
+        - {id: 0, type: function, known-function: EXTRACT, text: extract(ye..20-01-01')}
         - {id: 1, type: function, known-function: POSITION, text: "position('.. in 'abc')"}
-        - {id: 2, type: function, known-function: SUBSTRING, text: "substring(..m 2 for 1)"}
+        - {id: 2, type: function, known-function: SUBSTRING, text: 'substring(..m 2 for 1)'}
         - {id: 3, type: function, known-function: TRIM, text: "trim(both ..rom 'abc')"}
         - {id: 4, type: function, known-function: OVERLAY, text: "overlay('a..x' from 2)"}
-        - {id: 5, type: function, known-function: NULLIF, text: "nullif(1, 2)"}
-        - {id: 6, type: function, known-function: COALESCE, text: "coalesce(1, 2)"}
-        - {id: 7, type: function, known-function: CAST, text: "cast(1 as text)"}
-        - {id: 8, type: function, known-function: CURRENT_DATE, text: "current_date"}
-        - {id: 9, type: function, known-function: CURRENT_TIMESTAMP, text: "current_timestamp"}
-        - {id: 10, type: function, known-function: CURRENT_USER, text: "current_user"}
+        - {id: 5, type: function, known-function: NULLIF, text: 'nullif(1, 2)'}
+        - {id: 6, type: function, known-function: COALESCE, text: 'coalesce(1, 2)'}
+        - {id: 7, type: function, known-function: CAST, text: 'cast(1 as text)'}
+        - {id: 8, type: function, known-function: CURRENT_DATE, text: current_date}
+        - {id: 9, type: function, known-function: CURRENT_TIMESTAMP, text: current_timestamp}
+        - {id: 10, type: function, known-function: CURRENT_USER, text: current_user}
       name-scopes:
         - scope-id: 0
           columns:
@@ -123,92 +106,70 @@ analyzer-snapshots:
             - {name: '?', expression: 8}
             - {name: '?', expression: 9}
             - {name: '?', expression: 10}
-          text: "select ext..rrent_user"
+          text: select ext..rrent_user
 
   - name: func_variadic_star_all_distinct
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int); create table u (a int, c int);', errors: []}}
     script:
       input: select count(*), count(all a), count(distinct a), f(variadic arr), string_agg(a, ',' order by b) from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 2, type: colref/unresolved, text: "arr"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 5, type: function, name: count, text: "count(*)"}
-        - {id: 6, type: function, name: count, text: "count(all a)"}
-        - {id: 7, type: function, name: count, text: "count(distinct a)"}
-        - {id: 8, type: function, name: f, text: "f(variadic arr)"}
-        - {id: 9, type: function, name: string_agg, text: "string_agg..rder by b)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 2, type: colref/unresolved, text: arr}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 5, type: function, name: count, text: count(*)}
+        - {id: 6, type: function, name: count, text: 'count(all a)'}
+        - {id: 7, type: function, name: count, text: 'count(distinct a)'}
+        - {id: 8, type: function, name: f, text: 'f(variadic arr)'}
+        - {id: 9, type: function, name: string_agg, text: 'string_agg..rder by b)'}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
+          sources: [{type: table, name: t, text: t}]
           columns:
             - {name: '?', expression: 5}
             - {name: '?', expression: 6}
             - {name: '?', expression: 7}
             - {name: '?', expression: 8}
             - {name: '?', expression: 9}
-          text: "select cou.. b) from t"
+          text: select cou.. b) from t
 
   - name: func_within_group_filter
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int); create table u (a int, c int);', errors: []}}
     script:
       input: select percentile_cont(0.5) within group (order by a), count(*) filter (where b > 1) from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 2, type: function, name: percentile_cont, text: "percentile..rder by a)"}
-        - {id: 3, type: function, name: count, text: "count(*) f..ere b > 1)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 2, type: function, name: percentile_cont, text: 'percentile..rder by a)'}
+        - {id: 3, type: function, name: count, text: 'count(*) f..ere b > 1)'}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: '?', expression: 2}
-            - {name: '?', expression: 3}
-          text: "select per.. 1) from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: '?', expression: 2}, {name: '?', expression: 3}]
+          text: select per.. 1) from t
 
   - name: func_incomplete_args
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int); create table u (a int, c int);', errors: []}}
     script:
       input: select f(a => ), g(1, ) from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: function, name: f, text: "f(a => )"}
-        - {id: 1, type: function, name: g, text: "g(1, )"}
+        - {id: 0, type: function, name: f, text: 'f(a => )'}
+        - {id: 1, type: function, name: g, text: 'g(1, )'}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: '?', expression: 0}
-            - {name: '?', expression: 1}
-          text: "select f(a.., ) from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: '?', expression: 0}, {name: '?', expression: 1}]
+          text: select f(a.., ) from t
 
   - name: malformed_comment_tag
     script:
@@ -217,12 +178,8 @@ analyzer-snapshots:
         select 1
       catalog-id: 1
       errors:
-        - {type: MALFORMED_COMMENT_TAG, severity: WARNING, message: '@end without an opening tag', text: "-- @end"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
+        - {type: MALFORMED_COMMENT_TAG, severity: WARNING, message: '@end without an opening tag', text: '-- @end'}
+      name-scopes: [{scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}]
 
   - name: func_known_functions_without_args
     script:
@@ -230,14 +187,14 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, known-function: CURRENT_TIME, text: "current_time"}
-        - {id: 1, type: function, known-function: LOCALTIME, text: "localtime"}
-        - {id: 2, type: function, known-function: LOCALTIMESTAMP, text: "localtimestamp"}
-        - {id: 3, type: function, known-function: CURRENT_ROLE, text: "current_role"}
-        - {id: 4, type: function, known-function: SESSION_USER, text: "session_user"}
-        - {id: 5, type: function, known-function: USER, text: "user"}
-        - {id: 6, type: function, known-function: CURRENT_CATALOG, text: "current_catalog"}
-        - {id: 7, type: function, known-function: CURRENT_SCHEMA, text: "current_schema"}
+        - {id: 0, type: function, known-function: CURRENT_TIME, text: current_time}
+        - {id: 1, type: function, known-function: LOCALTIME, text: localtime}
+        - {id: 2, type: function, known-function: LOCALTIMESTAMP, text: localtimestamp}
+        - {id: 3, type: function, known-function: CURRENT_ROLE, text: current_role}
+        - {id: 4, type: function, known-function: SESSION_USER, text: session_user}
+        - {id: 5, type: function, known-function: USER, text: user}
+        - {id: 6, type: function, known-function: CURRENT_CATALOG, text: current_catalog}
+        - {id: 7, type: function, known-function: CURRENT_SCHEMA, text: current_schema}
       name-scopes:
         - scope-id: 0
           columns:
@@ -249,7 +206,7 @@ analyzer-snapshots:
             - {name: '?', expression: 5}
             - {name: '?', expression: 6}
             - {name: '?', expression: 7}
-          text: "select cur..ent_schema"
+          text: select cur..ent_schema
 
   - name: func_known_functions_special
     script:
@@ -259,8 +216,8 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: function, known-function: TRY_CAST, text: "try_cast('..1' as int)"}
         - {id: 1, type: function, known-function: COLLATION_FOR, text: "collation for ('a')"}
-        - {id: 2, type: function, known-function: CURRENT_TIME, text: "current_time(3)"}
-        - {id: 3, type: function, known-function: LOCALTIMESTAMP, text: "localtimestamp(2)"}
+        - {id: 2, type: function, known-function: CURRENT_TIME, text: current_time(3)}
+        - {id: 3, type: function, known-function: LOCALTIMESTAMP, text: localtimestamp(2)}
       name-scopes:
         - scope-id: 0
           columns:
@@ -268,7 +225,7 @@ analyzer-snapshots:
             - {name: '?', expression: 1}
             - {name: '?', expression: 2}
             - {name: '?', expression: 3}
-          text: "select try..mestamp(2)"
+          text: select try..mestamp(2)
 
   - name: empty_comments_and_semicolons
     script:

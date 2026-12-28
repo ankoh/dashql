@@ -1,11 +1,7 @@
 analyzer-snapshots:
 
   - name: vis_tag_vegalite
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis vegalite
@@ -14,34 +10,24 @@ analyzer-snapshots:
         select region, revenue from sales;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: region}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: region, expression: 0}
-            - {name: revenue, expression: 1}
-          text: "select reg..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: region, expression: 0}, {name: revenue, expression: 1}]
+          text: select reg..from sales
       visualizations:
         - statement-id: 0
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"region\"},\"y\":{\"field\":\"revenue\",\"aggregate\":\"sum\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"region"},"y":{"field":"revenue","aggregate":"sum"}}}'
 
   - name: vis_tag_vegalite_inline_and_board
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis vegalite {"mark": "line", "encoding": {"x": {"field": "date"}, "y": {"field": "total"}}}
@@ -49,44 +35,27 @@ analyzer-snapshots:
         select date, sum(revenue) as total from sales group by date;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", text: "date"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", text: "date"}
-        - {id: 3, type: function, name: sum, text: "sum(revenue)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, text: date}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, text: date}
+        - {id: 3, type: function, name: sum, text: sum(revenue)}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: date, expression: 0}
-            - {name: total, expression: 3}
-          text: "select dat..up by date"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: date, expression: 0}, {name: total, expression: 3}]
+          text: select dat..up by date
       visualizations:
         - statement-id: 0
-          source: "select dat..up by date"
+          source: select dat..up by date
           renderer: vegalite
-          dashboard:
-            row: 1
-            column: 2
-            width: 4
-            height: 2
-          vegalite: "{\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"date\"},\"y\":{\"field\":\"total\"}}}"
-      board:
-        statement-id: 0
-        row: 1
-        column: 2
-        width: 4
-        height: 2
+          dashboard: {row: 1, column: 2, width: 4, height: 2}
+          vegalite: '{"mark":"line","encoding":{"x":{"field":"date"},"y":{"field":"total"}}}'
+      board: {statement-id: 0, row: 1, column: 2, width: 4, height: 2}
 
   - name: vis_tag_line_comments
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         -- Revenue per region.
@@ -94,27 +63,18 @@ analyzer-snapshots:
         select * from sales;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
+          sources: [{type: table, name: sales, text: sales}]
           columns:
-            - {name: region, table-column: "256.65536.1:0.0"}
-            - {name: revenue, table-column: "256.65536.1:0.1"}
-            - {name: date, table-column: "256.65536.1:0.2"}
-          text: "select * from sales"
+            - {name: region, table-column: 256.65536.1:0.0}
+            - {name: revenue, table-column: 256.65536.1:0.1}
+            - {name: date, table-column: 256.65536.1:0.2}
+          text: select * from sales
       visualizations:
-        - statement-id: 0
-          source: "select * from sales"
-          renderer: table
-          dashboard:
-            width: 6
-            height: 6
-      caption:
-        statement-id: 0
-        title: Revenue per region.
+        - {statement-id: 0, source: 'select * from sales', renderer: table, dashboard: {width: 6, height: 6}}
+      caption: {statement-id: 0, title: 'Revenue per region.'}
 
   - name: vis_tag_markdown
     script:
@@ -129,26 +89,20 @@ analyzer-snapshots:
       errors: []
       name-scopes:
         - scope-id: 0
-          columns:
-            - {name: metric, computed: true}
-            - {name: value, computed: true}
-            - {name: detail, computed: true}
-          text: "select 'a'.. as detail"
+          columns: [{name: metric, computed: true}, {name: value, computed: true}, {name: detail, computed: true}]
+          text: select 'a'.. as detail
       visualizations:
         - statement-id: 0
-          source: "select 'a'.. as detail"
+          source: select 'a'.. as detail
           renderer: markdown
-          dashboard:
-            width: 6
-            height: 6
-          markdown: "### {{metric}}\n- {{value}}\n  - {{detail}}"
+          dashboard: {width: 6, height: 6}
+          markdown: |-
+            ### {{metric}}
+            - {{value}}
+              - {{detail}}
 
   - name: vis_tag_unknown_field
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis vegalite
@@ -165,30 +119,26 @@ analyzer-snapshots:
         select region, revenue, date from sales;
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "regoin", the statement has the columns date, region, revenue', text: "\"regoin\""}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown field "regoin", the statement has the columns date, region, revenue
+          text: '"regoin"'
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", text: "date"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, text: region}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, text: date}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: region, expression: 0}
-            - {name: revenue, expression: 1}
-            - {name: date, expression: 2}
-          text: "select reg..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: region, expression: 0}, {name: revenue, expression: 1}, {name: date, expression: 2}]
+          text: select reg..from sales
       visualizations:
         - statement-id: 0
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"transform\":[{\"calculate\":\"datum.revenue * 2\",\"as\":\"double\"}],\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"regoin\"},\"y\":{\"field\":\"double\"},\"color\":{\"field\":\"date.month\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"transform":[{"calculate":"datum.revenue * 2","as":"double"}],"mark":"bar","encoding":{"x":{"field":"regoin"},"y":{"field":"double"},"color":{"field":"date.month"}}}'
 
   - name: vis_tag_unknown_columns
     script:
@@ -197,21 +147,17 @@ analyzer-snapshots:
         select * from unknown_table;
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "unknown_table"}
+      table-refs: [{type: name/unresolved, text: unknown_table}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: unknown_table, text: "unknown_table"}
-          text: "select * f..nown_table"
+          sources: [{type: unresolved, name: unknown_table, text: unknown_table}]
+          text: select * f..nown_table
       visualizations:
         - statement-id: 0
-          source: "select * f..nown_table"
+          source: select * f..nown_table
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"anything\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"anything"}}}'
 
   - name: vis_tag_malformed_json
     script:
@@ -223,12 +169,11 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected value at line 2 column 14', text: "}"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: 'invalid Vega-Lite JSON: expected value at line 2 column 14'
+          text: '}'
+      name-scopes: [{scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}]
 
   - name: vis_tag_markdown_empty
     script:
@@ -238,12 +183,8 @@ analyzer-snapshots:
         select 'Ada' as author;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis markdown needs a row template', text: "markdown"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: author, computed: true}
-          text: "select 'Ad.. as author"
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis markdown needs a row template', text: markdown}
+      name-scopes: [{scope-id: 0, columns: [{name: author, computed: true}], text: "select 'Ad.. as author"}]
 
   - name: vis_tag_data_ignored
     script:
@@ -252,20 +193,17 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'data is ignored, the statement is the data of the chart', text: "\"data\""}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: data is ignored, the statement is the data of the chart
+          text: '"data"'
+      name-scopes: [{scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}]
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\"}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar"}'
 
   - name: vis_tag_invalid
     script:
@@ -279,30 +217,32 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kind "chart", expected vegalite, markdown, kpi or table', text: "chart"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis needs a kind: vegalite, markdown, kpi or table', text: "vis"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis table takes no args, they are ignored', text: "extra"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'the statement is already visualized by @vis table, this tag is ignored', text: "markdown"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @board arg "depth", expected row, column, width or height', text: "depth=2"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "row"', text: "row"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board width must be an integer', text: "width=x"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'the statement already has a @board, this tag is ignored', text: "board"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-      visualizations:
-        - statement-id: 0
-          source: "select 1 as a"
-          renderer: table
-          dashboard:
-            width: 6
-            height: 6
-      board:
-        statement-id: 0
-        width: 6
-        height: 6
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis kind "chart", expected vegalite, markdown, kpi or table
+          text: chart
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis needs a kind: vegalite, markdown, kpi or table'
+          text: vis
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis table takes no args, they are ignored', text: extra}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: the statement is already visualized by @vis table, this tag is ignored
+          text: markdown
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @board arg "depth", expected row, column, width or height
+          text: depth=2
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "row"', text: row}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board width must be an integer', text: width=x}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: the statement already has a @board, this tag is ignored
+          text: board
+      name-scopes: [{scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}]
+      visualizations: [{statement-id: 0, source: 'select 1 as a', renderer: table, dashboard: {width: 6, height: 6}}]
+      board: {statement-id: 0, width: 6, height: 6}
 
   - name: vis_tag_board_normalized
     script:
@@ -312,27 +252,22 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors:
-        - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard row must be non-negative and was removed, text: "row=-1"}
-        - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard height was clamped to 1, text: "height=0"}
-        - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard column was moved so column + width does not exceed 12, text: "column=9"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
+        - type: INVALID_DASHBOARD_LAYOUT
+          severity: WARNING
+          message: dashboard row must be non-negative and was removed
+          text: row=-1
+        - type: INVALID_DASHBOARD_LAYOUT
+          severity: WARNING
+          message: dashboard height was clamped to 1
+          text: height=0
+        - type: INVALID_DASHBOARD_LAYOUT
+          severity: WARNING
+          message: dashboard column was moved so column + width does not exceed 12
+          text: column=9
+      name-scopes: [{scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}]
       visualizations:
-        - statement-id: 0
-          source: "select 1 as a"
-          renderer: table
-          dashboard:
-            column: 6
-            width: 6
-            height: 1
-      board:
-        statement-id: 0
-        column: 6
-        width: 6
-        height: 1
+        - {statement-id: 0, source: 'select 1 as a', renderer: table, dashboard: {column: 6, width: 6, height: 1}}
+      board: {statement-id: 0, column: 6, width: 6, height: 1}
 
   - name: vis_tag_legacy_layout
     script:
@@ -347,37 +282,16 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-        - scope-id: 1
-          columns:
-            - {name: b, computed: true}
-          text: "select 2 as b"
+        - {scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}
+        - {scope-id: 1, columns: [{name: b, computed: true}], text: 'select 2 as b'}
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: table
-          dashboard:
-            row: 1
-            column: 2
-            width: 4
-            height: 2
-        - statement-id: 1
-          source: "select 2 as b"
-          renderer: table
-          dashboard:
-            width: 3
-            height: 6
-      board:
-        statement-id: 1
-        width: 3
-        height: 6
-      flow:
-        statement-id: 0
-        x: 8
-        y: 16
+          dashboard: {row: 1, column: 2, width: 4, height: 2}
+        - {statement-id: 1, source: 'select 2 as b', renderer: table, dashboard: {width: 3, height: 6}}
+      board: {statement-id: 1, width: 3, height: 6}
+      flow: {statement-id: 0, x: 8, y: 16}
 
   - name: vis_tag_board_only
     script:
@@ -386,15 +300,8 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors: []
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-      board:
-        statement-id: 0
-        width: 6
-        height: 6
+      name-scopes: [{scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}]
+      board: {statement-id: 0, width: 6, height: 6}
 
   - name: vis_tag_board_not_a_query
     script:
@@ -405,29 +312,16 @@ analyzer-snapshots:
         create table t (a int);
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: t
-          text: "create tab.. t (a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 1, name: t}
+          text: create tab.. t (a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 1, name: t}]
       errors: []
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-        - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "create tab.. t (a int)"
-      board:
-        statement-id: 1
-        row: 1
-        column: 2
-        width: 4
-        height: 2
+        - {scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}
+        - {scope-id: 1, sources: [{type: table, name: t, text: t}], text: 'create tab.. t (a int)'}
+      board: {statement-id: 1, row: 1, column: 2, width: 4, height: 2}
 
   - name: vis_tag_flow
     script:
@@ -438,40 +332,22 @@ analyzer-snapshots:
         select a from t;
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: t
-          text: "create tab.. t (a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: t}
+          text: create tab.. t (a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: t}]
       errors: []
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "t"}
-      expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.0", source: "t", statement-id: 1, text: "a"}
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: t}]
+      expressions: [{id: 0, type: colref/internal, catalog: 256.65536.1:0.0, source: t, statement-id: 1, text: a}]
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "create tab.. t (a int)"
+        - {scope-id: 0, sources: [{type: table, name: t, text: t}], text: 'create tab.. t (a int)'}
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-          text: "select a from t"
-      visualizations:
-        - statement-id: 1
-          source: "select a from t"
-          renderer: table
-          dashboard:
-            width: 6
-            height: 6
-      flow:
-        statement-id: 0
-        x: -40
-        y: 120
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}]
+          text: select a from t
+      visualizations: [{statement-id: 1, source: 'select a from t', renderer: table, dashboard: {width: 6, height: 6}}]
+      flow: {statement-id: 0, x: -40, y: 120}
 
   - name: vis_tag_flow_twice
     script:
@@ -483,41 +359,26 @@ analyzer-snapshots:
         select a from t;
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: t
-          text: "create tab.. t (a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: t}
+          text: create tab.. t (a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: t}]
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'the script already has a @flow, this tag is ignored', text: "flow"}
-      table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "t"}
-      expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.0", source: "t", statement-id: 1, text: "a"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: the script already has a @flow, this tag is ignored
+          text: flow
+      table-refs: [{type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: t}]
+      expressions: [{id: 0, type: colref/internal, catalog: 256.65536.1:0.0, source: t, statement-id: 1, text: a}]
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "create tab.. t (a int)"
+        - {scope-id: 0, sources: [{type: table, name: t, text: t}], text: 'create tab.. t (a int)'}
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-          text: "select a from t"
-      visualizations:
-        - statement-id: 1
-          source: "select a from t"
-          renderer: table
-          dashboard:
-            width: 6
-            height: 6
-      flow:
-        statement-id: 0
-        x: 1
-        y: 2
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}]
+          text: select a from t
+      visualizations: [{statement-id: 1, source: 'select a from t', renderer: table, dashboard: {width: 6, height: 6}}]
+      flow: {statement-id: 0, x: 1, y: 2}
 
   - name: vis_tag_flow_args
     script:
@@ -530,29 +391,20 @@ analyzer-snapshots:
         select 3;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @flow arg "depth", expected x, y, width or height', text: "depth=3"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow takes key=value args, not "z"', text: "z"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs y', text: "flow"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow x must be an integer', text: "x=y"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow y is out of range', text: "y=99999999999"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs x', text: "flow"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @flow arg "depth", expected x, y, width or height
+          text: depth=3
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow takes key=value args, not "z"', text: z}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs y', text: flow}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow x must be an integer', text: x=y}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow y is out of range', text: y=99999999999}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs x', text: flow}
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-        - scope-id: 1
-          columns:
-            - {name: '?', computed: true}
-          text: "select 2"
-        - scope-id: 2
-          columns:
-            - {name: '?', computed: true}
-          text: "select 3"
-      flow:
-        statement-id: 2
-        x: 6
-        y: 5
+        - {scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}
+        - {scope-id: 1, columns: [{name: '?', computed: true}], text: 'select 2'}
+        - {scope-id: 2, columns: [{name: '?', computed: true}], text: 'select 3'}
+      flow: {statement-id: 2, x: 6, y: 5}
 
   - name: vis_tag_flow_size
     script:
@@ -561,15 +413,8 @@ analyzer-snapshots:
         select 1;
       catalog-id: 1
       errors: []
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-      flow:
-        statement-id: 0
-        width: 400
-        height: 96
+      name-scopes: [{scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}]
+      flow: {statement-id: 0, width: 400, height: 96}
 
   - name: vis_tag_flow_size_args
     script:
@@ -580,21 +425,13 @@ analyzer-snapshots:
         select 2;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow width must be positive', text: "width=0"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs y', text: "flow"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow height must be positive', text: "height=-3"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow width must be positive', text: width=0}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs y', text: flow}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow height must be positive', text: height=-3}
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-        - scope-id: 1
-          columns:
-            - {name: '?', computed: true}
-          text: "select 2"
-      flow:
-        statement-id: 1
-        width: 320
+        - {scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}
+        - {scope-id: 1, columns: [{name: '?', computed: true}], text: 'select 2'}
+      flow: {statement-id: 1, width: 320}
 
   - name: manual_tag
     script:
@@ -604,14 +441,8 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors: []
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-      caption:
-        statement-id: 0
-        title: 'All orders, expensive without a filter.'
+      name-scopes: [{scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}]
+      caption: {statement-id: 0, title: 'All orders, expensive without a filter.'}
       manual: true
 
   - name: manual_tag_later_statement
@@ -624,37 +455,28 @@ analyzer-snapshots:
         select a + 1 from t;
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: t
-          text: "create tab.. t (a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: t}
+          text: create tab.. t (a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: t}]
       errors: []
       table-refs:
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "t"}
-        - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 2, text: "t"}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 1, text: t}
+        - {type: name/internal, catalog-id: 256.65536.1:0, statement-id: 2, text: t}
       expressions:
-        - {id: 0, type: colref/internal, catalog: "256.65536.1:0.0", source: "t", statement-id: 1, text: "a"}
-        - {id: 1, type: colref/internal, catalog: "256.65536.1:0.0", source: "t", statement-id: 2, text: "a"}
+        - {id: 0, type: colref/internal, catalog: 256.65536.1:0.0, source: t, statement-id: 1, text: a}
+        - {id: 1, type: colref/internal, catalog: 256.65536.1:0.0, source: t, statement-id: 2, text: a}
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "create tab.. t (a int)"
+        - {scope-id: 0, sources: [{type: table, name: t, text: t}], text: 'create tab.. t (a int)'}
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-          text: "select a from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}]
+          text: select a from t
         - scope-id: 2
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: '?', computed: true}
-          text: "select a + 1 from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: '?', computed: true}]
+          text: select a + 1 from t
       manual: true
 
   - name: vis_tag_not_a_query
@@ -664,20 +486,17 @@ analyzer-snapshots:
         create table t (a int);
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: t
-          text: "create tab.. t (a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: t}
+          text: create tab.. t (a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: t}]
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis visualizes a query, this statement is no SELECT', text: "vis"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          text: "create tab.. t (a int)"
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis visualizes a query, this statement is no SELECT'
+          text: vis
+      name-scopes: [{scope-id: 0, sources: [{type: table, name: t, text: t}], text: 'create tab.. t (a int)'}]
 
   - name: vis_tag_per_statement
     script:
@@ -690,32 +509,16 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-        - scope-id: 1
-          columns:
-            - {name: b, computed: true}
-          text: "select 2 as b"
-        - scope-id: 2
-          columns:
-            - {name: c, computed: true}
-          text: "select 3 as c"
+        - {scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}
+        - {scope-id: 1, columns: [{name: b, computed: true}], text: 'select 2 as b'}
+        - {scope-id: 2, columns: [{name: c, computed: true}], text: 'select 3 as c'}
       visualizations:
-        - statement-id: 0
-          source: "select 1 as a"
-          renderer: table
-          dashboard:
-            width: 6
-            height: 6
+        - {statement-id: 0, source: 'select 1 as a', renderer: table, dashboard: {width: 6, height: 6}}
         - statement-id: 1
-          source: "select 2 as b"
+          source: select 2 as b
           renderer: markdown
-          dashboard:
-            width: 6
-            height: 6
-          markdown: "{{b}}"
+          dashboard: {width: 6, height: 6}
+          markdown: '{{b}}'
 
   - name: vis_tag_vegalite_without_spec
     script:
@@ -726,17 +529,14 @@ analyzer-snapshots:
         select 2 as b;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite needs a Vega-Lite spec as JSON object', text: "vegalite"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: the Vega-Lite spec must be a JSON object, text: "["}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis vegalite needs a Vega-Lite spec as JSON object'
+          text: vegalite
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'the Vega-Lite spec must be a JSON object', text: '['}
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-        - scope-id: 1
-          columns:
-            - {name: b, computed: true}
-          text: "select 2 as b"
+        - {scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}
+        - {scope-id: 1, columns: [{name: b, computed: true}], text: 'select 2 as b'}
 
   - name: vis_tag_unknown_field_of_many_columns
     script:
@@ -745,7 +545,10 @@ analyzer-snapshots:
         select 1 as a1, 2 as a2, 3 as a3, 4 as a4, 5 as a5, 6 as a6, 7 as a7, 8 as a8, 9 as a9, 10 as a10;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "k", the statement has the columns a1, a10, a2, a3, a4, a5, a6, a7 and 2 more', text: "\"k\""}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown field "k", the statement has the columns a1, a10, a2, a3, a4, a5, a6, a7 and 2 more
+          text: '"k"'
       name-scopes:
         - scope-id: 0
           columns:
@@ -759,15 +562,13 @@ analyzer-snapshots:
             - {name: a8, computed: true}
             - {name: a9, computed: true}
             - {name: a10, computed: true}
-          text: "select 1 a.. 10 as a10"
+          text: select 1 a.. 10 as a10
       visualizations:
         - statement-id: 0
-          source: "select 1 a.. 10 as a10"
+          source: select 1 a.. 10 as a10
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"k\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"k"}}}'
 
   - name: vis_tag_fields_of_a_set_operation
     script:
@@ -782,33 +583,26 @@ analyzer-snapshots:
         select 1 as a, 2 as b union all select 3, 4;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "c", the statement has the columns a, b', text: "\"c\""}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown field "c", the statement has the columns a, b
+          text: '"c"'
       name-scopes:
         - scope-id: 0
           parent: 2
-          columns:
-            - {name: a, computed: true}
-            - {name: b, computed: true}
-          text: "select 1 a.. a, 2 as b"
+          columns: [{name: a, computed: true}, {name: b, computed: true}]
+          text: select 1 a.. a, 2 as b
         - scope-id: 1
           parent: 2
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "select 3, 4"
-        - scope-id: 2
-          columns:
-            - {name: a, computed: true}
-            - {name: b, computed: true}
-          text: "select 1 a..elect 3, 4"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: select 3, 4
+        - {scope-id: 2, columns: [{name: a, computed: true}, {name: b, computed: true}], text: 'select 1 a..elect 3, 4'}
       visualizations:
         - statement-id: 0
-          source: "select 1 a..elect 3, 4"
+          source: select 1 a..elect 3, 4
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"transform\":[{\"fold\":[\"a\",\"b\"],\"as\":[\"key\",\"value\"]}],\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"key\"},\"y\":{\"field\":\"value\"},\"color\":{\"field\":\"c\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"transform":[{"fold":["a","b"],"as":["key","value"]}],"mark":"bar","encoding":{"x":{"field":"key"},"y":{"field":"value"},"color":{"field":"c"}}}'
 
   - name: vis_tag_flow_and_board_without_values
     script:
@@ -820,35 +614,19 @@ analyzer-snapshots:
         select 2 as b;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs x and y, a width or a height', text: "flow"}
-        - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard column must be non-negative and was removed, text: "column=-2"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs x and y, a width or a height', text: flow}
+        - type: INVALID_DASHBOARD_LAYOUT
+          severity: WARNING
+          message: dashboard column must be non-negative and was removed
+          text: column=-2
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select 1"
-        - scope-id: 1
-          columns:
-            - {name: b, computed: true}
-          text: "select 2 as b"
-      visualizations:
-        - statement-id: 1
-          source: "select 2 as b"
-          renderer: table
-          dashboard:
-            width: 3
-            height: 6
-      board:
-        statement-id: 1
-        width: 3
-        height: 6
+        - {scope-id: 0, columns: [{name: '?', computed: true}], text: 'select 1'}
+        - {scope-id: 1, columns: [{name: b, computed: true}], text: 'select 2 as b'}
+      visualizations: [{statement-id: 1, source: 'select 2 as b', renderer: table, dashboard: {width: 3, height: 6}}]
+      board: {statement-id: 1, width: 3, height: 6}
 
   - name: vis_tag_kpi
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /**
@@ -860,49 +638,29 @@ analyzer-snapshots:
         select date, sum(revenue) as total from sales group by date order by date;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sales"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sales}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", text: "date"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", text: "date"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.2", text: "date"}
-        - {id: 4, type: function, name: sum, text: "sum(revenue)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, text: date}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, text: revenue}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, text: date}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.2, text: date}
+        - {id: 4, type: function, name: sum, text: sum(revenue)}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: date, expression: 0}
-            - {name: total, expression: 4}
-          text: "select dat..er by date"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: date, expression: 0}, {name: total, expression: 4}]
+          text: select dat..er by date
       visualizations:
         - statement-id: 0
-          source: "select dat..er by date"
+          source: select dat..er by date
           renderer: kpi
-          dashboard:
-            row: 0
-            width: 3
-            height: 2
-          kpi:
-            value: total
-            x: date
-            delta: first
-      board:
-        statement-id: 0
-        row: 0
-        width: 3
-        height: 2
-      caption:
-        statement-id: 0
-        title: Revenue
+          dashboard: {row: 0, width: 3, height: 2}
+          kpi: {value: total, x: date, delta: first}
+      board: {statement-id: 0, row: 0, width: 3, height: 2}
+      caption: {statement-id: 0, title: Revenue}
 
   - name: vis_tag_kpi_defaults_and_warnings
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis kpi */
@@ -911,59 +669,51 @@ analyzer-snapshots:
         select date, sum(revenue) as total from sales group by date;
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "revenue", the statement has the columns date, total', text: "value=revenue"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "day", the statement has the columns date, total', text: "x=day"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi delta "last", expected previous, first, none', text: "delta=last"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown column "revenue", the statement has the columns date, total
+          text: value=revenue
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown column "day", the statement has the columns date, total
+          text: x=day
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis kpi delta "last", expected previous, first, none
+          text: delta=last
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "sales"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 0, text: sales}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 1, text: sales}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 0, text: "revenue"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 1, text: "date"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 1, text: "revenue"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 1, text: "date"}
-        - {id: 4, type: function, name: sum, statement-id: 0, text: "sum(revenue)"}
-        - {id: 5, type: function, name: sum, statement-id: 1, text: "sum(revenue)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, statement-id: 0, text: revenue}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, statement-id: 1, text: date}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, statement-id: 1, text: revenue}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, statement-id: 1, text: date}
+        - {id: 4, type: function, name: sum, statement-id: 0, text: sum(revenue)}
+        - {id: 5, type: function, name: sum, statement-id: 1, text: sum(revenue)}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: total, expression: 4}
-          text: "select sum..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: total, expression: 4}]
+          text: select sum..from sales
         - scope-id: 1
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: date, expression: 1}
-            - {name: total, expression: 5}
-          text: "select dat..up by date"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: date, expression: 1}, {name: total, expression: 5}]
+          text: select dat..up by date
       visualizations:
         - statement-id: 0
-          source: "select sum..from sales"
+          source: select sum..from sales
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            delta: previous
+          dashboard: {width: 3, height: 3}
+          kpi: {delta: previous}
         - statement-id: 1
-          source: "select dat..up by date"
+          source: select dat..up by date
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            value: revenue
-            x: day
-            delta: previous
+          dashboard: {width: 3, height: 3}
+          kpi: {value: revenue, x: day, delta: previous}
 
   - name: vis_tag_args_quoted
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, date timestamp);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, date timestamp);', errors: []}}
     script:
       input: |
         /* @vis kpi value = "Total Revenue" x=DATE chart=bar */
@@ -975,83 +725,69 @@ analyzer-snapshots:
         select sum(revenue) as total from sales;
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi takes key=value args, not "delta"', text: "delta"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi value takes a column name, a name with spaces in double quotes', text: "value='total'"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi chart "pie", expected line, bar, none', text: "chart=pie"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi has an unterminated delimited identifier', text: "\"Total"}
-        - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard width was clamped to the range 1..12, text: "width=-2"}
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi takes key=value args, not "delta"', text: delta}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis kpi value takes a column name, a name with spaces in double quotes'
+          text: value='total'
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis kpi chart "pie", expected line, bar, none
+          text: chart=pie
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis kpi has an unterminated delimited identifier'
+          text: '"Total'
+        - type: INVALID_DASHBOARD_LAYOUT
+          severity: WARNING
+          message: dashboard width was clamped to the range 1..12
+          text: width=-2
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "sales"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "sales"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 0, text: sales}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 1, text: sales}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 2, text: sales}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 0, text: "date"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 0, text: "revenue"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 0, text: "date"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.2", statement-id: 0, text: "date"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 1, text: "date"}
-        - {id: 5, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 1, text: "revenue"}
-        - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 1, text: "date"}
-        - {id: 7, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 2, text: "revenue"}
-        - {id: 8, type: function, name: sum, statement-id: 0, text: "sum(revenue)"}
-        - {id: 9, type: function, name: sum, statement-id: 1, text: "sum(revenue)"}
-        - {id: 10, type: function, name: sum, statement-id: 2, text: "sum(revenue)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, statement-id: 0, text: date}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, statement-id: 0, text: revenue}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, statement-id: 0, text: date}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.2, statement-id: 0, text: date}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, statement-id: 1, text: date}
+        - {id: 5, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, statement-id: 1, text: revenue}
+        - {id: 6, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, statement-id: 1, text: date}
+        - {id: 7, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, statement-id: 2, text: revenue}
+        - {id: 8, type: function, name: sum, statement-id: 0, text: sum(revenue)}
+        - {id: 9, type: function, name: sum, statement-id: 1, text: sum(revenue)}
+        - {id: 10, type: function, name: sum, statement-id: 2, text: sum(revenue)}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: date, expression: 0}
-            - {name: Total Revenue, expression: 8}
-          text: "select dat..er by date"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: date, expression: 0}, {name: 'Total Revenue', expression: 8}]
+          text: select dat..er by date
         - scope-id: 1
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: date, expression: 4}
-            - {name: total, expression: 9}
-          text: "select dat..up by date"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: date, expression: 4}, {name: total, expression: 9}]
+          text: select dat..up by date
         - scope-id: 2
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: total, expression: 10}
-          text: "select sum..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: total, expression: 10}]
+          text: select sum..from sales
       visualizations:
         - statement-id: 0
-          source: "select dat..er by date"
+          source: select dat..er by date
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            value: Total Revenue
-            x: date
-            delta: previous
-            chart: bar
+          dashboard: {width: 3, height: 3}
+          kpi: {value: 'Total Revenue', x: date, delta: previous, chart: bar}
         - statement-id: 1
-          source: "select dat..up by date"
+          source: select dat..up by date
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            x: date
-            delta: previous
+          dashboard: {width: 3, height: 3}
+          kpi: {x: date, delta: previous}
         - statement-id: 2
-          source: "select sum..from sales"
+          source: select sum..from sales
           renderer: kpi
-          dashboard:
-            row: 1
-            width: 1
-            height: 3
-          kpi:
-            delta: previous
-      board:
-        statement-id: 2
-        row: 1
-        width: 1
-        height: 3
+          dashboard: {row: 1, width: 1, height: 3}
+          kpi: {delta: previous}
+      board: {statement-id: 2, row: 1, width: 1, height: 3}
 
   - name: vis_tag_fields_of_a_cte_query
     catalog:
@@ -1064,40 +800,33 @@ analyzer-snapshots:
         with c as (select a as k, b from t) select k, b from c;
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "a", the statement has the columns b, k', text: "\"a\""}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/cte, text: "c"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown field "a", the statement has the columns b, k
+          text: '"a"'
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}, {type: name/cte, text: c}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "c", text: "k"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "c", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: c, text: k}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: c, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: k, expression: 0}
-            - {name: b, expression: 1}
-          text: "select a a.., b from t"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: k, expression: 0}, {name: b, expression: 1}]
+          text: select a a.., b from t
         - scope-id: 1
-          sources:
-            - {type: cte, name: c, scope: 0, text: "c"}
-          columns:
-            - {name: k, expression: 2}
-            - {name: b, expression: 3}
-          text: "with c as .., b from c"
+          sources: [{type: cte, name: c, scope: 0, text: c}]
+          columns: [{name: k, expression: 2}, {name: b, expression: 3}]
+          text: with c as .., b from c
       visualizations:
         - statement-id: 0
-          source: "with c as .., b from c"
+          source: with c as .., b from c
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"k\"},\"y\":{\"field\":\"a\"},\"color\":{\"field\":\"b\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"k"},"y":{"field":"a"},"color":{"field":"b"}}}'
 
   - name: vis_tag_fields_of_a_star
     catalog:
@@ -1110,28 +839,27 @@ analyzer-snapshots:
         select * from t join u using (a);
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "z", the statement has the columns a, b, c', text: "\"z\""}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown field "z", the statement has the columns a, b, c
+          text: '"z"'
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-            - {type: table, name: u, text: "u"}
+          sources: [{type: table, name: t, text: t}, {type: table, name: u, text: u}]
           columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: b, table-column: "256.65536.1:0.1"}
-            - {name: c, table-column: "256.65536.1:1.1"}
-          text: "select * f.. using (a)"
+            - {name: a, table-column: 256.65536.1:0.0}
+            - {name: b, table-column: 256.65536.1:0.1}
+            - {name: c, table-column: 256.65536.1:1.1}
+          text: select * f.. using (a)
       visualizations:
         - statement-id: 0
-          source: "select * f.. using (a)"
+          source: select * f.. using (a)
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"a\"},\"y\":{\"field\":\"c\"},\"color\":{\"field\":\"z\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"a"},"y":{"field":"c"},"color":{"field":"z"}}}'
 
   - name: vis_tag_dml_returning
     catalog:
@@ -1144,31 +872,25 @@ analyzer-snapshots:
         insert into t values (1, 2) returning a, b;
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis visualizes a query, this statement is no SELECT', text: "vis"}
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 0
-          source: "values (1, 2)"
-          returning: true
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis visualizes a query, this statement is no SELECT'
+          text: vis
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+      inserts: [{target-ref: 0, source: 'values (1, 2)', returning: true}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "values (1, 2)"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: values (1, 2)
         - scope-id: 1
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: a, expression: 0}
-            - {name: b, expression: 1}
-          text: "insert int..rning a, b"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: a, expression: 0}, {name: b, expression: 1}]
+          text: insert int..rning a, b
 
   - name: vis_tag_card_caption
     script:
@@ -1189,28 +911,15 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: n, computed: true}
-          text: "select 1 as n"
-        - scope-id: 1
-          columns:
-            - {name: revenue, computed: true}
-          text: "select 2 as revenue"
+        - {scope-id: 0, columns: [{name: n, computed: true}], text: 'select 1 as n'}
+        - {scope-id: 1, columns: [{name: revenue, computed: true}], text: 'select 2 as revenue'}
       visualizations:
         - statement-id: 1
-          source: "select 2 as revenue"
+          source: select 2 as revenue
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            value: revenue
-            delta: previous
-      caption:
-        statement-id: 1
-        title: Revenue
-        subtitle: 'Last 28 days, vs the 28 days before'
+          dashboard: {width: 3, height: 3}
+          kpi: {value: revenue, delta: previous}
+      caption: {statement-id: 1, title: Revenue, subtitle: 'Last 28 days, vs the 28 days before'}
 
   - name: vis_tag_card_caption_line_comments
     script:
@@ -1220,21 +929,9 @@ analyzer-snapshots:
         select 1 as n;
       catalog-id: 1
       errors: []
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: n, computed: true}
-          text: "select 1 as n"
-      visualizations:
-        - statement-id: 0
-          source: "select 1 as n"
-          renderer: table
-          dashboard:
-            width: 6
-            height: 6
-      caption:
-        statement-id: 0
-        title: Orders
+      name-scopes: [{scope-id: 0, columns: [{name: n, computed: true}], text: 'select 1 as n'}]
+      visualizations: [{statement-id: 0, source: 'select 1 as n', renderer: table, dashboard: {width: 6, height: 6}}]
+      caption: {statement-id: 0, title: Orders}
 
   - name: vis_tag_kpi_base_better_format
     script:
@@ -1250,29 +947,15 @@ analyzer-snapshots:
       errors: []
       name-scopes:
         - scope-id: 0
-          columns:
-            - {name: day, computed: true}
-            - {name: revenue, computed: true}
-            - {name: last week, computed: true}
-          text: "select 1 a..last week\""
+          columns: [{name: day, computed: true}, {name: revenue, computed: true}, {name: 'last week', computed: true}]
+          text: select 1 a..last week"
       visualizations:
         - statement-id: 0
-          source: "select 1 a..last week\""
+          source: select 1 a..last week"
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            value: revenue
-            x: day
-            delta: previous
-            base: last week
-            better: down
-            format: "$,.3~s"
-      caption:
-        statement-id: 0
-        title: Revenue
-        subtitle: Last 7 days
+          dashboard: {width: 3, height: 3}
+          kpi: {value: revenue, x: day, delta: previous, base: 'last week', better: down, format: '$,.3~s'}
+      caption: {statement-id: 0, title: Revenue, subtitle: 'Last 7 days'}
 
   - name: vis_tag_kpi_base_warnings
     script:
@@ -1283,47 +966,48 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "prior", the statement has the columns a', text: "base=prior"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi delta is ignored, base names the base of the change', text: "delta=first"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi better "sideways", expected up, down', text: "better=sideways"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid d3-format specifier ''%%'' of @vis kpi format, the card shows compact numbers', text: "format='%%'"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi base takes a column name, a name with spaces in double quotes', text: "base='a'"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi better takes up, down', text: "better='up'"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi format takes a d3-format specifier in single quotes, e.g. ''$,.2s'' or ''.1%''', text: "format=s"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown column "prior", the statement has the columns a
+          text: base=prior
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis kpi delta is ignored, base names the base of the change'
+          text: delta=first
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis kpi better "sideways", expected up, down
+          text: better=sideways
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: invalid d3-format specifier '%%' of @vis kpi format, the card shows compact numbers
+          text: format='%%'
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis kpi base takes a column name, a name with spaces in double quotes'
+          text: base='a'
+        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi better takes up, down', text: better='up'}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: "@vis kpi format takes a d3-format specifier in single quotes, e.g. '$,.2s' or '.1%'"
+          text: format=s
       name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
-        - scope-id: 1
-          columns:
-            - {name: a, computed: true}
-          text: "select 1 as a"
+        - {scope-id: 0, columns: [{name: a, computed: true}], text: 'select 1 as a'}
+        - {scope-id: 1, columns: [{name: a, computed: true}], text: 'select 1 as a'}
       visualizations:
         - statement-id: 0
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            delta: previous
-            base: prior
+          dashboard: {width: 3, height: 3}
+          kpi: {delta: previous, base: prior}
         - statement-id: 1
-          source: "select 1 as a"
+          source: select 1 as a
           renderer: kpi
-          dashboard:
-            width: 3
-            height: 3
-          kpi:
-            delta: previous
+          dashboard: {width: 3, height: 3}
+          kpi: {delta: previous}
 
   - name: vis_tag_vegalite_highlight
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, day date);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, day date);', errors: []}}
     script:
       input: |
         /**
@@ -1339,55 +1023,43 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "sales"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 0, text: sales}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 1, text: sales}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "sales", statement-id: 0, text: "day"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 0, text: "region"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 0, text: "revenue"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 0, text: "region"}
-        - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 1, text: "region"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.2, source: sales, statement-id: 0, text: day}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, statement-id: 0, text: region}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.1, source: sales, statement-id: 0, text: revenue}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, statement-id: 0, text: region}
+        - {id: 4, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, statement-id: 1, text: region}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
+          sources: [{type: table, name: sales, text: sales}]
           columns:
             - {name: day, expression: 0}
             - {name: region, expression: 1}
             - {name: revenue, expression: 2}
             - {name: is_emea, computed: true}
-          text: "select day..from sales"
+          text: select day..from sales
         - scope-id: 1
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: region, expression: 4}
-            - {name: Is Top, computed: true}
-          text: "select reg..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: region, expression: 4}, {name: 'Is Top', computed: true}]
+          text: select reg..from sales
       visualizations:
         - statement-id: 0
-          source: "select day..from sales"
+          source: select day..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"line\",\"encoding\":{\"x\":{\"field\":\"day\",\"type\":\"temporal\"},\"y\":{\"field\":\"revenue\",\"type\":\"quantitative\"},\"color\":{\"field\":\"region\",\"type\":\"nominal\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"line","encoding":{"x":{"field":"day","type":"temporal"},"y":{"field":"revenue","type":"quantitative"},"color":{"field":"region","type":"nominal"}}}'
           highlight: is_emea
         - statement-id: 1
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"region\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"region"}}}'
           highlight: Is Top
 
   - name: vis_tag_vegalite_highlight_warnings
-    catalog:
-      script:
-        input: |-
-          create table sales (region text, revenue int, day date);
-        errors: []
+    catalog: {script: {input: 'create table sales (region text, revenue int, day date);', errors: []}}
     script:
       input: |
         /* @vis vegalite highlight=is_top {"mark": "bar", "encoding": {"x": {"field": "region"}}} */
@@ -1398,57 +1070,57 @@ analyzer-snapshots:
         select region from sales;
       catalog-id: 2
       errors:
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "is_top", the statement has the columns region', text: "highlight=is_top"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis vegalite arg "color", expected highlight', text: "color=red"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite highlight takes a column name, a name with spaces in double quotes', text: "highlight='region'"}
-        - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite takes key=value args, not "highlight"', text: "highlight"}
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown column "is_top", the statement has the columns region
+          text: highlight=is_top
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: unknown @vis vegalite arg "color", expected highlight
+          text: color=red
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis vegalite highlight takes a column name, a name with spaces in double quotes'
+          text: highlight='region'
+        - type: INVALID_VIS_TAG
+          severity: WARNING
+          message: '@vis vegalite takes key=value args, not "highlight"'
+          text: highlight
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 0, text: "sales"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 1, text: "sales"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", statement-id: 2, text: "sales"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 0, text: sales}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 1, text: sales}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, statement-id: 2, text: sales}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 0, text: "region"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 1, text: "region"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 2, text: "region"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, statement-id: 0, text: region}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, statement-id: 1, text: region}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.0, source: sales, statement-id: 2, text: region}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: region, expression: 0}
-          text: "select reg..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: region, expression: 0}]
+          text: select reg..from sales
         - scope-id: 1
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: region, expression: 1}
-          text: "select reg..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: region, expression: 1}]
+          text: select reg..from sales
         - scope-id: 2
-          sources:
-            - {type: table, name: sales, text: "sales"}
-          columns:
-            - {name: region, expression: 2}
-          text: "select reg..from sales"
+          sources: [{type: table, name: sales, text: sales}]
+          columns: [{name: region, expression: 2}]
+          text: select reg..from sales
       visualizations:
         - statement-id: 0
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\",\"encoding\":{\"x\":{\"field\":\"region\"}}}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar","encoding":{"x":{"field":"region"}}}'
           highlight: is_top
         - statement-id: 1
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\"}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar"}'
         - statement-id: 2
-          source: "select reg..from sales"
+          source: select reg..from sales
           renderer: vegalite
-          dashboard:
-            width: 6
-            height: 6
-          vegalite: "{\"mark\":\"bar\"}"
+          dashboard: {width: 6, height: 6}
+          vegalite: '{"mark":"bar"}'

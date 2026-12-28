@@ -1,41 +1,29 @@
 parser-snapshots:
 
   - name: create_table_as_select_1
-    input: |-
-      create table foo as select 1
+    input: create table foo as select 1
     expected:
       statements:
         - type: CREATE_TABLE_AS
           ast-begin: 0
           ast-size: 7
-          description:
-            text: "create tab..s select 1"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..s select 1', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE_AS
-            text: "create tab..s select 1"
+            text: create tab..s select 1
             children:
-              - key: SQL_CREATE_AS_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_AS_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_AS_STATEMENT
                 type: OBJECT_SQL_SELECT
-                text: "select 1"
+                text: select 1
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "1"
+                    text: '1'
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "1"
-                        children:
-                          - key: SQL_RESULT_TARGET_VALUE
-                            type: LITERAL_INTEGER
-                            text: "1"
+                        text: '1'
+                        children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -44,44 +32,30 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_1
-    input: |-
-      create table foo (a integer)
+    input: create table foo (a integer)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 8
-          description:
-            text: "create tab..a integer)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..a integer)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..a integer)"
+            text: create tab..a integer)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer)"
+                text: (a integer)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -90,61 +64,42 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_2
-    input: |-
-      create table foo (a integer, b tinyint)
+    input: create table foo (a integer, b tinyint)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 13
-          description:
-            text: "create tab..b tinyint)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..b tinyint)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..b tinyint)"
+            text: create tab..b tinyint)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..b tinyint)"
+                text: (a integer..b tinyint)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b tinyint"
+                    text: b tinyint
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "tinyint"
+                        text: tinyint
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_GENERIC_TYPE
-                            text: "tinyint"
-                            children:
-                              - key: SQL_GENERIC_TYPE_NAME
-                                type: NAME
-                                text: "tinyint"
+                            text: tinyint
+                            children: [{key: SQL_GENERIC_TYPE_NAME, type: NAME, text: tinyint}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -153,61 +108,42 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_3
-    input: |-
-      create table foo (a integer, b varchar)
+    input: create table foo (a integer, b varchar)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 13
-          description:
-            text: "create tab..b varchar)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..b varchar)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..b varchar)"
+            text: create tab..b varchar)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..b varchar)"
+                text: (a integer..b varchar)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b varchar"
+                    text: b varchar
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "varchar"
+                        text: varchar
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_CHARACTER_TYPE
-                            text: "varchar"
-                            children:
-                              - key: SQL_CHARACTER_TYPE
-                                type: ENUM_SQL_CHARACTER_TYPE
-                                value: VARCHAR
+                            text: varchar
+                            children: [{key: SQL_CHARACTER_TYPE, type: ENUM_SQL_CHARACTER_TYPE, value: VARCHAR}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -216,64 +152,43 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_4
-    input: |-
-      create table if not exists foo (a integer, b varchar)
+    input: create table if not exists foo (a integer, b varchar)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 14
-          description:
-            text: "create tab..b varchar)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..b varchar)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..b varchar)"
+            text: create tab..b varchar)
             children:
-              - key: SQL_CREATE_TABLE_IF_NOT_EXISTS
-                type: BOOL
-                value: 1
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_IF_NOT_EXISTS, type: BOOL, value: 1}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..b varchar)"
+                text: (a integer..b varchar)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b varchar"
+                    text: b varchar
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "varchar"
+                        text: varchar
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_CHARACTER_TYPE
-                            text: "varchar"
-                            children:
-                              - key: SQL_CHARACTER_TYPE
-                                type: ENUM_SQL_CHARACTER_TYPE
-                                value: VARCHAR
+                            text: varchar
+                            children: [{key: SQL_CHARACTER_TYPE, type: ENUM_SQL_CHARACTER_TYPE, value: VARCHAR}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -282,61 +197,42 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_5
-    input: |-
-      create table foo (a integer, b varchar)
+    input: create table foo (a integer, b varchar)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 13
-          description:
-            text: "create tab..b varchar)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..b varchar)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..b varchar)"
+            text: create tab..b varchar)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..b varchar)"
+                text: (a integer..b varchar)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b varchar"
+                    text: b varchar
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "varchar"
+                        text: varchar
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_CHARACTER_TYPE
-                            text: "varchar"
-                            children:
-                              - key: SQL_CHARACTER_TYPE
-                                type: ENUM_SQL_CHARACTER_TYPE
-                                value: VARCHAR
+                            text: varchar
+                            children: [{key: SQL_CHARACTER_TYPE, type: ENUM_SQL_CHARACTER_TYPE, value: VARCHAR}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -345,50 +241,34 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_6
-    input: |-
-      create table foo (a integer deferrable)
+    input: create table foo (a integer deferrable)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 10
-          description:
-            text: "create tab..eferrable)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..eferrable)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..eferrable)"
+            text: create tab..eferrable)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..eferrable)"
+                text: (a integer..eferrable)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer ..deferrable"
+                    text: a integer ..deferrable
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "deferrable"
-                        children:
-                          - type: ENUM_SQL_CONSTRAINT_ATTRIBUTE
-                            value: DEFERRABLE
+                        text: deferrable
+                        children: [{type: ENUM_SQL_CONSTRAINT_ATTRIBUTE, value: DEFERRABLE}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -397,60 +277,42 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_7
-    input: |-
-      create table foo (a integer collate "de_DE")
+    input: create table foo (a integer collate "de_DE")
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 13
-          description:
-            text: "create tab..e \"de_DE\")"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..e "de_DE")', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..e \"de_DE\")"
+            text: create tab..e "de_DE")
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..e \"de_DE\")"
+                text: (a integer..e "de_DE")
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer ..te \"de_DE\""
+                    text: a integer ..te "de_DE"
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "collate \"de_DE\""
+                        text: collate "de_DE"
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "collate \"de_DE\""
+                            text: collate "de_DE"
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: COLLATE
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: COLLATE}
                               - key: SQL_COLUMN_CONSTRAINT_COLLATE
                                 type: ARRAY
-                                text: "\"de_DE\""
-                                children:
-                                  - type: NAME
-                                    text: "\"de_DE\""
+                                text: '"de_DE"'
+                                children: [{type: NAME, text: '"de_DE"'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -459,47 +321,31 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_8
-    input: |-
-      create temporary table foo (a integer)
+    input: create temporary table foo (a integer)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "create tem..a integer)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tem..a integer)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tem..a integer)"
+            text: create tem..a integer)
             children:
-              - key: SQL_CREATE_TABLE_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: LOCAL
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_TEMP, type: ENUM_SQL_TEMP_TYPE, value: LOCAL}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer)"
+                text: (a integer)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -508,57 +354,39 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_9
-    input: |-
-      create table foo (a integer options (ident 'thing2'))
+    input: create table foo (a integer options (ident 'thing2'))
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 12
-          description:
-            text: "create tab..'thing2'))"
-            description-begin: 0
-            description-count: 0
+          description: {text: "create tab..'thing2'))", description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..'thing2'))"
+            text: create tab..'thing2'))
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..'thing2'))"
+                text: (a integer..'thing2'))
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer .. 'thing2')"
+                    text: a integer .. 'thing2')
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_OPTIONS
                         type: ARRAY
-                        text: "options (i.. 'thing2')"
+                        text: options (i.. 'thing2')
                         children:
                           - type: OBJECT_SQL_GENERIC_OPTION
-                            text: "ident 'thing2'"
+                            text: ident 'thing2'
                             children:
-                              - key: SQL_GENERIC_OPTION_KEY
-                                type: NAME
-                                text: "ident"
-                              - key: SQL_GENERIC_OPTION_VALUE
-                                type: LITERAL_STRING
-                                text: "'thing2'"
+                              - {key: SQL_GENERIC_OPTION_KEY, type: NAME, text: ident}
+                              - {key: SQL_GENERIC_OPTION_VALUE, type: LITERAL_STRING, text: "'thing2'"}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -567,57 +395,39 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_10
-    input: |-
-      create table foo (a integer constraint a not null)
+    input: create table foo (a integer constraint a not null)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 12
-          description:
-            text: "create tab.. not null)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab.. not null)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab.. not null)"
+            text: create tab.. not null)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer.. not null)"
+                text: (a integer.. not null)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer ..a not null"
+                    text: a integer ..a not null
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "constraint..a not null"
+                        text: constraint..a not null
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "constraint..a not null"
+                            text: constraint..a not null
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: NOT_NULL
-                              - key: SQL_COLUMN_CONSTRAINT_NAME
-                                type: NAME
-                                text: "a"
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: NOT_NULL}
+                              - {key: SQL_COLUMN_CONSTRAINT_NAME, type: NAME, text: a}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -626,54 +436,38 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_11
-    input: |-
-      create table foo (a integer primary key)
+    input: create table foo (a integer primary key)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 11
-          description:
-            text: "create tab..imary key)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..imary key)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..imary key)"
+            text: create tab..imary key)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..imary key)"
+                text: (a integer..imary key)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer ..rimary key"
+                    text: a integer ..rimary key
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "primary key"
+                        text: primary key
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "primary key"
+                            text: primary key
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: PRIMARY_KEY
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: PRIMARY_KEY}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -682,63 +476,43 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_12
-    input: |-
-      create table foo (a integer not null default 42)
+    input: create table foo (a integer not null default 42)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 14
-          description:
-            text: "create tab..efault 42)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..efault 42)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..efault 42)"
+            text: create tab..efault 42)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..efault 42)"
+                text: (a integer..efault 42)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer ..default 42"
+                    text: a integer ..default 42
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "not null default 42"
+                        text: not null default 42
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "not null"
+                            text: not null
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: NOT_NULL
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: NOT_NULL}
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "default 42"
+                            text: default 42
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: DEFAULT
-                              - key: SQL_COLUMN_CONSTRAINT_VALUE
-                                type: LITERAL_INTEGER
-                                text: "42"
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: DEFAULT}
+                              - {key: SQL_COLUMN_CONSTRAINT_VALUE, type: LITERAL_INTEGER, text: '42'}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -747,43 +521,32 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_as_qualified_target
-    input: |-
-      create table analytics.results as select 1
+    input: create table analytics.results as select 1
     expected:
       statements:
         - type: CREATE_TABLE_AS
           ast-begin: 0
           ast-size: 8
-          description:
-            text: "create tab..s select 1"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..s select 1', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE_AS
-            text: "create tab..s select 1"
+            text: create tab..s select 1
             children:
               - key: SQL_CREATE_AS_NAME
                 type: ARRAY
-                text: "analytics.results"
-                children:
-                  - type: NAME
-                    text: "analytics"
-                  - type: NAME
-                    text: "results"
+                text: analytics.results
+                children: [{type: NAME, text: analytics}, {type: NAME, text: results}]
               - key: SQL_CREATE_AS_STATEMENT
                 type: OBJECT_SQL_SELECT
-                text: "select 1"
+                text: select 1
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "1"
+                    text: '1'
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "1"
-                        children:
-                          - key: SQL_RESULT_TARGET_VALUE
-                            type: LITERAL_INTEGER
-                            text: "1"
+                        text: '1'
+                        children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -792,75 +555,48 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_constraints_using_index
-    input: |-
-      create table foo (a integer, b integer, primary key using index foo_pkey, unique using index foo_b_key)
+    input: create table foo (a integer, b integer, primary key using index foo_pkey, unique using index foo_b_key)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 18
-          description:
-            text: "create tab..foo_b_key)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..foo_b_key)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..foo_b_key)"
+            text: create tab..foo_b_key)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "foo"
-                children:
-                  - type: NAME
-                    text: "foo"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: foo, children: [{type: NAME, text: foo}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..foo_b_key)"
+                text: (a integer..foo_b_key)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b integer"
+                    text: b integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_TABLE_CONSTRAINT
-                    text: "primary ke..x foo_pkey"
+                    text: primary ke..x foo_pkey
                     children:
-                      - key: SQL_TABLE_CONSTRAINT_TYPE
-                        type: ENUM_SQL_TABLE_CONSTRAINT
-                        value: PRIMARY_KEY
-                      - key: SQL_TABLE_CONSTRAINT_INDEX
-                        type: NAME
-                        text: "foo_pkey"
+                      - {key: SQL_TABLE_CONSTRAINT_TYPE, type: ENUM_SQL_TABLE_CONSTRAINT, value: PRIMARY_KEY}
+                      - {key: SQL_TABLE_CONSTRAINT_INDEX, type: NAME, text: foo_pkey}
                   - type: OBJECT_SQL_TABLE_CONSTRAINT
-                    text: "unique usi.. foo_b_key"
+                    text: unique usi.. foo_b_key
                     children:
-                      - key: SQL_TABLE_CONSTRAINT_TYPE
-                        type: ENUM_SQL_TABLE_CONSTRAINT
-                        value: UNIQUE
-                      - key: SQL_TABLE_CONSTRAINT_INDEX
-                        type: NAME
-                        text: "foo_b_key"
+                      - {key: SQL_TABLE_CONSTRAINT_TYPE, type: ENUM_SQL_TABLE_CONSTRAINT, value: UNIQUE}
+                      - {key: SQL_TABLE_CONSTRAINT_INDEX, type: NAME, text: foo_b_key}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -878,251 +614,166 @@ parser-snapshots:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "create glo..g (a int);"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create glo..g (a int);', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create glo.. g (a int)"
+            text: create glo.. g (a int)
             children:
-              - key: SQL_CREATE_TABLE_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: GLOBAL
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "g"
-                children:
-                  - type: NAME
-                    text: "g"
+              - {key: SQL_CREATE_TABLE_TEMP, type: ENUM_SQL_TEMP_TYPE, value: GLOBAL}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: g, children: [{type: NAME, text: g}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int)"
+                text: (a int)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int"
+                    text: a int
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
         - type: CREATE_TABLE
           ast-begin: 9
           ast-size: 9
-          description:
-            text: "create loc..l (a int);"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create loc..l (a int);', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create loc.. l (a int)"
+            text: create loc.. l (a int)
             children:
-              - key: SQL_CREATE_TABLE_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: LOCAL
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "l"
-                children:
-                  - type: NAME
-                    text: "l"
+              - {key: SQL_CREATE_TABLE_TEMP, type: ENUM_SQL_TEMP_TYPE, value: LOCAL}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: l, children: [{type: NAME, text: l}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int)"
+                text: (a int)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int"
+                    text: a int
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
         - type: CREATE_TABLE
           ast-begin: 18
           ast-size: 9
-          description:
-            text: "create unl..u (a int);"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create unl..u (a int);', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create unl.. u (a int)"
+            text: create unl.. u (a int)
             children:
-              - key: SQL_CREATE_TABLE_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: UNLOGGED
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "u"
-                children:
-                  - type: NAME
-                    text: "u"
+              - {key: SQL_CREATE_TABLE_TEMP, type: ENUM_SQL_TEMP_TYPE, value: UNLOGGED}
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: u, children: [{type: NAME, text: u}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int)"
+                text: (a int)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int"
+                    text: a int
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [40,41]
-        - text: [75,76]
+      line-breaks: [{text: [40, 41]}, {text: [75, 76]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: create_table_column_constraints
-    input: |-
-      create table t (a int null unique check (a > 0), b int default -1 not null)
+    input: create table t (a int null unique check (a > 0), b int default -1 not null)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 36
-          description:
-            text: "create tab.. not null)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab.. not null)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab.. not null)"
+            text: create tab.. not null)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int nul.. not null)"
+                text: (a int nul.. not null)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int null..ck (a > 0)"
+                    text: a int null..ck (a > 0)
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "null uniqu..ck (a > 0)"
+                        text: null uniqu..ck (a > 0)
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "null"
+                            text: 'null'
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: NULL_
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: NULL_}
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "unique"
+                            text: unique
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: UNIQUE
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: UNIQUE}
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "check (a > 0)"
+                            text: check (a > 0)
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: CHECK
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: CHECK}
                               - key: SQL_COLUMN_CONSTRAINT_VALUE
                                 type: OBJECT_SQL_NARY_EXPRESSION
-                                text: "a > 0"
+                                text: a > 0
                                 children:
                                   - key: SQL_EXPRESSION_OPERATOR
                                     type: ENUM_SQL_EXPRESSION_OPERATOR
                                     value: GREATER_THAN
                                   - key: SQL_EXPRESSION_ARGS
                                     type: ARRAY
-                                    text: "a > 0"
+                                    text: a > 0
                                     children:
                                       - type: OBJECT_SQL_COLUMN_REF
-                                        text: "a"
+                                        text: a
                                         children:
                                           - key: SQL_COLUMN_REF_PATH
                                             type: ARRAY
-                                            text: "a"
-                                            children:
-                                              - type: NAME
-                                                text: "a"
-                                      - type: LITERAL_INTEGER
-                                        text: "0"
-                              - key: SQL_COLUMN_CONSTRAINT_NO_INHERIT
-                                type: BOOL
-                                value: 0
+                                            text: a
+                                            children: [{type: NAME, text: a}]
+                                      - {type: LITERAL_INTEGER, text: '0'}
+                              - {key: SQL_COLUMN_CONSTRAINT_NO_INHERIT, type: BOOL, value: 0}
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b int defa..1 not null"
+                    text: b int defa..1 not null
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "default -1 not null"
+                        text: default -1 not null
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "default -1"
+                            text: default -1
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: DEFAULT
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: DEFAULT}
                               - key: SQL_COLUMN_CONSTRAINT_VALUE
                                 type: OBJECT_SQL_NARY_EXPRESSION
-                                text: "-1"
+                                text: '-1'
                                 children:
-                                  - key: SQL_EXPRESSION_OPERATOR
-                                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                                    value: NEGATE
+                                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: NEGATE}
                                   - key: SQL_EXPRESSION_ARGS
                                     type: ARRAY
-                                    text: "-1"
-                                    children:
-                                      - type: LITERAL_INTEGER
-                                        text: "1"
+                                    text: '-1'
+                                    children: [{type: LITERAL_INTEGER, text: '1'}]
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "not null"
+                            text: not null
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: NOT_NULL
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: NOT_NULL}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -1139,256 +790,168 @@ parser-snapshots:
         - type: CREATE_TABLE_AS
           ast-begin: 0
           ast-size: 14
-          description:
-            text: "create tab..h no data;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..h no data;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE_AS
-            text: "create tab..th no data"
+            text: create tab..th no data
             children:
-              - key: SQL_CREATE_AS_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_AS_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_AS_COLUMNS
                 type: ARRAY
-                text: "(a, b)"
-                children:
-                  - type: NAME
-                    text: "a"
-                  - type: NAME
-                    text: "b"
-              - key: SQL_CREATE_AS_IF_NOT_EXISTS
-                type: BOOL
-                value: 1
+                text: (a, b)
+                children: [{type: NAME, text: a}, {type: NAME, text: b}]
+              - {key: SQL_CREATE_AS_IF_NOT_EXISTS, type: BOOL, value: 1}
               - key: SQL_CREATE_AS_STATEMENT
                 type: OBJECT_SQL_SELECT
-                text: "select 1, 2"
+                text: select 1, 2
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "1, 2"
+                    text: 1, 2
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "1"
-                        children:
-                          - key: SQL_RESULT_TARGET_VALUE
-                            type: LITERAL_INTEGER
-                            text: "1"
+                        text: '1'
+                        children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "2"
-                        children:
-                          - key: SQL_RESULT_TARGET_VALUE
-                            type: LITERAL_INTEGER
-                            text: "2"
-              - key: SQL_CREATE_AS_WITH_DATA
-                type: BOOL
-                value: 0
+                        text: '2'
+                        children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '2'}]
+              - {key: SQL_CREATE_AS_WITH_DATA, type: BOOL, value: 0}
         - type: CREATE_TABLE_AS
           ast-begin: 14
           ast-size: 9
-          description:
-            text: "create tem..with data;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tem..with data;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE_AS
-            text: "create tem.. with data"
+            text: create tem.. with data
             children:
-              - key: SQL_CREATE_AS_NAME
-                type: ARRAY
-                text: "u"
-                children:
-                  - type: NAME
-                    text: "u"
-              - key: SQL_CREATE_AS_TEMP
-                type: ENUM_SQL_TEMP_TYPE
-                value: LOCAL
+              - {key: SQL_CREATE_AS_NAME, type: ARRAY, text: u, children: [{type: NAME, text: u}]}
+              - {key: SQL_CREATE_AS_TEMP, type: ENUM_SQL_TEMP_TYPE, value: LOCAL}
               - key: SQL_CREATE_AS_STATEMENT
                 type: OBJECT_SQL_SELECT
-                text: "select 1"
+                text: select 1
                 children:
                   - key: SQL_SELECT_TARGETS
                     type: ARRAY
-                    text: "1"
+                    text: '1'
                     children:
                       - type: OBJECT_SQL_RESULT_TARGET
-                        text: "1"
-                        children:
-                          - key: SQL_RESULT_TARGET_VALUE
-                            type: LITERAL_INTEGER
-                            text: "1"
-              - key: SQL_CREATE_AS_WITH_DATA
-                type: BOOL
-                value: 1
+                        text: '1'
+                        children: [{key: SQL_RESULT_TARGET_VALUE, type: LITERAL_INTEGER, text: '1'}]
+              - {key: SQL_CREATE_AS_WITH_DATA, type: BOOL, value: 1}
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [64,65]
+      line-breaks: [{text: [64, 65]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: create_table_column_references
-    input: |-
-      create table t (a integer references u, b integer references u (x) match full on update cascade on delete set null, c integer references u match simple on delete restrict)
+    input: create table t (a integer references u, b integer references u (x) match full on update cascade on delete set null, c integer references u match simple on delete restrict)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 46
-          description:
-            text: "create tab.. restrict)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab.. restrict)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab.. restrict)"
+            text: create tab.. restrict)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer.. restrict)"
+                text: (a integer.. restrict)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer ..ferences u"
+                    text: a integer ..ferences u
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "references u"
+                        text: references u
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "references u"
+                            text: references u
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: REFERENCES
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: REFERENCES}
                               - key: SQL_COLUMN_CONSTRAINT_REFERENCES_NAME
                                 type: ARRAY
-                                text: "u"
-                                children:
-                                  - type: NAME
-                                    text: "u"
+                                text: u
+                                children: [{type: NAME, text: u}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b integer ..e set null"
+                    text: b integer ..e set null
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "references..e set null"
+                        text: references..e set null
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "references..e set null"
+                            text: references..e set null
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: REFERENCES
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: REFERENCES}
                               - key: SQL_COLUMN_CONSTRAINT_REFERENCES_NAME
                                 type: ARRAY
-                                text: "u"
-                                children:
-                                  - type: NAME
-                                    text: "u"
+                                text: u
+                                children: [{type: NAME, text: u}]
                               - key: SQL_COLUMN_CONSTRAINT_REFERENCES_COLUMNS
                                 type: ARRAY
-                                text: "(x)"
-                                children:
-                                  - type: NAME
-                                    text: "x"
-                              - key: SQL_COLUMN_CONSTRAINT_KEY_MATCH
-                                type: ENUM_SQL_KEY_MATCH
-                                value: FULL
+                                text: (x)
+                                children: [{type: NAME, text: x}]
+                              - {key: SQL_COLUMN_CONSTRAINT_KEY_MATCH, type: ENUM_SQL_KEY_MATCH, value: FULL}
                               - key: SQL_COLUMN_CONSTRAINT_KEY_ACTIONS
                                 type: ARRAY
-                                text: "on update ..e set null"
+                                text: on update ..e set null
                                 children:
                                   - type: OBJECT_SQL_KEY_ACTION
-                                    text: "on update cascade"
+                                    text: on update cascade
                                     children:
-                                      - key: SQL_KEY_ACTION_TRIGGER
-                                        type: ENUM_SQL_KEY_ACTION_TRIGGER
-                                        value: UPDATE
-                                      - key: SQL_KEY_ACTION_COMMAND
-                                        type: ENUM_SQL_KEY_ACTION_COMMAND
-                                        value: CASCADE
+                                      - {key: SQL_KEY_ACTION_TRIGGER, type: ENUM_SQL_KEY_ACTION_TRIGGER, value: UPDATE}
+                                      - {key: SQL_KEY_ACTION_COMMAND, type: ENUM_SQL_KEY_ACTION_COMMAND, value: CASCADE}
                                   - type: OBJECT_SQL_KEY_ACTION
-                                    text: "on delete set null"
+                                    text: on delete set null
                                     children:
-                                      - key: SQL_KEY_ACTION_TRIGGER
-                                        type: ENUM_SQL_KEY_ACTION_TRIGGER
-                                        value: DELETE
+                                      - {key: SQL_KEY_ACTION_TRIGGER, type: ENUM_SQL_KEY_ACTION_TRIGGER, value: DELETE}
                                       - key: SQL_KEY_ACTION_COMMAND
                                         type: ENUM_SQL_KEY_ACTION_COMMAND
                                         value: SET_NULL
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "c integer ..e restrict"
+                    text: c integer ..e restrict
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "c"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: c}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "references..e restrict"
+                        text: references..e restrict
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "references..e restrict"
+                            text: references..e restrict
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: REFERENCES
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: REFERENCES}
                               - key: SQL_COLUMN_CONSTRAINT_REFERENCES_NAME
                                 type: ARRAY
-                                text: "u"
-                                children:
-                                  - type: NAME
-                                    text: "u"
-                              - key: SQL_COLUMN_CONSTRAINT_KEY_MATCH
-                                type: ENUM_SQL_KEY_MATCH
-                                value: SIMPLE
+                                text: u
+                                children: [{type: NAME, text: u}]
+                              - {key: SQL_COLUMN_CONSTRAINT_KEY_MATCH, type: ENUM_SQL_KEY_MATCH, value: SIMPLE}
                               - key: SQL_COLUMN_CONSTRAINT_KEY_ACTIONS
                                 type: ARRAY
-                                text: "on delete restrict"
+                                text: on delete restrict
                                 children:
                                   - type: OBJECT_SQL_KEY_ACTION
-                                    text: "on delete restrict"
+                                    text: on delete restrict
                                     children:
-                                      - key: SQL_KEY_ACTION_TRIGGER
-                                        type: ENUM_SQL_KEY_ACTION_TRIGGER
-                                        value: DELETE
+                                      - {key: SQL_KEY_ACTION_TRIGGER, type: ENUM_SQL_KEY_ACTION_TRIGGER, value: DELETE}
                                       - key: SQL_KEY_ACTION_COMMAND
                                         type: ENUM_SQL_KEY_ACTION_COMMAND
                                         value: RESTRICT
@@ -1400,101 +963,64 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_foreign_key_attributes_match_actions
-    input: |-
-      create table t (a integer, foreign key (a) references u (x) deferrable initially deferred match full on delete cascade on update no action)
+    input: create table t (a integer, foreign key (a) references u (x) deferrable initially deferred match full on delete cascade on update no action)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 27
-          description:
-            text: "create tab..no action)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..no action)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..no action)"
+            text: create tab..no action)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..no action)"
+                text: (a integer..no action)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_TABLE_CONSTRAINT
-                    text: "foreign ke.. no action"
+                    text: foreign ke.. no action
                     children:
-                      - key: SQL_TABLE_CONSTRAINT_TYPE
-                        type: ENUM_SQL_TABLE_CONSTRAINT
-                        value: FOREIGN_KEY
-                      - key: SQL_TABLE_CONSTRAINT_COLUMNS
-                        type: ARRAY
-                        text: "(a)"
-                        children:
-                          - type: NAME
-                            text: "a"
+                      - {key: SQL_TABLE_CONSTRAINT_TYPE, type: ENUM_SQL_TABLE_CONSTRAINT, value: FOREIGN_KEY}
+                      - {key: SQL_TABLE_CONSTRAINT_COLUMNS, type: ARRAY, text: (a), children: [{type: NAME, text: a}]}
                       - key: SQL_TABLE_CONSTRAINT_REFERENCES_NAME
                         type: ARRAY
-                        text: "u"
-                        children:
-                          - type: NAME
-                            text: "u"
+                        text: u
+                        children: [{type: NAME, text: u}]
                       - key: SQL_TABLE_CONSTRAINT_REFERENCES_COLUMNS
                         type: ARRAY
-                        text: "(x)"
-                        children:
-                          - type: NAME
-                            text: "x"
+                        text: (x)
+                        children: [{type: NAME, text: x}]
                       - key: SQL_TABLE_CONSTRAINT_ATTRIBUTES
                         type: ARRAY
-                        text: "deferrable..y deferred"
+                        text: deferrable..y deferred
                         children:
-                          - type: ENUM_SQL_CONSTRAINT_ATTRIBUTE
-                            value: DEFERRABLE
-                          - type: ENUM_SQL_CONSTRAINT_ATTRIBUTE
-                            value: INITIALLY_DEFERRED
+                          - {type: ENUM_SQL_CONSTRAINT_ATTRIBUTE, value: DEFERRABLE}
+                          - {type: ENUM_SQL_CONSTRAINT_ATTRIBUTE, value: INITIALLY_DEFERRED}
                       - key: SQL_TABLE_CONSTRAINT_KEY_ACTIONS
                         type: ARRAY
-                        text: "on delete .. no action"
+                        text: on delete .. no action
                         children:
                           - type: OBJECT_SQL_KEY_ACTION
-                            text: "on delete cascade"
+                            text: on delete cascade
                             children:
-                              - key: SQL_KEY_ACTION_TRIGGER
-                                type: ENUM_SQL_KEY_ACTION_TRIGGER
-                                value: DELETE
-                              - key: SQL_KEY_ACTION_COMMAND
-                                type: ENUM_SQL_KEY_ACTION_COMMAND
-                                value: CASCADE
+                              - {key: SQL_KEY_ACTION_TRIGGER, type: ENUM_SQL_KEY_ACTION_TRIGGER, value: DELETE}
+                              - {key: SQL_KEY_ACTION_COMMAND, type: ENUM_SQL_KEY_ACTION_COMMAND, value: CASCADE}
                           - type: OBJECT_SQL_KEY_ACTION
-                            text: "on update no action"
+                            text: on update no action
                             children:
-                              - key: SQL_KEY_ACTION_TRIGGER
-                                type: ENUM_SQL_KEY_ACTION_TRIGGER
-                                value: UPDATE
-                              - key: SQL_KEY_ACTION_COMMAND
-                                type: ENUM_SQL_KEY_ACTION_COMMAND
-                                value: NO_ACTION
-                      - key: SQL_TABLE_CONSTRAINT_KEY_MATCH
-                        type: ENUM_SQL_KEY_MATCH
-                        value: FULL
+                              - {key: SQL_KEY_ACTION_TRIGGER, type: ENUM_SQL_KEY_ACTION_TRIGGER, value: UPDATE}
+                              - {key: SQL_KEY_ACTION_COMMAND, type: ENUM_SQL_KEY_ACTION_COMMAND, value: NO_ACTION}
+                      - {key: SQL_TABLE_CONSTRAINT_KEY_MATCH, type: ENUM_SQL_KEY_MATCH, value: FULL}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -1503,93 +1029,56 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_like
-    input: |-
-      create table t (like u including defaults excluding constraints including all, a integer, like v)
+    input: create table t (like u including defaults excluding constraints including all, a integer, like v)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 24
-          description:
-            text: "create tab..r, like v)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..r, like v)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..r, like v)"
+            text: create tab..r, like v)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(like u in..r, like v)"
+                text: (like u in..r, like v)
                 children:
                   - type: OBJECT_SQL_TABLE_LIKE
-                    text: "like u inc..luding all"
+                    text: like u inc..luding all
                     children:
-                      - key: SQL_TABLE_LIKE_TABLE
-                        type: ARRAY
-                        text: "u"
-                        children:
-                          - type: NAME
-                            text: "u"
+                      - {key: SQL_TABLE_LIKE_TABLE, type: ARRAY, text: u, children: [{type: NAME, text: u}]}
                       - key: SQL_TABLE_LIKE_OPTIONS
                         type: ARRAY
-                        text: "including ..luding all"
+                        text: including ..luding all
                         children:
                           - type: OBJECT_SQL_TABLE_LIKE_OPTION
-                            text: "including defaults"
+                            text: including defaults
                             children:
-                              - key: SQL_TABLE_LIKE_OPTION_KIND
-                                type: ENUM_SQL_TABLE_LIKE_OPTION
-                                value: DEFAULTS
-                              - key: SQL_TABLE_LIKE_OPTION_INCLUDE
-                                type: BOOL
-                                value: 1
+                              - {key: SQL_TABLE_LIKE_OPTION_KIND, type: ENUM_SQL_TABLE_LIKE_OPTION, value: DEFAULTS}
+                              - {key: SQL_TABLE_LIKE_OPTION_INCLUDE, type: BOOL, value: 1}
                           - type: OBJECT_SQL_TABLE_LIKE_OPTION
-                            text: "excluding ..onstraints"
+                            text: excluding ..onstraints
                             children:
-                              - key: SQL_TABLE_LIKE_OPTION_KIND
-                                type: ENUM_SQL_TABLE_LIKE_OPTION
-                                value: CONSTRAINTS
-                              - key: SQL_TABLE_LIKE_OPTION_INCLUDE
-                                type: BOOL
-                                value: 0
+                              - {key: SQL_TABLE_LIKE_OPTION_KIND, type: ENUM_SQL_TABLE_LIKE_OPTION, value: CONSTRAINTS}
+                              - {key: SQL_TABLE_LIKE_OPTION_INCLUDE, type: BOOL, value: 0}
                           - type: OBJECT_SQL_TABLE_LIKE_OPTION
-                            text: "including all"
+                            text: including all
                             children:
-                              - key: SQL_TABLE_LIKE_OPTION_KIND
-                                type: ENUM_SQL_TABLE_LIKE_OPTION
-                                value: ALL
-                              - key: SQL_TABLE_LIKE_OPTION_INCLUDE
-                                type: BOOL
-                                value: 1
+                              - {key: SQL_TABLE_LIKE_OPTION_KIND, type: ENUM_SQL_TABLE_LIKE_OPTION, value: ALL}
+                              - {key: SQL_TABLE_LIKE_OPTION_INCLUDE, type: BOOL, value: 1}
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer"
+                    text: a integer
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_TABLE_LIKE
-                    text: "like v"
-                    children:
-                      - key: SQL_TABLE_LIKE_TABLE
-                        type: ARRAY
-                        text: "v"
-                        children:
-                          - type: NAME
-                            text: "v"
+                    text: like v
+                    children: [{key: SQL_TABLE_LIKE_TABLE, type: ARRAY, text: v, children: [{type: NAME, text: v}]}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -1598,27 +1087,17 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_empty
-    input: |-
-      create table t ()
+    input: create table t ()
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 3
-          description:
-            text: "create table t ()"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create table t ()', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create table t ()"
-            children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+            text: create table t ()
+            children: [{key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -1627,152 +1106,111 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_generated_column
-    input: |-
-      create table t (a int, b int generated always as (a * 2) stored not null, c text constraint g generated always as (upper(d)) stored)
+    input: create table t (a int, b int generated always as (a * 2) stored not null, c text constraint g generated always as (upper(d)) stored)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 41
-          description:
-            text: "create tab..)) stored)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..)) stored)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..)) stored)"
+            text: create tab..)) stored)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a int, b ..)) stored)"
+                text: (a int, b ..)) stored)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a int"
+                    text: a int
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b int gene..d not null"
+                    text: b int gene..d not null
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "int"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: int
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "generated ..d not null"
+                        text: generated ..d not null
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "generated .. 2) stored"
+                            text: generated .. 2) stored
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: GENERATED
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: GENERATED}
                               - key: SQL_COLUMN_CONSTRAINT_VALUE
                                 type: OBJECT_SQL_NARY_EXPRESSION
-                                text: "a * 2"
+                                text: a * 2
                                 children:
-                                  - key: SQL_EXPRESSION_OPERATOR
-                                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                                    value: MULTIPLY
+                                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: MULTIPLY}
                                   - key: SQL_EXPRESSION_ARGS
                                     type: ARRAY
-                                    text: "a * 2"
+                                    text: a * 2
                                     children:
                                       - type: OBJECT_SQL_COLUMN_REF
-                                        text: "a"
+                                        text: a
                                         children:
                                           - key: SQL_COLUMN_REF_PATH
                                             type: ARRAY
-                                            text: "a"
-                                            children:
-                                              - type: NAME
-                                                text: "a"
-                                      - type: LITERAL_INTEGER
-                                        text: "2"
+                                            text: a
+                                            children: [{type: NAME, text: a}]
+                                      - {type: LITERAL_INTEGER, text: '2'}
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "not null"
+                            text: not null
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: NOT_NULL
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: NOT_NULL}
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "c text con..d)) stored"
+                    text: c text con..d)) stored
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "c"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: c}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "text"
+                        text: text
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_GENERIC_TYPE
-                            text: "text"
-                            children:
-                              - key: SQL_GENERIC_TYPE_NAME
-                                type: NAME
-                                text: "text"
+                            text: text
+                            children: [{key: SQL_GENERIC_TYPE_NAME, type: NAME, text: text}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "constraint..d)) stored"
+                        text: constraint..d)) stored
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "constraint..d)) stored"
+                            text: constraint..d)) stored
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: GENERATED
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: GENERATED}
                               - key: SQL_COLUMN_CONSTRAINT_VALUE
                                 type: OBJECT_SQL_FUNCTION_EXPRESSION
-                                text: "upper(d)"
+                                text: upper(d)
                                 children:
                                   - key: SQL_FUNCTION_NAME
                                     type: ARRAY
-                                    text: "upper"
-                                    children:
-                                      - type: NAME
-                                        text: "upper"
+                                    text: upper
+                                    children: [{type: NAME, text: upper}]
                                   - key: SQL_FUNCTION_ARGUMENTS
                                     type: ARRAY
-                                    text: "d"
+                                    text: d
                                     children:
                                       - type: OBJECT_SQL_FUNCTION_ARG
-                                        text: "d"
+                                        text: d
                                         children:
                                           - key: SQL_FUNCTION_ARG_VALUE
                                             type: OBJECT_SQL_COLUMN_REF
-                                            text: "d"
+                                            text: d
                                             children:
                                               - key: SQL_COLUMN_REF_PATH
                                                 type: ARRAY
-                                                text: "d"
-                                                children:
-                                                  - type: NAME
-                                                    text: "d"
-                              - key: SQL_COLUMN_CONSTRAINT_NAME
-                                type: NAME
-                                text: "g"
+                                                text: d
+                                                children: [{type: NAME, text: d}]
+                              - {key: SQL_COLUMN_CONSTRAINT_NAME, type: NAME, text: g}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -1781,164 +1219,103 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_named_constraints_and_definitions
-    input: |-
-      create table t (a smallint primary key with (fillfactor = 70), b integer unique with (fillfactor = 80), constraint t_b_check check (b > 0), constraint t_pk primary key (a), assumed unique (b))
+    input: create table t (a smallint primary key with (fillfactor = 70), b integer unique with (fillfactor = 80), constraint t_b_check check (b > 0), constraint t_pk primary key (a), assumed unique (b))
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 46
-          description:
-            text: "create tab..nique (b))"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..nique (b))', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..nique (b))"
+            text: create tab..nique (b))
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a smallin..nique (b))"
+                text: (a smallin..nique (b))
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a smallint..ctor = 70)"
+                    text: a smallint..ctor = 70)
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "smallint"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT2
+                        text: smallint
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT2}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "primary ke..ctor = 70)"
+                        text: primary ke..ctor = 70)
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "primary ke..ctor = 70)"
+                            text: primary ke..ctor = 70)
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: PRIMARY_KEY
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: PRIMARY_KEY}
                               - key: SQL_COLUMN_CONSTRAINT_DEFINITION
                                 type: ARRAY
-                                text: "with (fill..ctor = 70)"
+                                text: with (fill..ctor = 70)
                                 children:
                                   - type: OBJECT_SQL_DEF_ARG
-                                    text: "fillfactor = 70"
+                                    text: fillfactor = 70
                                     children:
-                                      - key: SQL_DEFINITION_ARG_KEY
-                                        type: NAME
-                                        text: "fillfactor"
-                                      - key: SQL_DEFINITION_ARG_VALUE
-                                        type: LITERAL_INTEGER
-                                        text: "70"
+                                      - {key: SQL_DEFINITION_ARG_KEY, type: NAME, text: fillfactor}
+                                      - {key: SQL_DEFINITION_ARG_VALUE, type: LITERAL_INTEGER, text: '70'}
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b integer ..ctor = 80)"
+                    text: b integer ..ctor = 80)
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "unique wit..ctor = 80)"
+                        text: unique wit..ctor = 80)
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "unique wit..ctor = 80)"
+                            text: unique wit..ctor = 80)
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: UNIQUE
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: UNIQUE}
                               - key: SQL_COLUMN_CONSTRAINT_DEFINITION
                                 type: ARRAY
-                                text: "with (fill..ctor = 80)"
+                                text: with (fill..ctor = 80)
                                 children:
                                   - type: OBJECT_SQL_DEF_ARG
-                                    text: "fillfactor = 80"
+                                    text: fillfactor = 80
                                     children:
-                                      - key: SQL_DEFINITION_ARG_KEY
-                                        type: NAME
-                                        text: "fillfactor"
-                                      - key: SQL_DEFINITION_ARG_VALUE
-                                        type: LITERAL_INTEGER
-                                        text: "80"
+                                      - {key: SQL_DEFINITION_ARG_KEY, type: NAME, text: fillfactor}
+                                      - {key: SQL_DEFINITION_ARG_VALUE, type: LITERAL_INTEGER, text: '80'}
                   - type: OBJECT_SQL_TABLE_CONSTRAINT
-                    text: "constraint..ck (b > 0)"
+                    text: constraint..ck (b > 0)
                     children:
-                      - key: SQL_TABLE_CONSTRAINT_TYPE
-                        type: ENUM_SQL_TABLE_CONSTRAINT
-                        value: CHECK
+                      - {key: SQL_TABLE_CONSTRAINT_TYPE, type: ENUM_SQL_TABLE_CONSTRAINT, value: CHECK}
                       - key: SQL_TABLE_CONSTRAINT_ARGUMENT
                         type: OBJECT_SQL_NARY_EXPRESSION
-                        text: "b > 0"
+                        text: b > 0
                         children:
-                          - key: SQL_EXPRESSION_OPERATOR
-                            type: ENUM_SQL_EXPRESSION_OPERATOR
-                            value: GREATER_THAN
+                          - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: GREATER_THAN}
                           - key: SQL_EXPRESSION_ARGS
                             type: ARRAY
-                            text: "b > 0"
+                            text: b > 0
                             children:
                               - type: OBJECT_SQL_COLUMN_REF
-                                text: "b"
+                                text: b
                                 children:
-                                  - key: SQL_COLUMN_REF_PATH
-                                    type: ARRAY
-                                    text: "b"
-                                    children:
-                                      - type: NAME
-                                        text: "b"
-                              - type: LITERAL_INTEGER
-                                text: "0"
-                      - key: SQL_TABLE_CONSTRAINT_NAME
-                        type: NAME
-                        text: "t_b_check"
+                                  - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: b, children: [{type: NAME, text: b}]}
+                              - {type: LITERAL_INTEGER, text: '0'}
+                      - {key: SQL_TABLE_CONSTRAINT_NAME, type: NAME, text: t_b_check}
                   - type: OBJECT_SQL_TABLE_CONSTRAINT
-                    text: "constraint..ry key (a)"
+                    text: constraint..ry key (a)
                     children:
-                      - key: SQL_TABLE_CONSTRAINT_TYPE
-                        type: ENUM_SQL_TABLE_CONSTRAINT
-                        value: PRIMARY_KEY
-                      - key: SQL_TABLE_CONSTRAINT_COLUMNS
-                        type: ARRAY
-                        text: "(a)"
-                        children:
-                          - type: NAME
-                            text: "a"
-                      - key: SQL_TABLE_CONSTRAINT_NAME
-                        type: NAME
-                        text: "t_pk"
+                      - {key: SQL_TABLE_CONSTRAINT_TYPE, type: ENUM_SQL_TABLE_CONSTRAINT, value: PRIMARY_KEY}
+                      - {key: SQL_TABLE_CONSTRAINT_COLUMNS, type: ARRAY, text: (a), children: [{type: NAME, text: a}]}
+                      - {key: SQL_TABLE_CONSTRAINT_NAME, type: NAME, text: t_pk}
                   - type: OBJECT_SQL_TABLE_CONSTRAINT
-                    text: "assumed unique (b)"
+                    text: assumed unique (b)
                     children:
-                      - key: SQL_TABLE_CONSTRAINT_TYPE
-                        type: ENUM_SQL_TABLE_CONSTRAINT
-                        value: UNIQUE
-                      - key: SQL_TABLE_CONSTRAINT_COLUMNS
-                        type: ARRAY
-                        text: "(b)"
-                        children:
-                          - type: NAME
-                            text: "b"
-                      - key: SQL_TABLE_CONSTRAINT_ASSUMED
-                        type: BOOL
-                        value: 1
+                      - {key: SQL_TABLE_CONSTRAINT_TYPE, type: ENUM_SQL_TABLE_CONSTRAINT, value: UNIQUE}
+                      - {key: SQL_TABLE_CONSTRAINT_COLUMNS, type: ARRAY, text: (b), children: [{type: NAME, text: b}]}
+                      - {key: SQL_TABLE_CONSTRAINT_ASSUMED, type: BOOL, value: 1}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -1947,88 +1324,62 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_foreign_key_partial_set_default
-    input: |-
-      create table t (a integer references u (x) match partial on delete set default on update set default)
+    input: create table t (a integer references u (x) match partial on delete set default on update set default)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 23
-          description:
-            text: "create tab..t default)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..t default)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..t default)"
+            text: create tab..t default)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a integer..t default)"
+                text: (a integer..t default)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a integer ..et default"
+                    text: a integer ..et default
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "integer"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: INT4
+                        text: integer
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "references..et default"
+                        text: references..et default
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "references..et default"
+                            text: references..et default
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: REFERENCES
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: REFERENCES}
                               - key: SQL_COLUMN_CONSTRAINT_REFERENCES_NAME
                                 type: ARRAY
-                                text: "u"
-                                children:
-                                  - type: NAME
-                                    text: "u"
+                                text: u
+                                children: [{type: NAME, text: u}]
                               - key: SQL_COLUMN_CONSTRAINT_REFERENCES_COLUMNS
                                 type: ARRAY
-                                text: "(x)"
-                                children:
-                                  - type: NAME
-                                    text: "x"
-                              - key: SQL_COLUMN_CONSTRAINT_KEY_MATCH
-                                type: ENUM_SQL_KEY_MATCH
-                                value: PARTIAL
+                                text: (x)
+                                children: [{type: NAME, text: x}]
+                              - {key: SQL_COLUMN_CONSTRAINT_KEY_MATCH, type: ENUM_SQL_KEY_MATCH, value: PARTIAL}
                               - key: SQL_COLUMN_CONSTRAINT_KEY_ACTIONS
                                 type: ARRAY
-                                text: "on delete ..et default"
+                                text: on delete ..et default
                                 children:
                                   - type: OBJECT_SQL_KEY_ACTION
-                                    text: "on delete ..et default"
+                                    text: on delete ..et default
                                     children:
-                                      - key: SQL_KEY_ACTION_TRIGGER
-                                        type: ENUM_SQL_KEY_ACTION_TRIGGER
-                                        value: DELETE
+                                      - {key: SQL_KEY_ACTION_TRIGGER, type: ENUM_SQL_KEY_ACTION_TRIGGER, value: DELETE}
                                       - key: SQL_KEY_ACTION_COMMAND
                                         type: ENUM_SQL_KEY_ACTION_COMMAND
                                         value: SET_DEFAULT
                                   - type: OBJECT_SQL_KEY_ACTION
-                                    text: "on update ..et default"
+                                    text: on update ..et default
                                     children:
-                                      - key: SQL_KEY_ACTION_TRIGGER
-                                        type: ENUM_SQL_KEY_ACTION_TRIGGER
-                                        value: UPDATE
+                                      - {key: SQL_KEY_ACTION_TRIGGER, type: ENUM_SQL_KEY_ACTION_TRIGGER, value: UPDATE}
                                       - key: SQL_KEY_ACTION_COMMAND
                                         type: ENUM_SQL_KEY_ACTION_COMMAND
                                         value: SET_DEFAULT
@@ -2040,71 +1391,45 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_like_options
-    input: |-
-      create table t (like u including indexes including storage excluding comments)
+    input: create table t (like u including indexes including storage excluding comments)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 17
-          description:
-            text: "create tab.. comments)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab.. comments)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab.. comments)"
+            text: create tab.. comments)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(like u in.. comments)"
+                text: (like u in.. comments)
                 children:
                   - type: OBJECT_SQL_TABLE_LIKE
-                    text: "like u inc..g comments"
+                    text: like u inc..g comments
                     children:
-                      - key: SQL_TABLE_LIKE_TABLE
-                        type: ARRAY
-                        text: "u"
-                        children:
-                          - type: NAME
-                            text: "u"
+                      - {key: SQL_TABLE_LIKE_TABLE, type: ARRAY, text: u, children: [{type: NAME, text: u}]}
                       - key: SQL_TABLE_LIKE_OPTIONS
                         type: ARRAY
-                        text: "including ..g comments"
+                        text: including ..g comments
                         children:
                           - type: OBJECT_SQL_TABLE_LIKE_OPTION
-                            text: "including indexes"
+                            text: including indexes
                             children:
-                              - key: SQL_TABLE_LIKE_OPTION_KIND
-                                type: ENUM_SQL_TABLE_LIKE_OPTION
-                                value: INDEXES
-                              - key: SQL_TABLE_LIKE_OPTION_INCLUDE
-                                type: BOOL
-                                value: 1
+                              - {key: SQL_TABLE_LIKE_OPTION_KIND, type: ENUM_SQL_TABLE_LIKE_OPTION, value: INDEXES}
+                              - {key: SQL_TABLE_LIKE_OPTION_INCLUDE, type: BOOL, value: 1}
                           - type: OBJECT_SQL_TABLE_LIKE_OPTION
-                            text: "including storage"
+                            text: including storage
                             children:
-                              - key: SQL_TABLE_LIKE_OPTION_KIND
-                                type: ENUM_SQL_TABLE_LIKE_OPTION
-                                value: STORAGE
-                              - key: SQL_TABLE_LIKE_OPTION_INCLUDE
-                                type: BOOL
-                                value: 1
+                              - {key: SQL_TABLE_LIKE_OPTION_KIND, type: ENUM_SQL_TABLE_LIKE_OPTION, value: STORAGE}
+                              - {key: SQL_TABLE_LIKE_OPTION_INCLUDE, type: BOOL, value: 1}
                           - type: OBJECT_SQL_TABLE_LIKE_OPTION
-                            text: "excluding comments"
+                            text: excluding comments
                             children:
-                              - key: SQL_TABLE_LIKE_OPTION_KIND
-                                type: ENUM_SQL_TABLE_LIKE_OPTION
-                                value: COMMENTS
-                              - key: SQL_TABLE_LIKE_OPTION_INCLUDE
-                                type: BOOL
-                                value: 0
+                              - {key: SQL_TABLE_LIKE_OPTION_KIND, type: ENUM_SQL_TABLE_LIKE_OPTION, value: COMMENTS}
+                              - {key: SQL_TABLE_LIKE_OPTION_INCLUDE, type: BOOL, value: 0}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -2113,99 +1438,70 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_interval_ranges
-    input: |-
-      create table t (a interval month, b interval day to hour, c interval day to minute, d interval hour to second)
+    input: create table t (a interval month, b interval day to hour, c interval day to minute, d interval hour to second)
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 24
-          description:
-            text: "create tab..to second)"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..to second)', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..to second)"
+            text: create tab..to second)
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a interva..to second)"
+                text: (a interva..to second)
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a interval month"
+                    text: a interval month
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "interval month"
+                        text: interval month
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_INTERVAL_TYPE
-                            text: "month"
-                            children:
-                              - key: SQL_INTERVAL_TYPE
-                                type: ENUM_SQL_INTERVAL_TYPE
-                                value: MONTH
+                            text: month
+                            children: [{key: SQL_INTERVAL_TYPE, type: ENUM_SQL_INTERVAL_TYPE, value: MONTH}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b interval..ay to hour"
+                    text: b interval..ay to hour
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "interval d..ay to hour"
+                        text: interval d..ay to hour
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_INTERVAL_TYPE
-                            text: "day to hour"
-                            children:
-                              - key: SQL_INTERVAL_TYPE
-                                type: ENUM_SQL_INTERVAL_TYPE
-                                value: DAY_TO_HOUR
+                            text: day to hour
+                            children: [{key: SQL_INTERVAL_TYPE, type: ENUM_SQL_INTERVAL_TYPE, value: DAY_TO_HOUR}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "c interval.. to minute"
+                    text: c interval.. to minute
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "c"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: c}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "interval d.. to minute"
+                        text: interval d.. to minute
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_INTERVAL_TYPE
-                            text: "day to minute"
-                            children:
-                              - key: SQL_INTERVAL_TYPE
-                                type: ENUM_SQL_INTERVAL_TYPE
-                                value: DAY_TO_MINUTE
+                            text: day to minute
+                            children: [{key: SQL_INTERVAL_TYPE, type: ENUM_SQL_INTERVAL_TYPE, value: DAY_TO_MINUTE}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "d interval.. to second"
+                    text: d interval.. to second
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "d"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: d}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "interval h.. to second"
+                        text: interval h.. to second
                         children:
                           - key: SQL_TYPENAME_TYPE
                             type: OBJECT_SQL_INTERVAL_TYPE
-                            text: "hour to second"
-                            children:
-                              - key: SQL_INTERVAL_TYPE
-                                type: ENUM_SQL_INTERVAL_TYPE
-                                value: HOUR_TO_SECOND
+                            text: hour to second
+                            children: [{key: SQL_INTERVAL_TYPE, type: ENUM_SQL_INTERVAL_TYPE, value: HOUR_TO_SECOND}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -2214,118 +1510,83 @@ parser-snapshots:
       comment-warnings: []
 
   - name: create_table_default_is_of
-    input: |-
-      create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text))
+    input: create table t (a boolean default 1 is of (integer), b boolean default 1 is not of (text))
     expected:
       statements:
         - type: CREATE_TABLE
           ast-begin: 0
           ast-size: 30
-          description:
-            text: "create tab..of (text))"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'create tab..of (text))', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_CREATE
-            text: "create tab..of (text))"
+            text: create tab..of (text))
             children:
-              - key: SQL_CREATE_TABLE_NAME
-                type: ARRAY
-                text: "t"
-                children:
-                  - type: NAME
-                    text: "t"
+              - {key: SQL_CREATE_TABLE_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}
               - key: SQL_CREATE_TABLE_ELEMENTS
                 type: ARRAY
-                text: "(a boolean..of (text))"
+                text: (a boolean..of (text))
                 children:
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "a boolean .. (integer)"
+                    text: a boolean .. (integer)
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "a"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: a}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "boolean"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: BOOL
+                        text: boolean
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: BOOL}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "default 1 .. (integer)"
+                        text: default 1 .. (integer)
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "default 1 .. (integer)"
+                            text: default 1 .. (integer)
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: DEFAULT
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: DEFAULT}
                               - key: SQL_COLUMN_CONSTRAINT_VALUE
                                 type: OBJECT_SQL_TYPETEST_EXPRESSION
-                                text: "1 is of (integer)"
+                                text: 1 is of (integer)
                                 children:
-                                  - key: SQL_TYPETEST_VALUE
-                                    type: LITERAL_INTEGER
-                                    text: "1"
+                                  - {key: SQL_TYPETEST_VALUE, type: LITERAL_INTEGER, text: '1'}
                                   - key: SQL_TYPETEST_TYPES
                                     type: ARRAY
-                                    text: "integer"
+                                    text: integer
                                     children:
                                       - type: OBJECT_SQL_TYPENAME
-                                        text: "integer"
-                                        children:
-                                          - key: SQL_TYPENAME_TYPE
-                                            type: ENUM_SQL_NUMERIC_TYPE
-                                            value: INT4
+                                        text: integer
+                                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: INT4}]
                   - type: OBJECT_SQL_COLUMN_DEF
-                    text: "b boolean .. of (text)"
+                    text: b boolean .. of (text)
                     children:
-                      - key: SQL_COLUMN_DEF_NAME
-                        type: NAME
-                        text: "b"
+                      - {key: SQL_COLUMN_DEF_NAME, type: NAME, text: b}
                       - key: SQL_COLUMN_DEF_TYPE
                         type: OBJECT_SQL_TYPENAME
-                        text: "boolean"
-                        children:
-                          - key: SQL_TYPENAME_TYPE
-                            type: ENUM_SQL_NUMERIC_TYPE
-                            value: BOOL
+                        text: boolean
+                        children: [{key: SQL_TYPENAME_TYPE, type: ENUM_SQL_NUMERIC_TYPE, value: BOOL}]
                       - key: SQL_COLUMN_DEF_CONSTRAINTS
                         type: ARRAY
-                        text: "default 1 .. of (text)"
+                        text: default 1 .. of (text)
                         children:
                           - type: OBJECT_SQL_COLUMN_CONSTRAINT
-                            text: "default 1 .. of (text)"
+                            text: default 1 .. of (text)
                             children:
-                              - key: SQL_COLUMN_CONSTRAINT_TYPE
-                                type: ENUM_SQL_COLUMN_CONSTRAINT
-                                value: DEFAULT
+                              - {key: SQL_COLUMN_CONSTRAINT_TYPE, type: ENUM_SQL_COLUMN_CONSTRAINT, value: DEFAULT}
                               - key: SQL_COLUMN_CONSTRAINT_VALUE
                                 type: OBJECT_SQL_TYPETEST_EXPRESSION
-                                text: "1 is not of (text)"
+                                text: 1 is not of (text)
                                 children:
-                                  - key: SQL_TYPETEST_NEGATE
-                                    type: BOOL
-                                    value: 1
-                                  - key: SQL_TYPETEST_VALUE
-                                    type: LITERAL_INTEGER
-                                    text: "1"
+                                  - {key: SQL_TYPETEST_NEGATE, type: BOOL, value: 1}
+                                  - {key: SQL_TYPETEST_VALUE, type: LITERAL_INTEGER, text: '1'}
                                   - key: SQL_TYPETEST_TYPES
                                     type: ARRAY
-                                    text: "text"
+                                    text: text
                                     children:
                                       - type: OBJECT_SQL_TYPENAME
-                                        text: "text"
+                                        text: text
                                         children:
                                           - key: SQL_TYPENAME_TYPE
                                             type: OBJECT_SQL_GENERIC_TYPE
-                                            text: "text"
-                                            children:
-                                              - key: SQL_GENERIC_TYPE_NAME
-                                                type: NAME
-                                                text: "text"
+                                            text: text
+                                            children: [{key: SQL_GENERIC_TYPE_NAME, type: NAME, text: text}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []

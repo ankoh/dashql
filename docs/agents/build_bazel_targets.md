@@ -330,14 +330,11 @@ These targets regenerate `tests/snapshots/<category>/<name>.yaml` from the templ
 - `complete` also fails if a rule of the category is broken, e.g. a `coverage_*` case of the formatter whose output
   doesn't parse. A file with such a case stays as it is.
 - The snapshot tests compare the YAML trees of whole cases, including the key order of every map.
-- The encoders build styled trees (`dashql_snapshots::ryml::Node`) and
-  `ryml::emit_root` writes them in the format of rapidyaml 0.12.1, quirks included (flow sequences without spaces like
-  `[0,2]`, `|2` for block literals with leading spaces). Regenerating unchanged snapshots gives
-  byte-identical files.
-- Single-line flow maps are the exception, they put a space after the commas (`{id: 0, type: comparison}`): the analyzer
-  and completion snapshots write one list item per line that way, to keep them dense.
-- A snapshot file is its template with the results added, so `ryml::parse` keeps the styles of the scalars and the flow
-  containers of the templates. A folded scalar (`>`) becomes a literal, and a flow container is written on a single line.
+- `write_cases` (`packages/dashql-snapshots/src/yaml.rs`) writes all snapshot files with one rule, the encoders choose no
+  style. The entries of a case have lines of their own. Below them, a map or a list takes one line if it fits into 120
+  columns and holds no text of several lines. A text of several lines is a literal block, another one is plain or quoted,
+  and in a map or list on one line only words are plain. Regenerating unchanged snapshots gives byte-identical files.
+- A snapshot file is its template with the results added, without the comments of the template.
 - The Hyper plans in `tests/snapshots/profiles/hyper/tests/*.tpl.yaml` come from a real Hyper: after changing the
   queries in `tests/snapshots/profiles/hyper/queries/` or the setup in `setup/setup.sql`, run
   `python3 scripts/update_hyper_plans.py` with the `tableauhyperapi` package installed. It writes each folder of

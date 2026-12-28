@@ -121,14 +121,14 @@ migration-snapshots:
         SELECT name, country
         FROM customers
         ORDER BY name;
-      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
+      sessions/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: PAR1
       connections/22bdfa32-af01-4a1f-bcb6-36753fb83a33/dashql-catalog-relations.sql: |
         CREATE TABLE customers (id integer, name text, country text);
       connections/c8d9e0f1-2a3b-4c5d-8e6f-708192a3b4c5/dashql-catalog-relations.sql: |
         CREATE TABLE tpch.tiny.nation (n_nationkey bigint, n_name varchar);
       shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
-      instances/6f5e4d3c-2b1a-4098-8776-655443322110/compute.hyper: 'HYPER'
-      instances/6f5e4d3c-2b1a-4098-8776-655443322110/user.hyper: 'HYPER'
+      instances/6f5e4d3c-2b1a-4098-8776-655443322110/compute.hyper: HYPER
+      instances/6f5e4d3c-2b1a-4098-8776-655443322110/user.hyper: HYPER
       instances/6f5e4d3c-2b1a-4098-8776-655443322110/logs/hyperd_2026-10-24T09-12-44.log: '{"msg":"listening"}'
     native-files:
       /Users/ada/Documents/sales/.gitignore: |
@@ -178,8 +178,7 @@ migration-snapshots:
         GROUP BY 1;
     expected:
       summary: {steps: 5, workbooks: 2}
-      claims:
-        - /Users/ada/Documents/sales
+      claims: [/Users/ada/Documents/sales]
       log:
         - 'info: Migrating the storage (version=6, step=Drop the aliases of the connections of the app manifest)'
         - 'info: Migrating the storage (version=7, step=Move the sessions of the app manifest into the session tree)'
@@ -359,7 +358,7 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: DropsTheAliasesOfTheConnections
-    description: 'The fields of the connections keep their order'
+    description: The fields of the connections keep their order
     files:
       dashql-manifest.json: '{"sessions":[],"connections":[{"id":"aaaaaaaa-0000-4000-8000-00000000000a","params":{"hyper":{"protocol":"WASM"}},"aliases":["aaaaaaaa-0000-4000-8000-00000000000b"],"createdAt":"2026-10-22T00:00:00.000Z"},{"id":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}}}],"storageVersion":5}'
     expected:

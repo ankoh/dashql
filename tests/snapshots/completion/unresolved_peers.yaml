@@ -10,63 +10,53 @@ completion-snapshots:
         select apple, ju
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo
-          text: "create tab..uice0 int)"
+          text: create tab..uice0 int)
           columns:
-            - {catalog-id: "256.65536.1:0.0", name: apple, text: "apple int"}
-            - {catalog-id: "256.65536.1:0.1", name: juice0, text: "juice0 int"}
-        - catalog-id: "256.65536.1:1"
+            - {catalog-id: 256.65536.1:0.0, name: apple, text: 'apple int'}
+            - {catalog-id: 256.65536.1:0.1, name: juice0, text: 'juice0 int'}
+        - catalog-id: 256.65536.1:1
           name: bar
-          text: "create tab..uice1 int)"
-          columns:
-            - {catalog-id: "256.65536.1:1.0", name: juice1, text: "juice1 int"}
-      touched-relations:
-        - {statement-id: 0, name: foo}
-        - {statement-id: 1, name: bar}
+          text: create tab..uice1 int)
+          columns: [{catalog-id: 256.65536.1:1.0, name: juice1, text: 'juice1 int'}]
+      touched-relations: [{statement-id: 0, name: foo}, {statement-id: 1, name: bar}]
       errors: []
       expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 2, text: "apple"}
-        - {id: 1, type: colref/unresolved, statement-id: 2, text: "ju"}
-    cursor:
-      search:
-        text: apple, ju
-        index: 9
+        - {id: 0, type: colref/unresolved, statement-id: 2, text: apple}
+        - {id: 1, type: colref/unresolved, statement-id: 2, text: ju}
+    cursor: {search: {text: 'apple, ju', index: 9}}
     completions:
       limit: 3
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: ju
-          candidate-tags: [IDENTITY]
-          location: "ju"
-          location-qualified: "ju"
-          objects: []
+        - {value: ju, candidate-tags: [IDENTITY], location: ju, location-qualified: ju, objects: []}
         - value: juice0
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER]
-          location: "ju"
-          location-qualified: "ju"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, UNRESOLVED_PEER]
+          location: ju
+          location-qualified: ju
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER]
+              id: 256.65536.1:0.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, UNRESOLVED_PEER]
               qualified: foo.juice0
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · foo"
+              detail: integer · foo
         - value: juice1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "ju"
-          location-qualified: "ju"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: ju
+          location-qualified: ju
           objects:
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
               qualified: bar.juice1
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · bar"
-      text: "ju"
+              detail: integer · bar
+      text: ju

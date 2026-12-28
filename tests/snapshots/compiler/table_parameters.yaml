@@ -59,8 +59,7 @@ compiler-snapshots:
 
   - name: ScanOfAnotherConnection
     connections:
-      - name: hyper
-        kind: LOCAL
+      - {name: hyper, kind: LOCAL}
       - name: trino
         dialect: trino
         catalog: |
@@ -92,11 +91,7 @@ compiler-snapshots:
           result: true
 
   - name: RemoteReadsAnotherConnection
-    connections:
-      - name: hyper
-        kind: LOCAL
-      - name: trino
-        dialect: trino
+    connections: [{name: hyper, kind: LOCAL}, {name: trino, dialect: trino}]
     scripts:
       - name: local_numbers
         connection: hyper
@@ -115,8 +110,9 @@ compiler-snapshots:
             select 1 as n
           result: true
       events:
-        - {script: remote_count.sql, event: "failed: remote_count.sql runs on the connection trino and cannot read local_numbers.sql of the connection hyper"}
-      failure: "remote_count.sql runs on the connection trino and cannot read local_numbers.sql of the connection hyper"
+        - script: remote_count.sql
+          event: 'failed: remote_count.sql runs on the connection trino and cannot read local_numbers.sql of the connection hyper'
+      failure: remote_count.sql runs on the connection trino and cannot read local_numbers.sql of the connection hyper
 
   - name: UnknownScript
     scripts:
@@ -125,6 +121,5 @@ compiler-snapshots:
           select * from :missing;
     expected:
       statements: []
-      events:
-        - {script: lost.sql, event: "failed: unknown script or attachment :missing"}
-      failure: "unknown script or attachment :missing"
+      events: [{script: lost.sql, event: 'failed: unknown script or attachment :missing'}]
+      failure: unknown script or attachment :missing

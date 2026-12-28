@@ -1,14 +1,12 @@
 formatter-snapshots:
 
   - name: alter_table_breaks_before_action
-    input: |-
-      alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade
+    input: alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
+            expected: alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
           - mode: compact
             width: 50
             expected: |-
@@ -29,32 +27,26 @@ formatter-snapshots:
                 ) on delete cascade;
 
   - name: alter_table_breaks_before_action_wide
-    input: |-
-      alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade
+    input: alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
+            expected: alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
           - mode: compact
             width: 160
-            expected: |-
-              alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
+            expected: alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
           - mode: pretty
             width: 160
-            expected: |-
-              alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
+            expected: alter table only some_schema.some_table add constraint some_table_fk foreign key (first_id, second_id) references other_table (id, other_id) on delete cascade;
 
   - name: alter_table_breaks_between_actions
-    input: |-
-      alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column type bigint using third_column::bigint
+    input: alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column type bigint using third_column::bigint
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column set data type bigint using third_column::bigint;
+            expected: alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column set data type bigint using third_column::bigint;
           - mode: compact
             width: 50
             expected: |-
@@ -74,14 +66,12 @@ formatter-snapshots:
                   using third_column::bigint;
 
   - name: alter_table_breaks_between_actions_wide
-    input: |-
-      alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column type bigint using third_column::bigint
+    input: alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column type bigint using third_column::bigint
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column set data type bigint using third_column::bigint;
+            expected: alter table some_schema.some_table add column first_column integer not null default 0, drop column second_column cascade, alter column third_column set data type bigint using third_column::bigint;
           - mode: compact
             width: 160
             expected: |-
@@ -97,14 +87,12 @@ formatter-snapshots:
                 alter column third_column set data type bigint using third_column::bigint;
 
   - name: drop_names_on_indented_list
-    input: |-
-      drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade
+    input: drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
+            expected: drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
           - mode: compact
             width: 40
             expected: |-
@@ -121,38 +109,28 @@ formatter-snapshots:
                 some_schema.second_table,
                 some_schema.third_table
                 cascade;
-        validation:
-          setup: |-
-            create schema some_schema;
+        validation: {setup: 'create schema some_schema;'}
 
   - name: drop_names_on_indented_list_wide
-    input: |-
-      drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade
+    input: drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
+            expected: drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
           - mode: compact
-            expected: |-
-              drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
+            expected: drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
           - mode: pretty
-            expected: |-
-              drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
-        validation:
-          setup: |-
-            create schema some_schema;
+            expected: drop table if exists some_schema.first_table, some_schema.second_table, some_schema.third_table cascade;
+        validation: {setup: 'create schema some_schema;'}
 
   - name: window_frame_breaks_between_bounds
-    input: |-
-      select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t
+    input: select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t;
+            expected: select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t;
           - mode: compact
             width: 50
             expected: |-
@@ -173,31 +151,26 @@ formatter-snapshots:
               from t;
 
   - name: window_frame_breaks_between_bounds_wide
-    input: |-
-      select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t
+    input: select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t;
+            expected: select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t;
           - mode: compact
-            expected: |-
-              select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t;
+            expected: select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following) from t;
           - mode: pretty
             expected: |-
               select sum(amount) over (w range between interval '7 days' preceding and interval '1 day' following)
               from t;
 
   - name: window_frame_breaks_before_exclusion
-    input: |-
-      select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders
+    input: select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders;
+            expected: select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders;
           - mode: compact
             width: 50
             expected: |-
@@ -218,18 +191,15 @@ formatter-snapshots:
               from orders;
 
   - name: window_frame_breaks_before_exclusion_wide
-    input: |-
-      select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders
+    input: select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders;
+            expected: select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders;
           - mode: compact
             width: 160
-            expected: |-
-              select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders;
+            expected: select sum(amount) over (partition by customer_id order by created_at rows between unbounded preceding and current row exclude current row) from orders;
           - mode: pretty
             width: 160
             expected: |-
@@ -237,14 +207,12 @@ formatter-snapshots:
               from orders;
 
   - name: lambda_parameters_stay_together
-    input: |-
-      select f(lambda first_value, second_value: first_value * 2 + second_value) from t
+    input: 'select f(lambda first_value, second_value: first_value * 2 + second_value) from t'
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select f(lambda first_value, second_value: first_value * 2 + second_value) from t;
+            expected: 'select f(lambda first_value, second_value: first_value * 2 + second_value) from t;'
           - mode: compact
             width: 50
             expected: |-
@@ -263,31 +231,26 @@ formatter-snapshots:
               from t;
 
   - name: lambda_parameters_stay_together_wide
-    input: |-
-      select f(lambda first_value, second_value: first_value * 2 + second_value) from t
+    input: 'select f(lambda first_value, second_value: first_value * 2 + second_value) from t'
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select f(lambda first_value, second_value: first_value * 2 + second_value) from t;
+            expected: 'select f(lambda first_value, second_value: first_value * 2 + second_value) from t;'
           - mode: compact
-            expected: |-
-              select f(lambda first_value, second_value: first_value * 2 + second_value) from t;
+            expected: 'select f(lambda first_value, second_value: first_value * 2 + second_value) from t;'
           - mode: pretty
             expected: |-
               select f(lambda first_value, second_value: first_value * 2 + second_value)
               from t;
 
   - name: list_in_broken_parentheses_aligned
-    input: |-
-      select name from products where category in ('electronics', 'household appliances', 'garden furniture', 'sporting goods') and price > 10
+    input: select name from products where category in ('electronics', 'household appliances', 'garden furniture', 'sporting goods') and price > 10
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select name from products where category in ('electronics', 'household appliances', 'garden furniture', 'sporting goods') and price > 10;
+            expected: select name from products where category in ('electronics', 'household appliances', 'garden furniture', 'sporting goods') and price > 10;
           - mode: compact
             width: 50
             expected: |-
@@ -309,19 +272,15 @@ formatter-snapshots:
                   'sporting goods'
                 )
                 and price > 10;
-        validation:
-          setup: |-
-            create table products(name text, category text, price int);
+        validation: {setup: 'create table products(name text, category text, price int);'}
 
   - name: call_arguments_in_broken_parentheses_aligned
-    input: |-
-      select some_function(first_argument_value, second_argument_value, third_argument_value, fourth_argument_value) from t
+    input: select some_function(first_argument_value, second_argument_value, third_argument_value, fourth_argument_value) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select some_function(first_argument_value, second_argument_value, third_argument_value, fourth_argument_value) from t;
+            expected: select some_function(first_argument_value, second_argument_value, third_argument_value, fourth_argument_value) from t;
           - mode: compact
             width: 50
             expected: |-
@@ -340,14 +299,12 @@ formatter-snapshots:
               from t;
 
   - name: qualified_name_breaks_last
-    input: |-
-      grant select, insert, update on table some_schema.some_table to some_user, other_user
+    input: grant select, insert, update on table some_schema.some_table to some_user, other_user
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              grant select, insert, update on table some_schema.some_table to some_user, other_user;
+            expected: grant select, insert, update on table some_schema.some_table to some_user, other_user;
           - mode: compact
             width: 40
             expected: |-
@@ -362,14 +319,11 @@ formatter-snapshots:
                 to some_user, other_user;
 
   - name: qualified_name_longer_than_line
-    input: |-
-      select * from some_database_name.some_schema_name.some_table_name
+    input: select * from some_database_name.some_schema_name.some_table_name
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select * from some_database_name.some_schema_name.some_table_name;
+          - {mode: inline, expected: 'select * from some_database_name.some_schema_name.some_table_name;'}
           - mode: compact
             width: 30
             expected: |-
@@ -386,14 +340,12 @@ formatter-snapshots:
                 .some_table_name;
 
   - name: truncate_relations_on_indented_list
-    input: |-
-      truncate some_schema.first_table_name, some_schema.second_table_name restart identity cascade
+    input: truncate some_schema.first_table_name, some_schema.second_table_name restart identity cascade
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              truncate some_schema.first_table_name, some_schema.second_table_name restart identity cascade;
+            expected: truncate some_schema.first_table_name, some_schema.second_table_name restart identity cascade;
           - mode: compact
             width: 40
             expected: |-
@@ -412,8 +364,7 @@ formatter-snapshots:
                 cascade;
 
   - name: drop_objects_on_indented_list
-    input: |-
-      drop materialized view some_schema.some_view_name, some_schema.other_view_name; drop function if exists some_schema.some_function_name(integer, text) cascade
+    input: drop materialized view some_schema.some_view_name, some_schema.other_view_name; drop function if exists some_schema.some_function_name(integer, text) cascade
     dialects:
       hyper:
         formatted:
@@ -449,14 +400,12 @@ formatter-snapshots:
                 cascade;
 
   - name: operator_chain_flat
-    input: |-
-      select 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 + 17 + 18 + 19 + 20 + 21 + 22 + 23 + 24 + 25 + 26 + 27 + 28 + 29 + 30 as total, a || b || c || d || e || f as text from t where a = 'a' and b = 'b' and c = 'c' and d = 'd'
+    input: select 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 + 17 + 18 + 19 + 20 + 21 + 22 + 23 + 24 + 25 + 26 + 27 + 28 + 29 + 30 as total, a || b || c || d || e || f as text from t where a = 'a' and b = 'b' and c = 'c' and d = 'd'
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 + 17 + 18 + 19 + 20 + 21 + 22 + 23 + 24 + 25 + 26 + 27 + 28 + 29 + 30 as total, a || b || c || d || e || f as text from t where a = 'a' and b = 'b' and c = 'c' and d = 'd';
+            expected: select 1 + 2 + 3 + 4 + 5 + 6 + 7 + 8 + 9 + 10 + 11 + 12 + 13 + 14 + 15 + 16 + 17 + 18 + 19 + 20 + 21 + 22 + 23 + 24 + 25 + 26 + 27 + 28 + 29 + 30 as total, a || b || c || d || e || f as text from t where a = 'a' and b = 'b' and c = 'c' and d = 'd';
           - mode: compact
             width: 30
             expected: |-
@@ -487,6 +436,4 @@ formatter-snapshots:
                 and b = 'b'
                 and c = 'c'
                 and d = 'd';
-        validation:
-          setup: |-
-            create table t(a text, b text, c text, d text, e text, f text);
+        validation: {setup: 'create table t(a text, b text, c text, d text, e text, f text);'}

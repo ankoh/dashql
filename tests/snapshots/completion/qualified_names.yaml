@@ -12,14 +12,10 @@ completion-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "\"Ambiguous..ttribute1\""}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "\"Ambiguous..ttribute2\""}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "attr"}
-    cursor:
-      search:
-        text: ' attr'
-        index: 5
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: '"Ambiguous..ttribute1"'}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: '"Ambiguous..ttribute2"'}
+      expressions: [{id: 0, type: colref/unresolved, text: attr}]
+    cursor: {search: {text: ' attr', index: 5}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -28,35 +24,31 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: attr
+          location-qualified: attr
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute1".attr1'
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute1"
+              detail: integer · AmbiguousAttribute1
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute2".attr1'
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute2"
-        - value: attr
-          candidate-tags: [IDENTITY]
-          location: "attr"
-          location-qualified: "attr"
-          objects: []
+              detail: integer · AmbiguousAttribute2
+        - {value: attr, candidate-tags: [IDENTITY], location: attr, location-qualified: attr, objects: []}
         - value: attribute
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: attr
+          location-qualified: attr
           objects: []
-      text: "attr"
+      text: attr
 
   - name: ambiguous_in_schema_but_not_in_scope
     catalog:
@@ -69,51 +61,42 @@ completion-snapshots:
       input: select * from "AmbiguousAttribute1" where attr
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "\"Ambiguous..ttribute1\""}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "attr"}
-    cursor:
-      search:
-        text: ' attr'
-        index: 5
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: '"Ambiguous..ttribute1"'}]
+      expressions: [{id: 0, type: colref/unresolved, text: attr}]
+    cursor: {search: {text: ' attr', index: 5}}
     completions:
       limit: 3
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: attr
-          candidate-tags: [IDENTITY]
-          location: "attr"
-          location-qualified: "attr"
-          objects: []
+        - {value: attr, candidate-tags: [IDENTITY], location: attr, location-qualified: attr, objects: []}
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: attr
+          location-qualified: attr
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute1".attr1'
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · AmbiguousAttribute1"
+              detail: integer · AmbiguousAttribute1
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: '"AmbiguousAttribute2".attr1'
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · AmbiguousAttribute2"
+              detail: integer · AmbiguousAttribute2
         - value: attribute
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: attr
+          location-qualified: attr
           objects: []
-      text: "attr"
+      text: attr
 
   - name: ambiguous_cross_schema
     catalog:
@@ -127,51 +110,43 @@ completion-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/unresolved, text: "schema0.\"A..ttribute1\""}
-        - {type: name/unresolved, text: "schema1.\"A..ttribute2\""}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "attr"}
-    cursor:
-      search:
-        text: ' attr'
-        index: 5
+        - {type: name/unresolved, text: schema0."A..ttribute1"}
+        - {type: name/unresolved, text: schema1."A..ttribute2"}
+      expressions: [{id: 0, type: colref/unresolved, text: attr}]
+    cursor: {search: {text: ' attr', index: 5}}
     completions:
       limit: 3
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: attr
-          candidate-tags: [IDENTITY]
-          location: "attr"
-          location-qualified: "attr"
-          objects: []
+        - {value: attr, candidate-tags: [IDENTITY], location: attr, location-qualified: attr, objects: []}
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: attr
+          location-qualified: attr
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: db0.schema0."AmbiguousCrossSchema".attr1
               qualified-idx: 3
               prefer-qualified: 0
-              detail: "integer · AmbiguousCrossSchema"
+              detail: integer · AmbiguousCrossSchema
             - type: column
-              id: "256.65537.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65537.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: db0.schema1."AmbiguousCrossSchema".attr1
               qualified-idx: 3
               prefer-qualified: 0
-              detail: "integer · AmbiguousCrossSchema"
+              detail: integer · AmbiguousCrossSchema
         - value: attribute
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: attr
+          location-qualified: attr
           objects: []
-      text: "attr"
+      text: attr
 
   - name: ambiguous_cross_db
     catalog:
@@ -185,14 +160,10 @@ completion-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "db0.schema..ttribute1\""}
-        - {type: name/catalog, catalog-id: "257.65537.1:1", text: "db1.schema..ttribute2\""}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "attr"}
-    cursor:
-      search:
-        text: ' attr'
-        index: 5
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: db0.schema..ttribute1"}
+        - {type: name/catalog, catalog-id: 257.65537.1:1, text: db1.schema..ttribute2"}
+      expressions: [{id: 0, type: colref/unresolved, text: attr}]
+    cursor: {search: {text: ' attr', index: 5}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -201,35 +172,31 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: attr
+          location-qualified: attr
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: db0.schema0."AmbiguousAttribute1".attr1
               qualified-idx: 3
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute1"
+              detail: integer · AmbiguousAttribute1
             - type: column
-              id: "257.65537.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 257.65537.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: db1.schema0."AmbiguousAttribute2".attr1
               qualified-idx: 3
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute2"
-        - value: attr
-          candidate-tags: [IDENTITY]
-          location: "attr"
-          location-qualified: "attr"
-          objects: []
+              detail: integer · AmbiguousAttribute2
+        - {value: attr, candidate-tags: [IDENTITY], location: attr, location-qualified: attr, objects: []}
         - value: attribute
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: attr
+          location-qualified: attr
           objects: []
-      text: "attr"
+      text: attr
 
   - name: both_aliased
     catalog:
@@ -243,14 +210,10 @@ completion-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "\"Ambiguous..ribute1\" a"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "\"Ambiguous..ribute2\" b"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "attr"}
-    cursor:
-      search:
-        text: ' attr'
-        index: 5
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: '"Ambiguous..ribute1" a'}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: '"Ambiguous..ribute2" b'}
+      expressions: [{id: 0, type: colref/unresolved, text: attr}]
+    cursor: {search: {text: ' attr', index: 5}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -259,35 +222,31 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: attr
+          location-qualified: attr
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: a.attr1
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute1"
+              detail: integer · AmbiguousAttribute1
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: b.attr1
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute2"
-        - value: attr
-          candidate-tags: [IDENTITY]
-          location: "attr"
-          location-qualified: "attr"
-          objects: []
+              detail: integer · AmbiguousAttribute2
+        - {value: attr, candidate-tags: [IDENTITY], location: attr, location-qualified: attr, objects: []}
         - value: attribute
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: attr
+          location-qualified: attr
           objects: []
-      text: "attr"
+      text: attr
 
   - name: one_not_aliased
     catalog:
@@ -301,14 +260,10 @@ completion-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "\"Ambiguous..ribute1\" a"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "\"Ambiguous..ttribute2\""}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "attr"}
-    cursor:
-      search:
-        text: ' attr'
-        index: 5
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: '"Ambiguous..ribute1" a'}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: '"Ambiguous..ttribute2"'}
+      expressions: [{id: 0, type: colref/unresolved, text: attr}]
+    cursor: {search: {text: ' attr', index: 5}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -317,130 +272,83 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: attr
+          location-qualified: attr
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: a.attr1
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute1"
+              detail: integer · AmbiguousAttribute1
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute2".attr1'
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · AmbiguousAttribute2"
-        - value: attr
-          candidate-tags: [IDENTITY]
-          location: "attr"
-          location-qualified: "attr"
-          objects: []
+              detail: integer · AmbiguousAttribute2
+        - {value: attr, candidate-tags: [IDENTITY], location: attr, location-qualified: attr, objects: []}
         - value: attribute
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "attr"
-          location-qualified: "attr"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: attr
+          location-qualified: attr
           objects: []
-      text: "attr"
+      text: attr
 
   - name: dont_qualify_table_aliases
-    catalog:
-      script:
-        input: create table foo.bar(attr int);
-        errors: []
+    catalog: {script: {input: 'create table foo.bar(attr int);', errors: []}}
     editor:
       input: select * from foo bar
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo bar"}
-    cursor:
-      search:
-        text: ' bar'
-        index: 4
+      table-refs: [{type: name/unresolved, text: 'foo bar'}]
+    cursor: {search: {text: ' bar', index: 4}}
     completions:
       limit: 3
       strategy: TABLE_REF_ALIAS
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: bar
-          candidate-tags: [IDENTITY]
-          location: "bar"
-          location-qualified: "bar"
-          objects: []
-        - value: where
-          location: "bar"
-          location-qualified: "bar"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "bar"
-          location-qualified: "bar"
-          objects: []
-      text: "bar"
+        - {value: bar, candidate-tags: [IDENTITY], location: bar, location-qualified: bar, objects: []}
+        - {value: where, location: bar, location-qualified: bar, objects: []}
+        - {value: group, keyword-continuation: by, location: bar, location-qualified: bar, objects: []}
+      text: bar
 
   - name: dont_qualify_table_aliases_2
-    catalog:
-      script:
-        input: create table foo.bar(limit int);
-        errors: []
+    catalog: {script: {input: 'create table foo.bar(limit int);', errors: []}}
     editor:
       input: select * from foo.bar limit
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo.bar"}
-    cursor:
-      search:
-        text: ' limit'
-        index: 6
+      table-refs: [{type: name/unresolved, text: foo.bar}]
+    cursor: {search: {text: ' limit', index: 6}}
     completions:
       limit: 3
       strategy: DEFAULT
       symbol: OBJECT_SQL_SELECT
       relative: END_OF_SYMBOL
       entries:
+        - {value: limit, candidate-tags: [IDENTITY], location: limit, location-qualified: limit, objects: []}
         - value: limit
-          candidate-tags: [IDENTITY]
-          location: "limit"
-          location-qualified: "limit"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH]
+          location: limit
+          location-qualified: limit
           objects: []
-        - value: limit
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
-          location: "limit"
-          location-qualified: "limit"
-          objects: []
-        - value: delimiter
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "limit"
-          location-qualified: "limit"
-          objects: []
-      text: "limit"
+        - {value: delimiter, candidate-tags: [SUBSTRING_MATCH], location: limit, location-qualified: limit, objects: []}
+      text: limit
 
   - name: colref_schema_table_dot
-    catalog:
-      script:
-        input: |-
-          create table sch.t (a int, b int); create table db.sch.v (x int, y int);
-        errors: []
+    catalog: {script: {input: 'create table sch.t (a int, b int); create table db.sch.v (x int, y int);', errors: []}}
     editor:
-      input: |-
-        select sch.t. from sch.t
+      input: select sch.t. from sch.t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sch.t"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "sch.t."}
-    cursor:
-      search:
-        text: 'sch.t.'
-        index: 6
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: sch.t}]
+      expressions: [{id: 0, type: colref/unresolved, text: sch.t.}]
+    cursor: {search: {text: sch.t., index: 6}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -450,51 +358,41 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "sch.t."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: sch.t.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: sch.t.a
               qualified-idx: 2
               prefer-qualified: 0
-              detail: "integer · t"
+              detail: integer · t
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "sch.t."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: sch.t.
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.1
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: sch.t.b
               qualified-idx: 2
               prefer-qualified: 0
-              detail: "integer · t"
-      text: "."
+              detail: integer · t
+      text: .
 
   - name: colref_database_schema_table_dot
-    catalog:
-      script:
-        input: |-
-          create table sch.t (a int, b int); create table db.sch.v (x int, y int);
-        errors: []
+    catalog: {script: {input: 'create table sch.t (a int, b int); create table db.sch.v (x int, y int);', errors: []}}
     editor:
-      input: |-
-        select db.sch.v. from db.sch.v
+      input: select db.sch.v. from db.sch.v
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "257.65537.1:1", text: "db.sch.v"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "db.sch.v."}
-    cursor:
-      search:
-        text: 'db.sch.v.'
-        index: 9
+      table-refs: [{type: name/catalog, catalog-id: 257.65537.1:1, text: db.sch.v}]
+      expressions: [{id: 0, type: colref/unresolved, text: db.sch.v.}]
+    cursor: {search: {text: db.sch.v., index: 9}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -504,51 +402,41 @@ completion-snapshots:
       entries:
         - value: x
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "db.sch.v."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: db.sch.v.
           objects:
             - type: column
-              id: "257.65537.1:1.0"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 257.65537.1:1.0
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: db.sch.v.x
               qualified-idx: 3
               prefer-qualified: 0
-              detail: "integer · v"
+              detail: integer · v
         - value: y
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "db.sch.v."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: db.sch.v.
           objects:
             - type: column
-              id: "257.65537.1:1.1"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 257.65537.1:1.1
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: db.sch.v.y
               qualified-idx: 3
               prefer-qualified: 0
-              detail: "integer · v"
-      text: "."
+              detail: integer · v
+      text: .
 
   - name: colref_schema_table_dot_aliased
-    catalog:
-      script:
-        input: |-
-          create table sch.t (a int, b int); create table db.sch.v (x int, y int);
-        errors: []
+    catalog: {script: {input: 'create table sch.t (a int, b int); create table db.sch.v (x int, y int);', errors: []}}
     editor:
-      input: |-
-        select sch.t. from sch.t x
+      input: select sch.t. from sch.t x
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "sch.t x"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "sch.t."}
-    cursor:
-      search:
-        text: 'sch.t.'
-        index: 6
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: 'sch.t x'}]
+      expressions: [{id: 0, type: colref/unresolved, text: sch.t.}]
+    cursor: {search: {text: sch.t., index: 6}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -556,27 +444,17 @@ completion-snapshots:
       symbol: OBJECT_EXT_TRAILING_DOT
       relative: END_OF_SYMBOL
       entries: []
-      text: "."
+      text: .
 
   - name: colref_column_aliases_dot
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select x. from t as x(p, q)
+      input: select x. from t as x(p, q)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t as x(p, q)"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "x."}
-    cursor:
-      search:
-        text: 'x.'
-        index: 2
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: 't as x(p, q)'}]
+      expressions: [{id: 0, type: colref/unresolved, text: x.}]
+    cursor: {search: {text: x., index: 2}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -586,64 +464,54 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "x."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: x.
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: x.name
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "text · t"
+              detail: text · t
         - value: p
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "x."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: x.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: x.p
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · t"
+              detail: integer · t
         - value: q
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "x."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: x.
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.1
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: x.q
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · t"
-      text: "."
+              detail: integer · t
+      text: .
 
   - name: colref_column_aliases_qualified
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from t as x(p, q)
+      input: select a from t as x(p, q)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t as x(p, q)"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "a"}
-    cursor:
-      search:
-        text: 'a from'
-        index: 1
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: 't as x(p, q)'}]
+      expressions: [{id: 0, type: colref/unresolved, text: a}]
+    cursor: {search: {text: 'a from', index: 1}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -652,50 +520,52 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, UNRESOLVED_PEER, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
+          location: a
+          location-qualified: a
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              id: 256.65536.1:0.0
+              candidate-tags:
+                - PREFIX_MATCH
+                - SUBSTRING_MATCH
+                - UNRESOLVED_PEER
+                - THROUGH_CATALOG
+                - IN_NAME_SCOPE
+                - EXACT_MATCH
               qualified: x.p
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · t"
+              detail: integer · t
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, UNRESOLVED_PEER, THROUGH_CATALOG, EXACT_MATCH]
               qualified: u.a
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · u"
+              detail: integer · u
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [SUBSTRING_MATCH, UNRESOLVED_PEER, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: a
+          location-qualified: a
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [SUBSTRING_MATCH, UNRESOLVED_PEER, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: x.name
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "text · t"
-        - value: a
-          candidate-tags: [IDENTITY]
-          location: "a"
-          location-qualified: "a"
-          objects: []
+              detail: text · t
+        - {value: a, candidate-tags: [IDENTITY], location: a, location-qualified: a, objects: []}
         - value: abort
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: a
+          location-qualified: a
           objects: []
         - value: absent
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: a
+          location-qualified: a
           objects: []
-      text: "a"
+      text: a

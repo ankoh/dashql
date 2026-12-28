@@ -9,328 +9,241 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 53
-          description:
-            text: "select cas..00' from t"
-            description-begin: 0
-            description-count: 0
+          description: {text: "select cas..00' from t", description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select cas..00' from t"
+            text: select cas..00' from t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "cast(a as ..-01 10:00'"
+                text: cast(a as ..-01 10:00'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "cast(a as ..time zone)"
+                    text: cast(a as ..time zone)
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "cast(a as ..time zone)"
+                        text: cast(a as ..time zone)
                         children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: CAST
+                          - {key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: CAST}
                           - key: SQL_FUNCTION_CAST_ARGS
                             type: OBJECT_SQL_FUNCTION_CAST_ARGS
-                            text: "(a as time..time zone)"
+                            text: (a as time..time zone)
                             children:
                               - key: SQL_FUNCTION_CAST_VALUE
                                 type: OBJECT_SQL_COLUMN_REF
-                                text: "a"
+                                text: a
                                 children:
-                                  - key: SQL_COLUMN_REF_PATH
-                                    type: ARRAY
-                                    text: "a"
-                                    children:
-                                      - type: NAME
-                                        text: "a"
+                                  - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
                               - key: SQL_FUNCTION_CAST_TYPE
                                 type: OBJECT_SQL_TYPENAME
-                                text: "timestamp .. time zone"
+                                text: timestamp .. time zone
                                 children:
                                   - key: SQL_TYPENAME_TYPE
                                     type: OBJECT_SQL_TIMESTAMP_TYPE
-                                    text: "timestamp .. time zone"
-                                    children:
-                                      - key: SQL_TIME_TYPE_WITH_TIMEZONE
-                                        type: BOOL
-                                        value: 0
+                                    text: timestamp .. time zone
+                                    children: [{key: SQL_TIME_TYPE_WITH_TIMEZONE, type: BOOL, value: 0}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "cast(b as ..time zone)"
+                    text: cast(b as ..time zone)
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "cast(b as ..time zone)"
+                        text: cast(b as ..time zone)
                         children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: CAST
+                          - {key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: CAST}
                           - key: SQL_FUNCTION_CAST_ARGS
                             type: OBJECT_SQL_FUNCTION_CAST_ARGS
-                            text: "(b as time..time zone)"
+                            text: (b as time..time zone)
                             children:
                               - key: SQL_FUNCTION_CAST_VALUE
                                 type: OBJECT_SQL_COLUMN_REF
-                                text: "b"
+                                text: b
                                 children:
-                                  - key: SQL_COLUMN_REF_PATH
-                                    type: ARRAY
-                                    text: "b"
-                                    children:
-                                      - type: NAME
-                                        text: "b"
+                                  - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: b, children: [{type: NAME, text: b}]}
                               - key: SQL_FUNCTION_CAST_TYPE
                                 type: OBJECT_SQL_TYPENAME
-                                text: "time(3) wi.. time zone"
+                                text: time(3) wi.. time zone
                                 children:
                                   - key: SQL_TYPENAME_TYPE
                                     type: OBJECT_SQL_TIME_TYPE
-                                    text: "time(3) wi.. time zone"
+                                    text: time(3) wi.. time zone
                                     children:
-                                      - key: SQL_TIME_TYPE_PRECISION
-                                        type: LITERAL_INTEGER
-                                        text: "3"
-                                      - key: SQL_TIME_TYPE_WITH_TIMEZONE
-                                        type: BOOL
-                                        value: 0
+                                      - {key: SQL_TIME_TYPE_PRECISION, type: LITERAL_INTEGER, text: '3'}
+                                      - {key: SQL_TIME_TYPE_WITH_TIMEZONE, type: BOOL, value: 0}
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "cast(c as ..time zone)"
+                    text: cast(c as ..time zone)
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "cast(c as ..time zone)"
+                        text: cast(c as ..time zone)
                         children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: CAST
+                          - {key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: CAST}
                           - key: SQL_FUNCTION_CAST_ARGS
                             type: OBJECT_SQL_FUNCTION_CAST_ARGS
-                            text: "(c as time..time zone)"
+                            text: (c as time..time zone)
                             children:
                               - key: SQL_FUNCTION_CAST_VALUE
                                 type: OBJECT_SQL_COLUMN_REF
-                                text: "c"
+                                text: c
                                 children:
-                                  - key: SQL_COLUMN_REF_PATH
-                                    type: ARRAY
-                                    text: "c"
-                                    children:
-                                      - type: NAME
-                                        text: "c"
+                                  - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: c, children: [{type: NAME, text: c}]}
                               - key: SQL_FUNCTION_CAST_TYPE
                                 type: OBJECT_SQL_TYPENAME
-                                text: "timestamp(.. time zone"
+                                text: timestamp(.. time zone
                                 children:
                                   - key: SQL_TYPENAME_TYPE
                                     type: OBJECT_SQL_TIMESTAMP_TYPE
-                                    text: "timestamp(.. time zone"
+                                    text: timestamp(.. time zone
                                     children:
-                                      - key: SQL_TIME_TYPE_PRECISION
-                                        type: LITERAL_INTEGER
-                                        text: "6"
-                                      - key: SQL_TIME_TYPE_WITH_TIMEZONE
-                                        type: BOOL
-                                        value: 1
+                                      - {key: SQL_TIME_TYPE_PRECISION, type: LITERAL_INTEGER, text: '6'}
+                                      - {key: SQL_TIME_TYPE_WITH_TIMEZONE, type: BOOL, value: 1}
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "cast(d as time)"
+                    text: cast(d as time)
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "cast(d as time)"
+                        text: cast(d as time)
                         children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: CAST
+                          - {key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: CAST}
                           - key: SQL_FUNCTION_CAST_ARGS
                             type: OBJECT_SQL_FUNCTION_CAST_ARGS
-                            text: "(d as time)"
+                            text: (d as time)
                             children:
                               - key: SQL_FUNCTION_CAST_VALUE
                                 type: OBJECT_SQL_COLUMN_REF
-                                text: "d"
+                                text: d
                                 children:
-                                  - key: SQL_COLUMN_REF_PATH
-                                    type: ARRAY
-                                    text: "d"
-                                    children:
-                                      - type: NAME
-                                        text: "d"
+                                  - {key: SQL_COLUMN_REF_PATH, type: ARRAY, text: d, children: [{type: NAME, text: d}]}
                               - key: SQL_FUNCTION_CAST_TYPE
                                 type: OBJECT_SQL_TYPENAME
-                                text: "time"
+                                text: time
                                 children:
-                                  - key: SQL_TYPENAME_TYPE
-                                    type: OBJECT_SQL_TIME_TYPE
-                                    text: "time"
-                                    children: []
+                                  - {key: SQL_TYPENAME_TYPE, type: OBJECT_SQL_TIME_TYPE, text: time, children: []}
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "timestamp ..-01 10:00'"
+                    text: timestamp ..-01 10:00'
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_CONST_TYPE_CAST
-                        text: "timestamp ..-01 10:00'"
+                        text: timestamp ..-01 10:00'
                         children:
                           - key: SQL_CONST_CAST_TYPE
                             type: OBJECT_SQL_TYPENAME
-                            text: "timestamp ..-01 10:00'"
+                            text: timestamp ..-01 10:00'
                             children:
                               - key: SQL_TYPENAME_TYPE
                                 type: OBJECT_SQL_TIMESTAMP_TYPE
-                                text: "timestamp .. time zone"
-                                children:
-                                  - key: SQL_TIME_TYPE_WITH_TIMEZONE
-                                    type: BOOL
-                                    value: 0
-                          - key: SQL_CONST_CAST_VALUE
-                            type: LITERAL_STRING
-                            text: "'2024-01-01 10:00'"
+                                text: timestamp .. time zone
+                                children: [{key: SQL_TIME_TYPE_WITH_TIMEZONE, type: BOOL, value: 0}]
+                          - {key: SQL_CONST_CAST_VALUE, type: LITERAL_STRING, text: "'2024-01-01 10:00'"}
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [124,125]
+      line-breaks: [{text: [124, 125]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: special_functions_empty_parentheses
-    input: |-
-      select current_date(), current_schema(), extract(), position(), substring(), extract, position, substring from t
+    input: select current_date(), current_schema(), extract(), position(), substring(), extract, position, substring from t
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 34
-          description:
-            text: "select cur..ing from t"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select cur..ing from t', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select cur..ing from t"
+            text: select cur..ing from t
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "current_da.. substring"
+                text: current_da.. substring
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "current_date()"
+                    text: current_date()
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "current_date()"
-                        children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: CURRENT_DATE
+                        text: current_date()
+                        children: [{key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: CURRENT_DATE}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "current_schema()"
+                    text: current_schema()
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "current_schema()"
+                        text: current_schema()
                         children:
                           - key: SQL_FUNCTION_NAME
                             type: ARRAY
-                            text: "current_schema"
-                            children:
-                              - type: NAME
-                                text: "current_schema"
+                            text: current_schema
+                            children: [{type: NAME, text: current_schema}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "extract()"
+                    text: extract()
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "extract()"
-                        children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: EXTRACT
+                        text: extract()
+                        children: [{key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: EXTRACT}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "position()"
+                    text: position()
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "position()"
-                        children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: POSITION
+                        text: position()
+                        children: [{key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: POSITION}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "substring()"
+                    text: substring()
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_FUNCTION_EXPRESSION
-                        text: "substring()"
-                        children:
-                          - key: SQL_FUNCTION_NAME
-                            type: ENUM_SQL_KNOWN_FUNCTION
-                            value: SUBSTRING
+                        text: substring()
+                        children: [{key: SQL_FUNCTION_NAME, type: ENUM_SQL_KNOWN_FUNCTION, value: SUBSTRING}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "extract"
+                    text: extract
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "extract"
+                        text: extract
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "extract"
-                            children:
-                              - type: NAME
-                                text: "extract"
+                            text: extract
+                            children: [{type: NAME, text: extract}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "position"
+                    text: position
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "position"
+                        text: position
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "position"
-                            children:
-                              - type: NAME
-                                text: "position"
+                            text: position
+                            children: [{type: NAME, text: position}]
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "substring"
+                    text: substring
                     children:
                       - key: SQL_RESULT_TARGET_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "substring"
+                        text: substring
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "substring"
-                            children:
-                              - type: NAME
-                                text: "substring"
+                            text: substring
+                            children: [{type: NAME, text: substring}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -339,123 +252,79 @@ parser-snapshots:
       comment-warnings: []
 
   - name: joined_table_alias
-    input: |-
-      select * from (a join b using (id)) as j (x, y), (c cross join d) e
+    input: select * from (a join b using (id)) as j (x, y), (c cross join d) e
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 33
-          description:
-            text: "select * f.. join d) e"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f.. join d) e', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f.. join d) e"
+            text: select * f.. join d) e
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from (a jo.. join d) e"
+                text: from (a jo.. join d) e
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "(a join b ..s j (x, y)"
+                    text: (a join b ..s j (x, y)
                     children:
                       - key: SQL_TABLEREF_ALIAS
                         type: OBJECT_SQL_ALIAS
-                        text: "as j (x, y)"
+                        text: as j (x, y)
                         children:
-                          - key: SQL_ALIAS_NAME
-                            type: NAME
-                            text: "j"
+                          - {key: SQL_ALIAS_NAME, type: NAME, text: j}
                           - key: SQL_ALIAS_COLUMN_NAMES
                             type: ARRAY
-                            text: "x, y"
-                            children:
-                              - type: NAME
-                                text: "x"
-                              - type: NAME
-                                text: "y"
+                            text: x, y
+                            children: [{type: NAME, text: x}, {type: NAME, text: y}]
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_JOINED_TABLE
-                        text: "(a join b ..sing (id))"
+                        text: (a join b ..sing (id))
                         children:
-                          - key: SQL_JOIN_USING
-                            type: ARRAY
-                            text: "(id)"
-                            children:
-                              - type: NAME
-                                text: "id"
-                          - key: SQL_JOIN_TYPE
-                            type: ENUM_SQL_JOIN_TYPE
-                            value: INNER
+                          - {key: SQL_JOIN_USING, type: ARRAY, text: (id), children: [{type: NAME, text: id}]}
+                          - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: INNER}
                           - key: SQL_JOIN_INPUT
                             type: ARRAY
-                            text: "a join b using (id)"
+                            text: a join b using (id)
                             children:
                               - type: OBJECT_SQL_TABLEREF
-                                text: "a"
+                                text: a
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "a"
-                                    children:
-                                      - type: NAME
-                                        text: "a"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
                               - type: OBJECT_SQL_TABLEREF
-                                text: "b"
+                                text: b
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "b"
-                                    children:
-                                      - type: NAME
-                                        text: "b"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: b, children: [{type: NAME, text: b}]}
                   - type: OBJECT_SQL_TABLEREF
-                    text: "(c cross join d) e"
+                    text: (c cross join d) e
                     children:
-                      - key: SQL_TABLEREF_ALIAS
-                        type: NAME
-                        text: "e"
+                      - {key: SQL_TABLEREF_ALIAS, type: NAME, text: e}
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_JOINED_TABLE
-                        text: "(c cross join d)"
+                        text: (c cross join d)
                         children:
-                          - key: SQL_JOIN_TYPE
-                            type: ENUM_SQL_JOIN_TYPE
-                            value: NONE
+                          - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: NONE}
                           - key: SQL_JOIN_INPUT
                             type: ARRAY
-                            text: "c cross join d"
+                            text: c cross join d
                             children:
                               - type: OBJECT_SQL_TABLEREF
-                                text: "c"
+                                text: c
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "c"
-                                    children:
-                                      - type: NAME
-                                        text: "c"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: c, children: [{type: NAME, text: c}]}
                               - type: OBJECT_SQL_TABLEREF
-                                text: "d"
+                                text: d
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "d"
-                                    children:
-                                      - type: NAME
-                                        text: "d"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: d, children: [{type: NAME, text: d}]}
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -474,180 +343,111 @@ parser-snapshots:
         - type: SELECT
           ast-begin: 0
           ast-size: 10
-          description:
-            text: "select * f..rows only;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..rows only;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f.. rows only"
+            text: select * f.. rows only
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
-              - key: SQL_SELECT_OFFSET
-                type: LITERAL_INTEGER
-                text: "5"
-              - key: SQL_SELECT_FETCH_FIRST_ROW
-                type: BOOL
-                value: 1
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
+              - {key: SQL_SELECT_OFFSET, type: LITERAL_INTEGER, text: '5'}
+              - {key: SQL_SELECT_FETCH_FIRST_ROW, type: BOOL, value: 1}
         - type: SELECT
           ast-begin: 10
           ast-size: 15
-          description:
-            text: "select * f..with ties;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..with ties;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f.. with ties"
+            text: select * f.. with ties
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
-              - key: SQL_SELECT_FETCH_FIRST_ROW
-                type: BOOL
-                value: 1
-              - key: SQL_SELECT_LIMIT_WITH_TIES
-                type: BOOL
-                value: 1
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
+              - {key: SQL_SELECT_FETCH_FIRST_ROW, type: BOOL, value: 1}
+              - {key: SQL_SELECT_LIMIT_WITH_TIES, type: BOOL, value: 1}
               - key: SQL_SELECT_ORDER
                 type: ARRAY
-                text: "order by a"
+                text: order by a
                 children:
                   - type: OBJECT_SQL_ORDER
-                    text: "a"
+                    text: a
                     children:
                       - key: SQL_ORDER_VALUE
                         type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
         - type: SELECT
           ast-begin: 25
           ast-size: 9
-          description:
-            text: "select * f..t limit 1;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..t limit 1;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f.. t limit 1"
+            text: select * f.. t limit 1
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
-              - key: SQL_SELECT_LIMIT
-                type: LITERAL_INTEGER
-                text: "1"
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
+              - {key: SQL_SELECT_LIMIT, type: LITERAL_INTEGER, text: '1'}
         - type: SELECT
           ast-begin: 34
           ast-size: 9
-          description:
-            text: "select * f..limit true"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..limit true', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..limit true"
+            text: select * f..limit true
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from t"
+                text: from t
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "t"
-                    children:
-                      - key: SQL_TABLEREF_NAME
-                        type: ARRAY
-                        text: "t"
-                        children:
-                          - type: NAME
-                            text: "t"
-              - key: SQL_SELECT_LIMIT
-                type: BOOL
-                value: 1
+                    text: t
+                    children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
+              - {key: SQL_SELECT_LIMIT, type: BOOL, value: 1}
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [52,53]
-        - text: [105,106]
-        - text: [130,131]
+      line-breaks: [{text: [52, 53]}, {text: [105, 106]}, {text: [130, 131]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
@@ -661,519 +461,367 @@ parser-snapshots:
         - type: MERGE
           ast-begin: 0
           ast-size: 41
-          description:
-            text: "merge into..en delete;"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'merge into..en delete;', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_MERGE
-            text: "merge into..hen delete"
+            text: merge into..hen delete
             children:
               - key: SQL_MERGE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
               - key: SQL_MERGE_SOURCE
                 type: OBJECT_SQL_TABLEREF
-                text: "(u join v ..u.a = v.a)"
+                text: (u join v ..u.a = v.a)
                 children:
                   - key: SQL_TABLEREF_TABLE
                     type: OBJECT_SQL_JOINED_TABLE
-                    text: "(u join v ..u.a = v.a)"
+                    text: (u join v ..u.a = v.a)
                     children:
                       - key: SQL_JOIN_ON
                         type: OBJECT_SQL_NARY_EXPRESSION
-                        text: "u.a = v.a"
+                        text: u.a = v.a
                         children:
-                          - key: SQL_EXPRESSION_OPERATOR
-                            type: ENUM_SQL_EXPRESSION_OPERATOR
-                            value: EQUAL
+                          - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                           - key: SQL_EXPRESSION_ARGS
                             type: ARRAY
-                            text: "u.a = v.a"
+                            text: u.a = v.a
                             children:
                               - type: OBJECT_SQL_COLUMN_REF
-                                text: "u.a"
+                                text: u.a
                                 children:
                                   - key: SQL_COLUMN_REF_PATH
                                     type: ARRAY
-                                    text: "u.a"
-                                    children:
-                                      - type: NAME
-                                        text: "u"
-                                      - type: NAME
-                                        text: "a"
+                                    text: u.a
+                                    children: [{type: NAME, text: u}, {type: NAME, text: a}]
                               - type: OBJECT_SQL_COLUMN_REF
-                                text: "v.a"
+                                text: v.a
                                 children:
                                   - key: SQL_COLUMN_REF_PATH
                                     type: ARRAY
-                                    text: "v.a"
-                                    children:
-                                      - type: NAME
-                                        text: "v"
-                                      - type: NAME
-                                        text: "a"
-                      - key: SQL_JOIN_TYPE
-                        type: ENUM_SQL_JOIN_TYPE
-                        value: INNER
+                                    text: v.a
+                                    children: [{type: NAME, text: v}, {type: NAME, text: a}]
+                      - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: INNER}
                       - key: SQL_JOIN_INPUT
                         type: ARRAY
-                        text: "u join v o.. u.a = v.a"
+                        text: u join v o.. u.a = v.a
                         children:
                           - type: OBJECT_SQL_TABLEREF
-                            text: "u"
+                            text: u
                             children:
-                              - key: SQL_TABLEREF_NAME
-                                type: ARRAY
-                                text: "u"
-                                children:
-                                  - type: NAME
-                                    text: "u"
+                              - {key: SQL_TABLEREF_NAME, type: ARRAY, text: u, children: [{type: NAME, text: u}]}
                           - type: OBJECT_SQL_TABLEREF
-                            text: "v"
+                            text: v
                             children:
-                              - key: SQL_TABLEREF_NAME
-                                type: ARRAY
-                                text: "v"
-                                children:
-                                  - type: NAME
-                                    text: "v"
+                              - {key: SQL_TABLEREF_NAME, type: ARRAY, text: v, children: [{type: NAME, text: v}]}
               - key: SQL_MERGE_CONDITION
                 type: OBJECT_SQL_NARY_EXPRESSION
-                text: "t.a = u.a"
+                text: t.a = u.a
                 children:
-                  - key: SQL_EXPRESSION_OPERATOR
-                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                    value: EQUAL
+                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                   - key: SQL_EXPRESSION_ARGS
                     type: ARRAY
-                    text: "t.a = u.a"
+                    text: t.a = u.a
                     children:
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "t.a"
+                        text: t.a
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "t.a"
-                            children:
-                              - type: NAME
-                                text: "t"
-                              - type: NAME
-                                text: "a"
+                            text: t.a
+                            children: [{type: NAME, text: t}, {type: NAME, text: a}]
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "u.a"
+                        text: u.a
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "u.a"
-                            children:
-                              - type: NAME
-                                text: "u"
-                              - type: NAME
-                                text: "a"
+                            text: u.a
+                            children: [{type: NAME, text: u}, {type: NAME, text: a}]
               - key: SQL_MERGE_CLAUSES
                 type: ARRAY
-                text: "when match..hen delete"
+                text: when match..hen delete
                 children:
                   - type: OBJECT_SQL_MERGE_WHEN_CLAUSE
-                    text: "when match..hen delete"
+                    text: when match..hen delete
                     children:
-                      - key: SQL_MERGE_WHEN_CLAUSE_KIND
-                        type: ENUM_SQL_MERGE_MATCH
-                        value: MATCHED
+                      - {key: SQL_MERGE_WHEN_CLAUSE_KIND, type: ENUM_SQL_MERGE_MATCH, value: MATCHED}
                       - key: SQL_MERGE_WHEN_CLAUSE_ACTION
                         type: OBJECT_SQL_MERGE_ACTION
-                        text: "delete"
-                        children:
-                          - key: SQL_MERGE_ACTION_KIND
-                            type: ENUM_SQL_MERGE_ACTION
-                            value: DELETE
+                        text: delete
+                        children: [{key: SQL_MERGE_ACTION_KIND, type: ENUM_SQL_MERGE_ACTION, value: DELETE}]
         - type: MERGE
           ast-begin: 41
           ast-size: 30
-          description:
-            text: "merge into..hen delete"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'merge into..hen delete', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_MERGE
-            text: "merge into..hen delete"
+            text: merge into..hen delete
             children:
               - key: SQL_MERGE_TARGET
                 type: OBJECT_SQL_TABLEREF
-                text: "t"
-                children:
-                  - key: SQL_TABLEREF_NAME
-                    type: ARRAY
-                    text: "t"
-                    children:
-                      - type: NAME
-                        text: "t"
+                text: t
+                children: [{key: SQL_TABLEREF_NAME, type: ARRAY, text: t, children: [{type: NAME, text: t}]}]
               - key: SQL_MERGE_SOURCE
                 type: OBJECT_SQL_TABLEREF
-                text: "u cross join v"
+                text: u cross join v
                 children:
                   - key: SQL_TABLEREF_TABLE
                     type: OBJECT_SQL_JOINED_TABLE
-                    text: "u cross join v"
+                    text: u cross join v
                     children:
-                      - key: SQL_JOIN_TYPE
-                        type: ENUM_SQL_JOIN_TYPE
-                        value: NONE
+                      - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: NONE}
                       - key: SQL_JOIN_INPUT
                         type: ARRAY
-                        text: "u cross join v"
+                        text: u cross join v
                         children:
                           - type: OBJECT_SQL_TABLEREF
-                            text: "u"
+                            text: u
                             children:
-                              - key: SQL_TABLEREF_NAME
-                                type: ARRAY
-                                text: "u"
-                                children:
-                                  - type: NAME
-                                    text: "u"
+                              - {key: SQL_TABLEREF_NAME, type: ARRAY, text: u, children: [{type: NAME, text: u}]}
                           - type: OBJECT_SQL_TABLEREF
-                            text: "v"
+                            text: v
                             children:
-                              - key: SQL_TABLEREF_NAME
-                                type: ARRAY
-                                text: "v"
-                                children:
-                                  - type: NAME
-                                    text: "v"
+                              - {key: SQL_TABLEREF_NAME, type: ARRAY, text: v, children: [{type: NAME, text: v}]}
               - key: SQL_MERGE_CONDITION
                 type: OBJECT_SQL_NARY_EXPRESSION
-                text: "t.a = u.a"
+                text: t.a = u.a
                 children:
-                  - key: SQL_EXPRESSION_OPERATOR
-                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                    value: EQUAL
+                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                   - key: SQL_EXPRESSION_ARGS
                     type: ARRAY
-                    text: "t.a = u.a"
+                    text: t.a = u.a
                     children:
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "t.a"
+                        text: t.a
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "t.a"
-                            children:
-                              - type: NAME
-                                text: "t"
-                              - type: NAME
-                                text: "a"
+                            text: t.a
+                            children: [{type: NAME, text: t}, {type: NAME, text: a}]
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "u.a"
+                        text: u.a
                         children:
                           - key: SQL_COLUMN_REF_PATH
                             type: ARRAY
-                            text: "u.a"
-                            children:
-                              - type: NAME
-                                text: "u"
-                              - type: NAME
-                                text: "a"
+                            text: u.a
+                            children: [{type: NAME, text: u}, {type: NAME, text: a}]
               - key: SQL_MERGE_CLAUSES
                 type: ARRAY
-                text: "when match..hen delete"
+                text: when match..hen delete
                 children:
                   - type: OBJECT_SQL_MERGE_WHEN_CLAUSE
-                    text: "when match..hen delete"
+                    text: when match..hen delete
                     children:
-                      - key: SQL_MERGE_WHEN_CLAUSE_KIND
-                        type: ENUM_SQL_MERGE_MATCH
-                        value: MATCHED
+                      - {key: SQL_MERGE_WHEN_CLAUSE_KIND, type: ENUM_SQL_MERGE_MATCH, value: MATCHED}
                       - key: SQL_MERGE_WHEN_CLAUSE_ACTION
                         type: OBJECT_SQL_MERGE_ACTION
-                        text: "delete"
-                        children:
-                          - key: SQL_MERGE_ACTION_KIND
-                            type: ENUM_SQL_MERGE_ACTION
-                            value: DELETE
+                        text: delete
+                        children: [{key: SQL_MERGE_ACTION_KIND, type: ENUM_SQL_MERGE_ACTION, value: DELETE}]
       scanner-errors: []
       parser-errors: []
-      line-breaks:
-        - text: [81,82]
+      line-breaks: [{text: [81, 82]}]
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: right_nested_joins
-    input: |-
-      select * from a cross join (b join c on b.x = c.x), d natural join (e left join f using (x)), g join (h cross join i) on g.x = h.x
+    input: select * from a cross join (b join c on b.x = c.x), d natural join (e left join f using (x)), g join (h cross join i) on g.x = h.x
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 80
-          description:
-            text: "select * f.. g.x = h.x"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f.. g.x = h.x', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f.. g.x = h.x"
+            text: select * f.. g.x = h.x
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from a cro.. g.x = h.x"
+                text: from a cro.. g.x = h.x
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "a cross jo..b.x = c.x)"
+                    text: a cross jo..b.x = c.x)
                     children:
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_JOINED_TABLE
-                        text: "a cross jo..b.x = c.x)"
+                        text: a cross jo..b.x = c.x)
                         children:
-                          - key: SQL_JOIN_TYPE
-                            type: ENUM_SQL_JOIN_TYPE
-                            value: NONE
+                          - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: NONE}
                           - key: SQL_JOIN_INPUT
                             type: ARRAY
-                            text: "a cross jo..b.x = c.x)"
+                            text: a cross jo..b.x = c.x)
                             children:
                               - type: OBJECT_SQL_TABLEREF
-                                text: "a"
+                                text: a
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "a"
-                                    children:
-                                      - type: NAME
-                                        text: "a"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: a, children: [{type: NAME, text: a}]}
                               - type: OBJECT_SQL_TABLEREF
-                                text: "(b join c ..b.x = c.x)"
+                                text: (b join c ..b.x = c.x)
                                 children:
                                   - key: SQL_TABLEREF_TABLE
                                     type: OBJECT_SQL_JOINED_TABLE
-                                    text: "(b join c ..b.x = c.x)"
+                                    text: (b join c ..b.x = c.x)
                                     children:
                                       - key: SQL_JOIN_ON
                                         type: OBJECT_SQL_NARY_EXPRESSION
-                                        text: "b.x = c.x"
+                                        text: b.x = c.x
                                         children:
                                           - key: SQL_EXPRESSION_OPERATOR
                                             type: ENUM_SQL_EXPRESSION_OPERATOR
                                             value: EQUAL
                                           - key: SQL_EXPRESSION_ARGS
                                             type: ARRAY
-                                            text: "b.x = c.x"
+                                            text: b.x = c.x
                                             children:
                                               - type: OBJECT_SQL_COLUMN_REF
-                                                text: "b.x"
+                                                text: b.x
                                                 children:
                                                   - key: SQL_COLUMN_REF_PATH
                                                     type: ARRAY
-                                                    text: "b.x"
-                                                    children:
-                                                      - type: NAME
-                                                        text: "b"
-                                                      - type: NAME
-                                                        text: "x"
+                                                    text: b.x
+                                                    children: [{type: NAME, text: b}, {type: NAME, text: x}]
                                               - type: OBJECT_SQL_COLUMN_REF
-                                                text: "c.x"
+                                                text: c.x
                                                 children:
                                                   - key: SQL_COLUMN_REF_PATH
                                                     type: ARRAY
-                                                    text: "c.x"
-                                                    children:
-                                                      - type: NAME
-                                                        text: "c"
-                                                      - type: NAME
-                                                        text: "x"
-                                      - key: SQL_JOIN_TYPE
-                                        type: ENUM_SQL_JOIN_TYPE
-                                        value: INNER
+                                                    text: c.x
+                                                    children: [{type: NAME, text: c}, {type: NAME, text: x}]
+                                      - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: INNER}
                                       - key: SQL_JOIN_INPUT
                                         type: ARRAY
-                                        text: "b join c o.. b.x = c.x"
+                                        text: b join c o.. b.x = c.x
                                         children:
                                           - type: OBJECT_SQL_TABLEREF
-                                            text: "b"
+                                            text: b
                                             children:
                                               - key: SQL_TABLEREF_NAME
                                                 type: ARRAY
-                                                text: "b"
-                                                children:
-                                                  - type: NAME
-                                                    text: "b"
+                                                text: b
+                                                children: [{type: NAME, text: b}]
                                           - type: OBJECT_SQL_TABLEREF
-                                            text: "c"
+                                            text: c
                                             children:
                                               - key: SQL_TABLEREF_NAME
                                                 type: ARRAY
-                                                text: "c"
-                                                children:
-                                                  - type: NAME
-                                                    text: "c"
+                                                text: c
+                                                children: [{type: NAME, text: c}]
                   - type: OBJECT_SQL_TABLEREF
-                    text: "d natural ..using (x))"
+                    text: d natural ..using (x))
                     children:
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_JOINED_TABLE
-                        text: "d natural ..using (x))"
+                        text: d natural ..using (x))
                         children:
-                          - key: SQL_JOIN_TYPE
-                            type: ENUM_SQL_JOIN_TYPE
-                            value: NATURAL_INNER
+                          - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: NATURAL_INNER}
                           - key: SQL_JOIN_INPUT
                             type: ARRAY
-                            text: "d natural ..using (x))"
+                            text: d natural ..using (x))
                             children:
                               - type: OBJECT_SQL_TABLEREF
-                                text: "d"
+                                text: d
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "d"
-                                    children:
-                                      - type: NAME
-                                        text: "d"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: d, children: [{type: NAME, text: d}]}
                               - type: OBJECT_SQL_TABLEREF
-                                text: "(e left jo..using (x))"
+                                text: (e left jo..using (x))
                                 children:
                                   - key: SQL_TABLEREF_TABLE
                                     type: OBJECT_SQL_JOINED_TABLE
-                                    text: "(e left jo..using (x))"
+                                    text: (e left jo..using (x))
                                     children:
-                                      - key: SQL_JOIN_USING
-                                        type: ARRAY
-                                        text: "(x)"
-                                        children:
-                                          - type: NAME
-                                            text: "x"
-                                      - key: SQL_JOIN_TYPE
-                                        type: ENUM_SQL_JOIN_TYPE
-                                        value: LEFT
+                                      - {key: SQL_JOIN_USING, type: ARRAY, text: (x), children: [{type: NAME, text: x}]}
+                                      - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: LEFT}
                                       - key: SQL_JOIN_INPUT
                                         type: ARRAY
-                                        text: "e left joi.. using (x)"
+                                        text: e left joi.. using (x)
                                         children:
                                           - type: OBJECT_SQL_TABLEREF
-                                            text: "e"
+                                            text: e
                                             children:
                                               - key: SQL_TABLEREF_NAME
                                                 type: ARRAY
-                                                text: "e"
-                                                children:
-                                                  - type: NAME
-                                                    text: "e"
+                                                text: e
+                                                children: [{type: NAME, text: e}]
                                           - type: OBJECT_SQL_TABLEREF
-                                            text: "f"
+                                            text: f
                                             children:
                                               - key: SQL_TABLEREF_NAME
                                                 type: ARRAY
-                                                text: "f"
-                                                children:
-                                                  - type: NAME
-                                                    text: "f"
+                                                text: f
+                                                children: [{type: NAME, text: f}]
                   - type: OBJECT_SQL_TABLEREF
-                    text: "g join (h .. g.x = h.x"
+                    text: g join (h .. g.x = h.x
                     children:
                       - key: SQL_TABLEREF_TABLE
                         type: OBJECT_SQL_JOINED_TABLE
-                        text: "g join (h .. g.x = h.x"
+                        text: g join (h .. g.x = h.x
                         children:
                           - key: SQL_JOIN_ON
                             type: OBJECT_SQL_NARY_EXPRESSION
-                            text: "g.x = h.x"
+                            text: g.x = h.x
                             children:
-                              - key: SQL_EXPRESSION_OPERATOR
-                                type: ENUM_SQL_EXPRESSION_OPERATOR
-                                value: EQUAL
+                              - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                               - key: SQL_EXPRESSION_ARGS
                                 type: ARRAY
-                                text: "g.x = h.x"
+                                text: g.x = h.x
                                 children:
                                   - type: OBJECT_SQL_COLUMN_REF
-                                    text: "g.x"
+                                    text: g.x
                                     children:
                                       - key: SQL_COLUMN_REF_PATH
                                         type: ARRAY
-                                        text: "g.x"
-                                        children:
-                                          - type: NAME
-                                            text: "g"
-                                          - type: NAME
-                                            text: "x"
+                                        text: g.x
+                                        children: [{type: NAME, text: g}, {type: NAME, text: x}]
                                   - type: OBJECT_SQL_COLUMN_REF
-                                    text: "h.x"
+                                    text: h.x
                                     children:
                                       - key: SQL_COLUMN_REF_PATH
                                         type: ARRAY
-                                        text: "h.x"
-                                        children:
-                                          - type: NAME
-                                            text: "h"
-                                          - type: NAME
-                                            text: "x"
-                          - key: SQL_JOIN_TYPE
-                            type: ENUM_SQL_JOIN_TYPE
-                            value: INNER
+                                        text: h.x
+                                        children: [{type: NAME, text: h}, {type: NAME, text: x}]
+                          - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: INNER}
                           - key: SQL_JOIN_INPUT
                             type: ARRAY
-                            text: "g join (h .. g.x = h.x"
+                            text: g join (h .. g.x = h.x
                             children:
                               - type: OBJECT_SQL_TABLEREF
-                                text: "g"
+                                text: g
                                 children:
-                                  - key: SQL_TABLEREF_NAME
-                                    type: ARRAY
-                                    text: "g"
-                                    children:
-                                      - type: NAME
-                                        text: "g"
+                                  - {key: SQL_TABLEREF_NAME, type: ARRAY, text: g, children: [{type: NAME, text: g}]}
                               - type: OBJECT_SQL_TABLEREF
-                                text: "(h cross join i)"
+                                text: (h cross join i)
                                 children:
                                   - key: SQL_TABLEREF_TABLE
                                     type: OBJECT_SQL_JOINED_TABLE
-                                    text: "(h cross join i)"
+                                    text: (h cross join i)
                                     children:
-                                      - key: SQL_JOIN_TYPE
-                                        type: ENUM_SQL_JOIN_TYPE
-                                        value: NONE
+                                      - {key: SQL_JOIN_TYPE, type: ENUM_SQL_JOIN_TYPE, value: NONE}
                                       - key: SQL_JOIN_INPUT
                                         type: ARRAY
-                                        text: "h cross join i"
+                                        text: h cross join i
                                         children:
                                           - type: OBJECT_SQL_TABLEREF
-                                            text: "h"
+                                            text: h
                                             children:
                                               - key: SQL_TABLEREF_NAME
                                                 type: ARRAY
-                                                text: "h"
-                                                children:
-                                                  - type: NAME
-                                                    text: "h"
+                                                text: h
+                                                children: [{type: NAME, text: h}]
                                           - type: OBJECT_SQL_TABLEREF
-                                            text: "i"
+                                            text: i
                                             children:
                                               - key: SQL_TABLEREF_NAME
                                                 type: ARRAY
-                                                text: "i"
-                                                children:
-                                                  - type: NAME
-                                                    text: "i"
+                                                text: i
+                                                children: [{type: NAME, text: i}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []

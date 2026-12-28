@@ -23,9 +23,7 @@ planner-snapshots:
           select count(*) from orders;
     expected:
       valid: true
-      connections:
-        - name: db
-          kind: LOCAL
+      connections: [{name: db, kind: LOCAL}]
       scripts:
         - name: orders_all
           connection: db
@@ -34,7 +32,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd"
+          signature: dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd
         - name: west
           connection: db
           text-version: 1
@@ -42,7 +40,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "07e7f98d45ede5a24a677be5e31881bc9be51db5bfbd39a9276dd62077a4fb0f"
+          signature: 07e7f98d45ede5a24a677be5e31881bc9be51db5bfbd39a9276dd62077a4fb0f
           references: [orders_all]
         - name: other
           connection: db
@@ -51,11 +49,8 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "7a321c203a434f57bba40bdaa13a24ee72e217632763ae44bbe4cc53cfed8649"
-      entities:
-        - catalog-id: 'db/256.65536.4294967296'
-          type: TABLE
-          name: orders
+          signature: 7a321c203a434f57bba40bdaa13a24ee72e217632763ae44bbe4cc53cfed8649
+      entities: [{catalog-id: db/256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -72,35 +67,21 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: 'db/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: db/256.65536.4294967296, mode: READ}]
         - id: 1
           script: other
           connection: db
           statement-id: 0
           type: SELECT
-          sql: "select count(*) from orders"
+          sql: select count(*) from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'db/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: db/256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 0
-          script: west
-          text: ":orders_all"
-          target: orders_all
-          cte: orders_all
+      references: [{node: 0, script: west, text: ':orders_all', target: orders_all, cte: orders_all}]
       diagnostics: []
-      checked-references:
-        - script: west
-          references:
-            - text: ":orders_all"
-              target: orders_all
-              kind: inline
+      checked-references: [{script: west, references: [{text: ':orders_all', target: orders_all, kind: inline}]}]
 
   - name: ManualTarget
     connections:
@@ -121,9 +102,7 @@ planner-snapshots:
     targets: [orders_all]
     expected:
       valid: true
-      connections:
-        - name: db
-          kind: LOCAL
+      connections: [{name: db, kind: LOCAL}]
       scripts:
         - name: orders_all
           connection: db
@@ -133,7 +112,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd"
+          signature: dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd
         - name: west
           connection: db
           text-version: 1
@@ -141,10 +120,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           planned: false
           target: false
-      entities:
-        - catalog-id: 'db/256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: db/256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -152,21 +128,14 @@ planner-snapshots:
           connection: db
           statement-id: 0
           type: SELECT
-          sql: "select id, region, amount from orders"
+          sql: select id, region, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'db/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: db/256.65536.4294967296, mode: READ}]
       edges: []
       diagnostics: []
-      checked-references:
-        - script: west
-          references:
-            - text: ":orders_all"
-              target: orders_all
-              kind: inline
+      checked-references: [{script: west, references: [{text: ':orders_all', target: orders_all, kind: inline}]}]
 
   - name: ManualTolerant
     scope: tolerant
@@ -187,9 +156,7 @@ planner-snapshots:
           select sum(amount) from :orders_all where region = 'west';
     expected:
       valid: true
-      connections:
-        - name: db
-          kind: LOCAL
+      connections: [{name: db, kind: LOCAL}]
       scripts:
         - name: orders_all
           connection: db
@@ -198,7 +165,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd"
+          signature: dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd
         - name: west
           connection: db
           text-version: 1
@@ -206,12 +173,9 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "07e7f98d45ede5a24a677be5e31881bc9be51db5bfbd39a9276dd62077a4fb0f"
+          signature: 07e7f98d45ede5a24a677be5e31881bc9be51db5bfbd39a9276dd62077a4fb0f
           references: [orders_all]
-      entities:
-        - catalog-id: 'db/256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: db/256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -219,13 +183,11 @@ planner-snapshots:
           connection: db
           statement-id: 0
           type: SELECT
-          sql: "select id, region, amount from orders"
+          sql: select id, region, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: 'db/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: db/256.65536.4294967296, mode: READ}]
         - id: 1
           script: west
           connection: db
@@ -240,23 +202,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: 'db/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: db/256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: west
-          text: ":orders_all"
-          target: orders_all
-          cte: orders_all
+      references: [{node: 1, script: west, text: ':orders_all', target: orders_all, cte: orders_all}]
       diagnostics: []
-      checked-references:
-        - script: west
-          references:
-            - text: ":orders_all"
-              target: orders_all
-              kind: inline
+      checked-references: [{script: west, references: [{text: ':orders_all', target: orders_all, kind: inline}]}]
 
   - name: ManualAcrossConnections
     connections:
@@ -264,8 +214,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, region text, amount int);
-      - name: local
-        kind: LOCAL
+      - {name: local, kind: LOCAL}
     scripts:
       - name: orders_all
         connection: trino
@@ -279,11 +228,7 @@ planner-snapshots:
     targets: [west]
     expected:
       valid: false
-      connections:
-        - name: trino
-          kind: REMOTE
-        - name: local
-          kind: LOCAL
+      connections: [{name: trino, kind: REMOTE}, {name: local, kind: LOCAL}]
       scripts:
         - name: orders_all
           connection: trino
@@ -293,7 +238,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd"
+          signature: dcae810a1955b0bbc2e23e7fb8682ae423ac2f702377003d6a8f206d0c5f86dd
         - name: west
           connection: local
           text-version: 1
@@ -302,7 +247,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "07e7f98d45ede5a24a677be5e31881bc9be51db5bfbd39a9276dd62077a4fb0f"
+          signature: 07e7f98d45ede5a24a677be5e31881bc9be51db5bfbd39a9276dd62077a4fb0f
           references: [orders_all]
       entities: []
       unresolved-references: []
@@ -310,17 +255,17 @@ planner-snapshots:
       edges: []
       diagnostics:
         - script: west
-          text: ":orders_all"
+          text: ':orders_all'
           error: true
-          message: 'orders_all.sql runs only on request (@manual), the scripts of the connection trino inline it but west.sql of the connection local cannot read it'
+          message: orders_all.sql runs only on request (@manual), the scripts of the connection trino inline it but west.sql of the connection local cannot read it
       checked-references:
         - script: west
           references:
-            - text: ":orders_all"
+            - text: ':orders_all'
               target: orders_all
               kind: invalid
               errors:
-                - 'orders_all.sql runs only on request (@manual), the scripts of the connection trino inline it but west.sql of the connection local cannot read it'
+                - orders_all.sql runs only on request (@manual), the scripts of the connection trino inline it but west.sql of the connection local cannot read it
 
   - name: ManualInlinedByTwoTargets
     connections:
@@ -328,7 +273,7 @@ planner-snapshots:
         kind: REMOTE
         catalog: |
           create table orders (id int, region text);
-    targets: [west,east]
+    targets: [west, east]
     scripts:
       - name: all
         connection: trino
@@ -345,9 +290,7 @@ planner-snapshots:
           select count(*) from :all where region = 'east';
     expected:
       valid: true
-      connections:
-        - name: trino
-          kind: REMOTE
+      connections: [{name: trino, kind: REMOTE}]
       scripts:
         - name: all
           connection: trino
@@ -357,7 +300,7 @@ planner-snapshots:
           target: false
           cacheable: true
           terminal-statement-id: 0
-          signature: "531b875af726e9fdb9aad3f66882f452dbc3ea4472e328a37424717a95c7d572"
+          signature: 531b875af726e9fdb9aad3f66882f452dbc3ea4472e328a37424717a95c7d572
         - name: west
           connection: trino
           text-version: 1
@@ -366,7 +309,7 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "b5580cc347d6afa88b779651598a5a3fe9d65df6b7e5014991ea899153524782"
+          signature: b5580cc347d6afa88b779651598a5a3fe9d65df6b7e5014991ea899153524782
           references: [all]
         - name: east
           connection: trino
@@ -376,12 +319,9 @@ planner-snapshots:
           target: true
           cacheable: true
           terminal-statement-id: 0
-          signature: "37e1118841e1305089d8e587f68e1ae235eff2a638e18266d396a34baa00ac84"
+          signature: 37e1118841e1305089d8e587f68e1ae235eff2a638e18266d396a34baa00ac84
           references: [all]
-      entities:
-        - catalog-id: 'trino/256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: trino/256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -398,9 +338,7 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: trino/256.65536.4294967296, mode: READ}]
         - id: 1
           script: east
           connection: trino
@@ -415,30 +353,12 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: 'trino/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: trino/256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 0
-          script: west
-          text: ":all"
-          target: all
-          cte: all
-        - node: 1
-          script: east
-          text: ":all"
-          target: all
-          cte: all
+        - {node: 0, script: west, text: ':all', target: all, cte: all}
+        - {node: 1, script: east, text: ':all', target: all, cte: all}
       diagnostics: []
       checked-references:
-        - script: west
-          references:
-            - text: ":all"
-              target: all
-              kind: inline
-        - script: east
-          references:
-            - text: ":all"
-              target: all
-              kind: inline
+        - {script: west, references: [{text: ':all', target: all, kind: inline}]}
+        - {script: east, references: [{text: ':all', target: all, kind: inline}]}

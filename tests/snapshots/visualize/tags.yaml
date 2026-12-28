@@ -13,9 +13,7 @@ visualize-snapshots:
          * }
          */
         SELECT region, revenue FROM sales;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -40,9 +38,7 @@ visualize-snapshots:
         -- {"mark": "point",
         --  "encoding": {"x": {"field": "a"}}}
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -64,9 +60,7 @@ visualize-snapshots:
         -- @end
         -- not part of the spec
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -82,9 +76,7 @@ visualize-snapshots:
         /* @vis table */
         -- @board width=4 height=2
         SELECT 1 AS a;
-    dashboard:
-      width: 4
-      height: 2
+    dashboard: {width: 4, height: 2}
 
   - name: tags_with_param_and_flow
     script:
@@ -96,9 +88,7 @@ visualize-snapshots:
          * @board width=8
          */
         SELECT amount FROM orders WHERE amount > :min;
-    dashboard:
-      width: 8
-      height: 6
+    dashboard: {width: 8, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -119,22 +109,13 @@ visualize-snapshots:
         /* @vis markdown **{{a}}**
            @vis vegalite {"mark": "bar"} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: '**{{a}}**'
-      fields:
-        - a
+      fields: [a]
       document:
         type: document
-        children:
-          - type: paragraph
-            children:
-              - type: strong
-                children:
-                  - type: field
-                    field: a
+        children: [{type: paragraph, children: [{type: strong, children: [{type: field, field: a}]}]}]
 
   - name: tags_unknown_kind_then_table
     script:
@@ -142,9 +123,7 @@ visualize-snapshots:
         /* @vis pie {"mark": "arc"}
            @vis table */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_invalid_renderers_skipped
     script:
@@ -167,9 +146,7 @@ visualize-snapshots:
         SELECT 8 AS a;
         /* @vis table */
         SELECT 9 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_invalid_first_renderer_blocks_second
     script:
@@ -179,9 +156,7 @@ visualize-snapshots:
         SELECT 1 AS a;
         /* @vis table */
         SELECT 2 AS b;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_non_select_skipped
     script:
@@ -192,20 +167,11 @@ visualize-snapshots:
         INSERT INTO t VALUES (1);
         /* @vis markdown {{b}} */
         SELECT a AS b FROM t;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: '{{b}}'
-      fields:
-        - b
-      document:
-        type: document
-        children:
-          - type: paragraph
-            children:
-              - type: field
-                field: b
+      fields: [b]
+      document: {type: document, children: [{type: paragraph, children: [{type: field, field: b}]}]}
 
   - name: tags_trailing_comment
     script:
@@ -213,9 +179,7 @@ visualize-snapshots:
         SELECT 1 AS a; /* @vis vegalite {"mark": "bar"} */
         /* @vis table */
         SELECT 2 AS b;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_blank_line_before_statement
     script:
@@ -223,9 +187,7 @@ visualize-snapshots:
         /* @vis vegalite {"mark": "line"} */
 
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -242,9 +204,7 @@ visualize-snapshots:
         SELECT 1 AS a;
         /* @vis vegalite {"mark": "line"} */
         SELECT 2 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -262,18 +222,14 @@ visualize-snapshots:
         SELECT 1 AS a;
         /* @vis table */
         SELECT 2 AS b;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_values_statement
     script:
       input: |
         /* @vis table */
         VALUES (1, 'a'), (2, 'b');
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_kind_needs_whitespace
     script:
@@ -281,18 +237,14 @@ visualize-snapshots:
         /* @vis vegalite{"mark": "bar"}
            @vis table */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_tab_after_kind
     script:
       input: |
         /* @vis vegalite	{"mark": "bar"} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -307,18 +259,14 @@ visualize-snapshots:
       input: |
         /* @vis table @board width=3 height=2 */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_table_args_ignored
     script:
       input: |
         /* @vis table {"mark": "bar"} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: tags_explain_and_returning_skipped
     script:
@@ -329,9 +277,7 @@ visualize-snapshots:
         INSERT INTO t VALUES (1) RETURNING a;
         /* @vis vegalite {"mark": "line"} */
         SELECT 2 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -346,9 +292,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"mark": "bar"} */
         (SELECT 1 AS a) ORDER BY a LIMIT 10;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -364,9 +308,7 @@ visualize-snapshots:
         SELECT 0 AS a;
         /* @vis vegalite {"mark": "bar"} */
         SELECT 1 AS a
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",

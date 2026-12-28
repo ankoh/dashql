@@ -1,13 +1,9 @@
 planner-snapshots:
 
   - name: LocalReadsAttachment
-    connections:
-      - name: local
-        kind: LOCAL
+    connections: [{name: local, kind: LOCAL}]
     attachments:
-      - file: sales.parquet
-        stamp: 1
-        query: select 'eu' as region, 10 as amount union all select 'us', 20
+      - {file: sales.parquet, stamp: 1, query: "select 'eu' as region, 10 as amount union all select 'us', 20"}
     scripts:
       - name: bar
         connection: local
@@ -15,9 +11,7 @@ planner-snapshots:
           select region, sum(amount) from :sales group by region;
     expected:
       valid: true
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: bar
           connection: local
@@ -26,7 +20,9 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a4164d0cf5af3034eb578488cc14b85d720f2e3dde6079ab92fdb0c4446ad58a\nattachment sales.parquet=1"
+          signature: |-
+            a4164d0cf5af3034eb578488cc14b85d720f2e3dde6079ab92fdb0c4446ad58a
+            attachment sales.parquet=1
       entities: []
       unresolved-references: []
       nodes:
@@ -44,22 +40,10 @@ planner-snapshots:
           attachments: [sales.parquet]
           accesses: []
       edges: []
-      attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":sales"
-          attachment: sales.parquet
-          cte: sales
+      attachments: [{name: sales, path: /mnt/external/attachments/test/sales.parquet}]
+      references: [{node: 0, script: bar, text: ':sales', attachment: sales.parquet, cte: sales}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":sales"
-              attachment: sales.parquet
-              kind: attachment
+      checked-references: [{script: bar, references: [{text: ':sales', attachment: sales.parquet, kind: attachment}]}]
 
   - name: AttachmentYieldsItsName
     connections:
@@ -67,10 +51,7 @@ planner-snapshots:
         kind: LOCAL
         catalog: |
           create table sales (id int);
-    attachments:
-      - file: sales.parquet
-        stamp: 1
-        query: select 1 as id
+    attachments: [{file: sales.parquet, stamp: 1, query: 'select 1 as id'}]
     scripts:
       - name: bar
         connection: local
@@ -78,9 +59,7 @@ planner-snapshots:
           select * from :sales s, sales;
     expected:
       valid: true
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: bar
           connection: local
@@ -89,11 +68,10 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "5a012459a4607f2448b9e626c0f1e8b621cb35e5738b218cf88e1086cbe8076b\nattachment sales.parquet=1"
-      entities:
-        - catalog-id: 'local/256.65536.4294967296'
-          type: TABLE
-          name: sales
+          signature: |-
+            5a012459a4607f2448b9e626c0f1e8b621cb35e5738b218cf88e1086cbe8076b
+            attachment sales.parquet=1
+      entities: [{catalog-id: local/256.65536.4294967296, type: TABLE, name: sales}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -108,34 +86,16 @@ planner-snapshots:
           barrier: false
           script-result: true
           attachments: [sales.parquet]
-          accesses:
-            - entity: 'local/256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: local/256.65536.4294967296, mode: READ}]
       edges: []
-      attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":sales"
-          attachment: sales.parquet
-          cte: sales_2
+      attachments: [{name: sales, path: /mnt/external/attachments/test/sales.parquet}]
+      references: [{node: 0, script: bar, text: ':sales', attachment: sales.parquet, cte: sales_2}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":sales"
-              attachment: sales.parquet
-              kind: attachment
+      checked-references: [{script: bar, references: [{text: ':sales', attachment: sales.parquet, kind: attachment}]}]
 
   - name: RemoteReadsAttachment
-    connections:
-      - name: trino
-        kind: REMOTE
-    attachments:
-      - file: sales.parquet
-        stamp: 1
+    connections: [{name: trino, kind: REMOTE}]
+    attachments: [{file: sales.parquet, stamp: 1}]
     scripts:
       - name: bar
         connection: trino
@@ -143,9 +103,7 @@ planner-snapshots:
           select * from :sales;
     expected:
       valid: false
-      connections:
-        - name: trino
-          kind: REMOTE
+      connections: [{name: trino, kind: REMOTE}]
       scripts:
         - name: bar
           connection: trino
@@ -154,35 +112,31 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a\nattachment sales.parquet=1"
+          signature: |-
+            da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a
+            attachment sales.parquet=1
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
-      attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
+      attachments: [{name: sales, path: /mnt/external/attachments/test/sales.parquet}]
       diagnostics:
         - script: bar
-          text: ":sales"
+          text: ':sales'
           error: true
-          message: 'bar.sql runs on the connection trino and cannot read the attachment sales.parquet, only the embedded Hyper reads attachments'
+          message: bar.sql runs on the connection trino and cannot read the attachment sales.parquet, only the embedded Hyper reads attachments
       checked-references:
         - script: bar
           references:
-            - text: ":sales"
+            - text: ':sales'
               attachment: sales.parquet
               kind: invalid
               errors:
-                - 'bar.sql runs on the connection trino and cannot read the attachment sales.parquet, only the embedded Hyper reads attachments'
+                - bar.sql runs on the connection trino and cannot read the attachment sales.parquet, only the embedded Hyper reads attachments
 
   - name: AttachmentAsInsertTarget
-    connections:
-      - name: local
-        kind: LOCAL
-    attachments:
-      - file: sales.parquet
-        stamp: 1
+    connections: [{name: local, kind: LOCAL}]
+    attachments: [{file: sales.parquet, stamp: 1}]
     scripts:
       - name: bar
         connection: local
@@ -190,9 +144,7 @@ planner-snapshots:
           insert into :sales values (1);
     expected:
       valid: false
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: bar
           connection: local
@@ -201,34 +153,20 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: false
           terminal-statement-id: 0
-          signature: "d774d40c98e9f3c142268613c17642e0a87829a97a83e0105a90c7ec917901a9"
+          signature: d774d40c98e9f3c142268613c17642e0a87829a97a83e0105a90c7ec917901a9
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
-      attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
-      diagnostics:
-        - script: bar
-          text: ":sales"
-          error: true
-          message: 'the table parameter :sales cannot be written'
+      attachments: [{name: sales, path: /mnt/external/attachments/test/sales.parquet}]
+      diagnostics: [{script: bar, text: ':sales', error: true, message: 'the table parameter :sales cannot be written'}]
       checked-references:
         - script: bar
-          references:
-            - text: ":sales"
-              kind: invalid
-              errors:
-                - 'the table parameter :sales cannot be written'
+          references: [{text: ':sales', kind: invalid, errors: ['the table parameter :sales cannot be written']}]
 
   - name: ScriptAttachmentCollision
-    connections:
-      - name: local
-        kind: LOCAL
-    attachments:
-      - file: sales.parquet
-        stamp: 1
+    connections: [{name: local, kind: LOCAL}]
+    attachments: [{file: sales.parquet, stamp: 1}]
     scripts:
       - name: sales
         connection: local
@@ -240,9 +178,7 @@ planner-snapshots:
           select * from :sales;
     expected:
       valid: false
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: sales
           connection: local
@@ -251,7 +187,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "374d193f63e23244ced8352c64546ead61442167383db49dc645386515afb8ec"
+          signature: 374d193f63e23244ced8352c64546ead61442167383db49dc645386515afb8ec
         - name: bar
           connection: local
           text-version: 1
@@ -259,38 +195,28 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a"
+          signature: da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
-      attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
+      attachments: [{name: sales, path: /mnt/external/attachments/test/sales.parquet}]
       diagnostics:
         - script: bar
-          text: ":sales"
+          text: ':sales'
           error: true
-          message: 'the table parameter :sales matches sales.sql and sales.parquet'
+          message: the table parameter :sales matches sales.sql and sales.parquet
       checked-references:
         - script: bar
           references:
-            - text: ":sales"
+            - text: ':sales'
               kind: invalid
-              errors:
-                - 'the table parameter :sales matches sales.sql and sales.parquet'
-      collisions:
-        - name: sales
-          members: [sales.sql,sales.parquet]
+              errors: ['the table parameter :sales matches sales.sql and sales.parquet']
+      collisions: [{name: sales, members: [sales.sql, sales.parquet]}]
 
   - name: CaseFoldedAttachment
-    connections:
-      - name: local
-        kind: LOCAL
-    attachments:
-      - file: Sales.parquet
-        stamp: 1
-        query: select 1 as id
+    connections: [{name: local, kind: LOCAL}]
+    attachments: [{file: Sales.parquet, stamp: 1, query: 'select 1 as id'}]
     scripts:
       - name: bar
         connection: local
@@ -298,9 +224,7 @@ planner-snapshots:
           select * from :sales;
     expected:
       valid: true
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: bar
           connection: local
@@ -309,7 +233,9 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a\nattachment Sales.parquet=1"
+          signature: |-
+            da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a
+            attachment Sales.parquet=1
       entities: []
       unresolved-references: []
       nodes:
@@ -327,31 +253,14 @@ planner-snapshots:
           attachments: [Sales.parquet]
           accesses: []
       edges: []
-      attachments:
-        - name: Sales
-          path: /mnt/external/attachments/test/Sales.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":sales"
-          attachment: Sales.parquet
-          cte: Sales
+      attachments: [{name: Sales, path: /mnt/external/attachments/test/Sales.parquet}]
+      references: [{node: 0, script: bar, text: ':sales', attachment: Sales.parquet, cte: Sales}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":sales"
-              attachment: Sales.parquet
-              kind: attachment
+      checked-references: [{script: bar, references: [{text: ':sales', attachment: Sales.parquet, kind: attachment}]}]
 
   - name: InlinedQueryReadsAttachment
-    connections:
-      - name: local
-        kind: LOCAL
-    attachments:
-      - file: sales.parquet
-        stamp: 1
-        query: select 'eu' as region, 10 as amount
+    connections: [{name: local, kind: LOCAL}]
+    attachments: [{file: sales.parquet, stamp: 1, query: "select 'eu' as region, 10 as amount"}]
     scripts:
       - name: foo
         connection: local
@@ -363,9 +272,7 @@ planner-snapshots:
           select count(*) from :foo;
     expected:
       valid: true
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: foo
           connection: local
@@ -374,7 +281,9 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "351056f2a7bbe5a3fc74b833edde36e05acf599a195426c6f70b8032967e0135\nattachment sales.parquet=1"
+          signature: |-
+            351056f2a7bbe5a3fc74b833edde36e05acf599a195426c6f70b8032967e0135
+            attachment sales.parquet=1
         - name: bar
           connection: local
           text-version: 1
@@ -382,7 +291,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
       entities: []
       unresolved-references: []
@@ -418,42 +327,19 @@ planner-snapshots:
           attachments: [sales.parquet]
           accesses: []
       edges: []
-      attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
+      attachments: [{name: sales, path: /mnt/external/attachments/test/sales.parquet}]
       references:
-        - node: 0
-          script: foo
-          text: ":sales"
-          attachment: sales.parquet
-          cte: sales
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 0, script: foo, text: ':sales', attachment: sales.parquet, cte: sales}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
-        - script: foo
-          references:
-            - text: ":sales"
-              attachment: sales.parquet
-              kind: attachment
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+        - {script: foo, references: [{text: ':sales', attachment: sales.parquet, kind: attachment}]}
+        - {script: bar, references: [{text: ':foo', target: foo, kind: inline}]}
 
   - name: ViewOverAttachment
     hyper: skip
-    connections:
-      - name: local
-        kind: LOCAL
-    attachments:
-      - file: sales.parquet
-        stamp: 1
-        query: select 1 as id
+    connections: [{name: local, kind: LOCAL}]
+    attachments: [{file: sales.parquet, stamp: 1, query: 'select 1 as id'}]
     scripts:
       - name: bar
         connection: local
@@ -461,9 +347,7 @@ planner-snapshots:
           create view v as select * from :sales;
     expected:
       valid: true
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: bar
           connection: local
@@ -472,11 +356,10 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "f312db651418b2406c2f50c3be2d2c12f47ce7b5c4bf8e0ced1ccae43418e1aa\nattachment sales.parquet=1"
-      entities:
-        - catalog-id: 'local/256.65536.4294967296'
-          type: TABLE
-          name: v
+          signature: |-
+            f312db651418b2406c2f50c3be2d2c12f47ce7b5c4bf8e0ced1ccae43418e1aa
+            attachment sales.parquet=1
+      entities: [{catalog-id: local/256.65536.4294967296, type: TABLE, name: v}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -490,37 +373,16 @@ planner-snapshots:
           produces-output: false
           barrier: false
           attachments: [sales.parquet]
-          accesses:
-            - entity: 'local/256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: local/256.65536.4294967296, mode: DDL}]
       edges: []
-      attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":sales"
-          attachment: sales.parquet
-          cte: sales
+      attachments: [{name: sales, path: /mnt/external/attachments/test/sales.parquet}]
+      references: [{node: 0, script: bar, text: ':sales', attachment: sales.parquet, cte: sales}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":sales"
-              attachment: sales.parquet
-              kind: attachment
+      checked-references: [{script: bar, references: [{text: ':sales', attachment: sales.parquet, kind: attachment}]}]
 
   - name: SignatureCoversStamp
-    connections:
-      - name: local
-        kind: LOCAL
-    attachments:
-      - file: sales.parquet
-        stamp: 1700000000-42
-        query: select 1 as id
-      - file: other.parquet
-        stamp: 7
+    connections: [{name: local, kind: LOCAL}]
+    attachments: [{file: sales.parquet, stamp: 1700000000-42, query: 'select 1 as id'}, {file: other.parquet, stamp: 7}]
     scripts:
       - name: bar
         connection: local
@@ -528,9 +390,7 @@ planner-snapshots:
           select * from :sales;
     expected:
       valid: true
-      connections:
-        - name: local
-          kind: LOCAL
+      connections: [{name: local, kind: LOCAL}]
       scripts:
         - name: bar
           connection: local
@@ -539,7 +399,9 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a\nattachment sales.parquet=1700000000-42"
+          signature: |-
+            da84b03f8776c43a6cb65889846a8eeee4f05c89ca6aad67a8a4e0f27ad8f08a
+            attachment sales.parquet=1700000000-42
       entities: []
       unresolved-references: []
       nodes:
@@ -558,20 +420,8 @@ planner-snapshots:
           accesses: []
       edges: []
       attachments:
-        - name: sales
-          path: /mnt/external/attachments/test/sales.parquet
-        - name: other
-          path: /mnt/external/attachments/test/other.parquet
-      references:
-        - node: 0
-          script: bar
-          text: ":sales"
-          attachment: sales.parquet
-          cte: sales
+        - {name: sales, path: /mnt/external/attachments/test/sales.parquet}
+        - {name: other, path: /mnt/external/attachments/test/other.parquet}
+      references: [{node: 0, script: bar, text: ':sales', attachment: sales.parquet, cte: sales}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":sales"
-              attachment: sales.parquet
-              kind: attachment
+      checked-references: [{script: bar, references: [{text: ':sales', attachment: sales.parquet, kind: attachment}]}]

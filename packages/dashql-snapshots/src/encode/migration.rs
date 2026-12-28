@@ -17,7 +17,7 @@ use std::rc::Rc;
 
 use super::Map;
 use crate::executor::block_on_alone;
-use crate::ryml::Node;
+use crate::yaml::{string, YamlExt};
 use dashql_core_runtime::host::{HostError, LogLevel};
 use dashql_core_storage::storage::FileStamp;
 use dashql_core_storage::workbook_format::data::{STORAGE_VERSION, WORKBOOK_FORMAT_VERSION};
@@ -352,58 +352,49 @@ fn root_of_case(case: &Yaml) -> Result<FakeRoot, String> {
     Ok(root)
 }
 
-/// The text of a file: a block literal if it spans lines
-fn file_text(text: &str) -> Node {
-    if text.contains('\n') {
-        Node::literal(text)
-    } else {
-        Node::auto(text)
-    }
-}
-
 /// The files below a directory by their path in it, empty for the root
-fn encode_files(files: &BTreeMap<String, String>, dir: &str) -> Node {
+fn encode_files(files: &BTreeMap<String, String>, dir: &str) -> Yaml {
     let mut map = Map::new();
     for (path, text) in files {
         if let Some(path) = below(dir, path) {
-            map.insert(&path, file_text(text));
+            map.insert(&path, string(text));
         }
     }
-    map.into_node()
+    map.into_yaml()
 }
 
-fn encode_summary(summary: &StorageMigrationSummary) -> Node {
+fn encode_summary(summary: &StorageMigrationSummary) -> Yaml {
     let mut map = Map::new();
     map.int("steps", summary.steps.into());
     map.int("workbooks", summary.workbooks.into());
-    map.into_flow_node()
+    map.into_yaml()
 }
 
 /// Migrate the storage of a root case and encode what it holds after it. The steps that ran, run again on the migrated
 /// storage, change nothing: steps are idempotent, an interrupted migration repeats its step.
-fn encode_root_case(case: &Yaml) -> Result<Node, String> {
+fn encode_root_case(case: &Yaml) -> Result<Yaml, String> {
     let root = root_of_case(case)?;
     let first = root.migrate();
     let mut out = Map::new();
     match &first {
         Ok(summary) => out.insert("summary", encode_summary(summary)),
-        Err(error) => out.quoted("error", error.message()),
+        Err(error) => out.text("error", error.message()),
     };
     let (claims, logs) = {
         let fs = root.fs.borrow();
         (fs.claims.clone(), fs.logs.clone())
     };
     if !claims.is_empty() {
-        out.insert("claims", Node::seq(claims.into_iter().map(Node::auto).collect()));
+        out.insert("claims", Yaml::Array(claims.into_iter().map(string).collect()));
     }
     if !logs.is_empty() {
-        out.insert("log", Node::seq(logs.into_iter().map(Node::auto).collect()));
+        out.insert("log", Yaml::Array(logs.into_iter().map(string).collect()));
     }
     let tree = root.tree();
     out.insert("files", encode_files(&tree.files, ""));
     let empty_dirs = tree.empty_dirs();
     if !empty_dirs.is_empty() {
-        out.insert("empty-dirs", Node::seq(empty_dirs.into_iter().map(Node::auto).collect()));
+        out.insert("empty-dirs", Yaml::Array(empty_dirs.into_iter().map(string).collect()));
     }
     if !tree.native_files.is_empty() {
         out.insert("native-files", encode_files(&tree.native_files, ""));
@@ -422,11 +413,11 @@ fn encode_root_case(case: &Yaml) -> Result<Node, String> {
         }
         out.insert("rerun", encode_summary(&rerun));
     }
-    Ok(out.into_node())
+    Ok(out.into_yaml())
 }
 
 /// Migrate the workbook folder of a folder case and encode what it holds after it
-fn encode_folder_case(case: &Yaml) -> Result<Node, String> {
+fn encode_folder_case(case: &Yaml) -> Result<Yaml, String> {
     let root = FakeRoot::default();
     for (name, text) in texts(&case["folder"], "folder")? {
         root.set(&format!("folder/{name}"), text);
@@ -436,26 +427,26 @@ fn encode_folder_case(case: &Yaml) -> Result<Node, String> {
     let mut out = Map::new();
     let first = block_on_alone(migrate_folder(&folder, target));
     match &first {
-        Ok(result) => out.plain("result", result.as_str()),
-        Err(error) => out.quoted("error", error.message()),
+        Ok(result) => out.text("result", result.as_str()),
+        Err(error) => out.text("error", error.message()),
     };
     let operations = root.fs.borrow().ops.clone();
     if !operations.is_empty() {
-        out.insert("operations", Node::seq(operations.into_iter().map(Node::auto).collect()));
+        out.insert("operations", Yaml::Array(operations.into_iter().map(string).collect()));
     }
     out.insert("files", encode_files(&root.fs.borrow().files, "folder"));
     if first.is_ok() {
         let rerun = block_on_alone(migrate_folder(&folder, target))
             .map_err(|error| format!("the second run fails: {}", error.message()))?;
-        out.plain("rerun", rerun.as_str());
+        out.text("rerun", rerun.as_str());
     }
-    Ok(out.into_node())
+    Ok(out.into_yaml())
 }
 
 /// Migrate the storage root or the workbook folder of a case
-pub fn complete(case: &mut Node) -> Result<(), String> {
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
     let encode = if case.get("folder").is_some() { encode_folder_case } else { encode_root_case };
-    case.set("expected", encode(&case.to_yaml())?);
+    case.set("expected", encode(case)?);
     Ok(())
 }
 

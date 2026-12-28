@@ -173,9 +173,9 @@ compiler-snapshots:
             select count(*) from orders
           result: true
       events:
-        - {script: unset.sql, event: "failed: input :min has no value"}
-        - {script: untagged.sql, event: "failed: input :max has no value"}
-      failure: "input :min has no value"
+        - {script: unset.sql, event: 'failed: input :min has no value'}
+        - {script: untagged.sql, event: 'failed: input :max has no value'}
+      failure: input :min has no value
 
   - name: ValueThatIsNoLiteral
     catalog: |
@@ -190,12 +190,15 @@ compiler-snapshots:
           select id from orders where amount > :min and ts > now() - :span;
     expected:
       statements: []
-      events:
-        - {script: expression.sql, event: "failed: input :min has no value"}
-      failure: "input :min has no value"
+      events: [{script: expression.sql, event: 'failed: input :min has no value'}]
+      failure: input :min has no value
       diagnostics:
-        - {script: expression.sql, severity: WARNING, message: "1 + 1 is no literal, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day"}
-        - {script: expression.sql, severity: WARNING, message: "interval '3 days' is no interval literal, an interval is a number and a unit, e.g. interval '3' day, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day"}
+        - script: expression.sql
+          severity: WARNING
+          message: 1 + 1 is no literal, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day
+        - script: expression.sql
+          severity: WARNING
+          message: interval '3 days' is no interval literal, an interval is a number and a unit, e.g. interval '3' day, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day
 
   - name: QuotedName
     scripts:

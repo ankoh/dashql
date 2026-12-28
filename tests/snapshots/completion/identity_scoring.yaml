@@ -1,78 +1,47 @@
 completion-snapshots:
 
   - name: default_strategy_identity_first
-    catalog:
-      script:
-        input: create table foo(bar int);
-        errors: []
-    editor:
-      input: select ba
-      catalog-id: 2
-      errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "ba"}
-    cursor:
-      search:
-        text: ba
-        index: 2
+    catalog: {script: {input: 'create table foo(bar int);', errors: []}}
+    editor: {input: 'select ba', catalog-id: 2, errors: [], expressions: [{id: 0, type: colref/unresolved, text: ba}]}
+    cursor: {search: {text: ba, index: 2}}
     completions:
       limit: 5
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: ba
-          candidate-tags: [IDENTITY]
-          location: "ba"
-          location-qualified: "ba"
-          objects: []
+        - {value: ba, candidate-tags: [IDENTITY], location: ba, location-qualified: ba, objects: []}
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: ba
+          location-qualified: ba
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · foo"
+              detail: integer · foo
         - value: backward
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: ba
+          location-qualified: ba
           objects: []
-        - value: database
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "ba"
-          location-qualified: "ba"
-          objects: []
-        - value: global
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "ba"
-          location-qualified: "ba"
-          objects: []
-      text: "ba"
+        - {value: database, candidate-tags: [SUBSTRING_MATCH], location: ba, location-qualified: ba, objects: []}
+        - {value: global, candidate-tags: [SUBSTRING_MATCH], location: ba, location-qualified: ba, objects: []}
+      text: ba
 
   - name: column_ref_in_scope_beats_identity
-    catalog:
-      script:
-        input: create table supplier(s_comment varchar(101), s_name char(25));
-        errors: []
+    catalog: {script: {input: 'create table supplier(s_comment varchar(101), s_name char(25));', errors: []}}
     editor:
       input: select s_co from supplier
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "supplier"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "s_co"}
-    cursor:
-      search:
-        text: s_co
-        index: 4
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: supplier}]
+      expressions: [{id: 0, type: colref/unresolved, text: s_co}]
+    cursor: {search: {text: s_co, index: 4}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -81,112 +50,61 @@ completion-snapshots:
       entries:
         - value: s_comment
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "s_co"
-          location-qualified: "s_co"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: s_co
+          location-qualified: s_co
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: supplier.s_comment
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "varchar(101) · supplier"
-        - value: s_co
-          candidate-tags: [IDENTITY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
-        - value: by
-          candidate-tags: [SUFFIX_DEPTH_MANY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
-        - value: set
-          candidate-tags: [SUFFIX_DEPTH_MANY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
-        - value: abort
-          candidate-tags: [SUFFIX_DEPTH_MANY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
-      text: "s_co"
+              detail: varchar(101) · supplier
+        - {value: s_co, candidate-tags: [IDENTITY], location: s_co, location-qualified: s_co, objects: []}
+        - {value: by, candidate-tags: [SUFFIX_DEPTH_MANY], location: s_co, location-qualified: s_co, objects: []}
+        - {value: set, candidate-tags: [SUFFIX_DEPTH_MANY], location: s_co, location-qualified: s_co, objects: []}
+        - {value: abort, candidate-tags: [SUFFIX_DEPTH_MANY], location: s_co, location-qualified: s_co, objects: []}
+      text: s_co
 
   - name: column_ref_out_of_scope_identity_wins
-    catalog:
-      script:
-        input: create table other_table(s_comment varchar(101));
-        errors: []
+    catalog: {script: {input: 'create table other_table(s_comment varchar(101));', errors: []}}
     editor:
       input: select s_co from supplier
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "supplier"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "s_co"}
-    cursor:
-      search:
-        text: s_co
-        index: 4
+      table-refs: [{type: name/unresolved, text: supplier}]
+      expressions: [{id: 0, type: colref/unresolved, text: s_co}]
+    cursor: {search: {text: s_co, index: 4}}
     completions:
       limit: 5
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: s_co
-          candidate-tags: [IDENTITY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
+        - {value: s_co, candidate-tags: [IDENTITY], location: s_co, location-qualified: s_co, objects: []}
         - value: s_comment
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "s_co"
-          location-qualified: "s_co"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: s_co
+          location-qualified: s_co
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: other_table.s_comment
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "varchar(101) · other_table"
-        - value: by
-          candidate-tags: [SUFFIX_DEPTH_MANY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
-        - value: set
-          candidate-tags: [SUFFIX_DEPTH_MANY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
-        - value: abort
-          candidate-tags: [SUFFIX_DEPTH_MANY]
-          location: "s_co"
-          location-qualified: "s_co"
-          objects: []
-      text: "s_co"
+              detail: varchar(101) · other_table
+        - {value: by, candidate-tags: [SUFFIX_DEPTH_MANY], location: s_co, location-qualified: s_co, objects: []}
+        - {value: set, candidate-tags: [SUFFIX_DEPTH_MANY], location: s_co, location-qualified: s_co, objects: []}
+        - {value: abort, candidate-tags: [SUFFIX_DEPTH_MANY], location: s_co, location-qualified: s_co, objects: []}
+      text: s_co
 
   - name: table_ref_catalog_beats_identity
-    catalog:
-      script:
-        input: create table supplier(s_name char(25));
-        errors: []
-    editor:
-      input: select * from sup
-      catalog-id: 2
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "sup"}
-    cursor:
-      search:
-        text: sup
-        index: 3
+    catalog: {script: {input: 'create table supplier(s_name char(25));', errors: []}}
+    editor: {input: 'select * from sup', catalog-id: 2, errors: [], table-refs: [{type: name/unresolved, text: sup}]}
+    cursor: {search: {text: sup, index: 3}}
     completions:
       limit: 5
       strategy: TABLE_REF
@@ -195,180 +113,112 @@ completion-snapshots:
       entries:
         - value: supplier
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "sup"
-          location-qualified: "sup"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: sup
+          location-qualified: sup
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: supplier
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["s_name char(25)"]
-        - value: sup
-          candidate-tags: [IDENTITY]
-          location: "sup"
-          location-qualified: "sup"
-          objects: []
-        - value: where
-          location: "sup"
-          location-qualified: "sup"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "sup"
-          location-qualified: "sup"
-          objects: []
-        - value: order
-          keyword-continuation: by
-          location: "sup"
-          location-qualified: "sup"
-          objects: []
-      text: "sup"
+              detail: 1 column
+              columns: ['s_name char(25)']
+        - {value: sup, candidate-tags: [IDENTITY], location: sup, location-qualified: sup, objects: []}
+        - {value: where, location: sup, location-qualified: sup, objects: []}
+        - {value: group, keyword-continuation: by, location: sup, location-qualified: sup, objects: []}
+        - {value: order, keyword-continuation: by, location: sup, location-qualified: sup, objects: []}
+      text: sup
 
   - name: table_ref_no_match_identity_wins
-    catalog:
-      script:
-        input: create table supplier(s_name char(25));
-        errors: []
-    editor:
-      input: select * from xyz
-      catalog-id: 2
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "xyz"}
-    cursor:
-      search:
-        text: xyz
-        index: 3
+    catalog: {script: {input: 'create table supplier(s_name char(25));', errors: []}}
+    editor: {input: 'select * from xyz', catalog-id: 2, errors: [], table-refs: [{type: name/unresolved, text: xyz}]}
+    cursor: {search: {text: xyz, index: 3}}
     completions:
       limit: 5
       strategy: TABLE_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: xyz
-          candidate-tags: [IDENTITY]
-          location: "xyz"
-          location-qualified: "xyz"
-          objects: []
-        - value: where
-          location: "xyz"
-          location-qualified: "xyz"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "xyz"
-          location-qualified: "xyz"
-          objects: []
-        - value: order
-          keyword-continuation: by
-          location: "xyz"
-          location-qualified: "xyz"
-          objects: []
-        - value: by
-          location: "xyz"
-          location-qualified: "xyz"
-          objects: []
-      text: "xyz"
+        - {value: xyz, candidate-tags: [IDENTITY], location: xyz, location-qualified: xyz, objects: []}
+        - {value: where, location: xyz, location-qualified: xyz, objects: []}
+        - {value: group, keyword-continuation: by, location: xyz, location-qualified: xyz, objects: []}
+        - {value: order, keyword-continuation: by, location: xyz, location-qualified: xyz, objects: []}
+        - {value: by, location: xyz, location-qualified: xyz, objects: []}
+      text: xyz
 
   - name: definition_select_as_alias
-    catalog:
-      script:
-        input: create table foo(bar int);
-        errors: []
+    catalog: {script: {input: 'create table foo(bar int);', errors: []}}
     editor:
       input: select bar as ba from foo
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "bar"}
-    cursor:
-      search:
-        text: as ba
-        index: 5
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: foo}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: foo, text: bar}]
+    cursor: {search: {text: 'as ba', index: 5}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: ba
-          candidate-tags: [IDENTITY]
-          location: "ba"
-          location-qualified: "ba"
-          objects: []
+        - {value: ba, candidate-tags: [IDENTITY], location: ba, location-qualified: ba, objects: []}
         - value: backward
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: ba
+          location-qualified: ba
           objects: []
         - value: database
-          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: ba
+          location-qualified: ba
           objects: []
         - value: global
-          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: ba
+          location-qualified: ba
           objects: []
         - value: rollback
-          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "ba"
-          location-qualified: "ba"
+          candidate-tags: [SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: ba
+          location-qualified: ba
           objects: []
-      text: "ba"
+      text: ba
 
   - name: definition_cte_name
-    catalog:
-      script:
-        input: create table foo(bar int);
-        errors: []
+    catalog: {script: {input: 'create table foo(bar int);', errors: []}}
     editor:
       input: with fo as (select * from foo) select * from fo
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
-        - {type: name/cte, text: "fo"}
-    cursor:
-      search:
-        text: fo as
-        index: 2
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: foo}, {type: name/cte, text: fo}]
+    cursor: {search: {text: 'fo as', index: 2}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: fo
-          candidate-tags: [IDENTITY]
-          location: "fo"
-          location-qualified: "fo"
-          objects: []
+        - {value: fo, candidate-tags: [IDENTITY], location: fo, location-qualified: fo, objects: []}
         - value: following
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: fo
+          location-qualified: fo
           objects: []
         - value: force
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: fo
+          location-qualified: fo
           objects: []
         - value: forcefully
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: fo
+          location-qualified: fo
           objects: []
         - value: format
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: fo
+          location-qualified: fo
           objects: []
-      text: "fo"
+      text: fo

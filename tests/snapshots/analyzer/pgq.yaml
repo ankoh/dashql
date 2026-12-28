@@ -17,17 +17,15 @@ analyzer-snapshots:
              ) gt
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "outer_source o"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "o.outer_column"}
+      table-refs: [{type: name/unresolved, text: 'outer_source o'}]
+      expressions: [{id: 0, type: colref/unresolved, text: o.outer_column}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: o, text: "outer_source o"}
-          columns:
-            - {name: outer_column, expression: 0}
-          text: "WITH pg AS..\n     ) gt"
+          sources: [{type: unresolved, name: o, text: 'outer_source o'}]
+          columns: [{name: outer_column, expression: 0}]
+          text: |-
+            WITH pg AS..
+                 ) gt
 
   - name: syntax_only_graph_subquery
     script:
@@ -40,14 +38,10 @@ analyzer-snapshots:
         SELECT outer_column FROM outer_source
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "outer_source"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "outer_column"}
+      table-refs: [{type: name/unresolved, text: outer_source}]
+      expressions: [{id: 0, type: colref/unresolved, text: outer_column}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: outer_source, text: "outer_source"}
-          columns:
-            - {name: outer_column, expression: 0}
-          text: "WITH pg AS..ter_source"
+          sources: [{type: unresolved, name: outer_source, text: outer_source}]
+          columns: [{name: outer_column, expression: 0}]
+          text: WITH pg AS..ter_source

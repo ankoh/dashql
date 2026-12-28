@@ -5,9 +5,7 @@ visualize-snapshots:
       input: |
         /* @vis vegalite {"mark": "bar"} */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     vegalite: |-
       {
         "$schema": "https://vega.github.io/schema/vega-lite/v5.json",
@@ -23,9 +21,7 @@ visualize-snapshots:
         /* @vis table
            @board height=2 */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 2
+    dashboard: {width: 6, height: 2}
 
   - name: board_size_clamped
     script:
@@ -33,9 +29,7 @@ visualize-snapshots:
         /* @vis table
            @board width=20 height=0 */
         SELECT 1 AS a;
-    dashboard:
-      width: 12
-      height: 1
+    dashboard: {width: 12, height: 1}
 
   - name: board_width_zero
     script:
@@ -43,9 +37,7 @@ visualize-snapshots:
         /* @vis table
            @board width=0 height=-5 */
         SELECT 1 AS a;
-    dashboard:
-      width: 1
-      height: 1
+    dashboard: {width: 1, height: 1}
 
   - name: board_negative_coordinates
     script:
@@ -53,9 +45,7 @@ visualize-snapshots:
         /* @vis table
            @board row=-1 column=-3 width=4 */
         SELECT 1 AS a;
-    dashboard:
-      width: 4
-      height: 6
+    dashboard: {width: 4, height: 6}
 
   - name: board_column_moved
     script:
@@ -63,11 +53,7 @@ visualize-snapshots:
         /* @vis table
            @board row=0 column=10 width=4 */
         SELECT 1 AS a;
-    dashboard:
-      row: 0
-      column: 8
-      width: 4
-      height: 6
+    dashboard: {row: 0, column: 8, width: 4, height: 6}
 
   - name: board_column_clamped
     script:
@@ -75,10 +61,7 @@ visualize-snapshots:
         /* @vis table
            @board column=15 width=2 */
         SELECT 1 AS a;
-    dashboard:
-      column: 10
-      width: 2
-      height: 6
+    dashboard: {column: 10, width: 2, height: 6}
 
   - name: board_args_whitespace
     script:
@@ -86,11 +69,7 @@ visualize-snapshots:
         /* @vis table
            @board row = +2 column =3 width= 5 */
         SELECT 1 AS a;
-    dashboard:
-      row: 2
-      column: 3
-      width: 5
-      height: 6
+    dashboard: {row: 2, column: 3, width: 5, height: 6}
 
   - name: board_invalid_values
     script:
@@ -98,9 +77,7 @@ visualize-snapshots:
         /* @vis table
            @board row=abc column='2' width=4.5 height=3 depth=1 stray */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 3
+    dashboard: {width: 6, height: 3}
 
   - name: board_height_large
     script:
@@ -108,9 +85,7 @@ visualize-snapshots:
         /* @vis table
            @board height=99999999999 */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 2147483647
+    dashboard: {width: 6, height: 2147483647}
 
   - name: board_first_wins
     script:
@@ -119,9 +94,7 @@ visualize-snapshots:
            @board width=3 width=9
            @board width=11 row=4 */
         SELECT 1 AS a;
-    dashboard:
-      width: 3
-      height: 6
+    dashboard: {width: 3, height: 6}
 
   - name: board_before_renderer
     script:
@@ -129,11 +102,7 @@ visualize-snapshots:
         /* @board row=1 column=0 width=12 height=2
            @vis table */
         SELECT 1 AS a;
-    dashboard:
-      row: 1
-      column: 0
-      width: 12
-      height: 2
+    dashboard: {row: 1, column: 0, width: 12, height: 2}
 
   - name: board_legacy_vis_board
     script:
@@ -141,10 +110,7 @@ visualize-snapshots:
         /* @vis table
            @vis board row=3 width=5 */
         SELECT 1 AS a;
-    dashboard:
-      row: 3
-      width: 5
-      height: 6
+    dashboard: {row: 3, width: 5, height: 6}
 
   - name: board_legacy_vis_card
     script:
@@ -152,10 +118,7 @@ visualize-snapshots:
         /* @vis card column=1 height=4
            @vis table */
         SELECT 1 AS a;
-    dashboard:
-      column: 1
-      width: 6
-      height: 4
+    dashboard: {column: 1, width: 6, height: 4}
 
   - name: board_line_comments
     script:
@@ -164,9 +127,7 @@ visualize-snapshots:
         -- @board width=7 height=3
         -- note
         SELECT 1 AS a;
-    dashboard:
-      width: 7
-      height: 3
+    dashboard: {width: 7, height: 3}
 
   - name: board_with_legacy_flow
     script:
@@ -175,31 +136,20 @@ visualize-snapshots:
            @vis flow x=0 y=0 width=400
            @board width=2 */
         SELECT 1 AS a;
-    dashboard:
-      width: 2
-      height: 6
+    dashboard: {width: 2, height: 6}
 
   - name: board_markdown_default
     script:
       input: |
         /* @vis markdown **{{a}}** */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
     markdown:
       template: '**{{a}}**'
-      fields:
-        - a
+      fields: [a]
       document:
         type: document
-        children:
-          - type: paragraph
-            children:
-              - type: strong
-                children:
-                  - type: field
-                    field: a
+        children: [{type: paragraph, children: [{type: strong, children: [{type: field, field: a}]}]}]
 
   - name: board_width_clamped_column_moved
     script:
@@ -207,10 +157,7 @@ visualize-snapshots:
         /* @vis table
            @board column=8 width=20 */
         SELECT 1 AS a;
-    dashboard:
-      column: 0
-      width: 12
-      height: 6
+    dashboard: {column: 0, width: 12, height: 6}
 
   - name: board_not_last_statement
     script:
@@ -220,10 +167,7 @@ visualize-snapshots:
         SELECT 1 AS a;
         /* @board width=2 */
         SELECT 2 AS b;
-    dashboard:
-      row: 1
-      width: 4
-      height: 6
+    dashboard: {row: 1, width: 4, height: 6}
 
   - name: board_zero_coordinates_full_width
     script:
@@ -231,11 +175,7 @@ visualize-snapshots:
         /* @vis table
            @board row=0 column=0 width=12 */
         SELECT 1 AS a;
-    dashboard:
-      row: 0
-      column: 0
-      width: 12
-      height: 6
+    dashboard: {row: 0, column: 0, width: 12, height: 6}
 
   - name: board_column_exact_fit
     script:
@@ -243,10 +183,7 @@ visualize-snapshots:
         /* @vis table
            @board column=6 width=6 */
         SELECT 1 AS a;
-    dashboard:
-      column: 6
-      width: 6
-      height: 6
+    dashboard: {column: 6, width: 6, height: 6}
 
   - name: board_column_only
     script:
@@ -254,7 +191,4 @@ visualize-snapshots:
         /* @vis table
            @board column=9 */
         SELECT 1 AS a;
-    dashboard:
-      column: 6
-      width: 6
-      height: 6
+    dashboard: {column: 6, width: 6, height: 6}

@@ -2,427 +2,220 @@ completion-snapshots:
 
   - name: select_star
     catalog: {}
-    editor:
-      input: "select * "
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: "* "
-        index: 2
+    editor: {input: 'select * ', catalog-id: 1, errors: []}
+    cursor: {search: {text: '* ', index: 2}}
     completions:
       limit: 3
       strategy: DEFAULT
       symbol: OBJECT_SQL_SELECT
       relative: AFTER_SYMBOL
       entries:
-        - value: from
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: where
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "*"
+        - {value: from, location: '', location-qualified: '', objects: []}
+        - {value: where, location: '', location-qualified: '', objects: []}
+        - {value: group, keyword-continuation: by, location: '', location-qualified: '', objects: []}
+      text: '*'
 
   - name: select_foo
     catalog: {}
     editor:
-      input: "select foo "
+      input: 'select foo '
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "foo"}
-    cursor:
-      search:
-        text: "foo "
-        index: 4
+      expressions: [{id: 0, type: colref/unresolved, text: foo}]
+    cursor: {search: {text: 'foo ', index: 4}}
     completions:
       limit: 3
       strategy: DEFAULT
       symbol: OBJECT_SQL_SELECT
       relative: AFTER_SYMBOL
       entries:
-        - value: from
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: where
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: and
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "foo"
+        - {value: from, location: '', location-qualified: '', objects: []}
+        - {value: where, location: '', location-qualified: '', objects: []}
+        - {value: and, location: '', location-qualified: '', objects: []}
+      text: foo
 
   - name: suppress_after_from
     catalog: {}
-    editor:
-      input: "select * from "
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: "from "
-        index: 5
+    editor: {input: 'select * from ', catalog-id: 1, errors: []}
+    cursor: {search: {text: 'from ', index: 5}}
     completions:
       limit: 3
       strategy: DEFAULT
       symbol: OBJECT_SQL_SELECT
       relative: AFTER_SYMBOL
       entries: []
-      text: "from"
+      text: from
 
   - name: suppress_after_join
     catalog: {}
-    editor:
-      input: "select * from foo join "
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: "join "
-        index: 5
-    completions:
-      limit: 3
-      strategy: DEFAULT
-      entries: []
-      text: "join"
+    editor: {input: 'select * from foo join ', catalog-id: 1, errors: []}
+    cursor: {search: {text: 'join ', index: 5}}
+    completions: {limit: 3, strategy: DEFAULT, entries: [], text: join}
 
   - name: suppress_after_where
     catalog: {}
     editor:
-      input: "select * from foo where "
+      input: 'select * from foo where '
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
-    cursor:
-      search:
-        text: "where "
-        index: 6
+      table-refs: [{type: name/unresolved, text: foo}]
+    cursor: {search: {text: 'where ', index: 6}}
     completions:
       limit: 3
       strategy: DEFAULT
       symbol: OBJECT_SQL_SELECT
       relative: AFTER_SYMBOL
       entries: []
-      text: "where"
+      text: where
 
   - name: suppress_after_on
     catalog: {}
     editor:
-      input: "select * from foo join bar on "
+      input: 'select * from foo join bar on '
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
-        - {type: name/unresolved, text: "bar"}
-    cursor:
-      search:
-        text: "on "
-        index: 3
-    completions:
-      limit: 3
-      strategy: DEFAULT
-      symbol: ARRAY
-      relative: AFTER_SYMBOL
-      entries: []
-      text: "on"
+      table-refs: [{type: name/unresolved, text: foo}, {type: name/unresolved, text: bar}]
+    cursor: {search: {text: 'on ', index: 3}}
+    completions: {limit: 3, strategy: DEFAULT, symbol: ARRAY, relative: AFTER_SYMBOL, entries: [], text: on}
 
   - name: suppress_after_and
     catalog: {}
     editor:
-      input: "select * from foo where x = 1 and "
+      input: 'select * from foo where x = 1 and '
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "x"}
-    cursor:
-      search:
-        text: "and "
-        index: 4
-    completions:
-      limit: 3
-      strategy: DEFAULT
-      symbol: ARRAY
-      relative: AFTER_SYMBOL
-      entries: []
-      text: "and"
+      table-refs: [{type: name/unresolved, text: foo}]
+      expressions: [{id: 0, type: colref/unresolved, text: x}]
+    cursor: {search: {text: 'and ', index: 4}}
+    completions: {limit: 3, strategy: DEFAULT, symbol: ARRAY, relative: AFTER_SYMBOL, entries: [], text: and}
 
   - name: suppress_after_or
     catalog: {}
     editor:
-      input: "select * from foo where x = 1 or "
+      input: 'select * from foo where x = 1 or '
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "x"}
-    cursor:
-      search:
-        text: "or "
-        index: 3
-    completions:
-      limit: 3
-      strategy: DEFAULT
-      symbol: ARRAY
-      relative: AFTER_SYMBOL
-      entries: []
-      text: "or"
+      table-refs: [{type: name/unresolved, text: foo}]
+      expressions: [{id: 0, type: colref/unresolved, text: x}]
+    cursor: {search: {text: 'or ', index: 3}}
+    completions: {limit: 3, strategy: DEFAULT, symbol: ARRAY, relative: AFTER_SYMBOL, entries: [], text: or}
 
   - name: after_from_table
     catalog: {}
-    editor:
-      input: "select * from foo "
-      catalog-id: 1
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
-    cursor:
-      search:
-        text: "foo "
-        index: 4
+    editor: {input: 'select * from foo ', catalog-id: 1, errors: [], table-refs: [{type: name/unresolved, text: foo}]}
+    cursor: {search: {text: 'foo ', index: 4}}
     completions:
       limit: 3
       strategy: DEFAULT
       symbol: OBJECT_SQL_SELECT
       relative: AFTER_SYMBOL
       entries:
-        - value: where
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: order
-          keyword-continuation: by
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "foo"
+        - {value: where, location: '', location-qualified: '', objects: []}
+        - {value: group, keyword-continuation: by, location: '', location-qualified: '', objects: []}
+        - {value: order, keyword-continuation: by, location: '', location-qualified: '', objects: []}
+      text: foo
 
   - name: after_group
     catalog: {}
-    editor:
-      input: "select * from foo group "
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: "group "
-        index: 6
+    editor: {input: 'select * from foo group ', catalog-id: 1, errors: []}
+    cursor: {search: {text: 'group ', index: 6}}
     completions:
       limit: 3
       strategy: DEFAULT
-      entries:
-        - value: by
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "group"
+      entries: [{value: by, location: '', location-qualified: '', objects: []}]
+      text: group
 
   - name: after_order
     catalog: {}
     editor:
-      input: "select * from foo order "
+      input: 'select * from foo order '
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "foo"}
-    cursor:
-      search:
-        text: "order "
-        index: 6
+      table-refs: [{type: name/unresolved, text: foo}]
+    cursor: {search: {text: 'order ', index: 6}}
     completions:
       limit: 3
       strategy: DEFAULT
-      entries:
-        - value: by
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "order"
+      entries: [{value: by, location: '', location-qualified: '', objects: []}]
+      text: order
 
   - name: passive_after_equals
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
       input: 'select * from t where a = '
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: '= '
-        index: 2
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}]
+    cursor: {search: {text: '= ', index: 2}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: ARRAY
       relative: AFTER_SYMBOL
       entries:
-        - value: case
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: cast
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: all
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: any
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: array
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "="
+        - {value: case, location: '', location-qualified: '', objects: []}
+        - {value: cast, location: '', location-qualified: '', objects: []}
+        - {value: all, location: '', location-qualified: '', objects: []}
+        - {value: any, location: '', location-qualified: '', objects: []}
+        - {value: array, location: '', location-qualified: '', objects: []}
+      text: =
 
   - name: passive_after_plus
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
-    editor:
-      input: 'select a + '
-      catalog-id: 2
-      errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "a"}
-    cursor:
-      search:
-        text: '+ '
-        index: 2
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
+    editor: {input: 'select a + ', catalog-id: 2, errors: [], expressions: [{id: 0, type: colref/unresolved, text: a}]}
+    cursor: {search: {text: '+ ', index: 2}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: ARRAY
       relative: AFTER_SYMBOL
       entries:
-        - value: case
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: cast
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: all
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: any
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: array
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "+"
+        - {value: case, location: '', location-qualified: '', objects: []}
+        - {value: cast, location: '', location-qualified: '', objects: []}
+        - {value: all, location: '', location-qualified: '', objects: []}
+        - {value: any, location: '', location-qualified: '', objects: []}
+        - {value: array, location: '', location-qualified: '', objects: []}
+      text: +
 
   - name: passive_after_update_table
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
       input: 'update t '
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-    cursor:
-      search:
-        text: 't '
-        index: 2
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+    cursor: {search: {text: 't ', index: 2}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: OBJECT_SQL_UPDATE
       relative: AFTER_SYMBOL
       entries:
-        - value: as
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: set
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "t"
+        - {value: as, location: '', location-qualified: '', objects: []}
+        - {value: set, location: '', location-qualified: '', objects: []}
+      text: t
 
   - name: passive_after_order_by_column
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
       input: 'select a from t order by a '
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", text: "a"}
-    cursor:
-      search:
-        text: 'by a '
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, text: a}
+    cursor: {search: {text: 'by a ', index: 5}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: OBJECT_SQL_SELECT
       relative: AFTER_SYMBOL
       entries:
-        - value: and
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: asc
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: desc
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: like
-          location: ""
-          location-qualified: ""
-          objects: []
-        - value: limit
-          location: ""
-          location-qualified: ""
-          objects: []
-      text: "a"
+        - {value: and, location: '', location-qualified: '', objects: []}
+        - {value: asc, location: '', location-qualified: '', objects: []}
+        - {value: desc, location: '', location-qualified: '', objects: []}
+        - {value: like, location: '', location-qualified: '', objects: []}
+        - {value: limit, location: '', location-qualified: '', objects: []}
+      text: a

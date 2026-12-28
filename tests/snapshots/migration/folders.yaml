@@ -1,12 +1,12 @@
 migration-snapshots:
 
   - name: NotebookFolder
-    description: 'The writes come first, then the removals'
+    description: The writes come first, then the removals
     folder:
       dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000a","notebookPath":"opfs://notebooks/x","name":"n"}'
       dashql-notebook-index.json: '{"scripts":[]}'
-      dashql-relations.sql: 'relations'
-      dashql-functions.sql: 'functions'
+      dashql-relations.sql: relations
+      dashql-functions.sql: functions
     expected:
       result: migrated
       operations:
@@ -32,13 +32,10 @@ migration-snapshots:
     target-version: 3
     folder:
       dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000a"}'
-      dashql-relations.sql: 'relations'
+      dashql-relations.sql: relations
     expected:
       result: migrated
-      operations:
-        - write dashql-notebook.json
-        - write dashql-catalog-relations.sql
-        - remove dashql-relations.sql
+      operations: ['write dashql-notebook.json', 'write dashql-catalog-relations.sql', 'remove dashql-relations.sql']
       files:
         dashql-catalog-relations.sql: relations
         dashql-notebook.json: |-
@@ -49,7 +46,7 @@ migration-snapshots:
       rerun: current
 
   - name: SessionFolderOfANativeWorkbook
-    description: 'A native folder of format version 8 with its settings, the migration leaves other files alone'
+    description: A native folder of format version 8 with its settings, the migration leaves other files alone
     folder:
       .gitignore: |
         cache/
@@ -96,9 +93,7 @@ migration-snapshots:
         }
     expected:
       result: migrated
-      operations:
-        - write dashql-workbook.json
-        - remove dashql-session.json
+      operations: ['write dashql-workbook.json', 'remove dashql-session.json']
       files:
         .gitignore: |
           cache/
@@ -143,46 +138,21 @@ migration-snapshots:
       rerun: current
 
   - name: NewerFormat
-    folder:
-      dashql-session.json: '{"formatVersion":99}'
-    expected:
-      result: newer
-      files:
-        dashql-session.json: '{"formatVersion":99}'
-      rerun: newer
+    folder: {dashql-session.json: '{"formatVersion":99}'}
+    expected: {result: newer, files: {dashql-session.json: '{"formatVersion":99}'}, rerun: newer}
 
   - name: OlderThanTheOldestFormat
-    folder:
-      dashql-notebook.json: '{"formatVersion":1}'
-    expected:
-      result: unsupported
-      files:
-        dashql-notebook.json: '{"formatVersion":1}'
-      rerun: unsupported
+    folder: {dashql-notebook.json: '{"formatVersion":1}'}
+    expected: {result: unsupported, files: {dashql-notebook.json: '{"formatVersion":1}'}, rerun: unsupported}
 
   - name: MetadataWithoutAVersion
-    folder:
-      dashql-session.json: '{}'
-    expected:
-      result: unsupported
-      files:
-        dashql-session.json: '{}'
-      rerun: unsupported
+    folder: {dashql-session.json: '{}'}
+    expected: {result: unsupported, files: {dashql-session.json: '{}'}, rerun: unsupported}
 
   - name: MetadataThatIsNoJson
-    folder:
-      dashql-session.json: '{'
-    expected:
-      result: unsupported
-      files:
-        dashql-session.json: '{'
-      rerun: unsupported
+    folder: {dashql-session.json: '{'}
+    expected: {result: unsupported, files: {dashql-session.json: '{'}, rerun: unsupported}
 
   - name: WithoutMetadata
-    folder:
-      dashql-catalog-relations.sql: 'relations'
-    expected:
-      result: missing
-      files:
-        dashql-catalog-relations.sql: relations
-      rerun: missing
+    folder: {dashql-catalog-relations.sql: relations}
+    expected: {result: missing, files: {dashql-catalog-relations.sql: relations}, rerun: missing}

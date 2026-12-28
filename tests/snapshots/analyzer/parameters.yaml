@@ -5,36 +5,31 @@ analyzer-snapshots:
       input: select * from :source s where s.amount > :min and s.region = :region
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "s.amount"}
-        - {id: 1, type: colref/unresolved, text: "s.region"}
+      expressions: [{id: 0, type: colref/unresolved, text: s.amount}, {id: 1, type: colref/unresolved, text: s.region}]
       parameters:
-        - {kind: table, name: source, text: ":source"}
-        - {kind: scalar, name: min, text: ":min"}
-        - {kind: scalar, name: region, text: ":region"}
+        - {kind: table, name: source, text: ':source'}
+        - {kind: scalar, name: min, text: ':min'}
+        - {kind: scalar, name: region, text: ':region'}
 
   - name: parameters_forms
     script:
       input: select :a, :"b", :'c', $0, $1, ? from t where x in (?, ?)
       catalog-id: 1
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "t"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "x"}
+      table-refs: [{type: name/unresolved, text: t}]
+      expressions: [{id: 0, type: colref/unresolved, text: x}]
       parameters:
-        - {kind: scalar, name: a, text: ":a"}
-        - {kind: scalar, name: b, text: ":\"b\""}
+        - {kind: scalar, name: a, text: ':a'}
+        - {kind: scalar, name: b, text: ':"b"'}
         - {kind: scalar, name: c, text: ":'c'"}
-        - {kind: scalar, name: "0", text: "$0"}
-        - {kind: scalar, name: "1", text: "$1"}
-        - {kind: scalar, text: "?"}
-        - {kind: scalar, text: "?"}
-        - {kind: scalar, text: "?"}
+        - {kind: scalar, name: '0', text: $0}
+        - {kind: scalar, name: '1', text: $1}
+        - {kind: scalar, text: '?'}
+        - {kind: scalar, text: '?'}
+        - {kind: scalar, text: '?'}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: unresolved, name: t, text: "t"}
+          sources: [{type: unresolved, name: t, text: t}]
           columns:
             - {name: '?', computed: true}
             - {name: '?', computed: true}
@@ -42,7 +37,7 @@ analyzer-snapshots:
             - {name: '?', computed: true}
             - {name: '?', computed: true}
             - {name: '?', computed: true}
-          text: "select :a,.. in (?, ?)"
+          text: select :a,.. in (?, ?)
 
   - name: parameters_tables
     script:
@@ -52,22 +47,20 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 0, text: "y"}
-        - {id: 1, type: colref/unresolved, statement-id: 1, text: "id"}
+        - {id: 0, type: colref/unresolved, statement-id: 0, text: y}
+        - {id: 1, type: colref/unresolved, statement-id: 1, text: id}
       parameters:
-        - {kind: table, name: target, statement-id: 0, text: ":target"}
-        - {kind: table, name: source, statement-id: 0, text: ":source"}
-        - {kind: table, name: "0", statement-id: 0, text: "$0"}
-        - {kind: scalar, name: y, statement-id: 0, text: ":y"}
-        - {kind: table, name: "1", statement-id: 1, text: "$1"}
-        - {kind: scalar, statement-id: 1, text: "?"}
+        - {kind: table, name: target, statement-id: 0, text: ':target'}
+        - {kind: table, name: source, statement-id: 0, text: ':source'}
+        - {kind: table, name: '0', statement-id: 0, text: $0}
+        - {kind: scalar, name: y, statement-id: 0, text: ':y'}
+        - {kind: table, name: '1', statement-id: 1, text: $1}
+        - {kind: scalar, statement-id: 1, text: '?'}
       name-scopes:
         - scope-id: 1
-          sources:
-            - {type: subquery, name: o, scope: 0, text: "(select * .. y = :y) o"}
-          clauses:
-            - {sources: within, text: "true"}
-          text: "select * f.. o on true"
+          sources: [{type: subquery, name: o, scope: 0, text: '(select * .. y = :y) o'}]
+          clauses: [{sources: within, text: 'true'}]
+          text: select * f.. o on true
 
   - name: parameters_casts
     script:
@@ -76,22 +69,21 @@ analyzer-snapshots:
           :f::varchar(20), :g::date, :h::json, :i::int8, :j::timestamptz, :k::interval day, :l::bool, :m
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: function, known-function: CAST, text: "cast(:d as text)"}
+      expressions: [{id: 0, type: function, known-function: CAST, text: 'cast(:d as text)'}]
       parameters:
-        - {kind: scalar, name: a, cast: "integer", text: ":a"}
-        - {kind: scalar, name: b, cast: "bigint[]", text: ":b"}
-        - {kind: scalar, name: c, cast: "timestamp with time zone", text: ":c"}
-        - {kind: scalar, name: d, cast: "text", text: ":d"}
-        - {kind: scalar, name: e, cast: "numeric(10,2)", text: ":e"}
-        - {kind: scalar, name: f, cast: "varchar(20)", text: ":f"}
-        - {kind: scalar, name: g, cast: "date", text: ":g"}
-        - {kind: scalar, name: h, cast: "json", text: ":h"}
-        - {kind: scalar, name: i, cast: "bigint", text: ":i"}
-        - {kind: scalar, name: j, cast: "timestamp with time zone", text: ":j"}
-        - {kind: scalar, name: k, cast: "interval day", text: ":k"}
-        - {kind: scalar, name: l, cast: "boolean", text: ":l"}
-        - {kind: scalar, name: m, text: ":m"}
+        - {kind: scalar, name: a, cast: integer, text: ':a'}
+        - {kind: scalar, name: b, cast: 'bigint[]', text: ':b'}
+        - {kind: scalar, name: c, cast: 'timestamp with time zone', text: ':c'}
+        - {kind: scalar, name: d, cast: text, text: ':d'}
+        - {kind: scalar, name: e, cast: 'numeric(10,2)', text: ':e'}
+        - {kind: scalar, name: f, cast: varchar(20), text: ':f'}
+        - {kind: scalar, name: g, cast: date, text: ':g'}
+        - {kind: scalar, name: h, cast: json, text: ':h'}
+        - {kind: scalar, name: i, cast: bigint, text: ':i'}
+        - {kind: scalar, name: j, cast: 'timestamp with time zone', text: ':j'}
+        - {kind: scalar, name: k, cast: 'interval day', text: ':k'}
+        - {kind: scalar, name: l, cast: boolean, text: ':l'}
+        - {kind: scalar, name: m, text: ':m'}
       name-scopes:
         - scope-id: 0
           columns:
@@ -108,7 +100,7 @@ analyzer-snapshots:
             - {name: '?', computed: true}
             - {name: '?', computed: true}
             - {name: '?', computed: true}
-          text: "select :a:..::bool, :m"
+          text: select :a:..::bool, :m
 
   - name: parameters_param_tags
     script:
@@ -127,35 +119,35 @@ analyzer-snapshots:
         select :min, :"foo-2"
       catalog-id: 1
       errors:
-        - {type: INVALID_PARAM_TAG, severity: WARNING, message: 'now() is no literal, a literal is a number, a string, true, false, null, or a typed literal like date ''2024-01-01'' or interval ''3'' day', text: "now()"}
-        - {type: INVALID_PARAM_TAG, severity: WARNING, message: 'the script already has a value for @param :min, this tag is ignored', text: ":min"}
-      table-refs:
-        - {type: name/unresolved, statement-id: 0, text: "orders"}
+        - type: INVALID_PARAM_TAG
+          severity: WARNING
+          message: now() is no literal, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day
+          text: now()
+        - type: INVALID_PARAM_TAG
+          severity: WARNING
+          message: the script already has a value for @param :min, this tag is ignored
+          text: ':min'
+      table-refs: [{type: name/unresolved, statement-id: 0, text: orders}]
       expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 0, text: "amount"}
-        - {id: 1, type: colref/unresolved, statement-id: 0, text: "region"}
-        - {id: 2, type: colref/unresolved, statement-id: 0, text: "day"}
-        - {id: 3, type: colref/unresolved, statement-id: 0, text: "ts"}
-        - {id: 4, type: function, name: now, statement-id: 0, text: "now()"}
+        - {id: 0, type: colref/unresolved, statement-id: 0, text: amount}
+        - {id: 1, type: colref/unresolved, statement-id: 0, text: region}
+        - {id: 2, type: colref/unresolved, statement-id: 0, text: day}
+        - {id: 3, type: colref/unresolved, statement-id: 0, text: ts}
+        - {id: 4, type: function, name: now, statement-id: 0, text: now()}
       parameters:
-        - {kind: scalar, name: min, statement-id: 0, text: ":min"}
-        - {kind: scalar, name: region, statement-id: 0, text: ":region"}
-        - {kind: scalar, name: day, statement-id: 0, cast: "date", text: ":day"}
-        - {kind: scalar, name: span, statement-id: 0, text: ":span"}
-        - {kind: scalar, name: min, statement-id: 1, text: ":min"}
-        - {kind: scalar, name: foo-2, statement-id: 1, text: ":\"foo-2\""}
+        - {kind: scalar, name: min, statement-id: 0, text: ':min'}
+        - {kind: scalar, name: region, statement-id: 0, text: ':region'}
+        - {kind: scalar, name: day, statement-id: 0, cast: date, text: ':day'}
+        - {kind: scalar, name: span, statement-id: 0, text: ':span'}
+        - {kind: scalar, name: min, statement-id: 1, text: ':min'}
+        - {kind: scalar, name: foo-2, statement-id: 1, text: ':"foo-2"'}
       name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: unresolved, name: orders, text: "orders"}
-          text: "select * f..() - :span"
+        - {scope-id: 0, sources: [{type: unresolved, name: orders, text: orders}], text: 'select * f..() - :span'}
         - scope-id: 1
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "select :mi.., :\"foo-2\""
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: select :mi.., :"foo-2"
       param-values:
-        - {name: min, value: "10", statement-id: 0}
+        - {name: min, value: '10', statement-id: 0}
         - {name: region, value: "'North America'", statement-id: 0}
         - {name: day, statement-id: 0}
         - {name: span, value: "interval '3' day", statement-id: 0}
@@ -171,13 +163,8 @@ analyzer-snapshots:
         select :x
       catalog-id: 1
       errors: []
-      parameters:
-        - {kind: scalar, name: x, text: ":x"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select :x"
+      parameters: [{kind: scalar, name: x, text: ':x'}]
+      name-scopes: [{scope-id: 0, columns: [{name: '?', computed: true}], text: 'select :x'}]
 
   - name: parameters_in_limit_and_function_args
     catalog:
@@ -188,23 +175,19 @@ analyzer-snapshots:
       input: select f(:x), a from t limit :n offset $1
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: function, name: f, text: "f(:x)"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: function, name: f, text: f(:x)}
       parameters:
-        - {kind: scalar, name: x, text: ":x"}
-        - {kind: scalar, name: n, text: ":n"}
-        - {kind: scalar, name: "1", text: "$1"}
+        - {kind: scalar, name: x, text: ':x'}
+        - {kind: scalar, name: n, text: ':n'}
+        - {kind: scalar, name: '1', text: $1}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: '?', expression: 1}
-            - {name: a, expression: 0}
-          text: "select f(:.. offset $1"
+          sources: [{type: table, name: t, text: t}]
+          columns: [{name: '?', expression: 1}, {name: a, expression: 0}]
+          text: select f(:.. offset $1
 
   - name: parameters_in_cte_and_subquery
     catalog:
@@ -215,26 +198,18 @@ analyzer-snapshots:
       input: with c as (select * from :src where k = :k) select * from c where exists (select 1 from $1 p where p.id = c.id)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/cte, text: "c"}
+      table-refs: [{type: name/cte, text: c}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "k"}
-        - {id: 1, type: colref/unresolved, text: "p.id"}
-        - {id: 2, type: colref/unresolved, text: "c.id"}
+        - {id: 0, type: colref/unresolved, text: k}
+        - {id: 1, type: colref/unresolved, text: p.id}
+        - {id: 2, type: colref/unresolved, text: c.id}
       parameters:
-        - {kind: table, name: src, text: ":src"}
-        - {kind: scalar, name: k, text: ":k"}
-        - {kind: table, name: "1", text: "$1"}
+        - {kind: table, name: src, text: ':src'}
+        - {kind: scalar, name: k, text: ':k'}
+        - {kind: table, name: '1', text: $1}
       name-scopes:
-        - scope-id: 1
-          parent: 2
-          columns:
-            - {name: '?', computed: true}
-          text: "(select 1 ..id = c.id)"
-        - scope-id: 2
-          sources:
-            - {type: cte, name: c, scope: 0, text: "c"}
-          text: "with c as ..id = c.id)"
+        - {scope-id: 1, parent: 2, columns: [{name: '?', computed: true}], text: '(select 1 ..id = c.id)'}
+        - {scope-id: 2, sources: [{type: cte, name: c, scope: 0, text: c}], text: 'with c as ..id = c.id)'}
 
   - name: parameters_param_tag_literal_forms
     script:
@@ -254,24 +229,39 @@ analyzer-snapshots:
         select :neg, :ratio, :flag, :off, :nothing, :quote, :ts, :num, :typed, :dollar, :badspan, :expr
       catalog-id: 1
       errors:
-        - {type: INVALID_PARAM_TAG, severity: WARNING, message: 'cast(''7'' as int) is no literal, a literal is a number, a string, true, false, null, or a typed literal like date ''2024-01-01'' or interval ''3'' day', text: "cast('7' as int)"}
-        - {type: INVALID_PARAM_TAG, severity: WARNING, message: '''2024-01-01''::date is no literal, a literal is a number, a string, true, false, null, or a typed literal like date ''2024-01-01'' or interval ''3'' day', text: "'2024-01-01'::date"}
-        - {type: INVALID_PARAM_TAG, severity: WARNING, message: '$$x$$ is no plain string, a literal is a number, a string, true, false, null, or a typed literal like date ''2024-01-01'' or interval ''3'' day', text: "$$x$$"}
-        - {type: INVALID_PARAM_TAG, severity: WARNING, message: 'interval ''abc'' day is no interval literal, an interval is a number and a unit, e.g. interval ''3'' day, a literal is a number, a string, true, false, null, or a typed literal like date ''2024-01-01'' or interval ''3'' day', text: "interval 'abc' day"}
-        - {type: INVALID_PARAM_TAG, severity: WARNING, message: '1 + 2 is no literal, a literal is a number, a string, true, false, null, or a typed literal like date ''2024-01-01'' or interval ''3'' day', text: "1 + 2"}
+        - type: INVALID_PARAM_TAG
+          severity: WARNING
+          message: cast('7' as int) is no literal, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day
+          text: cast('7' as int)
+        - type: INVALID_PARAM_TAG
+          severity: WARNING
+          message: "'2024-01-01'::date is no literal, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day"
+          text: "'2024-01-01'::date"
+        - type: INVALID_PARAM_TAG
+          severity: WARNING
+          message: $$x$$ is no plain string, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day
+          text: $$x$$
+        - type: INVALID_PARAM_TAG
+          severity: WARNING
+          message: interval 'abc' day is no interval literal, an interval is a number and a unit, e.g. interval '3' day, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day
+          text: interval 'abc' day
+        - type: INVALID_PARAM_TAG
+          severity: WARNING
+          message: 1 + 2 is no literal, a literal is a number, a string, true, false, null, or a typed literal like date '2024-01-01' or interval '3' day
+          text: 1 + 2
       parameters:
-        - {kind: scalar, name: neg, text: ":neg"}
-        - {kind: scalar, name: ratio, text: ":ratio"}
-        - {kind: scalar, name: flag, text: ":flag"}
-        - {kind: scalar, name: off, text: ":off"}
-        - {kind: scalar, name: nothing, text: ":nothing"}
-        - {kind: scalar, name: quote, text: ":quote"}
-        - {kind: scalar, name: ts, text: ":ts"}
-        - {kind: scalar, name: num, text: ":num"}
-        - {kind: scalar, name: typed, text: ":typed"}
-        - {kind: scalar, name: dollar, text: ":dollar"}
-        - {kind: scalar, name: badspan, text: ":badspan"}
-        - {kind: scalar, name: expr, text: ":expr"}
+        - {kind: scalar, name: neg, text: ':neg'}
+        - {kind: scalar, name: ratio, text: ':ratio'}
+        - {kind: scalar, name: flag, text: ':flag'}
+        - {kind: scalar, name: off, text: ':off'}
+        - {kind: scalar, name: nothing, text: ':nothing'}
+        - {kind: scalar, name: quote, text: ':quote'}
+        - {kind: scalar, name: ts, text: ':ts'}
+        - {kind: scalar, name: num, text: ':num'}
+        - {kind: scalar, name: typed, text: ':typed'}
+        - {kind: scalar, name: dollar, text: ':dollar'}
+        - {kind: scalar, name: badspan, text: ':badspan'}
+        - {kind: scalar, name: expr, text: ':expr'}
       name-scopes:
         - scope-id: 0
           columns:
@@ -287,13 +277,13 @@ analyzer-snapshots:
             - {name: '?', computed: true}
             - {name: '?', computed: true}
             - {name: '?', computed: true}
-          text: "select :ne..pan, :expr"
+          text: select :ne..pan, :expr
       param-values:
-        - {name: neg, value: "-5", statement-id: 0}
-        - {name: ratio, value: "1.25", statement-id: 0}
-        - {name: flag, value: "true", statement-id: 0}
-        - {name: off, value: "false", statement-id: 0}
-        - {name: nothing, value: "null", statement-id: 0}
+        - {name: neg, value: '-5', statement-id: 0}
+        - {name: ratio, value: '1.25', statement-id: 0}
+        - {name: flag, value: 'true', statement-id: 0}
+        - {name: off, value: 'false', statement-id: 0}
+        - {name: nothing, value: 'null', statement-id: 0}
         - {name: quote, value: "'it''s'", statement-id: 0}
         - {name: ts, value: "timestamp '2024-01-01 10:00:00'", statement-id: 0}
         - {name: num, statement-id: 0}
@@ -312,18 +302,16 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       parameters:
-        - {kind: scalar, name: Mixed Case, text: ":\"Mixed Case\""}
-        - {kind: scalar, name: mixed, text: ":mixed"}
+        - {kind: scalar, name: 'Mixed Case', text: ':"Mixed Case"'}
+        - {kind: scalar, name: mixed, text: ':mixed'}
       name-scopes:
         - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "select :\"M..e\", :mixed"
+          columns: [{name: '?', computed: true}, {name: '?', computed: true}]
+          text: select :"M..e", :mixed
       param-values:
-        - {name: unused, value: "1", statement-id: 0}
-        - {name: Mixed Case, value: "'x'", statement-id: 0}
-        - {name: mixed, value: "2", statement-id: 0}
+        - {name: unused, value: '1', statement-id: 0}
+        - {name: 'Mixed Case', value: "'x'", statement-id: 0}
+        - {name: mixed, value: '2', statement-id: 0}
 
   - name: parameters_param_tag_legacy_end
     script:
@@ -333,14 +321,7 @@ analyzer-snapshots:
         /* @end */
         select :year
       catalog-id: 1
-      errors:
-        - {type: MALFORMED_COMMENT_TAG, severity: WARNING, message: '@end without an opening tag', text: "@end"}
-      parameters:
-        - {kind: scalar, name: year, text: ":year"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', computed: true}
-          text: "select :year"
-      param-values:
-        - {name: year, value: "2024", statement-id: 0}
+      errors: [{type: MALFORMED_COMMENT_TAG, severity: WARNING, message: '@end without an opening tag', text: '@end'}]
+      parameters: [{kind: scalar, name: year, text: ':year'}]
+      name-scopes: [{scope-id: 0, columns: [{name: '?', computed: true}], text: 'select :year'}]
+      param-values: [{name: year, value: '2024', statement-id: 0}]

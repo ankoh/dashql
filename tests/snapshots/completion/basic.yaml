@@ -2,44 +2,21 @@ completion-snapshots:
 
   - name: empty
     catalog: {}
-    editor:
-      input: ''
-      catalog-id: 1
-      errors: []
-    cursor:
-      search:
-        text: ''
-        index: 0
+    editor: {input: '', catalog-id: 1, errors: []}
+    cursor: {search: {text: '', index: 0}}
     completions:
       limit: 3
       strategy: DEFAULT
       entries:
-        - value: select
-          location: ""
-          objects: []
-        - value: set
-          location: ""
-          objects: []
-        - value: with
-          location: ""
-          objects: []
-      text: ""
+        - {value: select, location: '', objects: []}
+        - {value: set, location: '', objects: []}
+        - {value: with, location: '', objects: []}
+      text: ''
 
   - name: complete_database_name
-    catalog:
-      script:
-        input: create table dbname.schemaname.foo(a int);
-        errors: []
-    editor:
-      input: select * from db
-      catalog-id: 2
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "db"}
-    cursor:
-      search:
-        text: db
-        index: 2
+    catalog: {script: {input: 'create table dbname.schemaname.foo(a int);', errors: []}}
+    editor: {input: 'select * from db', catalog-id: 2, errors: [], table-refs: [{type: name/unresolved, text: db}]}
+    cursor: {search: {text: db, index: 2}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -48,39 +25,18 @@ completion-snapshots:
       entries:
         - value: dbname
           name-tags: [DATABASE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "db"
-          location-qualified: "db"
-          objects:
-            - type: database
-              id: "256"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-        - value: db
-          candidate-tags: [IDENTITY]
-          location: "db"
-          location-qualified: "db"
-          objects: []
-        - value: where
-          location: "db"
-          location-qualified: "db"
-          objects: []
-      text: "db"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: db
+          location-qualified: db
+          objects: [{type: database, id: '256', candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]}]
+        - {value: db, candidate-tags: [IDENTITY], location: db, location-qualified: db, objects: []}
+        - {value: where, location: db, location-qualified: db, objects: []}
+      text: db
 
   - name: complete_schema_name
-    catalog:
-      script:
-        input: create table dbname.schemaname.foo(a int);
-        errors: []
-    editor:
-      input: select * from sch
-      catalog-id: 2
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "sch"}
-    cursor:
-      search:
-        text: sch
-        index: 3
+    catalog: {script: {input: 'create table dbname.schemaname.foo(a int);', errors: []}}
+    editor: {input: 'select * from sch', catalog-id: 2, errors: [], table-refs: [{type: name/unresolved, text: sch}]}
+    cursor: {search: {text: sch, index: 3}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -89,40 +45,26 @@ completion-snapshots:
       entries:
         - value: schemaname
           name-tags: [SCHEMA_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "sch"
-          location-qualified: "sch"
-          objects:
-            - type: schema
-              id: "256.65536"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: sch
+          location-qualified: sch
+          objects: [{type: schema, id: '256.65536', candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]}]
         - value: schema
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "sch"
-          location-qualified: "sch"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: sch
+          location-qualified: sch
           objects: []
         - value: schemas
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "sch"
-          location-qualified: "sch"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: sch
+          location-qualified: sch
           objects: []
-      text: "sch"
+      text: sch
 
   - name: complete_table_name
-    catalog:
-      script:
-        input: create table foo(a int);
-        errors: []
-    editor:
-      input: select * from fo
-      catalog-id: 2
-      errors: []
-      table-refs:
-        - {type: name/unresolved, text: "fo"}
-    cursor:
-      search:
-        text: fo
-        index: 2
+    catalog: {script: {input: 'create table foo(a int);', errors: []}}
+    editor: {input: 'select * from fo', catalog-id: 2, errors: [], table-refs: [{type: name/unresolved, text: fo}]}
+    cursor: {search: {text: fo, index: 2}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -131,48 +73,35 @@ completion-snapshots:
       entries:
         - value: foo
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: fo
+          location-qualified: fo
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: foo
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["a integer"]
+              detail: 1 column
+              columns: ['a integer']
         - value: following
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fo
+          location-qualified: fo
           objects: []
         - value: for
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fo"
-          location-qualified: "fo"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fo
+          location-qualified: fo
           objects: []
-      text: "fo"
+      text: fo
 
   - name: dont_complete_at_lrb
-    catalog:
-      script:
-        input: create table foo(a int);
-        errors: []
-    editor:
-      input: select * from ( foo );
-      catalog-id: 2
-      errors: []
-    cursor:
-      search:
-        text: from (
-        index: 6
-    completions:
-      limit: 3
-      strategy: DEFAULT
-      entries: []
-      text: "("
+    catalog: {script: {input: 'create table foo(a int);', errors: []}}
+    editor: {input: 'select * from ( foo );', catalog-id: 2, errors: []}
+    cursor: {search: {text: 'from (', index: 6}}
+    completions: {limit: 3, strategy: DEFAULT, entries: [], text: (}
 
   - name: table_name_resolving_column
     catalog:
@@ -186,14 +115,9 @@ completion-snapshots:
       input: select attr2 from tab
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/unresolved, text: "tab"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "attr2"}
-    cursor:
-      search:
-        text: tab
-        index: 3
+      table-refs: [{type: name/unresolved, text: tab}]
+      expressions: [{id: 0, type: colref/unresolved, text: attr2}]
+    cursor: {search: {text: tab, index: 3}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -202,111 +126,86 @@ completion-snapshots:
       entries:
         - value: table2
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,RESOLVING_TABLE,THROUGH_CATALOG]
-          location: "tab"
-          location-qualified: "tab"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, RESOLVING_TABLE, THROUGH_CATALOG]
+          location: tab
+          location-qualified: tab
           objects:
             - type: table
-              id: "256.65536.1:1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,RESOLVING_TABLE,THROUGH_CATALOG]
+              id: 256.65536.1:1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, RESOLVING_TABLE, THROUGH_CATALOG]
               qualified: table2
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["attr2 integer"]
+              detail: 1 column
+              columns: ['attr2 integer']
         - value: table1
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "tab"
-          location-qualified: "tab"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: tab
+          location-qualified: tab
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: table1
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["attr1 integer"]
+              detail: 1 column
+              columns: ['attr1 integer']
         - value: table3
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "tab"
-          location-qualified: "tab"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: tab
+          location-qualified: tab
           objects:
             - type: table
-              id: "256.65536.1:2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: table3
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["attr3 integer"]
-      text: "tab"
+              detail: 1 column
+              columns: ['attr3 integer']
+      text: tab
 
   - name: complete_function_name
-    catalog:
-      script:
-        input: create function mysum(x int) returns int;
-        errors: []
-    editor:
-      input: select mys
-      catalog-id: 2
-      errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "mys"}
-    cursor:
-      search:
-        text: mys
-        index: 3
+    catalog: {script: {input: 'create function mysum(x int) returns int;', errors: []}}
+    editor: {input: 'select mys', catalog-id: 2, errors: [], expressions: [{id: 0, type: colref/unresolved, text: mys}]}
+    cursor: {search: {text: mys, index: 3}}
     completions:
       limit: 3
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: mys
-          candidate-tags: [IDENTITY]
-          location: "mys"
-          location-qualified: "mys"
-          objects: []
+        - {value: mys, candidate-tags: [IDENTITY], location: mys, location-qualified: mys, objects: []}
         - value: mysum
           name-tags: [FUNCTION_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "mys"
-          location-qualified: "mys"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: mys
+          location-qualified: mys
           objects:
             - type: function
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: mysum
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "(x int) → int"
-        - value: from
-          location: "mys"
-          location-qualified: "mys"
-          objects: []
-      text: "mys"
+              detail: (x int) → int
+        - {value: from, location: mys, location-qualified: mys, objects: []}
+      text: mys
 
   - name: remap_external_names
-    catalog:
-      script:
-        input: create table external_name1(external_name2 int);
-        errors: []
+    catalog: {script: {input: 'create table external_name1(external_name2 int);', errors: []}}
     editor:
       input: select external_name2 from external_name1 where external_
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "external_name1"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: external_name1}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "external_name1", text: "external_name2"}
-        - {id: 1, type: colref/unresolved, text: "external_"}
-    cursor:
-      search:
-        text: where external_
-        index: 14
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: external_name1, text: external_name2}
+        - {id: 1, type: colref/unresolved, text: external_}
+    cursor: {search: {text: 'where external_', index: 14}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -314,66 +213,56 @@ completion-snapshots:
       relative: MID_OF_SYMBOL
       entries:
         - value: external
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
-          location: "external"
-          location-qualified: "external"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH]
+          location: external
+          location-qualified: external
           objects: []
         - value: external_name2
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "external_"
-          location-qualified: "external_"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: external_
+          location-qualified: external_
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: external_name1.external_name2
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · external_name1"
+              detail: integer · external_name1
         - value: external_
           candidate-tags: [IDENTITY]
-          location: "external_"
-          location-qualified: "external_"
+          location: external_
+          location-qualified: external_
           objects: []
         - value: external_name1
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "external_"
-          location-qualified: "external_"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: external_
+          location-qualified: external_
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: external_name1
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["external_name2 integer"]
-        - value: group
-          location: "external"
-          location-qualified: "external"
-          objects: []
-      text: "external_"
+              detail: 1 column
+              columns: ['external_name2 integer']
+        - {value: group, location: external, location-qualified: external, objects: []}
+      text: external_
 
   - name: remap_external_names_eof
-    catalog:
-      script:
-        input: create table external_name1(external_name2 int);
-        errors: []
+    catalog: {script: {input: 'create table external_name1(external_name2 int);', errors: []}}
     editor:
       input: select external_name2 from external_name1 where external_
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "external_name1"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: external_name1}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "external_name1", text: "external_name2"}
-        - {id: 1, type: colref/unresolved, text: "external_"}
-    cursor:
-      search:
-        text: where external_
-        index: 15
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: external_name1, text: external_name2}
+        - {id: 1, type: colref/unresolved, text: external_}
+    cursor: {search: {text: 'where external_', index: 15}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -382,44 +271,36 @@ completion-snapshots:
       entries:
         - value: external_name2
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "external_"
-          location-qualified: "external_"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: external_
+          location-qualified: external_
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: external_name1.external_name2
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · external_name1"
+              detail: integer · external_name1
         - value: external_
           candidate-tags: [IDENTITY]
-          location: "external_"
-          location-qualified: "external_"
+          location: external_
+          location-qualified: external_
           objects: []
         - value: external_name1
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "external_"
-          location-qualified: "external_"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: external_
+          location-qualified: external_
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: external_name1
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["external_name2 integer"]
-        - value: group
-          keyword-continuation: by
-          location: "external_"
-          location-qualified: "external_"
-          objects: []
-        - value: order
-          keyword-continuation: by
-          location: "external_"
-          location-qualified: "external_"
-          objects: []
-      text: "external_"
+              detail: 1 column
+              columns: ['external_name2 integer']
+        - {value: group, keyword-continuation: by, location: external_, location-qualified: external_, objects: []}
+        - {value: order, keyword-continuation: by, location: external_, location-qualified: external_, objects: []}
+      text: external_

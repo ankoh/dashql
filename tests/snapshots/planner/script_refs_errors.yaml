@@ -14,23 +14,14 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
-      diagnostics:
-        - script: bar
-          text: ":foo"
-          error: true
-          message: 'unknown script or attachment :foo'
+      diagnostics: [{script: bar, text: ':foo', error: true, message: 'unknown script or attachment :foo'}]
       checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              kind: invalid
-              errors:
-                - 'unknown script or attachment :foo'
+        - {script: bar, references: [{text: ':foo', kind: invalid, errors: ['unknown script or attachment :foo']}]}
 
   - name: AmbiguousScriptName
     scripts:
@@ -52,40 +43,31 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625"
+          signature: 8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625
         - name: FOO
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a59c95413432d1231bf4718e6788c5089971307b709fdaa7248ed168fcd5e944"
+          signature: a59c95413432d1231bf4718e6788c5089971307b709fdaa7248ed168fcd5e944
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: bar
-          text: ":foo"
-          error: true
-          message: 'the table parameter :foo matches Foo.sql and FOO.sql'
+        - {script: bar, text: ':foo', error: true, message: 'the table parameter :foo matches Foo.sql and FOO.sql'}
       checked-references:
         - script: bar
-          references:
-            - text: ":foo"
-              kind: invalid
-              errors:
-                - 'the table parameter :foo matches Foo.sql and FOO.sql'
-      collisions:
-        - name: Foo
-          members: [Foo.sql,FOO.sql]
+          references: [{text: ':foo', kind: invalid, errors: ['the table parameter :foo matches Foo.sql and FOO.sql']}]
+      collisions: [{name: Foo, members: [Foo.sql, FOO.sql]}]
 
   - name: PositionalTableParameter
     scripts:
@@ -102,31 +84,29 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 1
-          signature: "a6ffa3d1810765293709c0d304ff903d6dab9f112d5b7c55e3008f54591a8fa3"
+          signature: a6ffa3d1810765293709c0d304ff903d6dab9f112d5b7c55e3008f54591a8fa3
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
         - script: bar
-          text: "$1"
+          text: $1
           error: true
           message: the positional table parameter $1 cannot reference a script or an attachment
         - script: bar
-          text: "?"
+          text: '?'
           error: true
           message: the positional table parameter ? cannot reference a script or an attachment
       checked-references:
         - script: bar
           references:
-            - text: "$1"
+            - text: $1
               kind: invalid
-              errors:
-                - the positional table parameter $1 cannot reference a script or an attachment
-            - text: "?"
+              errors: ['the positional table parameter $1 cannot reference a script or an attachment']
+            - text: '?'
               kind: invalid
-              errors:
-                - the positional table parameter ? cannot reference a script or an attachment
+              errors: ['the positional table parameter ? cannot reference a script or an attachment']
 
   - name: WriteTarget
     scripts:
@@ -146,38 +126,26 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625"
+          signature: 8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: false
           terminal-statement-id: 1
-          signature: "ab8ad052bff996dbd34abbc32bdce053b887cc9ccc3c933ed4d2410a4ee573a2"
+          signature: ab8ad052bff996dbd34abbc32bdce053b887cc9ccc3c933ed4d2410a4ee573a2
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: bar
-          text: ":foo"
-          error: true
-          message: 'the table parameter :foo cannot be written'
-        - script: bar
-          text: ":foo"
-          error: true
-          message: 'the table parameter :foo cannot be written'
+        - {script: bar, text: ':foo', error: true, message: 'the table parameter :foo cannot be written'}
+        - {script: bar, text: ':foo', error: true, message: 'the table parameter :foo cannot be written'}
       checked-references:
         - script: bar
           references:
-            - text: ":foo"
-              kind: invalid
-              errors:
-                - 'the table parameter :foo cannot be written'
-            - text: ":foo"
-              kind: invalid
-              errors:
-                - 'the table parameter :foo cannot be written'
+            - {text: ':foo', kind: invalid, errors: ['the table parameter :foo cannot be written']}
+            - {text: ':foo', kind: invalid, errors: ['the table parameter :foo cannot be written']}
 
   - name: ReferenceOutsideOfQuery
     catalog: |
@@ -198,32 +166,24 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "374d193f63e23244ced8352c64546ead61442167383db49dc645386515afb8ec"
+          signature: 374d193f63e23244ced8352c64546ead61442167383db49dc645386515afb8ec
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "97a8b55718fb7485a1fae86c57fe185808a42c431f767a31d83a8f95c732ff3d"
+          signature: 97a8b55718fb7485a1fae86c57fe185808a42c431f767a31d83a8f95c732ff3d
           references: [foo]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
-      diagnostics:
-        - script: bar
-          text: ":foo"
-          error: true
-          message: a table parameter must be part of a query
+      diagnostics: [{script: bar, text: ':foo', error: true, message: 'a table parameter must be part of a query'}]
       checked-references:
         - script: bar
           references:
-            - text: ":foo"
-              target: foo
-              kind: invalid
-              errors:
-                - a table parameter must be part of a query
+            - {text: ':foo', target: foo, kind: invalid, errors: ['a table parameter must be part of a query']}
 
   - name: ProducerWithoutQuery
     catalog: |
@@ -253,79 +213,72 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 0
-          signature: "e20c61abd06619e63c0ff777b7a0de3e51d5fe5472e4333232359fef0530cb97"
+          signature: e20c61abd06619e63c0ff777b7a0de3e51d5fe5472e4333232359fef0530cb97
         - name: creates
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 0
-          signature: "f40891db6ced98d348de79b4545975072cee329e5073aa19204d6ad0a4e1b93e"
+          signature: f40891db6ced98d348de79b4545975072cee329e5073aa19204d6ad0a4e1b93e
         - name: explains
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "499b9a9ae7d8f6146c88fa7aefe66750f7571af12db57d2c4784f402232f3cf9"
+          signature: 499b9a9ae7d8f6146c88fa7aefe66750f7571af12db57d2c4784f402232f3cf9
         - name: empty
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: false
-          signature: "df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119"
+          signature: df3f619804a92fdb4057192dc43dd748ea778adc52bc498ce80524c014b81119
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "0383b5d0ab652c0db37041f362c95af1dcae23c31c1939ac2922a32756e58cdf"
-          references: [inserts,creates,explains,empty]
+          signature: 0383b5d0ab652c0db37041f362c95af1dcae23c31c1939ac2922a32756e58cdf
+          references: [inserts, creates, explains, empty]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
         - script: bar
-          text: ":inserts"
+          text: ':inserts'
           error: true
           message: inserts.sql is no single SELECT that bar.sql could read
         - script: bar
-          text: ":creates"
+          text: ':creates'
           error: true
           message: creates.sql is no single SELECT that bar.sql could read
         - script: bar
-          text: ":explains"
+          text: ':explains'
           error: true
           message: explains.sql is no single SELECT that bar.sql could read
-        - script: bar
-          text: ":empty"
-          error: true
-          message: empty.sql is no single SELECT that bar.sql could read
+        - {script: bar, text: ':empty', error: true, message: 'empty.sql is no single SELECT that bar.sql could read'}
       checked-references:
         - script: bar
           references:
-            - text: ":inserts"
+            - text: ':inserts'
               target: inserts
               kind: invalid
-              errors:
-                - inserts.sql is no single SELECT that bar.sql could read
-            - text: ":creates"
+              errors: ['inserts.sql is no single SELECT that bar.sql could read']
+            - text: ':creates'
               target: creates
               kind: invalid
-              errors:
-                - creates.sql is no single SELECT that bar.sql could read
-            - text: ":explains"
+              errors: ['creates.sql is no single SELECT that bar.sql could read']
+            - text: ':explains'
               target: explains
               kind: invalid
-              errors:
-                - explains.sql is no single SELECT that bar.sql could read
-            - text: ":empty"
+              errors: ['explains.sql is no single SELECT that bar.sql could read']
+            - text: ':empty'
               target: empty
               kind: invalid
-              errors:
-                - empty.sql is no single SELECT that bar.sql could read
+              errors: ['empty.sql is no single SELECT that bar.sql could read']
 
   - name: ProducerWithSyntaxErrors
     scripts:
@@ -338,38 +291,29 @@ planner-snapshots:
     expected:
       valid: false
       scripts:
-        - name: foo
-          text-version: 1
-          analyzed-text-version: 1
-          analyzed-catalog-revision: 1
-          cacheable: false
+        - {name: foo, text-version: 1, analyzed-text-version: 1, analyzed-catalog-revision: 1, cacheable: false}
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: foo
-          error: true
-          message: 'parser: expected a table reference after FROM'
-        - script: foo
-          error: true
-          message: 'unsupported SQL: parser produced no statements'
+        - {script: foo, error: true, message: 'parser: expected a table reference after FROM'}
+        - {script: foo, error: true, message: 'unsupported SQL: parser produced no statements'}
       checked-references:
         - script: bar
           references:
-            - text: ":foo"
+            - text: ':foo'
               target: foo
               kind: invalid
-              errors:
-                - foo.sql is no single SELECT that bar.sql could read
+              errors: ['foo.sql is no single SELECT that bar.sql could read']
 
   - name: SelfReference
     scripts:
@@ -385,25 +329,17 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
-      diagnostics:
-        - script: foo
-          text: ":foo"
-          error: true
-          message: 'cyclic script reference: foo.sql -> foo.sql'
+      diagnostics: [{script: foo, text: ':foo', error: true, message: 'cyclic script reference: foo.sql -> foo.sql'}]
       checked-references:
         - script: foo
           references:
-            - text: ":foo"
-              target: foo
-              kind: invalid
-              errors:
-                - 'cyclic script reference: foo.sql -> foo.sql'
+            - {text: ':foo', target: foo, kind: invalid, errors: ['cyclic script reference: foo.sql -> foo.sql']}
 
   - name: Cycles
     scripts:
@@ -431,7 +367,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "aadc55335fee73057eb54b297b73ca890d086bd97297c680149b143a96bc7f9f"
+          signature: aadc55335fee73057eb54b297b73ca890d086bd97297c680149b143a96bc7f9f
           references: [b]
         - name: b
           text-version: 1
@@ -439,7 +375,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "0e27f616b373a9839fca73e147c203cef5d4a3aeba9fa7c67a39671882c366c5"
+          signature: 0e27f616b373a9839fca73e147c203cef5d4a3aeba9fa7c67a39671882c366c5
           references: [a]
         - name: c
           text-version: 1
@@ -447,7 +383,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "0fbac00f291375319e2cae4e17bcb9c9f5cfdb36a346e715a6747e8289554c2a"
+          signature: 0fbac00f291375319e2cae4e17bcb9c9f5cfdb36a346e715a6747e8289554c2a
           references: [d]
         - name: d
           text-version: 1
@@ -455,7 +391,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "2d14d248c6e1f86f841f676992a062c00fb2145f546853f72b7ad0a13a700466"
+          signature: 2d14d248c6e1f86f841f676992a062c00fb2145f546853f72b7ad0a13a700466
           references: [e]
         - name: e
           text-version: 1
@@ -463,51 +399,28 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "00ef3ee344327550d6e1d9863bcb64272b149a7943fbd14899e4d06d86a218ec"
+          signature: 00ef3ee344327550d6e1d9863bcb64272b149a7943fbd14899e4d06d86a218ec
           references: [c]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: b
-          text: ":a"
-          error: true
-          message: 'cyclic script reference: a.sql -> b.sql -> a.sql'
-        - script: e
-          text: ":c"
-          error: true
-          message: 'cyclic script reference: c.sql -> d.sql -> e.sql -> c.sql'
+        - {script: b, text: ':a', error: true, message: 'cyclic script reference: a.sql -> b.sql -> a.sql'}
+        - {script: e, text: ':c', error: true, message: 'cyclic script reference: c.sql -> d.sql -> e.sql -> c.sql'}
       checked-references:
-        - script: a
-          references:
-            - text: ":b"
-              target: b
-              kind: inline
+        - {script: a, references: [{text: ':b', target: b, kind: inline}]}
         - script: b
           references:
-            - text: ":a"
-              target: a
-              kind: invalid
-              errors:
-                - 'cyclic script reference: a.sql -> b.sql -> a.sql'
-        - script: c
-          references:
-            - text: ":d"
-              target: d
-              kind: inline
-        - script: d
-          references:
-            - text: ":e"
-              target: e
-              kind: inline
+            - {text: ':a', target: a, kind: invalid, errors: ['cyclic script reference: a.sql -> b.sql -> a.sql']}
+        - {script: c, references: [{text: ':d', target: d, kind: inline}]}
+        - {script: d, references: [{text: ':e', target: e, kind: inline}]}
         - script: e
           references:
-            - text: ":c"
+            - text: ':c'
               target: c
               kind: invalid
-              errors:
-                - 'cyclic script reference: c.sql -> d.sql -> e.sql -> c.sql'
+              errors: ['cyclic script reference: c.sql -> d.sql -> e.sql -> c.sql']
 
   - name: ProducerOfSeveralStatements
     scripts:
@@ -531,48 +444,40 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "b68086a7721ce514272411ca827e68ac4323b124c57f0628f8facbc6311ea864"
+          signature: b68086a7721ce514272411ca827e68ac4323b124c57f0628f8facbc6311ea864
         - name: two
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 1
-          signature: "43aa3ad8db532975a57b9d3e5082c62f0ae9fed39b83b5673dbbc9ca9ec8ce11"
+          signature: 43aa3ad8db532975a57b9d3e5082c62f0ae9fed39b83b5673dbbc9ca9ec8ce11
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "85b5a01ba20d17195ce368fe2989caedaec2574cb8992f159f52f1df040ca2c5"
-          references: [foo,two]
+          signature: 85b5a01ba20d17195ce368fe2989caedaec2574cb8992f159f52f1df040ca2c5
+          references: [foo, two]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: bar
-          text: ":foo"
-          error: true
-          message: foo.sql is no single SELECT that bar.sql could read
-        - script: bar
-          text: ":two"
-          error: true
-          message: two.sql is no single SELECT that bar.sql could read
+        - {script: bar, text: ':foo', error: true, message: 'foo.sql is no single SELECT that bar.sql could read'}
+        - {script: bar, text: ':two', error: true, message: 'two.sql is no single SELECT that bar.sql could read'}
       checked-references:
         - script: bar
           references:
-            - text: ":foo"
+            - text: ':foo'
               target: foo
               kind: invalid
-              errors:
-                - foo.sql is no single SELECT that bar.sql could read
-            - text: ":two"
+              errors: ['foo.sql is no single SELECT that bar.sql could read']
+            - text: ':two'
               target: two
               kind: invalid
-              errors:
-                - two.sql is no single SELECT that bar.sql could read
+              errors: ['two.sql is no single SELECT that bar.sql could read']
 
   - name: WriteTargetOfUpdateAndMerge
     catalog: |
@@ -594,38 +499,26 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "8d907e2ebb01ccc235759922308fd4dbf7739ffbc10d4edd991f624539d3861f"
+          signature: 8d907e2ebb01ccc235759922308fd4dbf7739ffbc10d4edd991f624539d3861f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "d4346ebe3a70703cf059baaeec4b92bdedef63fa6b55a5946d83255ef62f068a"
+          signature: d4346ebe3a70703cf059baaeec4b92bdedef63fa6b55a5946d83255ef62f068a
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: bar
-          text: ":foo"
-          error: true
-          message: 'the table parameter :foo cannot be written'
-        - script: bar
-          text: ":foo"
-          error: true
-          message: 'the table parameter :foo cannot be written'
+        - {script: bar, text: ':foo', error: true, message: 'the table parameter :foo cannot be written'}
+        - {script: bar, text: ':foo', error: true, message: 'the table parameter :foo cannot be written'}
       checked-references:
         - script: bar
           references:
-            - text: ":foo"
-              kind: invalid
-              errors:
-                - 'the table parameter :foo cannot be written'
-            - text: ":foo"
-              kind: invalid
-              errors:
-                - 'the table parameter :foo cannot be written'
+            - {text: ':foo', kind: invalid, errors: ['the table parameter :foo cannot be written']}
+            - {text: ':foo', kind: invalid, errors: ['the table parameter :foo cannot be written']}
 
   - name: ReferenceInUpdateFromAndMergeUsing
     catalog: |
@@ -647,41 +540,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "8d907e2ebb01ccc235759922308fd4dbf7739ffbc10d4edd991f624539d3861f"
+          signature: 8d907e2ebb01ccc235759922308fd4dbf7739ffbc10d4edd991f624539d3861f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "8c5d0b0fd627e68681678f174db5cc0ed074a04bd6db9bf5ddd73b562e63b29e"
+          signature: 8c5d0b0fd627e68681678f174db5cc0ed074a04bd6db9bf5ddd73b562e63b29e
           references: [foo]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: bar
-          text: ":foo"
-          error: true
-          message: a table parameter must be part of a query
-        - script: bar
-          text: ":foo"
-          error: true
-          message: a table parameter must be part of a query
+        - {script: bar, text: ':foo', error: true, message: 'a table parameter must be part of a query'}
+        - {script: bar, text: ':foo', error: true, message: 'a table parameter must be part of a query'}
       checked-references:
         - script: bar
           references:
-            - text: ":foo"
-              target: foo
-              kind: invalid
-              errors:
-                - a table parameter must be part of a query
-            - text: ":foo"
-              target: foo
-              kind: invalid
-              errors:
-                - a table parameter must be part of a query
+            - {text: ':foo', target: foo, kind: invalid, errors: ['a table parameter must be part of a query']}
+            - {text: ':foo', target: foo, kind: invalid, errors: ['a table parameter must be part of a query']}
 
   - name: CycleWithEntry
     scripts:
@@ -706,7 +585,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "0e27f616b373a9839fca73e147c203cef5d4a3aeba9fa7c67a39671882c366c5"
+          signature: 0e27f616b373a9839fca73e147c203cef5d4a3aeba9fa7c67a39671882c366c5
           references: [a]
         - name: a
           text-version: 1
@@ -714,7 +593,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "aadc55335fee73057eb54b297b73ca890d086bd97297c680149b143a96bc7f9f"
+          signature: aadc55335fee73057eb54b297b73ca890d086bd97297c680149b143a96bc7f9f
           references: [b]
         - name: b
           text-version: 1
@@ -722,7 +601,7 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "00ef3ee344327550d6e1d9863bcb64272b149a7943fbd14899e4d06d86a218ec"
+          signature: 00ef3ee344327550d6e1d9863bcb64272b149a7943fbd14899e4d06d86a218ec
           references: [c]
         - name: c
           text-version: 1
@@ -730,37 +609,21 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "0e27f616b373a9839fca73e147c203cef5d4a3aeba9fa7c67a39671882c366c5"
+          signature: 0e27f616b373a9839fca73e147c203cef5d4a3aeba9fa7c67a39671882c366c5
           references: [a]
       entities: []
       unresolved-references: []
       nodes: []
       edges: []
       diagnostics:
-        - script: c
-          text: ":a"
-          error: true
-          message: 'cyclic script reference: a.sql -> b.sql -> c.sql -> a.sql'
+        - {script: c, text: ':a', error: true, message: 'cyclic script reference: a.sql -> b.sql -> c.sql -> a.sql'}
       checked-references:
-        - script: entry
-          references:
-            - text: ":a"
-              target: a
-              kind: inline
-        - script: a
-          references:
-            - text: ":b"
-              target: b
-              kind: inline
-        - script: b
-          references:
-            - text: ":c"
-              target: c
-              kind: inline
+        - {script: entry, references: [{text: ':a', target: a, kind: inline}]}
+        - {script: a, references: [{text: ':b', target: b, kind: inline}]}
+        - {script: b, references: [{text: ':c', target: c, kind: inline}]}
         - script: c
           references:
-            - text: ":a"
+            - text: ':a'
               target: a
               kind: invalid
-              errors:
-                - 'cyclic script reference: a.sql -> b.sql -> c.sql -> a.sql'
+              errors: ['cyclic script reference: a.sql -> b.sql -> c.sql -> a.sql']

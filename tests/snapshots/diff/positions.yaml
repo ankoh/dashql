@@ -10,17 +10,9 @@ diff-snapshots:
       select b from u;
     expected:
       ops:
-        - code: INSERT
-          target-statement: 0
-          target-span: "select x from v"
-        - code: KEEP
-          source-statement: 0
-          target-statement: 1
-          target-span: "select a from t"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 2
-          target-span: "select b from u"
+        - {code: INSERT, target-statement: 0, target-span: 'select x from v'}
+        - {code: KEEP, source-statement: 0, target-statement: 1, target-span: 'select a from t'}
+        - {code: KEEP, source-statement: 1, target-statement: 2, target-span: 'select b from u'}
 
   - name: insert_in_middle
     source: |-
@@ -34,21 +26,10 @@ diff-snapshots:
       select c from w;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: INSERT
-          target-statement: 1
-          target-span: "select x from v"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 2
-          target-span: "select b from u"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 3
-          target-span: "select c from w"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: INSERT, target-statement: 1, target-span: 'select x from v'}
+        - {code: KEEP, source-statement: 1, target-statement: 2, target-span: 'select b from u'}
+        - {code: KEEP, source-statement: 2, target-statement: 3, target-span: 'select c from w'}
 
   - name: insert_block_in_middle
     source: |-
@@ -62,23 +43,11 @@ diff-snapshots:
       select b from u;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: INSERT
-          target-statement: 1
-          target-span: "select x from v"
-        - code: INSERT
-          target-statement: 2
-          target-span: "select y from v"
-        - code: INSERT
-          target-statement: 3
-          target-span: "select z from v"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 4
-          target-span: "select b from u"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: INSERT, target-statement: 1, target-span: 'select x from v'}
+        - {code: INSERT, target-statement: 2, target-span: 'select y from v'}
+        - {code: INSERT, target-statement: 3, target-span: 'select z from v'}
+        - {code: KEEP, source-statement: 1, target-statement: 4, target-span: 'select b from u'}
 
   - name: delete_first
     source: |-
@@ -90,17 +59,9 @@ diff-snapshots:
       select c from w;
     expected:
       ops:
-        - code: DELETE
-          source-statement: 0
-          source-span: "select a from t"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 0
-          target-span: "select b from u"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 1
-          target-span: "select c from w"
+        - {code: DELETE, source-statement: 0, source-span: 'select a from t'}
+        - {code: KEEP, source-statement: 1, target-statement: 0, target-span: 'select b from u'}
+        - {code: KEEP, source-statement: 2, target-statement: 1, target-span: 'select c from w'}
 
   - name: delete_middle
     source: |-
@@ -112,17 +73,9 @@ diff-snapshots:
       select c from w;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: DELETE
-          source-statement: 1
-          source-span: "select b from u"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 1
-          target-span: "select c from w"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: DELETE, source-statement: 1, source-span: 'select b from u'}
+        - {code: KEEP, source-statement: 2, target-statement: 1, target-span: 'select c from w'}
 
   - name: replace_middle_completely
     source: |-
@@ -135,20 +88,10 @@ diff-snapshots:
       select c from w;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: DELETE
-          source-statement: 1
-          source-span: "select b, ..here x = 1"
-        - code: INSERT
-          target-statement: 1
-          target-span: "create tab..z (id int)"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 2
-          target-span: "select c from w"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: DELETE, source-statement: 1, source-span: 'select b, ..here x = 1'}
+        - {code: INSERT, target-statement: 1, target-span: 'create tab..z (id int)'}
+        - {code: KEEP, source-statement: 2, target-statement: 2, target-span: 'select c from w'}
 
   - name: update_middle_slightly
     source: |-
@@ -161,19 +104,9 @@ diff-snapshots:
       select c from w;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 0
-          target-span: "select a from t"
-        - code: UPDATE
-          source-statement: 1
-          target-statement: 1
-          target-changes:
-            - text: "2"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 2
-          target-span: "select c from w"
+        - {code: KEEP, source-statement: 0, target-statement: 0, target-span: 'select a from t'}
+        - {code: UPDATE, source-statement: 1, target-statement: 1, target-changes: [{text: '2'}]}
+        - {code: KEEP, source-statement: 2, target-statement: 2, target-span: 'select c from w'}
 
   - name: rotate_first_to_end
     source: |-
@@ -186,18 +119,9 @@ diff-snapshots:
       select a from t;
     expected:
       ops:
-        - code: MOVE
-          source-statement: 0
-          target-statement: 2
-          target-span: "select a from t"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 0
-          target-span: "select b from u"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 1
-          target-span: "select c from w"
+        - {code: MOVE, source-statement: 0, target-statement: 2, target-span: 'select a from t'}
+        - {code: KEEP, source-statement: 1, target-statement: 0, target-span: 'select b from u'}
+        - {code: KEEP, source-statement: 2, target-statement: 1, target-span: 'select c from w'}
 
   - name: reverse_three
     source: |-
@@ -210,18 +134,9 @@ diff-snapshots:
       select a from t;
     expected:
       ops:
-        - code: MOVE
-          source-statement: 0
-          target-statement: 2
-          target-span: "select a from t"
-        - code: MOVE
-          source-statement: 1
-          target-statement: 1
-          target-span: "select b from u"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 0
-          target-span: "select c from w"
+        - {code: MOVE, source-statement: 0, target-statement: 2, target-span: 'select a from t'}
+        - {code: MOVE, source-statement: 1, target-statement: 1, target-span: 'select b from u'}
+        - {code: KEEP, source-statement: 2, target-statement: 0, target-span: 'select c from w'}
 
   - name: move_and_insert
     source: |-
@@ -235,21 +150,10 @@ diff-snapshots:
       select a from t;
     expected:
       ops:
-        - code: MOVE
-          source-statement: 0
-          target-statement: 3
-          target-span: "select a from t"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 0
-          target-span: "select b from u"
-        - code: INSERT
-          target-statement: 1
-          target-span: "select x from v"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 2
-          target-span: "select c from w"
+        - {code: MOVE, source-statement: 0, target-statement: 3, target-span: 'select a from t'}
+        - {code: KEEP, source-statement: 1, target-statement: 0, target-span: 'select b from u'}
+        - {code: INSERT, target-statement: 1, target-span: 'select x from v'}
+        - {code: KEEP, source-statement: 2, target-statement: 2, target-span: 'select c from w'}
 
   - name: rotate_last_to_start
     source: |-
@@ -262,18 +166,9 @@ diff-snapshots:
       select b from u;
     expected:
       ops:
-        - code: KEEP
-          source-statement: 0
-          target-statement: 1
-          target-span: "select a from t"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 2
-          target-span: "select b from u"
-        - code: MOVE
-          source-statement: 2
-          target-statement: 0
-          target-span: "select c from w"
+        - {code: KEEP, source-statement: 0, target-statement: 1, target-span: 'select a from t'}
+        - {code: KEEP, source-statement: 1, target-statement: 2, target-span: 'select b from u'}
+        - {code: MOVE, source-statement: 2, target-statement: 0, target-span: 'select c from w'}
 
   - name: swap_first_and_last
     source: |-
@@ -288,22 +183,10 @@ diff-snapshots:
       select a from t;
     expected:
       ops:
-        - code: MOVE
-          source-statement: 0
-          target-statement: 3
-          target-span: "select a from t"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 1
-          target-span: "select b from u"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 2
-          target-span: "select c from w"
-        - code: MOVE
-          source-statement: 3
-          target-statement: 0
-          target-span: "select d from x"
+        - {code: MOVE, source-statement: 0, target-statement: 3, target-span: 'select a from t'}
+        - {code: KEEP, source-statement: 1, target-statement: 1, target-span: 'select b from u'}
+        - {code: KEEP, source-statement: 2, target-statement: 2, target-span: 'select c from w'}
+        - {code: MOVE, source-statement: 3, target-statement: 0, target-span: 'select d from x'}
 
   - name: update_prefers_same_section
     source: |-
@@ -315,19 +198,9 @@ diff-snapshots:
       select a, b, c, d, e, f, g, h from t where x = 1 and y = 3;
     expected:
       ops:
-        - code: UPDATE
-          source-statement: 0
-          target-statement: 0
-          target-changes:
-            - text: "9"
-            - text: "9"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 1
-          target-span: "select k from kept"
-        - code: INSERT
-          target-statement: 2
-          target-span: "select a, .. and y = 3"
+        - {code: UPDATE, source-statement: 0, target-statement: 0, target-changes: [{text: '9'}, {text: '9'}]}
+        - {code: KEEP, source-statement: 1, target-statement: 1, target-span: 'select k from kept'}
+        - {code: INSERT, target-statement: 2, target-span: 'select a, .. and y = 3'}
 
   - name: rename_table_everywhere
     source: |-
@@ -340,21 +213,9 @@ diff-snapshots:
       select a from orders;
     expected:
       ops:
-        - code: UPDATE
-          source-statement: 0
-          target-statement: 0
-          target-changes:
-            - text: "orders"
-        - code: UPDATE
-          source-statement: 1
-          target-statement: 1
-          target-changes:
-            - text: "orders"
-        - code: UPDATE
-          source-statement: 2
-          target-statement: 2
-          target-changes:
-            - text: "orders"
+        - {code: UPDATE, source-statement: 0, target-statement: 0, target-changes: [{text: orders}]}
+        - {code: UPDATE, source-statement: 1, target-statement: 1, target-changes: [{text: orders}]}
+        - {code: UPDATE, source-statement: 2, target-statement: 2, target-changes: [{text: orders}]}
 
   - name: swap_ddl_and_query
     source: |-
@@ -367,15 +228,6 @@ diff-snapshots:
       select a from t;
     expected:
       ops:
-        - code: MOVE
-          source-statement: 0
-          target-statement: 1
-          target-span: "create tab.. t (a int)"
-        - code: KEEP
-          source-statement: 1
-          target-statement: 0
-          target-span: "insert int..values (1)"
-        - code: KEEP
-          source-statement: 2
-          target-statement: 2
-          target-span: "select a from t"
+        - {code: MOVE, source-statement: 0, target-statement: 1, target-span: 'create tab.. t (a int)'}
+        - {code: KEEP, source-statement: 1, target-statement: 0, target-span: 'insert int..values (1)'}
+        - {code: KEEP, source-statement: 2, target-statement: 2, target-span: 'select a from t'}

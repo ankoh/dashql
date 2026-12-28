@@ -9,9 +9,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             width: 30
             expected: |-
@@ -42,9 +40,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               --
@@ -63,9 +59,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               -- text
@@ -82,9 +76,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             width: 20
             expected: |-
@@ -105,9 +97,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             width: 20
             expected: |-
@@ -128,9 +118,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             width: 30
             expected: |-
@@ -161,9 +149,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             width: 30
             expected: |-
@@ -202,9 +188,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               /**
@@ -233,9 +217,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               /**
@@ -260,9 +242,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select region from sales;
+          - {mode: inline, expected: 'select region from sales;'}
           - mode: compact
             expected: |-
               /**
@@ -290,9 +270,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               /**
@@ -325,9 +303,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               /**
@@ -359,9 +335,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select date, revenue from sales;
+          - {mode: inline, expected: 'select date, revenue from sales;'}
           - mode: compact
             expected: |-
               /**
@@ -393,9 +367,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select region, revenue from sales;
+          - {mode: inline, expected: 'select region, revenue from sales;'}
           - mode: compact
             width: 80
             expected: |-
@@ -502,9 +474,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               -- @vis markdown
@@ -532,9 +502,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               /**
@@ -565,9 +533,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               /**
@@ -595,9 +561,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               -- @ text
@@ -612,9 +576,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               -- first line second line
@@ -665,9 +627,7 @@ formatter-snapshots:
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select 1;
+          - {mode: inline, expected: 'select 1;'}
           - mode: compact
             expected: |-
               -- Separated

@@ -11,7 +11,7 @@ use super::analyzer::capabilities_of;
 use super::planner::{self, load_catalog, FixtureConnection, FixtureScript, PLANNER_MOUNT_PREFIX};
 use super::Map;
 use crate::executor::Executor;
-use crate::ryml::Node;
+use crate::yaml::{string, YamlExt};
 use dashql_buffers::editor::EditorOffsetUnit;
 use dashql_core::script::Script;
 use dashql_core::sql_literal::SqlLiteral;
@@ -194,7 +194,7 @@ fn connection(fixture: &FixtureConnection) -> Result<Rc<ScriptConnection>, Strin
 
 /// Apply the values of the inputs like the controls: the literal of the value with the type of the input, written into
 /// the scripts that use it. Returns the literal or the error of every value and the inputs that changed.
-fn apply_inputs(workbook: &mut Workbook, inputs: &[FixtureInput]) -> Result<(Vec<Node>, Vec<String>), String> {
+fn apply_inputs(workbook: &mut Workbook, inputs: &[FixtureInput]) -> Result<(Vec<Yaml>, Vec<String>), String> {
     let mut encoded = Vec::new();
     let mut changed = Vec::new();
     for input in inputs {
@@ -211,12 +211,12 @@ fn apply_inputs(workbook: &mut Workbook, inputs: &[FixtureInput]) -> Result<(Vec
         };
         let known = found.type_source != InputTypeSource::None;
         let mut m = Map::new();
-        m.plain("name", &input.name);
-        m.quoted("value", &input.value);
+        m.text("name", &input.name);
+        m.text("value", &input.value);
         match SqlLiteral::from_value(&input.value, known.then_some(&found.sql_type)) {
             Ok(literal) => {
                 let literal = literal.to_hyper();
-                m.quoted("literal", &literal);
+                m.text("literal", &literal);
                 let mut keys: Vec<_> = Vec::new();
                 for consumer in &found.consumers {
                     let key = workbook.scripts().get(consumer.script as usize).map(|s| s.key());
@@ -231,26 +231,26 @@ fn apply_inputs(workbook: &mut Workbook, inputs: &[FixtureInput]) -> Result<(Vec
             }
             // The control marks the value and writes nothing
             Err(error) => {
-                m.quoted("error", &error);
+                m.text("error", &error);
             }
         }
-        encoded.push(m.into_node());
+        encoded.push(m.into_yaml());
     }
     Ok((encoded, changed))
 }
 
-/// The SQL of a statement as block literal, double-quoted if a line ends with whitespace, which a block literal loses
-fn sql_node(text: &str) -> Node {
+/// The SQL of a statement with a line break at the end, without one if a line ends with whitespace
+fn sql_node(text: &str) -> Yaml {
     if text.is_empty() || text.lines().any(|line| line.ends_with([' ', '\t'])) || text.ends_with('\n') {
-        Node::dquo(text)
+        string(text)
     } else {
-        Node::literal(format!("{text}\n"))
+        string(format!("{text}\n"))
     }
 }
 
 /// Run a case, its connections record what they receive
-pub fn complete(case: &mut Node) -> Result<(), String> {
-    let fixture = Fixture::from_yaml(&case.to_yaml());
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
+    let fixture = Fixture::from_yaml(case);
     let mut connections = Vec::new();
     for c in &fixture.connections {
         connections.push(connection(c)?);
@@ -289,7 +289,7 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
 
     let mut out = Map::new();
     if !inputs.is_empty() {
-        out.insert("inputs", Node::seq(inputs));
+        out.insert("inputs", Yaml::Array(inputs));
     }
     let several = fixture.connections.len() > 1;
     let statements = host
@@ -299,10 +299,10 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
         .map(|request| {
             let origin = &request.origin;
             let mut m = Map::new();
-            m.plain("script", &origin.script);
-            m.plain("statement", &format!("{}/{}", origin.statement, origin.statements));
+            m.text("script", &origin.script);
+            m.text("statement", &format!("{}/{}", origin.statement, origin.statements));
             if several {
-                m.plain("connection", &request.connection_id);
+                m.text("connection", &request.connection_id);
             }
             m.insert("sql", sql_node(&request.text));
             if origin.result {
@@ -310,35 +310,35 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
                 let workbook = workbook.borrow();
                 let visualization = workbook.script_by_file(&origin.script).and_then(|s| s.visualization());
                 if let Some(renderer) = visualization.and_then(|v| v.visualization.renderer.as_deref()) {
-                    m.plain("visualization", renderer);
+                    m.text("visualization", renderer);
                 }
             }
             if !origin.inlined.is_empty() {
-                m.insert("inlines", Node::flow_seq(origin.inlined.iter().map(|s| super::plain(s)).collect()));
+                m.insert("inlines", Yaml::Array(origin.inlined.iter().map(|s| string(s)).collect()));
             }
             if let Some(path) = &origin.materializes {
-                m.plain("materializes", path);
+                m.text("materializes", path);
             }
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    out.insert("statements", Node::seq(statements));
-    let events: Vec<Node> = host
+    out.insert("statements", Yaml::Array(statements));
+    let events: Vec<Yaml> = host
         .events
         .borrow()
         .iter()
         .map(|(file, what)| {
             let mut m = Map::new();
-            m.plain("script", file);
-            m.quoted("event", what);
-            m.into_flow_node()
+            m.text("script", file);
+            m.text("event", what);
+            m.into_yaml()
         })
         .collect();
     if !events.is_empty() {
-        out.insert("events", Node::seq(events));
+        out.insert("events", Yaml::Array(events));
     }
     if let Some(failure) = &result.failure {
-        out.quoted("failure", &failure.message);
+        out.text("failure", &failure.message);
     }
     // The diagnostics of the analyses of the scripts, the editors show them
     let mut diagnostics = Vec::new();
@@ -347,15 +347,15 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
         let Some(analyzed) = session.script().analyzed.as_ref() else { continue };
         for error in &analyzed.errors {
             let mut m = Map::new();
-            m.plain("script", script.file_name());
-            m.plain("severity", error.severity.variant_name().unwrap_or(""));
-            m.quoted("message", &error.message);
-            diagnostics.push(m.into_flow_node());
+            m.text("script", script.file_name());
+            m.text("severity", error.severity.variant_name().unwrap_or(""));
+            m.text("message", &error.message);
+            diagnostics.push(m.into_yaml());
         }
     }
     if !diagnostics.is_empty() {
-        out.insert("diagnostics", Node::seq(diagnostics));
+        out.insert("diagnostics", Yaml::Array(diagnostics));
     }
-    case.set("expected", out.into_node());
+    case.set("expected", out.into_yaml());
     Ok(())
 }

@@ -19,32 +19,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a1426e02b52d98aaf7d8a582650a9eb3d93fc93cca2c69b409fa5b2300fa9681"
+          signature: a1426e02b52d98aaf7d8a582650a9eb3d93fc93cca2c69b409fa5b2300fa9681
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders where amount > 10"
+          sql: select id, amount from orders where amount > 10
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -58,23 +53,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineAlias
     catalog: |
@@ -95,32 +78,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "ecbcd4704abc56397e218bb56257d19ccea8e379102e4e0288f15c8e8c6b5afe"
+          signature: ecbcd4704abc56397e218bb56257d19ccea8e379102e4e0288f15c8e8c6b5afe
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -134,23 +112,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineQualifiedColumns
     catalog: |
@@ -171,32 +137,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "ee2de67cd4344cb26447f1ad2ccacaa486039de64b4d1e9295568710a2ebd231"
+          signature: ee2de67cd4344cb26447f1ad2ccacaa486039de64b4d1e9295568710a2ebd231
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -210,23 +171,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineIntoWith
     catalog: |
@@ -247,32 +196,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "41a2dc92f6ee6ec30acb9e9295e614349923e491ff821b24db56c4e201378baa"
+          signature: 41a2dc92f6ee6ec30acb9e9295e614349923e491ff821b24db56c4e201378baa
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -286,23 +230,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineIntoWithRecursive
     scripts:
@@ -321,14 +253,14 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "7c942efdf52a25ffb9fd4775d14e529398e7de745045c2cffd94a85a0dfcde53"
+          signature: 7c942efdf52a25ffb9fd4775d14e529398e7de745045c2cffd94a85a0dfcde53
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "3c8e9cea7f16a749d2afb1cbd11d1d126cc5165cb6a3d55df86487f6cc7a48d1"
+          signature: 3c8e9cea7f16a749d2afb1cbd11d1d126cc5165cb6a3d55df86487f6cc7a48d1
           references: [seeds]
       entities: []
       unresolved-references: []
@@ -337,7 +269,7 @@ planner-snapshots:
           script: seeds
           statement-id: 0
           type: SELECT
-          sql: "select 1 as n"
+          sql: select 1 as n
           produces-output: true
           barrier: false
           script-result: true
@@ -357,19 +289,9 @@ planner-snapshots:
           inlined-scripts: [0]
           accesses: []
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":seeds"
-          target: seeds
-          cte: seeds
+      references: [{node: 1, script: bar, text: ':seeds', target: seeds, cte: seeds}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":seeds"
-              target: seeds
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':seeds', target: seeds, kind: inline}]}]
 
   - name: InlineInsertSelect
     catalog: |
@@ -391,35 +313,29 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "ddefb5c8f0366deff1bbf0f5732bc72da3f01d569b9c7e97d0a1959e607ddbbe"
+          signature: ddefb5c8f0366deff1bbf0f5732bc72da3f01d569b9c7e97d0a1959e607ddbbe
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: archive
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: archive}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -432,25 +348,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: WRITE}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineCreateTableAs
     catalog: |
@@ -471,35 +373,29 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 0
-          signature: "4a5fa79a93c62864727b45334f75f229ef7ffcb9cd2d75be3c6a7a98dd15b458"
+          signature: 4a5fa79a93c62864727b45334f75f229ef7ffcb9cd2d75be3c6a7a98dd15b458
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.12884901888'
-          type: TABLE
-          name: '"snapshot"'
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.12884901888, type: TABLE, name: '"snapshot"'}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -512,25 +408,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.12884901888'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.12884901888, mode: DDL}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineSelectInto
     hyper: skip
@@ -552,35 +434,29 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 0
-          signature: "81748de8baeafddaecbd2eae16dae4826fb09fe7b33aef4320906422eea35d30"
+          signature: 81748de8baeafddaecbd2eae16dae4826fb09fe7b33aef4320906422eea35d30
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.12884901888'
-          type: TABLE
-          name: '"snapshot"'
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.12884901888, type: TABLE, name: '"snapshot"'}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -593,25 +469,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.12884901888'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.12884901888, mode: DDL}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineExplain
     catalog: |
@@ -632,32 +494,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "92db702cfca2907fde2ae8f05e6318182bc8c6f8430833a238361f0f05064cdf"
+          signature: 92db702cfca2907fde2ae8f05e6318182bc8c6f8430833a238361f0f05064cdf
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -671,23 +528,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineSubqueries
     catalog: |
@@ -708,32 +553,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686"
+          signature: bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "30d871ba7053f9aafa67806bf1297cccbf55125b35d1d075124b866a68daeafd"
+          signature: 30d871ba7053f9aafa67806bf1297cccbf55125b35d1d075124b866a68daeafd
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders where amount > 10"
+          sql: select id from orders where amount > 10
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -747,39 +587,19 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
         - script: bar
           references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":foo"
-              target: foo
-              kind: inline
+            - {text: ':foo', target: foo, kind: inline}
+            - {text: ':foo', target: foo, kind: inline}
+            - {text: ':foo', target: foo, kind: inline}
 
   - name: InlineDeleteSubquery
     catalog: |
@@ -800,32 +620,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686"
+          signature: bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "19c90930174444597e70139425576f601e3e00a7a98fe1545b4f37c1e1cff64d"
+          signature: 19c90930174444597e70139425576f601e3e00a7a98fe1545b4f37c1e1cff64d
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders where amount > 10"
+          sql: select id from orders where amount > 10
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -838,27 +653,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
-      edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
+      edges: [{from: 0, to: 1, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}]
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineTwoStatements
     catalog: |
@@ -880,32 +679,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 1
-          signature: "e1227c6c3e234c4118b89f462da1e63f24353f0fd15cb755e1d9c7eb48f61d28"
+          signature: e1227c6c3e234c4118b89f462da1e63f24353f0fd15cb755e1d9c7eb48f61d28
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -918,9 +712,7 @@ planner-snapshots:
           produces-output: true
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: bar
           statement-id: 1
@@ -934,31 +726,15 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 2
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 2, script: bar, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
         - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":foo"
-              target: foo
-              kind: inline
+          references: [{text: ':foo', target: foo, kind: inline}, {text: ':foo', target: foo, kind: inline}]
 
   - name: InlineChain
     catalog: |
@@ -982,14 +758,14 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: b
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "feb354a0f83ac6e61727ef28d104656508984a36a1413140f6d1b2d882e9f5d6"
+          signature: feb354a0f83ac6e61727ef28d104656508984a36a1413140f6d1b2d882e9f5d6
           references: [a]
         - name: c
           text-version: 1
@@ -997,25 +773,20 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "3c333bb8f9f18ab36ed0f09b295742249ebff5e325cb8b07ba2fed2013677476"
+          signature: 3c333bb8f9f18ab36ed0f09b295742249ebff5e325cb8b07ba2fed2013677476
           references: [b]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: a
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: b
           statement-id: 0
@@ -1029,9 +800,7 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: c
           statement-id: 0
@@ -1047,34 +816,16 @@ planner-snapshots:
           produces-output: true
           barrier: false
           script-result: true
-          inlined-scripts: [0,1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          inlined-scripts: [0, 1]
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: b
-          text: ":a"
-          target: a
-          cte: a
-        - node: 2
-          script: c
-          text: ":b"
-          target: b
-          cte: b
+        - {node: 1, script: b, text: ':a', target: a, cte: a}
+        - {node: 2, script: c, text: ':b', target: b, cte: b}
       diagnostics: []
       checked-references:
-        - script: b
-          references:
-            - text: ":a"
-              target: a
-              kind: inline
-        - script: c
-          references:
-            - text: ":b"
-              target: b
-              kind: inline
+        - {script: b, references: [{text: ':a', target: a, kind: inline}]}
+        - {script: c, references: [{text: ':b', target: b, kind: inline}]}
 
   - name: InlineDiamond
     catalog: |
@@ -1101,14 +852,14 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: small
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "36c23deaf3d16736955492192daff46dae0ca0c493f9b376838d0e46ae74ea45"
+          signature: 36c23deaf3d16736955492192daff46dae0ca0c493f9b376838d0e46ae74ea45
           references: [base]
         - name: large
           text-version: 1
@@ -1116,7 +867,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "f22d8a3e49af1ef02e8c9ed47fc389f8b96ce65c3b8edcc10b10c5e11341c9e0"
+          signature: f22d8a3e49af1ef02e8c9ed47fc389f8b96ce65c3b8edcc10b10c5e11341c9e0
           references: [base]
         - name: report
           text-version: 1
@@ -1124,25 +875,20 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "f23f03786c328eee88099f0bd4b69782c5665f37a52d93bbc3167f572a796e4c"
-          references: [small,large]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+          signature: f23f03786c328eee88099f0bd4b69782c5665f37a52d93bbc3167f572a796e4c
+          references: [small, large]
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: base
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: small
           statement-id: 0
@@ -1156,9 +902,7 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: large
           statement-id: 0
@@ -1172,9 +916,7 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 3
           script: report
           statement-id: 0
@@ -1193,52 +935,20 @@ planner-snapshots:
           produces-output: true
           barrier: false
           script-result: true
-          inlined-scripts: [0,1,2]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          inlined-scripts: [0, 1, 2]
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: small
-          text: ":base"
-          target: base
-          cte: base
-        - node: 2
-          script: large
-          text: ":base"
-          target: base
-          cte: base
-        - node: 3
-          script: report
-          text: ":small"
-          target: small
-          cte: small
-        - node: 3
-          script: report
-          text: ":large"
-          target: large
-          cte: large
+        - {node: 1, script: small, text: ':base', target: base, cte: base}
+        - {node: 2, script: large, text: ':base', target: base, cte: base}
+        - {node: 3, script: report, text: ':small', target: small, cte: small}
+        - {node: 3, script: report, text: ':large', target: large, cte: large}
       diagnostics: []
       checked-references:
-        - script: small
-          references:
-            - text: ":base"
-              target: base
-              kind: inline
-        - script: large
-          references:
-            - text: ":base"
-              target: base
-              kind: inline
+        - {script: small, references: [{text: ':base', target: base, kind: inline}]}
+        - {script: large, references: [{text: ':base', target: base, kind: inline}]}
         - script: report
-          references:
-            - text: ":small"
-              target: small
-              kind: inline
-            - text: ":large"
-              target: large
-              kind: inline
+          references: [{text: ':small', target: small, kind: inline}, {text: ':large', target: large, kind: inline}]
 
   - name: InlineProducerWithCtes
     catalog: |
@@ -1259,32 +969,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "22c13da7e41d3881fe2f7d9d4acb493d6e26923c3f35da4d7942cad654fe97fe"
+          signature: 22c13da7e41d3881fe2f7d9d4acb493d6e26923c3f35da4d7942cad654fe97fe
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "with o as (select * from orders) select id from o"
+          sql: with o as (select * from orders) select id from o
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -1298,23 +1003,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineProducerTrailingComment
     catalog: |
@@ -1336,19 +1029,16 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686"
+          signature: bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -1361,9 +1051,7 @@ planner-snapshots:
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -1378,23 +1066,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineProducerOfTable
     scripts:
@@ -1417,59 +1093,50 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "8254471c0ab1587be6270a78fb8016b42eca4892687c4452f57e786aa9d9e661"
+          signature: 8254471c0ab1587be6270a78fb8016b42eca4892687c4452f57e786aa9d9e661
         - name: foo
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150"
+          signature: 1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: setup
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table t (a int)"
+          sql: create table t (a int)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: DDL}]
         - id: 1
           script: setup
           statement-id: 1
           type: INSERT
-          sql: "insert into t values (1)"
+          sql: insert into t values (1)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select a from t"
+          sql: select a from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 3
           script: bar
           statement-id: 0
@@ -1483,35 +1150,14 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-      references:
-        - node: 3
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {from: 0, to: 1, reason: DDL, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 1, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+      references: [{node: 3, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineProducerBelow
     catalog: |
@@ -1532,7 +1178,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
         - name: foo
           text-version: 1
@@ -1540,11 +1186,8 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -1560,34 +1203,20 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 0
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 0, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineQuotedNames
     catalog: |
@@ -1611,50 +1240,43 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: Mixed Case
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "e85e84ca4da7f9102f88d4ecdee55dad613f89294a00acc5bb90dee37f41b9e7"
-          references: [brave_otter-2,Mixed Case]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+          signature: e85e84ca4da7f9102f88d4ecdee55dad613f89294a00acc5bb90dee37f41b9e7
+          references: [brave_otter-2, 'Mixed Case']
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: brave_otter-2
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: Mixed Case
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: bar
           statement-id: 0
@@ -1670,32 +1292,18 @@ planner-snapshots:
           produces-output: true
           barrier: false
           script-result: true
-          inlined-scripts: [0,1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          inlined-scripts: [0, 1]
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 2
-          script: bar
-          text: ":\"brave_otter-2\""
-          target: brave_otter-2
-          cte: brave_otter-2
-        - node: 2
-          script: bar
-          text: ":\"Mixed Case\""
-          target: Mixed Case
-          cte: Mixed Case
+        - {node: 2, script: bar, text: ':"brave_otter-2"', target: brave_otter-2, cte: brave_otter-2}
+        - {node: 2, script: bar, text: ':"Mixed Case"', target: 'Mixed Case', cte: 'Mixed Case'}
       diagnostics: []
       checked-references:
         - script: bar
           references:
-            - text: ":\"brave_otter-2\""
-              target: brave_otter-2
-              kind: inline
-            - text: ":\"Mixed Case\""
-              target: Mixed Case
-              kind: inline
+            - {text: ':"brave_otter-2"', target: brave_otter-2, kind: inline}
+            - {text: ':"Mixed Case"', target: 'Mixed Case', kind: inline}
 
   - name: InlineCaseInsensitiveName
     catalog: |
@@ -1716,32 +1324,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "6e73e59decc149e2ccd95ee0b67777bd388066d63ca698136252e511f0d4a1b2"
+          signature: 6e73e59decc149e2ccd95ee0b67777bd388066d63ca698136252e511f0d4a1b2
           references: [Foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: Foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -1755,23 +1358,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: Foo
-          cte: Foo
+      references: [{node: 1, script: bar, text: ':foo', target: Foo, cte: Foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: Foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: Foo, kind: inline}]}]
 
   - name: InlineNameCollisions
     catalog: |
@@ -1799,14 +1390,14 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "83163e2b641edb5978ac969f55d457f93f60a14698bad53081e8f5ce0a69613b"
+          signature: 83163e2b641edb5978ac969f55d457f93f60a14698bad53081e8f5ce0a69613b
           references: [foo]
         - name: baz
           text-version: 1
@@ -1814,7 +1405,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "5b4195ff828fd9c265dc0afc4de6998bf16ec6a9560903ea38b8ce1de1d5f632"
+          signature: 5b4195ff828fd9c265dc0afc4de6998bf16ec6a9560903ea38b8ce1de1d5f632
           references: [foo]
         - name: qux
           text-version: 1
@@ -1822,28 +1413,22 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: foo
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: foo}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -1857,11 +1442,7 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}, {entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: baz
           statement-id: 0
@@ -1875,9 +1456,7 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 3
           script: qux
           statement-id: 0
@@ -1891,43 +1470,17 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo_2
-        - node: 2
-          script: baz
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 3
-          script: qux
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo_2}
+        - {node: 2, script: baz, text: ':foo', target: foo, cte: foo}
+        - {node: 3, script: qux, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-        - script: baz
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-        - script: qux
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+        - {script: bar, references: [{text: ':foo', target: foo, kind: inline}]}
+        - {script: baz, references: [{text: ':foo', target: foo, kind: inline}]}
+        - {script: qux, references: [{text: ':foo', target: foo, kind: inline}]}
 
   - name: InlineRenamedWithoutAlias
     catalog: |
@@ -1949,35 +1502,29 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9a7563e7c1b71f9972e7e4943cc9aaafb9f120bdb1b854e517bdbd2a803e46cf"
+          signature: 9a7563e7c1b71f9972e7e4943cc9aaafb9f120bdb1b854e517bdbd2a803e46cf
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: foo
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: foo}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -1991,25 +1538,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}, {entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo_2
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo_2}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineShadowedByCte
     catalog: |
@@ -2037,14 +1570,14 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: plain
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "1c8578391ad1e71a2688b4c8da6026315686fe6c4064dec4c3a6785e225c1481"
+          signature: 1c8578391ad1e71a2688b4c8da6026315686fe6c4064dec4c3a6785e225c1481
           references: [foo]
         - name: recursive
           text-version: 1
@@ -2052,7 +1585,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "e019fad3197542906677792d76211df85de95ed6f8fee11cc21cc782450c1f37"
+          signature: e019fad3197542906677792d76211df85de95ed6f8fee11cc21cc782450c1f37
           references: [foo]
         - name: inserts
           text-version: 1
@@ -2060,7 +1593,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "c07e437a12acc24f0a007ed82d89a5f2b81a017c6894af6a3ee2bd2796016b6c"
+          signature: c07e437a12acc24f0a007ed82d89a5f2b81a017c6894af6a3ee2bd2796016b6c
           references: [foo]
       entities: []
       unresolved-references: []
@@ -2068,33 +1601,29 @@ planner-snapshots:
       edges: []
       diagnostics:
         - script: recursive
-          text: ":foo"
+          text: ':foo'
           error: true
-          message: 'the query of foo.sql reads orders, which recursive.sql defines as a common table expression there'
+          message: the query of foo.sql reads orders, which recursive.sql defines as a common table expression there
         - script: inserts
-          text: ":foo"
+          text: ':foo'
           error: true
-          message: 'the query of foo.sql reads orders, which inserts.sql defines as a common table expression there'
+          message: the query of foo.sql reads orders, which inserts.sql defines as a common table expression there
       checked-references:
-        - script: plain
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+        - {script: plain, references: [{text: ':foo', target: foo, kind: inline}]}
         - script: recursive
           references:
-            - text: ":foo"
+            - text: ':foo'
               target: foo
               kind: invalid
               errors:
-                - 'the query of foo.sql reads orders, which recursive.sql defines as a common table expression there'
+                - the query of foo.sql reads orders, which recursive.sql defines as a common table expression there
         - script: inserts
           references:
-            - text: ":foo"
+            - text: ':foo'
               target: foo
               kind: invalid
               errors:
-                - 'the query of foo.sql reads orders, which inserts.sql defines as a common table expression there'
+                - the query of foo.sql reads orders, which inserts.sql defines as a common table expression there
 
   - name: InlineVisualization
     catalog: |
@@ -2116,32 +1645,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -2155,23 +1679,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineAccesses
     catalog: |
@@ -2195,49 +1707,42 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "7d45d7a7840cca72cf65a0cbddb785610c81899c5754445f4e9752882f36133f"
+          signature: 7d45d7a7840cca72cf65a0cbddb785610c81899c5754445f4e9752882f36133f
         - name: foo
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: load
           statement-id: 0
           type: INSERT
-          sql: "insert into orders values (1, 10)"
+          sql: insert into orders values (1, 10)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 1
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: bar
           statement-id: 0
@@ -2251,31 +1756,13 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-        - from: 0
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-      references:
-        - node: 2
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {from: 0, to: 1, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+        - {from: 0, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+      references: [{node: 2, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: ScalarParameter
     catalog: |
@@ -2296,49 +1783,37 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "6521604af1c74d660021b6cf7b5ff834546eda91163c5804d46fe4dd6bd8d103"
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+          signature: 6521604af1c74d660021b6cf7b5ff834546eda91163c5804d46fe4dd6bd8d103
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
           type: SELECT
-          sql: "select * from orders where amount > :foo"
+          sql: select * from orders where amount > :foo
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      diagnostics:
-        - node: 1
-          script: bar
-          text: ":foo"
-          error: true
-          message: 'input :foo has no value'
+      diagnostics: [{node: 1, script: bar, text: ':foo', error: true, message: 'input :foo has no value'}]
 
   - name: InlineUpdateSubquery
     catalog: |
@@ -2359,32 +1834,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "c4fad4de9ad3fdc52853f6a3b79e297d8cb4743622accabccb79d3ea2b7d04b8"
+          signature: c4fad4de9ad3fdc52853f6a3b79e297d8cb4743622accabccb79d3ea2b7d04b8
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "6f6bec1fe9dee5d177cc73d1ac8d23985baa05ce48bb8f5956bad724ac532179"
+          signature: 6f6bec1fe9dee5d177cc73d1ac8d23985baa05ce48bb8f5956bad724ac532179
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select a, b from t where b > 1"
+          sql: select a, b from t where b > 1
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -2400,35 +1870,15 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
-      edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
+      edges: [{from: 0, to: 1, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}]
       references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
         - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":foo"
-              target: foo
-              kind: inline
+          references: [{text: ':foo', target: foo, kind: inline}, {text: ':foo', target: foo, kind: inline}]
 
   - name: InlineMergeSourceSubquery
     hyper: skip
@@ -2451,35 +1901,29 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "0039553d9979eb2089bfcd5979cca99217e33985643edbbd4117b3f42c8a726a"
+          signature: 0039553d9979eb2089bfcd5979cca99217e33985643edbbd4117b3f42c8a726a
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "f79ab5c07d70db532a8048806bdb90584eec3b43eae29d1b4c4b104d4ac3addc"
+          signature: f79ab5c07d70db532a8048806bdb90584eec3b43eae29d1b4c4b104d4ac3addc
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: u
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: u}
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: t}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select a, c from u where c > 0"
+          sql: select a, c from u where c > 0
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -2492,25 +1936,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967297, mode: READ}, {entity: 256.65536.4294967296, mode: WRITE}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineUnion
     catalog: |
@@ -2534,50 +1964,43 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "b3cc3cebcb7cf15bb01185c850ac2f3ff247eed398ebd5116dd4561f038ad1ac"
+          signature: b3cc3cebcb7cf15bb01185c850ac2f3ff247eed398ebd5116dd4561f038ad1ac
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d973c7794b1eca8605a5c1b9881003ab677acb9b873ffa1441d47283932597e0"
+          signature: d973c7794b1eca8605a5c1b9881003ab677acb9b873ffa1441d47283932597e0
         - name: both
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9d57341ae792dd7c8b4f009c9f0469a56e0d8abbcc8df1aafbf8ab2155338151"
-          references: [foo,bar]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+          signature: 9d57341ae792dd7c8b4f009c9f0469a56e0d8abbcc8df1aafbf8ab2155338151
+          references: [foo, bar]
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select a from t where a > 1"
+          sql: select a from t where a > 1
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
           type: SELECT
-          sql: "select a from t where a < 0"
+          sql: select a from t where a < 0
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: both
           statement-id: 0
@@ -2593,32 +2016,16 @@ planner-snapshots:
           produces-output: true
           barrier: false
           script-result: true
-          inlined-scripts: [0,1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          inlined-scripts: [0, 1]
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 2
-          script: both
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 2
-          script: both
-          text: ":bar"
-          target: bar
-          cte: bar
+        - {node: 2, script: both, text: ':foo', target: foo, cte: foo}
+        - {node: 2, script: both, text: ':bar', target: bar, cte: bar}
       diagnostics: []
       checked-references:
         - script: both
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":bar"
-              target: bar
-              kind: inline
+          references: [{text: ':foo', target: foo, kind: inline}, {text: ':bar', target: bar, kind: inline}]
 
   - name: InlineLateral
     catalog: |
@@ -2639,32 +2046,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a1426e02b52d98aaf7d8a582650a9eb3d93fc93cca2c69b409fa5b2300fa9681"
+          signature: a1426e02b52d98aaf7d8a582650a9eb3d93fc93cca2c69b409fa5b2300fa9681
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "83c35d7a06dbdcd5aeb99e918098e14894c3d0be21db64de62109560ba3661e5"
+          signature: 83c35d7a06dbdcd5aeb99e918098e14894c3d0be21db64de62109560ba3661e5
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders where amount > 10"
+          sql: select id, amount from orders where amount > 10
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -2678,23 +2080,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineSameScriptTwice
     catalog: |
@@ -2715,32 +2105,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "96ab1475bbc64b7b0c53e394a2b81dd156d639911207d95b4c878dbb2643f14c"
+          signature: 96ab1475bbc64b7b0c53e394a2b81dd156d639911207d95b4c878dbb2643f14c
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -2754,31 +2139,15 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
         - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":foo"
-              target: foo
-              kind: inline
+          references: [{text: ':foo', target: foo, kind: inline}, {text: ':foo', target: foo, kind: inline}]
 
   - name: InlineIntoView
     hyper: skip
@@ -2801,35 +2170,29 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 1
-          signature: "a928f066ae188f0b31c07c86e8300e675795b464867c21fd2da159ca6773c137"
+          signature: a928f066ae188f0b31c07c86e8300e675795b464867c21fd2da159ca6773c137
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.12884901888'
-          type: TABLE
-          name: big
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.12884901888, type: TABLE, name: big}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -2842,50 +2205,27 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.12884901888'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.12884901888, mode: DDL}]
         - id: 2
           script: bar
           statement-id: 1
           type: SELECT
-          sql: "select * from big"
+          sql: select * from big
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - entity: '256.65536.12884901888'
-              mode: READ
+          accesses: [{entity: 256.65536.12884901888, mode: READ}]
       edges:
-        - from: 0
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: DDL
-          entity: '256.65536.12884901888'
-        - from: 1
-          to: 2
-          reason: BARRIER
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {from: 0, to: 2, reason: BARRIER}
+        - {from: 1, to: 2, reason: DDL, entity: 256.65536.12884901888}
+        - {from: 1, to: 2, reason: BARRIER}
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics:
         - node: 2
           script: bar
           error: false
           message: view dependencies are not expanded; conservative access barrier
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineIntoInsertOwnTarget
     catalog: |
@@ -2907,32 +2247,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "40737eb489788a0123bf6c21e01f095772cbf04cf664b55c25713d4184a57d81"
+          signature: 40737eb489788a0123bf6c21e01f095772cbf04cf664b55c25713d4184a57d81
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 1
-          signature: "f3f86bac1993df1a96347acaab6bea1271a59d60431af016a0aaf8c4a454d2a0"
+          signature: f3f86bac1993df1a96347acaab6bea1271a59d60431af016a0aaf8c4a454d2a0
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id + 100 as id, amount from orders"
+          sql: select id + 100 as id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -2945,42 +2280,22 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 2
           script: bar
           statement-id: 1
           type: SELECT
-          sql: "select count(*) from orders"
+          sql: select count(*) from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {from: 0, to: 1, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlinedReadsAroundWriter
     catalog: |
@@ -3007,14 +2322,14 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f"
+          signature: d6b6398d89bcb9a5e0582cc5770366430fd5e6983c0a023860a52b55afa6066f
         - name: early
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
         - name: load
           text-version: 1
@@ -3022,32 +2337,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "7d45d7a7840cca72cf65a0cbddb785610c81899c5754445f4e9752882f36133f"
+          signature: 7d45d7a7840cca72cf65a0cbddb785610c81899c5754445f4e9752882f36133f
         - name: late
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id, amount from orders"
+          sql: select id, amount from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: early
           statement-id: 0
@@ -3061,19 +2371,15 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: load
           statement-id: 0
           type: INSERT
-          sql: "insert into orders values (1, 10)"
+          sql: insert into orders values (1, 10)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 3
           script: late
           statement-id: 0
@@ -3087,45 +2393,18 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 2
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
+        - {from: 0, to: 2, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 2, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
       references:
-        - node: 1
-          script: early
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 3
-          script: late
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: early, text: ':foo', target: foo, cte: foo}
+        - {node: 3, script: late, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
-        - script: early
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-        - script: late
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+        - {script: early, references: [{text: ':foo', target: foo, kind: inline}]}
+        - {script: late, references: [{text: ':foo', target: foo, kind: inline}]}
 
   - name: InlinedReadOfView
     hyper: skip
@@ -3148,32 +2427,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "b6062e73541b5ac5ce9273e2f30a680430d38c7ecd58a2a5e6000ea1dde62dd2"
+          signature: b6062e73541b5ac5ce9273e2f30a680430d38c7ecd58a2a5e6000ea1dde62dd2
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: v
+      entities: [{catalog-id: 256.65536.4294967297, type: TABLE, name: v}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from v"
+          sql: select id from v
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -3187,30 +2461,15 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967297'
-              mode: READ
-      edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+          accesses: [{entity: 256.65536.4294967297, mode: READ}]
+      edges: [{from: 0, to: 1, reason: BARRIER}]
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics:
         - node: 0
           script: foo
           error: false
           message: view dependencies are not expanded; conservative access barrier
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlinedReadOfDroppedTable
     hyper: skip
@@ -3235,49 +2494,42 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "b7788853197207d4a52495f39ad9b0e533ea7c07b131d8fe52ae5b86ea51ce9b"
+          signature: b7788853197207d4a52495f39ad9b0e533ea7c07b131d8fe52ae5b86ea51ce9b
         - name: dropper
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "29e4f410b62fb555cb00e33a49c369c720373fa8f4848c6b9c2983a54a023fdf"
+          signature: 29e4f410b62fb555cb00e33a49c369c720373fa8f4848c6b9c2983a54a023fdf
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from t"
+          sql: select id from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: dropper
           statement-id: 0
           type: DROP_TABLE
-          sql: "drop table t"
+          sql: drop table t
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: DDL}]
         - id: 2
           script: bar
           statement-id: 0
@@ -3291,31 +2543,13 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: DDL
-          entity: '256.65536.4294967296'
-      references:
-        - node: 2
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {from: 0, to: 1, reason: DDL, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: DDL, entity: 256.65536.4294967296}
+      references: [{node: 2, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlinedTableFunction
     scripts:
@@ -3334,14 +2568,14 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "b2c52da62f94ea8a8e1bf4a924c1981cc5ba526875cad3a712a5cfc5407d8d1f"
+          signature: b2c52da62f94ea8a8e1bf4a924c1981cc5ba526875cad3a712a5cfc5407d8d1f
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
       entities: []
       unresolved-references: []
@@ -3350,7 +2584,7 @@ planner-snapshots:
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select * from generate_series(1, 3) s(x)"
+          sql: select * from generate_series(1, 3) s(x)
           produces-output: true
           barrier: false
           script-result: true
@@ -3370,19 +2604,9 @@ planner-snapshots:
           inlined-scripts: [0]
           accesses: []
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlinedUnresolvedRelation
     hyper: skip
@@ -3404,35 +2628,32 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "cdce64da3d13e2bbc0a75cde1425f1e7673d49137217be5ba2b23b5ccb5f2864"
+          signature: cdce64da3d13e2bbc0a75cde1425f1e7673d49137217be5ba2b23b5ccb5f2864
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 2
-          signature: "00f26542ecb0408ff44c1c7aaa913fdef97b5d9aaf4569c63b74e09666a373a6"
+          signature: 00f26542ecb0408ff44c1c7aaa913fdef97b5d9aaf4569c63b74e09666a373a6
           references: [foo]
       entities: []
-      unresolved-references:
-        - name: missing
+      unresolved-references: [{name: missing}]
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select * from missing"
+          sql: select * from missing
           produces-output: true
           barrier: true
           script-result: true
-          accesses:
-            - unresolved-reference: 0
-              mode: READ
+          accesses: [{unresolved-reference: 0, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
           type: SELECT
-          sql: "select 1"
+          sql: select 1
           produces-output: true
           barrier: false
           accesses: []
@@ -3448,52 +2669,26 @@ planner-snapshots:
           produces-output: true
           barrier: true
           inlined-scripts: [0]
-          accesses:
-            - unresolved-reference: 0
-              mode: READ
+          accesses: [{unresolved-reference: 0, mode: READ}]
         - id: 3
           script: bar
           statement-id: 2
           type: SELECT
-          sql: "select 2"
+          sql: select 2
           produces-output: true
           barrier: false
           script-result: true
           accesses: []
       edges:
-        - from: 0
-          to: 1
-          reason: BARRIER
-        - from: 0
-          to: 2
-          reason: BARRIER
-        - from: 1
-          to: 2
-          reason: BARRIER
-        - from: 2
-          to: 3
-          reason: BARRIER
-      references:
-        - node: 2
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {from: 0, to: 1, reason: BARRIER}
+        - {from: 0, to: 2, reason: BARRIER}
+        - {from: 1, to: 2, reason: BARRIER}
+        - {from: 2, to: 3, reason: BARRIER}
+      references: [{node: 2, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics:
-        - node: 0
-          script: foo
-          error: false
-          message: 'unresolved relation: missing'
-        - node: 2
-          script: bar
-          error: false
-          message: 'unresolved relation: missing'
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+        - {node: 0, script: foo, error: false, message: 'unresolved relation: missing'}
+        - {node: 2, script: bar, error: false, message: 'unresolved relation: missing'}
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlinedReadOfLaterProducer
     hyper: skip
@@ -3516,7 +2711,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668"
+          signature: bdad57133fa51f1c18c2308aad31298b8aa77dd43668b7e990ea0c991710e668
           references: [foo]
         - name: baz
           text-version: 1
@@ -3524,18 +2719,15 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "5176f585ce7254226eb3898f3448f6e401b79727f451223ecae61b767ca9c90d"
+          signature: 5176f585ce7254226eb3898f3448f6e401b79727f451223ecae61b767ca9c90d
         - name: foo
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61"
-      entities:
-        - catalog-id: '256.65536.8589934592'
-          type: TABLE
-          name: t
+          signature: 9fab1e38cd08d2b25d23cb6d5ac07d6cebd82346aaf4d7073e7e49bd25cb4d61
+      entities: [{catalog-id: 256.65536.8589934592, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
@@ -3551,52 +2743,30 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [2]
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: READ
+          accesses: [{entity: 256.65536.8589934592, mode: READ}]
         - id: 1
           script: baz
           statement-id: 0
           type: CREATE_TABLE
-          sql: "create table t (x int)"
+          sql: create table t (x int)
           produces-output: false
           barrier: false
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: DDL
+          accesses: [{entity: 256.65536.8589934592, mode: DDL}]
         - id: 2
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select * from t"
+          sql: select * from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.8589934592'
-              mode: READ
+          accesses: [{entity: 256.65536.8589934592, mode: READ}]
       edges:
-        - from: 0
-          to: 1
-          reason: DDL
-          entity: '256.65536.8589934592'
-        - from: 1
-          to: 2
-          reason: DDL
-          entity: '256.65536.8589934592'
-      references:
-        - node: 0
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {from: 0, to: 1, reason: DDL, entity: 256.65536.8589934592}
+        - {from: 1, to: 2, reason: DDL, entity: 256.65536.8589934592}
+      references: [{node: 0, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineValuesProducer
     scripts:
@@ -3615,14 +2785,14 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "de557273fd5c50a44da738fa20a9a5db8e7bf0b22e2dcb0593fbde531baaf02a"
+          signature: de557273fd5c50a44da738fa20a9a5db8e7bf0b22e2dcb0593fbde531baaf02a
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
       entities: []
       unresolved-references: []
@@ -3631,7 +2801,7 @@ planner-snapshots:
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "values (1), (2)"
+          sql: values (1), (2)
           produces-output: true
           barrier: false
           script-result: true
@@ -3651,19 +2821,9 @@ planner-snapshots:
           inlined-scripts: [0]
           accesses: []
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: ProducerWithEmptyStatements
     scripts:
@@ -3683,14 +2843,14 @@ planner-snapshots:
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625"
+          signature: 8b3c7bdf652fc96552d8eb2f33530d1c8687865ed525fe22728a23cda4050625
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 1
           cacheable: true
           terminal-statement-id: 0
-          signature: "a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de"
+          signature: a47b0a7bbff4fc2c3f2f25de44942c990b4d596bee4c3273f5786145f98400de
           references: [foo]
       entities: []
       unresolved-references: []
@@ -3699,7 +2859,7 @@ planner-snapshots:
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select 1 as a"
+          sql: select 1 as a
           produces-output: true
           barrier: false
           script-result: true
@@ -3719,19 +2879,9 @@ planner-snapshots:
           inlined-scripts: [0]
           accesses: []
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineSelectWithoutFrom
     catalog: |
@@ -3752,32 +2902,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "9c1ebdc9de8168c79770628ebecc0ad9e2a2e9625af1fd2d210760f0ed0426dd"
+          signature: 9c1ebdc9de8168c79770628ebecc0ad9e2a2e9625af1fd2d210760f0ed0426dd
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -3791,31 +2936,15 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
         - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":foo"
-              target: foo
-              kind: inline
+          references: [{text: ':foo', target: foo, kind: inline}, {text: ':foo', target: foo, kind: inline}]
 
   - name: InlineInJoinConditionAndHaving
     catalog: |
@@ -3837,35 +2966,29 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686"
+          signature: bec706c4357dd0f254311069af947986bbc774eecec23f41f2e0b9c55ea74686
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "4aaf00e58318ec6b08edf5bb836f08ec2d2213ca41d97a9d8c711335131294ae"
+          signature: 4aaf00e58318ec6b08edf5bb836f08ec2d2213ca41d97a9d8c711335131294ae
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: regions
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: regions}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders where amount > 10"
+          sql: select id from orders where amount > 10
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -3879,33 +3002,15 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: READ}]
       edges: []
       references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 1, script: bar, text: ':foo', target: foo, cte: foo}
       diagnostics: []
       checked-references:
         - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":foo"
-              target: foo
-              kind: inline
+          references: [{text: ':foo', target: foo, kind: inline}, {text: ':foo', target: foo, kind: inline}]
 
   - name: InlineInWithOfSubquery
     catalog: |
@@ -3926,32 +3031,27 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "0447251f1e45f788ef060939ec6b33053dfc185cf7244330c2c84df76295ceaf"
+          signature: 0447251f1e45f788ef060939ec6b33053dfc185cf7244330c2c84df76295ceaf
           references: [foo]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -3965,23 +3065,11 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineInsertValues
     hyper: skip
@@ -4004,35 +3092,29 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "a2ff2367b988b62afda533e338eb998f16f0e366512da23a25238123a1a40718"
+          signature: a2ff2367b988b62afda533e338eb998f16f0e366512da23a25238123a1a40718
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: counts
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: counts}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -4045,25 +3127,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: WRITE}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineInsertWithOwnWith
     catalog: |
@@ -4085,35 +3153,29 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "a0c88c84c79c9cf5cca1c2f4e98132f6e033b5c25fc884b1e2681b0f7eac77b3"
+          signature: a0c88c84c79c9cf5cca1c2f4e98132f6e033b5c25fc884b1e2681b0f7eac77b3
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.4294967297'
-          type: TABLE
-          name: ids
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.4294967297, type: TABLE, name: ids}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -4126,25 +3188,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.4294967297'
-              mode: WRITE
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.4294967297, mode: WRITE}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineCreateTableAsWithOwnWith
     catalog: |
@@ -4165,35 +3213,29 @@ planner-snapshots:
           analyzed-catalog-revision: 3
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 3
           cacheable: false
           terminal-statement-id: 0
-          signature: "7c3a8b9a342b976486cece8800772cdb2f11af664abd51b22fc8c887c4cfae37"
+          signature: 7c3a8b9a342b976486cece8800772cdb2f11af664abd51b22fc8c887c4cfae37
           references: [foo]
       entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
-        - catalog-id: '256.65536.12884901888'
-          type: TABLE
-          name: t
+        - {catalog-id: 256.65536.4294967296, type: TABLE, name: orders}
+        - {catalog-id: 256.65536.12884901888, type: TABLE, name: t}
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: bar
           statement-id: 0
@@ -4206,25 +3248,11 @@ planner-snapshots:
           produces-output: false
           barrier: false
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
-            - entity: '256.65536.12884901888'
-              mode: DDL
+          accesses: [{entity: 256.65536.4294967296, mode: READ}, {entity: 256.65536.12884901888, mode: DDL}]
       edges: []
-      references:
-        - node: 1
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
+      references: [{node: 1, script: bar, text: ':foo', target: foo, cte: foo}]
       diagnostics: []
-      checked-references:
-        - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
+      checked-references: [{script: bar, references: [{text: ':foo', target: foo, kind: inline}]}]
 
   - name: InlineParenthesizedSetOperation
     catalog: |
@@ -4248,50 +3276,43 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01"
+          signature: a54ee66ef01bbc2ccff64d87a548491a811f32e357781a70409ea03c3e9c1a01
         - name: baz
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "283fc281cf5c22adf687989c3fbdc01d59ed948945905b271dac234993565140"
+          signature: 283fc281cf5c22adf687989c3fbdc01d59ed948945905b271dac234993565140
         - name: bar
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "f094071ac06a5f6a03f18e699033238b05fca558cbc0b0e9b51482899451f47a"
-          references: [foo,baz]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: orders
+          signature: f094071ac06a5f6a03f18e699033238b05fca558cbc0b0e9b51482899451f47a
+          references: [foo, baz]
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: orders}]
       unresolved-references: []
       nodes:
         - id: 0
           script: foo
           statement-id: 0
           type: SELECT
-          sql: "select id from orders"
+          sql: select id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: baz
           statement-id: 0
           type: SELECT
-          sql: "select amount as id from orders"
+          sql: select amount as id from orders
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: bar
           statement-id: 0
@@ -4307,32 +3328,16 @@ planner-snapshots:
           produces-output: true
           barrier: false
           script-result: true
-          inlined-scripts: [0,1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          inlined-scripts: [0, 1]
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges: []
       references:
-        - node: 2
-          script: bar
-          text: ":foo"
-          target: foo
-          cte: foo
-        - node: 2
-          script: bar
-          text: ":baz"
-          target: baz
-          cte: baz
+        - {node: 2, script: bar, text: ':foo', target: foo, cte: foo}
+        - {node: 2, script: bar, text: ':baz', target: baz, cte: baz}
       diagnostics: []
       checked-references:
         - script: bar
-          references:
-            - text: ":foo"
-              target: foo
-              kind: inline
-            - text: ":baz"
-              target: baz
-              kind: inline
+          references: [{text: ':foo', target: foo, kind: inline}, {text: ':baz', target: baz, kind: inline}]
 
   - name: InlineChainIntoWriteOfItsTable
     catalog: |
@@ -4359,14 +3364,14 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150"
+          signature: 1b5e41cce874f07f85e0aa761f1b3e1d309485d82a3903f38a429925bdb8d150
         - name: mid
           text-version: 1
           analyzed-text-version: 1
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "d1da2c96de11532d9b4fe587a358cd8ce3487a6dd23305c681207dc9872927ad"
+          signature: d1da2c96de11532d9b4fe587a358cd8ce3487a6dd23305c681207dc9872927ad
           references: [base]
         - name: write
           text-version: 1
@@ -4374,7 +3379,7 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: false
           terminal-statement-id: 0
-          signature: "57272d112310a3d602756614be5f4ec3cd305317e2b2ddb99e5e95de1de6363f"
+          signature: 57272d112310a3d602756614be5f4ec3cd305317e2b2ddb99e5e95de1de6363f
           references: [mid]
         - name: read
           text-version: 1
@@ -4382,25 +3387,20 @@ planner-snapshots:
           analyzed-catalog-revision: 2
           cacheable: true
           terminal-statement-id: 0
-          signature: "2746359d414b977a6df20e53ce453be6294e4f4d6b6cf3f0efffd0d9623af620"
+          signature: 2746359d414b977a6df20e53ce453be6294e4f4d6b6cf3f0efffd0d9623af620
           references: [mid]
-      entities:
-        - catalog-id: '256.65536.4294967296'
-          type: TABLE
-          name: t
+      entities: [{catalog-id: 256.65536.4294967296, type: TABLE, name: t}]
       unresolved-references: []
       nodes:
         - id: 0
           script: base
           statement-id: 0
           type: SELECT
-          sql: "select a from t"
+          sql: select a from t
           produces-output: true
           barrier: false
           script-result: true
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 1
           script: mid
           statement-id: 0
@@ -4414,9 +3414,7 @@ planner-snapshots:
           barrier: false
           script-result: true
           inlined-scripts: [0]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
         - id: 2
           script: write
           statement-id: 0
@@ -4431,10 +3429,8 @@ planner-snapshots:
             select a from mid
           produces-output: false
           barrier: false
-          inlined-scripts: [0,1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: WRITE
+          inlined-scripts: [0, 1]
+          accesses: [{entity: 256.65536.4294967296, mode: WRITE}]
         - id: 3
           script: read
           statement-id: 0
@@ -4450,53 +3446,18 @@ planner-snapshots:
           produces-output: true
           barrier: false
           script-result: true
-          inlined-scripts: [0,1]
-          accesses:
-            - entity: '256.65536.4294967296'
-              mode: READ
+          inlined-scripts: [0, 1]
+          accesses: [{entity: 256.65536.4294967296, mode: READ}]
       edges:
-        - from: 0
-          to: 2
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 1
-          to: 2
-          reason: WRITE_AFTER_READ
-          entity: '256.65536.4294967296'
-        - from: 2
-          to: 3
-          reason: READ_AFTER_WRITE
-          entity: '256.65536.4294967296'
+        - {from: 0, to: 2, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 1, to: 2, reason: WRITE_AFTER_READ, entity: 256.65536.4294967296}
+        - {from: 2, to: 3, reason: READ_AFTER_WRITE, entity: 256.65536.4294967296}
       references:
-        - node: 1
-          script: mid
-          text: ":base"
-          target: base
-          cte: base
-        - node: 2
-          script: write
-          text: ":mid"
-          target: mid
-          cte: mid
-        - node: 3
-          script: read
-          text: ":mid"
-          target: mid
-          cte: mid
+        - {node: 1, script: mid, text: ':base', target: base, cte: base}
+        - {node: 2, script: write, text: ':mid', target: mid, cte: mid}
+        - {node: 3, script: read, text: ':mid', target: mid, cte: mid}
       diagnostics: []
       checked-references:
-        - script: mid
-          references:
-            - text: ":base"
-              target: base
-              kind: inline
-        - script: write
-          references:
-            - text: ":mid"
-              target: mid
-              kind: inline
-        - script: read
-          references:
-            - text: ":mid"
-              target: mid
-              kind: inline
+        - {script: mid, references: [{text: ':base', target: base, kind: inline}]}
+        - {script: write, references: [{text: ':mid', target: mid, kind: inline}]}
+        - {script: read, references: [{text: ':mid', target: mid, kind: inline}]}

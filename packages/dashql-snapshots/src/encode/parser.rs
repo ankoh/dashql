@@ -1,8 +1,8 @@
 //! The parser snapshots.
 
 use super::{encode_location_range, encode_location_text, Map};
-use crate::ryml::Node;
 use crate::trim_input;
+use crate::yaml::{int, string, YamlExt};
 use dashql_buffers::parser::{CommentBlockType, Node as AstNode, NodeType, StatementType};
 use dashql_parser::parser::actions::enum_text;
 use dashql_parser::parser::context::resolve_text_span;
@@ -10,25 +10,26 @@ use dashql_parser::parser::{parse, ParsedScript};
 use dashql_parser::scanner::scan;
 use dashql_parser::span::TextSpan;
 use std::sync::Arc;
+use yaml_rust2::Yaml;
 
 fn enum_name(name: Option<&'static str>) -> &'static str {
     name.unwrap_or("")
 }
 
 /// Encode an AST node and its children
-fn encode_node(parsed: &ParsedScript, text: &str, node_id: usize) -> Node {
+fn encode_node(parsed: &ParsedScript, text: &str, node_id: usize) -> Yaml {
     let scanned = &*parsed.scanned;
     let node: &AstNode = &parsed.nodes[node_id];
     let resolve = |n: &AstNode| -> TextSpan { resolve_text_span(&scanned.text, &scanned.symbols, *n.symbol_span()) };
     let mut map = Map::new();
     if node.attribute_key().0 != 0 {
-        map.plain("key", enum_name(node.attribute_key().variant_name()));
+        map.text("key", enum_name(node.attribute_key().variant_name()));
     }
-    map.plain("type", enum_name(node.node_type().variant_name()));
+    map.text("type", enum_name(node.node_type().variant_name()));
     let children = |map: &mut Map| {
         let begin = node.children_begin_or_value() as usize;
         let items = (0..node.children_count() as usize).map(|i| encode_node(parsed, text, begin + i)).collect();
-        map.insert("children", Node::seq(items));
+        map.insert("children", Yaml::Array(items));
     };
     match node.node_type() {
         NodeType::NONE => {}
@@ -56,17 +57,17 @@ fn encode_node(parsed: &ParsedScript, text: &str, node_id: usize) -> Node {
             children(&mut map);
         }
         t if t.0 > NodeType::ENUM_KEYS_.0 => {
-            map.plain("value", enum_text(node));
+            map.text("value", enum_text(node));
         }
         _ => {
             map.int("value", node.children_begin_or_value() as i64);
         }
     }
-    map.into_node()
+    map.into_yaml()
 }
 
 /// Encode a parsed script like the parser snapshots expect it
-pub fn encode_script(parsed: &ParsedScript, text: &str) -> Node {
+pub fn encode_script(parsed: &ParsedScript, text: &str) -> Yaml {
     let scanned = &*parsed.scanned;
     let descriptions = &parsed.descriptions;
     let mut root = Map::new();
@@ -74,7 +75,7 @@ pub fn encode_script(parsed: &ParsedScript, text: &str) -> Node {
     let mut statements = Vec::new();
     for (statement, description) in parsed.statements.iter().zip(descriptions) {
         let mut s = Map::new();
-        s.plain("type", enum_name(StatementType::variant_name(statement.statement_type)));
+        s.text("type", enum_name(StatementType::variant_name(statement.statement_type)));
         s.int("ast-begin", statement.nodes_begin as i64);
         s.int("ast-size", statement.node_count as i64);
         let mut d = Map::new();
@@ -84,45 +85,45 @@ pub fn encode_script(parsed: &ParsedScript, text: &str) -> Node {
         if description.description_blocks_count > 0 {
             d.insert(
                 "description-blocks",
-                Node::flow_seq(vec![
-                    Node::int(description.description_blocks_begin as i64),
-                    Node::int(description.description_blocks_count as i64),
+                Yaml::Array(vec![
+                    int(description.description_blocks_begin as i64),
+                    int(description.description_blocks_count as i64),
                 ]),
             );
         }
-        s.insert("description", d.into_node());
+        s.insert("description", d.into_yaml());
         s.insert("ast", encode_node(parsed, text, statement.root as usize));
-        statements.push(s.into_node());
+        statements.push(s.into_yaml());
     }
-    root.insert("statements", Node::seq(statements));
+    root.insert("statements", Yaml::Array(statements));
 
     let scanner_errors = scanned
         .errors
         .iter()
         .map(|e| {
             let mut m = Map::new();
-            m.plain("message", &e.message);
+            m.text("message", &e.message);
             encode_location_text(&mut m, text, e.location.offset, e.location.length, "text");
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    root.insert("scanner-errors", Node::seq(scanner_errors));
+    root.insert("scanner-errors", Yaml::Array(scanner_errors));
 
     let parser_errors = parsed
         .errors
         .iter()
         .map(|e| {
             let mut m = Map::new();
-            m.plain("message", &e.message);
+            m.text("message", &e.message);
             let span = resolve_text_span(&scanned.text, &scanned.symbols, e.location);
             encode_location_text(&mut m, text, span.offset, span.length, "text");
             if !e.hint.is_empty() {
-                m.plain("hint", &e.hint);
+                m.text("hint", &e.hint);
             }
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    root.insert("parser-errors", Node::seq(parser_errors));
+    root.insert("parser-errors", Yaml::Array(parser_errors));
 
     let line_breaks = scanned
         .line_breaks
@@ -130,10 +131,10 @@ pub fn encode_script(parsed: &ParsedScript, text: &str) -> Node {
         .map(|lb| {
             let mut m = Map::new();
             encode_location_range(&mut m, lb.offset, lb.length, "text");
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    root.insert("line-breaks", Node::seq(line_breaks));
+    root.insert("line-breaks", Yaml::Array(line_breaks));
 
     let comments = scanned
         .comments
@@ -141,10 +142,10 @@ pub fn encode_script(parsed: &ParsedScript, text: &str) -> Node {
         .map(|c| {
             let mut m = Map::new();
             encode_location_text(&mut m, text, c.offset, c.length, "text");
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    root.insert("comments", Node::seq(comments));
+    root.insert("comments", Yaml::Array(comments));
 
     let blocks = &parsed.comment_blocks;
     let comment_blocks = blocks
@@ -152,46 +153,43 @@ pub fn encode_script(parsed: &ParsedScript, text: &str) -> Node {
         .iter()
         .map(|b| {
             let mut m = Map::new();
-            m.plain("type", enum_name(CommentBlockType::variant_name(b.block_type)));
+            m.text("type", enum_name(CommentBlockType::variant_name(b.block_type)));
             encode_location_text(&mut m, text, b.text_span.offset, b.text_span.length, "text");
             if b.tag_span.length > 0 {
                 encode_location_text(&mut m, text, b.tag_span.offset, b.tag_span.length, "tag");
             }
-            m.insert(
-                "comments",
-                Node::flow_seq(vec![Node::int(b.comments_begin as i64), Node::int(b.comments_count as i64)]),
-            );
+            m.insert("comments", Yaml::Array(vec![int(b.comments_begin as i64), int(b.comments_count as i64)]));
             let lines = (0..b.lines_count as usize)
                 .map(|i| {
                     let line = blocks.lines[b.lines_begin as usize + i];
                     let bytes = &text.as_bytes()[line.offset as usize..line.end() as usize];
-                    Node::dquo(String::from_utf8_lossy(bytes).into_owned())
+                    string(String::from_utf8_lossy(bytes).into_owned())
                 })
                 .collect();
-            m.insert("lines", Node::seq(lines));
-            m.into_node()
+            m.insert("lines", Yaml::Array(lines));
+            m.into_yaml()
         })
         .collect();
-    root.insert("comment-blocks", Node::seq(comment_blocks));
+    root.insert("comment-blocks", Yaml::Array(comment_blocks));
     let warnings = blocks
         .warnings
         .iter()
         .map(|(span, message)| {
             let mut m = Map::new();
-            m.plain("message", message);
+            m.text("message", message);
             encode_location_text(&mut m, text, span.offset, span.length, "text");
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    root.insert("comment-warnings", Node::seq(warnings));
-    root.into_node()
+    root.insert("comment-warnings", Yaml::Array(warnings));
+    root.into_yaml()
 }
 
 /// Parse the input of a case
-pub fn complete(case: &mut Node) -> Result<(), String> {
-    let input = trim_input(case.text("input"));
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
+    let input = trim_input(&case.text("input"));
     let parsed = parse(Arc::new(scan(&input, 0, 1)));
     case.set("expected", encode_script(&parsed, &input));
-    case.set("input", Node::literal(input));
+    case.set("input", string(input));
     Ok(())
 }

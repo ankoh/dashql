@@ -1,20 +1,13 @@
 completion-snapshots:
 
   - name: unquoted
-    catalog:
-      script:
-        input: create table region(r_regionkey int);
-        errors: []
+    catalog: {script: {input: 'create table region(r_regionkey int);', errors: []}}
     editor:
       input: select * from region
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "region"}
-    cursor:
-      search:
-        text: region
-        index: 6
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: region}]
+    cursor: {search: {text: region, index: 6}}
     completions:
       limit: 5
       strategy: TABLE_REF
@@ -23,62 +16,44 @@ completion-snapshots:
       entries:
         - value: region
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
-          location: "region"
-          location-qualified: "region"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, EXACT_MATCH]
+          location: region
+          location-qualified: region
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, EXACT_MATCH]
               qualified: region
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["r_regionkey integer"]
+              detail: 1 column
+              columns: ['r_regionkey integer']
         - value: r_regionkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "region"
-          location-qualified: "region"
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: region
+          location-qualified: region
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: region.r_regionkey
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · region"
-        - value: region
-          candidate-tags: [IDENTITY]
-          location: "region"
-          location-qualified: "region"
-          objects: []
-        - value: where
-          location: "region"
-          location-qualified: "region"
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "region"
-          location-qualified: "region"
-          objects: []
-      text: "region"
+              detail: integer · region
+        - {value: region, candidate-tags: [IDENTITY], location: region, location-qualified: region, objects: []}
+        - {value: where, location: region, location-qualified: region, objects: []}
+        - {value: group, keyword-continuation: by, location: region, location-qualified: region, objects: []}
+      text: region
 
   - name: quoted_name_exists
-    catalog:
-      script:
-        input: create table "Region"(r_regionkey int);
-        errors: []
+    catalog: {script: {input: 'create table "Region"(r_regionkey int);', errors: []}}
     editor:
       input: select * from "Region"
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "\"Region\""}
-    cursor:
-      search:
-        text: Region
-        index: 7
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: '"Region"'}]
+    cursor: {search: {text: Region, index: 7}}
     completions:
       limit: 5
       strategy: TABLE_REF
@@ -87,43 +62,36 @@ completion-snapshots:
       entries:
         - value: Region
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
-          location: "\"Region\""
-          location-qualified: "\"Region\""
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, EXACT_MATCH]
+          location: '"Region"'
+          location-qualified: '"Region"'
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, EXACT_MATCH]
               qualified: '"Region"'
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["r_regionkey integer"]
+              detail: 1 column
+              columns: ['r_regionkey integer']
         - value: r_regionkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "\"Region\""
-          location-qualified: "\"Region\""
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: '"Region"'
+          location-qualified: '"Region"'
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: '"Region".r_regionkey'
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · Region"
+              detail: integer · Region
         - value: '"Region"'
           candidate-tags: [IDENTITY]
-          location: "\"Region\""
-          location-qualified: "\"Region\""
+          location: '"Region"'
+          location-qualified: '"Region"'
           objects: []
-        - value: where
-          location: "\"Region\""
-          location-qualified: "\"Region\""
-          objects: []
-        - value: group
-          keyword-continuation: by
-          location: "\"Region\""
-          location-qualified: "\"Region\""
-          objects: []
-      text: "\"Region\""
+        - {value: where, location: '"Region"', location-qualified: '"Region"', objects: []}
+        - {value: group, keyword-continuation: by, location: '"Region"', location-qualified: '"Region"', objects: []}
+      text: '"Region"'

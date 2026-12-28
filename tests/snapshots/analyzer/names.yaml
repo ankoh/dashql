@@ -10,22 +10,16 @@ analyzer-snapshots:
     script:
       input: select * from A, B where a = 2;
       catalog-id: 2
-      errors:
-        - {type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: a.a, b.a', text: "a"}
+      errors: [{type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: a.a, b.a', text: a}]
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "a"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
+      expressions: [{id: 0, type: colref/unresolved, text: a}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: table, name: b, text: "B"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: a, table-column: "256.65536.1:1.0"}
-          text: "select * f..here a = 2"
+          sources: [{type: table, name: a, text: A}, {type: table, name: b, text: B}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: a, table-column: 256.65536.1:1.0}]
+          text: select * f..here a = 2
 
   - name: names_columnref_ambiguous_scope_overrules
     catalog:
@@ -39,27 +33,20 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "a"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: a}]
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
-          sources:
-            - {type: table, name: b, text: "B"}
-          columns:
-            - {name: a, table-column: "256.65536.1:1.0"}
-          text: "(select * ..ere a = 2)"
+          sources: [{type: table, name: b, text: B}]
+          columns: [{name: a, table-column: 256.65536.1:1.0}]
+          text: (select * ..ere a = 2)
         - scope-id: 1
-          sources:
-            - {type: table, name: a, text: "A"}
-            - {type: subquery, scope: 0, text: "(select * ..ere a = 2)"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: a, table-column: "256.65536.1:1.0"}
-          text: "select * f..ere a = 2)"
+          sources: [{type: table, name: a, text: A}, {type: subquery, scope: 0, text: '(select * ..ere a = 2)'}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: a, table-column: 256.65536.1:1.0}]
+          text: select * f..ere a = 2)
 
   - name: names_columnref_ambiguous_with_derived_table
     catalog:
@@ -71,52 +58,41 @@ analyzer-snapshots:
     script:
       input: select * from A, (select * from B where a = 2) c where a = 3;
       catalog-id: 2
-      errors:
-        - {type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: a.a, c.a', text: "a"}
+      errors: [{type: COLUMN_REF_AMBIGUOUS, message: 'column reference is ambiguous, candidates: a.a, c.a', text: a}]
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: B}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "a"}
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: B, text: a}
+        - {id: 1, type: colref/unresolved, text: a}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
-          sources:
-            - {type: table, name: b, text: "B"}
-          columns:
-            - {name: a, table-column: "256.65536.1:1.0"}
-          text: "(select * ..ere a = 2)"
+          sources: [{type: table, name: b, text: B}]
+          columns: [{name: a, table-column: 256.65536.1:1.0}]
+          text: (select * ..ere a = 2)
         - scope-id: 1
           sources:
-            - {type: table, name: a, text: "A"}
-            - {type: subquery, name: c, scope: 0, text: "(select * ..e a = 2) c"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: a, table-column: "256.65536.1:1.0"}
-          text: "select * f..here a = 3"
+            - {type: table, name: a, text: A}
+            - {type: subquery, name: c, scope: 0, text: '(select * ..e a = 2) c'}
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: a, table-column: 256.65536.1:1.0}]
+          text: select * f..here a = 3
 
   - name: names_duplicate_tableref
-    catalog:
-      script:
-        input: create table A (a int);
-        errors: []
+    catalog: {script: {input: 'create table A (a int);', errors: []}}
     script:
       input: select * from A, A;
       catalog-id: 2
-      errors:
-        - {type: DUPLICATE_TABLE_ALIAS, message: duplicate table alias a, text: "A"}
+      errors: [{type: DUPLICATE_TABLE_ALIAS, message: 'duplicate table alias a', text: A}]
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "A"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-          text: "select * from A, A"
+          sources: [{type: table, name: a, text: A}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}]
+          text: select * from A, A
 
   - name: names_duplicate_tableref_different_casing
     catalog:
@@ -130,127 +106,86 @@ analyzer-snapshots:
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "\"A\""}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: '"A"'}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: A, text: "\"A\""}
-            - {type: table, name: a, text: "A"}
-          columns:
-            - {name: a, table-column: "256.65536.1:1.0"}
-            - {name: a, table-column: "256.65536.1:0.0"}
-          text: "select * f..rom \"A\", A"
+          sources: [{type: table, name: A, text: '"A"'}, {type: table, name: a, text: A}]
+          columns: [{name: a, table-column: 256.65536.1:1.0}, {name: a, table-column: 256.65536.1:0.0}]
+          text: select * f..rom "A", A
 
   - name: names_duplicate_tableref_colliding_with_quotes
-    catalog:
-      script:
-        input: create table "a" (a int);
-        errors: []
+    catalog: {script: {input: 'create table "a" (a int);', errors: []}}
     script:
       input: select * from "a", A;
       catalog-id: 2
-      errors:
-        - {type: DUPLICATE_TABLE_ALIAS, message: duplicate table alias a, text: "A"}
+      errors: [{type: DUPLICATE_TABLE_ALIAS, message: 'duplicate table alias a', text: A}]
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "\"a\""}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: '"a"'}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: A}
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "\"a\""}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-          text: "select * f..rom \"a\", A"
+          sources: [{type: table, name: a, text: '"a"'}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}]
+          text: select * f..rom "a", A
 
   - name: names_tablename_as_alias
-    catalog:
-      script:
-        input: create table foo(a int);
-        errors: []
+    catalog: {script: {input: 'create table foo(a int);', errors: []}}
     script:
       input: select * from foo where foo.a = 1;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "foo.a"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: foo}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: foo, text: foo.a}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: foo, text: "foo"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-          text: "select * f.. foo.a = 1"
+          sources: [{type: table, name: foo, text: foo}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}]
+          text: select * f.. foo.a = 1
 
   - name: names_tablename_as_alias_with_cross_join
-    catalog:
-      script:
-        input: create table foo(a int);
-        errors: []
+    catalog: {script: {input: 'create table foo(a int);', errors: []}}
     script:
       input: select * from foo a, foo where foo.a = 1;
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo a"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "foo.a"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: 'foo a'}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: foo}
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: foo, text: foo.a}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: a, text: "foo a"}
-            - {type: table, name: foo, text: "foo"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: a, table-column: "256.65536.1:0.0"}
-          text: "select * f.. foo.a = 1"
+          sources: [{type: table, name: a, text: 'foo a'}, {type: table, name: foo, text: foo}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: a, table-column: 256.65536.1:0.0}]
+          text: select * f.. foo.a = 1
 
   - name: names_tablename_as_alias_but_duplicate
-    catalog:
-      script:
-        input: create table foo(a int);
-        errors: []
+    catalog: {script: {input: 'create table foo(a int);', errors: []}}
     script:
       input: select * from foo x, foo, foo where foo.a = 1;
       catalog-id: 2
-      errors:
-        - {type: DUPLICATE_TABLE_ALIAS, message: duplicate table alias foo, text: "foo"}
+      errors: [{type: DUPLICATE_TABLE_ALIAS, message: 'duplicate table alias foo', text: foo}]
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo x"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "foo.a"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: 'foo x'}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: foo}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: foo}
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: foo, text: foo.a}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: x, text: "foo x"}
-            - {type: table, name: foo, text: "foo"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-            - {name: a, table-column: "256.65536.1:0.0"}
-          text: "select * f.. foo.a = 1"
+          sources: [{type: table, name: x, text: 'foo x'}, {type: table, name: foo, text: foo}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}, {name: a, table-column: 256.65536.1:0.0}]
+          text: select * f.. foo.a = 1
 
   - name: names_unresolved_tablename_as_alias_with_tableref_alias
-    catalog:
-      script:
-        input: create table foo(a int);
-        errors: []
+    catalog: {script: {input: 'create table foo(a int);', errors: []}}
     script:
       input: select * from foo x where foo.a = 1;
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo x"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "foo.a"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: 'foo x'}]
+      expressions: [{id: 0, type: colref/unresolved, text: foo.a}]
       name-scopes:
         - scope-id: 0
-          sources:
-            - {type: table, name: x, text: "foo x"}
-          columns:
-            - {name: a, table-column: "256.65536.1:0.0"}
-          text: "select * f.. foo.a = 1"
+          sources: [{type: table, name: x, text: 'foo x'}]
+          columns: [{name: a, table-column: 256.65536.1:0.0}]
+          text: select * f.. foo.a = 1

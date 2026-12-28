@@ -2,8 +2,8 @@
 
 use super::analyzer::capabilities_of;
 use super::formatter::parse_formatting_dialect;
-use super::{plain, Map};
-use crate::ryml::Node;
+use super::Map;
+use crate::yaml::{int, string, YamlExt};
 use dashql_buffers::execution::{ExecutionGraphEntityType, ExecutionGraphT};
 use dashql_buffers::formatting::FormattingDialect;
 use dashql_core::capabilities::Capabilities;
@@ -219,8 +219,8 @@ fn check_order(graph: &ExecutionGraphT) -> Result<(), String> {
 }
 
 /// Plan a case and check the order of the plan
-pub fn complete(case: &mut Node) -> Result<(), String> {
-    let fixture = Fixture::from_yaml(&case.to_yaml());
+pub fn complete(case: &mut Yaml) -> Result<(), String> {
+    let fixture = Fixture::from_yaml(case);
     let planned = plan_fixture(&fixture)?;
     check_order(&planned.graph)?;
     let inputs: Vec<&Script> = planned.scripts.iter().collect();
@@ -431,7 +431,7 @@ fn encode_graph(
     names: &[String],
     connections: Option<&[String]>,
     targets: bool,
-) -> Node {
+) -> Yaml {
     let none = u32::MAX;
     let attachments = graph.attachments.as_deref().unwrap_or_default();
     let attachment_file = |a: u32| attachments.get(a as usize).and_then(|a| a.file.clone()).unwrap_or_default();
@@ -445,12 +445,12 @@ fn encode_graph(
             .zip(connections)
             .map(|(c, name)| {
                 let mut m = Map::new();
-                m.plain("name", name);
-                m.plain("kind", c.kind.variant_name().unwrap_or(""));
-                m.into_node()
+                m.text("name", name);
+                m.text("kind", c.kind.variant_name().unwrap_or(""));
+                m.into_yaml()
             })
             .collect();
-        out.insert("connections", Node::seq(list));
+        out.insert("connections", Yaml::Array(list));
     }
     let connection_name = |c: u32| connections.and_then(|names| names.get(c as usize)).cloned().unwrap_or_default();
     let scripts = graph
@@ -462,9 +462,9 @@ fn encode_graph(
             let mut m = Map::new();
             // The scripts of the graph are the scripts of the request
             debug_assert_eq!(inputs[index].catalog_entry_id(), s.script_id);
-            m.plain("name", &names[index]);
+            m.text("name", &names[index]);
             if connections.is_some() {
-                m.plain("connection", &connection_name(s.connection));
+                m.text("connection", &connection_name(s.connection));
             }
             m.int("text-version", s.text_version as i64);
             m.int("analyzed-text-version", s.analyzed_text_version as i64);
@@ -481,18 +481,18 @@ fn encode_graph(
                     m.int("terminal-statement-id", s.terminal_statement_id as i64);
                 }
                 if let Some(signature) = &s.signature {
-                    m.quoted("signature", signature);
+                    m.text("signature", signature);
                 }
             }
-            let referenced: Vec<Node> =
-                s.referenced_scripts.iter().flatten().map(|&r| plain(&names[r as usize])).collect();
+            let referenced: Vec<Yaml> =
+                s.referenced_scripts.iter().flatten().map(|&r| string(&names[r as usize])).collect();
             if !referenced.is_empty() {
-                m.insert("references", Node::flow_seq(referenced));
+                m.insert("references", Yaml::Array(referenced));
             }
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    out.insert("scripts", Node::seq(scripts));
+    out.insert("scripts", Yaml::Array(scripts));
     let entities = graph.entities.as_deref().unwrap_or_default();
     let catalog_id = |index: u32| -> String {
         let entity = &entities[index as usize];
@@ -522,30 +522,30 @@ fn encode_graph(
         .enumerate()
         .map(|(i, e)| {
             let mut m = Map::new();
-            m.insert("catalog-id", Node::squo(catalog_id(i as u32)));
-            m.plain("type", e.catalog_object_id.object_type.variant_name().unwrap_or(""));
-            m.plain("name", &qualified_name(&e.database_name, &e.schema_name, &e.name));
-            m.into_node()
+            m.insert("catalog-id", string(catalog_id(i as u32)));
+            m.text("type", e.catalog_object_id.object_type.variant_name().unwrap_or(""));
+            m.text("name", &qualified_name(&e.database_name, &e.schema_name, &e.name));
+            m.into_yaml()
         })
         .collect();
-    out.insert("entities", Node::seq(entity_list));
+    out.insert("entities", Yaml::Array(entity_list));
     let unresolved = graph
         .unresolved_references
         .iter()
         .flatten()
         .map(|r| {
             let mut m = Map::new();
-            m.plain("name", &qualified_name(&r.database_name, &r.schema_name, &r.name));
+            m.text("name", &qualified_name(&r.database_name, &r.schema_name, &r.name));
             if connections.is_some() {
-                m.plain("connection", &connection_name(r.connection));
+                m.text("connection", &connection_name(r.connection));
             }
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    out.insert("unresolved-references", Node::seq(unresolved));
+    out.insert("unresolved-references", Yaml::Array(unresolved));
     let target = |m: &mut Map, entity: u32, unresolved: u32| {
         if entity != none {
-            m.insert("entity", Node::squo(catalog_id(entity)));
+            m.insert("entity", string(catalog_id(entity)));
         }
         if unresolved != none {
             m.int("unresolved-reference", unresolved as i64);
@@ -559,17 +559,17 @@ fn encode_graph(
         .map(|(i, n)| {
             let mut m = Map::new();
             m.int("id", i as i64);
-            m.plain("script", &names[n.script as usize]);
+            m.text("script", &names[n.script as usize]);
             if connections.is_some() {
-                m.plain("connection", &connection_name(n.connection));
+                m.text("connection", &connection_name(n.connection));
             }
             m.int("statement-id", n.statement_id as i64);
-            m.plain("type", n.statement_type.variant_name().unwrap_or(""));
+            m.text("type", n.statement_type.variant_name().unwrap_or(""));
             let sql = n.sql.as_deref().unwrap_or("");
             if sql.contains('\n') {
-                m.insert("sql", Node::literal(sql));
+                m.insert("sql", string(sql));
             } else {
-                m.quoted("sql", sql);
+                m.text("sql", sql);
             }
             m.boolean("produces-output", n.produces_output);
             m.boolean("barrier", n.barrier);
@@ -579,17 +579,17 @@ fn encode_graph(
             if n.materialization != none {
                 m.int("materialization", n.materialization as i64);
             }
-            let inputs: Vec<Node> = n.inputs.iter().flatten().map(|&i| Node::int(i)).collect();
+            let inputs: Vec<Yaml> = n.inputs.iter().flatten().map(|&i| int(i)).collect();
             if !inputs.is_empty() {
-                m.insert("inputs", Node::flow_seq(inputs));
+                m.insert("inputs", Yaml::Array(inputs));
             }
-            let inlined: Vec<Node> = n.inlined_scripts.iter().flatten().map(|&s| Node::int(s)).collect();
+            let inlined: Vec<Yaml> = n.inlined_scripts.iter().flatten().map(|&s| int(s)).collect();
             if !inlined.is_empty() {
-                m.insert("inlined-scripts", Node::flow_seq(inlined));
+                m.insert("inlined-scripts", Yaml::Array(inlined));
             }
-            let scanned: Vec<Node> = n.attachments.iter().flatten().map(|&a| plain(&attachment_file(a))).collect();
+            let scanned: Vec<Yaml> = n.attachments.iter().flatten().map(|&a| string(&attachment_file(a))).collect();
             if !scanned.is_empty() {
-                m.insert("attachments", Node::flow_seq(scanned));
+                m.insert("attachments", Yaml::Array(scanned));
             }
             let accesses = n
                 .accesses
@@ -598,15 +598,15 @@ fn encode_graph(
                 .map(|a| {
                     let mut am = Map::new();
                     target(&mut am, a.entity, a.unresolved_reference);
-                    am.plain("mode", a.mode.variant_name().unwrap_or(""));
-                    am.into_node()
+                    am.text("mode", a.mode.variant_name().unwrap_or(""));
+                    am.into_yaml()
                 })
                 .collect();
-            m.insert("accesses", Node::seq(accesses));
-            m.into_node()
+            m.insert("accesses", Yaml::Array(accesses));
+            m.into_yaml()
         })
         .collect();
-    out.insert("nodes", Node::seq(nodes));
+    out.insert("nodes", Yaml::Array(nodes));
     let edges = graph
         .edges
         .iter()
@@ -615,73 +615,73 @@ fn encode_graph(
             let mut m = Map::new();
             m.int("from", e.from as i64);
             m.int("to", e.to as i64);
-            m.plain("reason", e.reason.variant_name().unwrap_or(""));
+            m.text("reason", e.reason.variant_name().unwrap_or(""));
             target(&mut m, e.entity, e.unresolved_reference);
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
-    out.insert("edges", Node::seq(edges));
+    out.insert("edges", Yaml::Array(edges));
     let span_text = |script: u32, span: &Option<dashql_buffers::parser::TextSpanT>| -> Option<String> {
         let span = span.as_ref()?;
         let text = &inputs.get(script as usize)?.scanned.as_ref()?.text;
         Some(super::location_text(text, span.offset, span.length))
     };
-    let materializations: Vec<Node> = graph
+    let materializations: Vec<Yaml> = graph
         .materializations
         .iter()
         .flatten()
         .map(|mat| {
             let mut m = Map::new();
-            m.plain("script", &names[mat.script as usize]);
+            m.text("script", &names[mat.script as usize]);
             if mat.node != none {
                 m.int("node", mat.node as i64);
             } else {
                 m.boolean("reused", true);
             }
-            m.plain("path", mat.path.as_deref().unwrap_or(""));
-            m.into_node()
+            m.text("path", mat.path.as_deref().unwrap_or(""));
+            m.into_yaml()
         })
         .collect();
     if !materializations.is_empty() {
-        out.insert("materializations", Node::seq(materializations));
+        out.insert("materializations", Yaml::Array(materializations));
     }
-    let attachment_list: Vec<Node> = attachments
+    let attachment_list: Vec<Yaml> = attachments
         .iter()
         .map(|a| {
             let mut m = Map::new();
-            m.plain("name", a.name.as_deref().unwrap_or(""));
-            m.plain("path", a.path.as_deref().unwrap_or(""));
-            m.into_node()
+            m.text("name", a.name.as_deref().unwrap_or(""));
+            m.text("path", a.path.as_deref().unwrap_or(""));
+            m.into_yaml()
         })
         .collect();
     if !attachment_list.is_empty() {
-        out.insert("attachments", Node::seq(attachment_list));
+        out.insert("attachments", Yaml::Array(attachment_list));
     }
-    let references: Vec<Node> = graph
+    let references: Vec<Yaml> = graph
         .references
         .iter()
         .flatten()
         .map(|r| {
             let mut m = Map::new();
             m.int("node", r.node as i64);
-            m.plain("script", &names[r.consumer_script as usize]);
+            m.text("script", &names[r.consumer_script as usize]);
             if let Some(text) = span_text(r.consumer_script, &r.text_span) {
-                m.quoted("text", &text);
+                m.text("text", &text);
             }
             if r.attachment != none {
-                m.plain("attachment", &attachment_file(r.attachment));
+                m.text("attachment", &attachment_file(r.attachment));
             } else {
-                m.plain("target", &names[r.script as usize]);
+                m.text("target", &names[r.script as usize]);
             }
-            m.plain("cte", r.cte_name.as_deref().unwrap_or(""));
+            m.text("cte", r.cte_name.as_deref().unwrap_or(""));
             if r.materialization != none {
                 m.int("materialization", r.materialization as i64);
             }
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
     if !references.is_empty() {
-        out.insert("references", Node::seq(references));
+        out.insert("references", Yaml::Array(references));
     }
     let diagnostics = graph
         .diagnostics
@@ -694,26 +694,26 @@ fn encode_graph(
             }
             if d.script != none {
                 if let Some(name) = names.get(d.script as usize) {
-                    m.plain("script", name);
+                    m.text("script", name);
                 }
                 if let Some(text) = span_text(d.script, &d.text_span) {
-                    m.quoted("text", &text);
+                    m.text("text", &text);
                 }
             }
             m.boolean("error", d.error);
-            m.insert("message", plain(d.message.as_deref().unwrap_or("")));
-            m.into_node()
+            m.insert("message", string(d.message.as_deref().unwrap_or("")));
+            m.into_yaml()
         })
         .collect();
-    out.insert("diagnostics", Node::seq(diagnostics));
+    out.insert("diagnostics", Yaml::Array(diagnostics));
     // The check of the script references, of fixtures with table parameters
-    let checked: Vec<Node> = checks
+    let checked: Vec<Yaml> = checks
         .iter()
         .enumerate()
         .filter(|(_, c)| !c.checked || !c.references.is_empty())
         .map(|(i, c)| {
             let mut m = Map::new();
-            m.plain("script", &names[i]);
+            m.text("script", &names[i]);
             if !c.checked {
                 m.boolean("checked", false);
             }
@@ -727,15 +727,15 @@ fn encode_graph(
                         .as_ref()
                         .map(|s| super::location_text(&s.text, r.text_span.offset, r.text_span.length))
                     {
-                        rm.quoted("text", &text);
+                        rm.text("text", &text);
                     }
                     if let Some(target) = r.script {
-                        rm.plain("target", &names[target as usize]);
+                        rm.text("target", &names[target as usize]);
                     }
                     if let Some(attachment) = r.attachment {
-                        rm.plain("attachment", &attachment_file(attachment));
+                        rm.text("attachment", &attachment_file(attachment));
                     }
-                    rm.plain(
+                    rm.text(
                         "kind",
                         match r.kind {
                             ReferenceKind::Inline => "inline",
@@ -745,34 +745,34 @@ fn encode_graph(
                         },
                     );
                     if !r.errors.is_empty() {
-                        rm.insert("errors", Node::seq(r.errors.iter().map(|e| plain(e)).collect()));
+                        rm.insert("errors", Yaml::Array(r.errors.iter().map(|e| string(e)).collect()));
                     }
-                    rm.into_node()
+                    rm.into_yaml()
                 })
                 .collect();
             if !c.references.is_empty() {
-                m.insert("references", Node::seq(references));
+                m.insert("references", Yaml::Array(references));
             }
-            m.into_node()
+            m.into_yaml()
         })
         .collect();
     if !checked.is_empty() {
-        out.insert("checked-references", Node::seq(checked));
+        out.insert("checked-references", Yaml::Array(checked));
     }
-    let collisions: Vec<Node> = collisions
+    let collisions: Vec<Yaml> = collisions
         .iter()
         .map(|c| {
             let mut m = Map::new();
-            m.plain("name", &c.name);
-            let mut members: Vec<Node> =
-                c.scripts.iter().map(|&s| plain(&format!("{}.sql", names[s as usize]))).collect();
-            members.extend(c.attachments.iter().map(|&a| plain(&attachment_file(a))));
-            m.insert("members", Node::flow_seq(members));
-            m.into_node()
+            m.text("name", &c.name);
+            let mut members: Vec<Yaml> =
+                c.scripts.iter().map(|&s| string(&format!("{}.sql", names[s as usize]))).collect();
+            members.extend(c.attachments.iter().map(|&a| string(&attachment_file(a))));
+            m.insert("members", Yaml::Array(members));
+            m.into_yaml()
         })
         .collect();
     if !collisions.is_empty() {
-        out.insert("collisions", Node::seq(collisions));
+        out.insert("collisions", Yaml::Array(collisions));
     }
-    out.into_node()
+    out.into_yaml()
 }

@@ -1,35 +1,24 @@
 formatter-snapshots:
 
   - name: width_fits_with_buffer
-    input: |-
-      select first_col, second_col from tbl
+    input: select first_col, second_col from tbl
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select first_col, second_col from tbl;
-          - mode: compact
-            width: 39
-            expected: |-
-              select first_col, second_col from tbl;
+          - {mode: inline, expected: 'select first_col, second_col from tbl;'}
+          - {mode: compact, width: 39, expected: 'select first_col, second_col from tbl;'}
           - mode: pretty
             expected: |-
               select first_col, second_col
               from tbl;
-        validation:
-          setup: |-
-            create table tbl(first_col int, second_col int);
+        validation: {setup: 'create table tbl(first_col int, second_col int);'}
 
   - name: width_exact_line
-    input: |-
-      select first_col, second_col from tbl
+    input: select first_col, second_col from tbl
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select first_col, second_col from tbl;
+          - {mode: inline, expected: 'select first_col, second_col from tbl;'}
           - mode: compact
             width: 38
             expected: |-
@@ -39,19 +28,14 @@ formatter-snapshots:
             expected: |-
               select first_col, second_col
               from tbl;
-        validation:
-          setup: |-
-            create table tbl(first_col int, second_col int);
+        validation: {setup: 'create table tbl(first_col int, second_col int);'}
 
   - name: width_one_over
-    input: |-
-      select first_col, second_col from tbl
+    input: select first_col, second_col from tbl
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select first_col, second_col from tbl;
+          - {mode: inline, expected: 'select first_col, second_col from tbl;'}
           - mode: compact
             width: 37
             expected: |-
@@ -61,23 +45,15 @@ formatter-snapshots:
             expected: |-
               select first_col, second_col
               from tbl;
-        validation:
-          setup: |-
-            create table tbl(first_col int, second_col int);
+        validation: {setup: 'create table tbl(first_col int, second_col int);'}
 
   - name: width_call_arguments_fit
-    input: |-
-      select f(argument_one, argument_two, argument_three) from t
+    input: select f(argument_one, argument_two, argument_three) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select f(argument_one, argument_two, argument_three) from t;
-          - mode: compact
-            width: 61
-            expected: |-
-              select f(argument_one, argument_two, argument_three) from t;
+          - {mode: inline, expected: 'select f(argument_one, argument_two, argument_three) from t;'}
+          - {mode: compact, width: 61, expected: 'select f(argument_one, argument_two, argument_three) from t;'}
           - mode: pretty
             width: 55
             expected: |-
@@ -85,14 +61,11 @@ formatter-snapshots:
               from t;
 
   - name: width_call_arguments_one_over
-    input: |-
-      select f(argument_one, argument_two, argument_three) from t
+    input: select f(argument_one, argument_two, argument_three) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select f(argument_one, argument_two, argument_three) from t;
+          - {mode: inline, expected: 'select f(argument_one, argument_two, argument_three) from t;'}
           - mode: compact
             width: 60
             expected: |-
@@ -105,14 +78,12 @@ formatter-snapshots:
               from t;
 
   - name: width_narrower_than_words
-    input: |-
-      select 'a string literal that is longer than the width' as long_alias_name, "Quoted Identifier Longer Than Width" from some_schema.some_table_name where some_column = 'another long literal value'
+    input: select 'a string literal that is longer than the width' as long_alias_name, "Quoted Identifier Longer Than Width" from some_schema.some_table_name where some_column = 'another long literal value'
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select 'a string literal that is longer than the width' as long_alias_name, "Quoted Identifier Longer Than Width" from some_schema.some_table_name where some_column = 'another long literal value';
+            expected: select 'a string literal that is longer than the width' as long_alias_name, "Quoted Identifier Longer Than Width" from some_schema.some_table_name where some_column = 'another long literal value';
           - mode: compact
             width: 10
             expected: |-
@@ -133,14 +104,11 @@ formatter-snapshots:
                 'another long literal value';
 
   - name: width_one
-    input: |-
-      select a + b, f(c, d) from t where a = 1 and b in (1, 2)
+    input: select a + b, f(c, d) from t where a = 1 and b in (1, 2)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select a + b, f(c, d) from t where a = 1 and b in (1, 2);
+          - {mode: inline, expected: 'select a + b, f(c, d) from t where a = 1 and b in (1, 2);'}
           - mode: compact
             width: 1
             expected: |-
@@ -183,8 +151,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select o.id, (select max(p.amount) from payments p where p.order_id = o.id and p.amount > (select avg(amount) from payments where status = 'ok')) as top_payment from (select id, customer_id from orders where customer_id in (select id from customers where region in (select region from regions where active))) o where exists (select 1 from shipments s where s.order_id = o.id and s.carrier_id = any (select id from carriers where rating > (select avg(rating) from carriers)));
+            expected: select o.id, (select max(p.amount) from payments p where p.order_id = o.id and p.amount > (select avg(amount) from payments where status = 'ok')) as top_payment from (select id, customer_id from orders where customer_id in (select id from customers where region in (select region from regions where active))) o where exists (select 1 from shipments s where s.order_id = o.id and s.carrier_id = any (select id from carriers where rating > (select avg(rating) from carriers)));
           - mode: compact
             width: 80
             expected: |-
@@ -272,8 +239,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select case when status = 'open' then case when priority > 2 then 'urgent' when priority > 1 then 'normal' else 'low' end when status = 'closed' then coalesce(case resolution when 'fixed' then 'done' when 'wontfix' then 'rejected' end, 'unknown') else case when assignee is null then 'unassigned' else 'waiting' end end as state from tickets;
+            expected: select case when status = 'open' then case when priority > 2 then 'urgent' when priority > 1 then 'normal' else 'low' end when status = 'closed' then coalesce(case resolution when 'fixed' then 'done' when 'wontfix' then 'rejected' end, 'unknown') else case when assignee is null then 'unassigned' else 'waiting' end end as state from tickets;
           - mode: compact
             width: 80
             expected: |-
@@ -307,19 +273,15 @@ formatter-snapshots:
                 end
               end as state
               from tickets;
-        validation:
-          setup: |-
-            create table tickets(status text, priority int, resolution text, assignee text);
+        validation: {setup: 'create table tickets(status text, priority int, resolution text, assignee text);'}
 
   - name: case_in_condition_and_arithmetic
-    input: |-
-      select sum(case when kind = 'credit' then amount else -amount end) * 100 / nullif(count(*), 0) from ledger where case when kind = 'credit' then amount > 0 else true end group by account
+    input: select sum(case when kind = 'credit' then amount else -amount end) * 100 / nullif(count(*), 0) from ledger where case when kind = 'credit' then amount > 0 else true end group by account
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(case when kind = 'credit' then amount else -amount end) * 100 / nullif(count(*), 0) from ledger where case when kind = 'credit' then amount > 0 else true end group by account;
+            expected: select sum(case when kind = 'credit' then amount else -amount end) * 100 / nullif(count(*), 0) from ledger where case when kind = 'credit' then amount > 0 else true end group by account;
           - mode: compact
             width: 70
             expected: |-
@@ -343,19 +305,15 @@ formatter-snapshots:
                 else true
               end
               group by account;
-        validation:
-          setup: |-
-            create table ledger(account int, kind text, amount int);
+        validation: {setup: 'create table ledger(account int, kind text, amount int);'}
 
   - name: long_not_in_list_strings
-    input: |-
-      select name from products where category not in ('electronics', 'household appliances', 'garden furniture', 'sporting goods', 'office supplies') and price > 10
+    input: select name from products where category not in ('electronics', 'household appliances', 'garden furniture', 'sporting goods', 'office supplies') and price > 10
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select name from products where category not in ('electronics', 'household appliances', 'garden furniture', 'sporting goods', 'office supplies') and price > 10;
+            expected: select name from products where category not in ('electronics', 'household appliances', 'garden furniture', 'sporting goods', 'office supplies') and price > 10;
           - mode: compact
             width: 60
             expected: |-
@@ -379,9 +337,7 @@ formatter-snapshots:
                   'office supplies'
                 )
                 and price > 10;
-        validation:
-          setup: |-
-            create table products(name text, category text, price int);
+        validation: {setup: 'create table products(name text, category text, price int);'}
 
   - name: cte_chain
     input: |-
@@ -394,8 +350,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with base (id, amount) as (select id, amount from payments where amount > 0), daily (id, total) as (select id, sum(amount) from base group by id), ranked as (select id, total, rank() over (order by total desc) as r from daily), top as (select * from ranked where r <= 10) select * from top order by r;
+            expected: with base (id, amount) as (select id, amount from payments where amount > 0), daily (id, total) as (select id, sum(amount) from base group by id), ranked as (select id, total, rank() over (order by total desc) as r from daily), top as (select * from ranked where r <= 10) select * from top order by r;
           - mode: compact
             width: 80
             expected: |-
@@ -429,19 +384,15 @@ formatter-snapshots:
               select *
               from top
               order by r;
-        validation:
-          setup: |-
-            create table payments(id int, amount int);
+        validation: {setup: 'create table payments(id int, amount int);'}
 
   - name: cte_recursive_column_list
-    input: |-
-      with recursive numbers(n, total) as (select 1, 1 union all select n + 1, total + n + 1 from numbers where n < 10) select n, total from numbers order by n desc limit 3
+    input: with recursive numbers(n, total) as (select 1, 1 union all select n + 1, total + n + 1 from numbers where n < 10) select n, total from numbers order by n desc limit 3
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with recursive numbers (n, total) as (select 1, 1 union all select n + 1, total + n + 1 from numbers where n < 10) select n, total from numbers order by n desc limit 3;
+            expected: with recursive numbers (n, total) as (select 1, 1 union all select n + 1, total + n + 1 from numbers where n < 10) select n, total from numbers order by n desc limit 3;
           - mode: compact
             width: 60
             expected: |-
@@ -465,18 +416,15 @@ formatter-snapshots:
               from numbers
               order by n desc
               limit 3;
-        validation:
-          setup: |-
+        validation: {setup: ''}
 
   - name: cte_in_subquery
-    input: |-
-      select * from (with inner_cte as (select 1 as x) select x from inner_cte) s where s.x in (with other as (select 1 as y) select y from other)
+    input: select * from (with inner_cte as (select 1 as x) select x from inner_cte) s where s.x in (with other as (select 1 as y) select y from other)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from (with inner_cte as (select 1 as x) select x from inner_cte) s where s.x in (with other as (select 1 as y) select y from other);
+            expected: select * from (with inner_cte as (select 1 as x) select x from inner_cte) s where s.x in (with other as (select 1 as y) select y from other);
           - mode: compact
             expected: |-
               select *
@@ -500,18 +448,15 @@ formatter-snapshots:
                 select y
                 from other
               );
-        validation:
-          setup: |-
+        validation: {setup: ''}
 
   - name: set_operation_long_order_limit
-    input: |-
-      select customer_id, amount from online_orders where amount > 100 union all select customer_id, amount from store_orders where amount > 100 except select customer_id, amount from refunds order by amount desc, customer_id limit 10 offset 5
+    input: select customer_id, amount from online_orders where amount > 100 union all select customer_id, amount from store_orders where amount > 100 except select customer_id, amount from refunds order by amount desc, customer_id limit 10 offset 5
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select customer_id, amount from online_orders where amount > 100 union all select customer_id, amount from store_orders where amount > 100 except select customer_id, amount from refunds order by amount desc, customer_id limit 10 offset 5;
+            expected: select customer_id, amount from online_orders where amount > 100 union all select customer_id, amount from store_orders where amount > 100 except select customer_id, amount from refunds order by amount desc, customer_id limit 10 offset 5;
           - mode: compact
             width: 80
             expected: |-
@@ -546,14 +491,12 @@ formatter-snapshots:
             create table refunds(customer_id int, amount int);
 
   - name: set_operation_in_cte_and_subquery
-    input: |-
-      with ids as (select id from a union select id from b) select * from c where id in (select id from ids intersect select id from d)
+    input: with ids as (select id from a union select id from b) select * from c where id in (select id from ids intersect select id from d)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with ids as (select id from a union select id from b) select * from c where id in (select id from ids intersect select id from d);
+            expected: with ids as (select id from a union select id from b) select * from c where id in (select id from ids intersect select id from d);
           - mode: compact
             expected: |-
               with ids as (select id from a union select id from b)
@@ -585,8 +528,7 @@ formatter-snapshots:
             create table d(id int);
 
   - name: having_clause
-    input: |-
-      select category, count(*) from products group by category having count(*) > 1 and sum(price) < 1000 order by 2 desc; select count(*) from products having count(*) > 0
+    input: select category, count(*) from products group by category having count(*) > 1 and sum(price) < 1000 order by 2 desc; select count(*) from products having count(*) > 0
     dialects:
       hyper:
         formatted:
@@ -611,19 +553,15 @@ formatter-snapshots:
               select count(*)
               from products
               having count(*) > 0;
-        validation:
-          setup: |-
-            create table products(category text, price int);
+        validation: {setup: 'create table products(category text, price int);'}
 
   - name: window_clause_long
-    input: |-
-      select sum(amount) over running, avg(amount) over moving, rank() over by_amount from payments window running as (partition by customer_id order by paid_at), moving as (running rows between 3 preceding and current row), by_amount as (order by amount desc)
+    input: select sum(amount) over running, avg(amount) over moving, rank() over by_amount from payments window running as (partition by customer_id order by paid_at), moving as (running rows between 3 preceding and current row), by_amount as (order by amount desc)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(amount) over running, avg(amount) over moving, rank() over by_amount from payments window running as (partition by customer_id order by paid_at), moving as (running rows between 3 preceding and current row), by_amount as (order by amount desc);
+            expected: select sum(amount) over running, avg(amount) over moving, rank() over by_amount from payments window running as (partition by customer_id order by paid_at), moving as (running rows between 3 preceding and current row), by_amount as (order by amount desc);
           - mode: compact
             width: 80
             expected: |-
@@ -643,22 +581,15 @@ formatter-snapshots:
               window running as (partition by customer_id order by paid_at),
                 moving as (running rows between 3 preceding and current row),
                 by_amount as (order by amount desc);
-        validation:
-          setup: |-
-            create table payments(customer_id int, paid_at date, amount int);
+        validation: {setup: 'create table payments(customer_id int, paid_at date, amount int);'}
 
   - name: values_statement
-    input: |-
-      values (1, 'one'), (2, 'two'), (3, 'three') order by 1 desc limit 2
+    input: values (1, 'one'), (2, 'two'), (3, 'three') order by 1 desc limit 2
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              values (1, 'one'), (2, 'two'), (3, 'three') order by 1 desc limit 2;
-          - mode: compact
-            expected: |-
-              values (1, 'one'), (2, 'two'), (3, 'three') order by 1 desc limit 2;
+          - {mode: inline, expected: "values (1, 'one'), (2, 'two'), (3, 'three') order by 1 desc limit 2;"}
+          - {mode: compact, expected: "values (1, 'one'), (2, 'two'), (3, 'three') order by 1 desc limit 2;"}
           - mode: pretty
             expected: |-
               values
@@ -667,18 +598,15 @@ formatter-snapshots:
                 (3, 'three')
               order by 1 desc
               limit 2;
-        validation:
-          setup: |-
+        validation: {setup: ''}
 
   - name: values_long
-    input: |-
-      select * from (values (1, 'alpha', true), (2, 'beta', false), (3, 'gamma', true), (4, 'delta', false), (5, 'epsilon', true)) as v(id, name, flag)
+    input: select * from (values (1, 'alpha', true), (2, 'beta', false), (3, 'gamma', true), (4, 'delta', false), (5, 'epsilon', true)) as v(id, name, flag)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from (values (1, 'alpha', true), (2, 'beta', false), (3, 'gamma', true), (4, 'delta', false), (5, 'epsilon', true)) v(id, name, flag);
+            expected: select * from (values (1, 'alpha', true), (2, 'beta', false), (3, 'gamma', true), (4, 'delta', false), (5, 'epsilon', true)) v(id, name, flag);
           - mode: compact
             width: 60
             expected: |-
@@ -700,18 +628,15 @@ formatter-snapshots:
                   (4, 'delta', false),
                   (5, 'epsilon', true)
               ) v(id, name, flag);
-        validation:
-          setup: |-
+        validation: {setup: ''}
 
   - name: mixed_case_keywords
-    input: |-
-      SeLeCt Region, "MixedCase", COUNT(*) AS Total FrOm Sales WHERE Region In ('North', 'SOUTH') AND "MixedCase" Is NoT NuLl GROUP By Region, "MixedCase" ORDER BY Total DESC NULLS LAST
+    input: SeLeCt Region, "MixedCase", COUNT(*) AS Total FrOm Sales WHERE Region In ('North', 'SOUTH') AND "MixedCase" Is NoT NuLl GROUP By Region, "MixedCase" ORDER BY Total DESC NULLS LAST
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select Region, "MixedCase", COUNT(*) as Total from Sales where Region in ('North', 'SOUTH') and "MixedCase" is not null group by Region, "MixedCase" order by Total desc nulls last;
+            expected: select Region, "MixedCase", COUNT(*) as Total from Sales where Region in ('North', 'SOUTH') and "MixedCase" is not null group by Region, "MixedCase" order by Total desc nulls last;
           - mode: compact
             expected: |-
               select Region, "MixedCase", COUNT(*) as Total
@@ -726,9 +651,7 @@ formatter-snapshots:
               where Region in ('North', 'SOUTH') and "MixedCase" is not null
               group by Region, "MixedCase"
               order by Total desc nulls last;
-        validation:
-          setup: |-
-            create table sales(region text, "MixedCase" int);
+        validation: {setup: 'create table sales(region text, "MixedCase" int);'}
 
   - name: idempotent_nested_subqueries_pretty
     input: |-
@@ -773,8 +696,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select o.id, (select max(p.amount) from payments p where p.order_id = o.id and p.amount > (select avg(amount) from payments where status = 'ok')) as top_payment from (select id, customer_id from orders where customer_id in (select id from customers where region in (select region from regions where active))) o where exists (select 1 from shipments s where s.order_id = o.id and s.carrier_id = any (select id from carriers where rating > (select avg(rating) from carriers)));
+            expected: select o.id, (select max(p.amount) from payments p where p.order_id = o.id and p.amount > (select avg(amount) from payments where status = 'ok')) as top_payment from (select id, customer_id from orders where customer_id in (select id from customers where region in (select region from regions where active))) o where exists (select 1 from shipments s where s.order_id = o.id and s.carrier_id = any (select id from carriers where rating > (select avg(rating) from carriers)));
           - mode: compact
             expected: |-
               select o.id,
@@ -858,8 +780,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select case when status = 'open' then case when priority > 2 then 'urgent' when priority > 1 then 'normal' else 'low' end when status = 'closed' then coalesce(case resolution when 'fixed' then 'done' when 'wontfix' then 'rejected' end, 'unknown') else case when assignee is null then 'unassigned' else 'waiting' end end as state from tickets;
+            expected: select case when status = 'open' then case when priority > 2 then 'urgent' when priority > 1 then 'normal' else 'low' end when status = 'closed' then coalesce(case resolution when 'fixed' then 'done' when 'wontfix' then 'rejected' end, 'unknown') else case when assignee is null then 'unassigned' else 'waiting' end end as state from tickets;
           - mode: compact
             width: 80
             expected: |-
@@ -892,9 +813,7 @@ formatter-snapshots:
                 end
               end as state
               from tickets;
-        validation:
-          setup: |-
-            create table tickets(status text, priority int, resolution text, assignee text);
+        validation: {setup: 'create table tickets(status text, priority int, resolution text, assignee text);'}
 
   - name: idempotent_values_long_compact
     input: |-
@@ -908,8 +827,7 @@ formatter-snapshots:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from (values (1, 'alpha', true), (2, 'beta', false), (3, 'gamma', true), (4, 'delta', false), (5, 'epsilon', true)) v(id, name, flag);
+            expected: select * from (values (1, 'alpha', true), (2, 'beta', false), (3, 'gamma', true), (4, 'delta', false), (5, 'epsilon', true)) v(id, name, flag);
           - mode: compact
             width: 60
             expected: |-
@@ -930,18 +848,15 @@ formatter-snapshots:
                   (4, 'delta', false),
                   (5, 'epsilon', true)
               ) v(id, name, flag);
-        validation:
-          setup: |-
+        validation: {setup: ''}
 
   - name: long_in_subquery
-    input: |-
-      select * from orders where customer_id not in (select customer_id from blocked_customers where blocked_at > current_date - 30 and reason <> 'test') and amount > 0
+    input: select * from orders where customer_id not in (select customer_id from blocked_customers where blocked_at > current_date - 30 and reason <> 'test') and amount > 0
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from orders where customer_id not in (select customer_id from blocked_customers where blocked_at > current_date - 30 and reason <> 'test') and amount > 0;
+            expected: select * from orders where customer_id not in (select customer_id from blocked_customers where blocked_at > current_date - 30 and reason <> 'test') and amount > 0;
           - mode: compact
             expected: |-
               select *
@@ -965,14 +880,12 @@ formatter-snapshots:
             create table blocked_customers(customer_id int, blocked_at date, reason text);
 
   - name: long_nested_calls
-    input: |-
-      select coalesce(nullif(trim(lower(first_name_of_the_person)), ''), nullif(trim(lower(last_name_of_the_person)), ''), 'unknown_person_name') as display_name from people
+    input: select coalesce(nullif(trim(lower(first_name_of_the_person)), ''), nullif(trim(lower(last_name_of_the_person)), ''), 'unknown_person_name') as display_name from people
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select coalesce(nullif(trim(lower(first_name_of_the_person)), ''), nullif(trim(lower(last_name_of_the_person)), ''), 'unknown_person_name') as display_name from people;
+            expected: select coalesce(nullif(trim(lower(first_name_of_the_person)), ''), nullif(trim(lower(last_name_of_the_person)), ''), 'unknown_person_name') as display_name from people;
           - mode: compact
             expected: |-
               select coalesce(
@@ -987,19 +900,15 @@ formatter-snapshots:
                 'unknown_person_name'
               ) as display_name
               from people;
-        validation:
-          setup: |-
-            create table people(first_name_of_the_person text, last_name_of_the_person text);
+        validation: {setup: 'create table people(first_name_of_the_person text, last_name_of_the_person text);'}
 
   - name: long_case_condition
-    input: |-
-      select case when order_status = 'shipped' and shipped_at is not null and delivered_at is null and carrier_name <> 'internal' then 'in transit' when order_status = 'cancelled' or refund_amount > 0 then 'void' else 'other' end as state from orders
+    input: select case when order_status = 'shipped' and shipped_at is not null and delivered_at is null and carrier_name <> 'internal' then 'in transit' when order_status = 'cancelled' or refund_amount > 0 then 'void' else 'other' end as state from orders
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select case when order_status = 'shipped' and shipped_at is not null and delivered_at is null and carrier_name <> 'internal' then 'in transit' when order_status = 'cancelled' or refund_amount > 0 then 'void' else 'other' end as state from orders;
+            expected: select case when order_status = 'shipped' and shipped_at is not null and delivered_at is null and carrier_name <> 'internal' then 'in transit' when order_status = 'cancelled' or refund_amount > 0 then 'void' else 'other' end as state from orders;
           - mode: compact
             expected: |-
               select case
@@ -1019,18 +928,15 @@ formatter-snapshots:
               end as state
               from orders;
         validation:
-          setup: |-
-            create table orders(order_status text, shipped_at date, delivered_at date, carrier_name text, refund_amount int);
+          setup: create table orders(order_status text, shipped_at date, delivered_at date, carrier_name text, refund_amount int);
 
   - name: long_window_specification
-    input: |-
-      select sum(order_amount) over (partition by customer_region, customer_segment, order_channel order by order_date desc nulls last, order_id rows between unbounded preceding and current row) as running_total from orders
+    input: select sum(order_amount) over (partition by customer_region, customer_segment, order_channel order by order_date desc nulls last, order_id rows between unbounded preceding and current row) as running_total from orders
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select sum(order_amount) over (partition by customer_region, customer_segment, order_channel order by order_date desc nulls last, order_id rows between unbounded preceding and current row) as running_total from orders;
+            expected: select sum(order_amount) over (partition by customer_region, customer_segment, order_channel order by order_date desc nulls last, order_id rows between unbounded preceding and current row) as running_total from orders;
           - mode: compact
             expected: |-
               select sum(order_amount) over (
@@ -1046,18 +952,15 @@ formatter-snapshots:
               ) as running_total
               from orders;
         validation:
-          setup: |-
-            create table orders(order_amount int, customer_region text, customer_segment text, order_channel text, order_date date, order_id int);
+          setup: create table orders(order_amount int, customer_region text, customer_segment text, order_channel text, order_date date, order_id int);
 
   - name: long_aggregate_filter_over
-    input: |-
-      select count(distinct customer_id) filter (where order_status = 'complete' and amount > 100) over (partition by region order by order_date) as complete_customers from orders
+    input: select count(distinct customer_id) filter (where order_status = 'complete' and amount > 100) over (partition by region order by order_date) as complete_customers from orders
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select count(distinct customer_id) filter (where order_status = 'complete' and amount > 100) over (partition by region order by order_date) as complete_customers from orders;
+            expected: select count(distinct customer_id) filter (where order_status = 'complete' and amount > 100) over (partition by region order by order_date) as complete_customers from orders;
           - mode: compact
             expected: |-
               select count(distinct customer_id) filter (where order_status = 'complete' and amount > 100) over (
@@ -1072,14 +975,12 @@ formatter-snapshots:
               from orders;
 
   - name: long_select_all_clauses
-    input: |-
-      with recent as (select * from orders where order_date > current_date - 7) select distinct customer_id, count(*) as order_count, sum(amount) as total from recent where amount > 0 and status <> 'void' group by customer_id having count(*) > 2 window w as (partition by customer_id) order by total desc, customer_id limit 10 offset 5
+    input: with recent as (select * from orders where order_date > current_date - 7) select distinct customer_id, count(*) as order_count, sum(amount) as total from recent where amount > 0 and status <> 'void' group by customer_id having count(*) > 2 window w as (partition by customer_id) order by total desc, customer_id limit 10 offset 5
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              with recent as (select * from orders where order_date > current_date - 7) select distinct customer_id, count(*) as order_count, sum(amount) as total from recent where amount > 0 and status <> 'void' group by customer_id having count(*) > 2 window w as (partition by customer_id) order by total desc, customer_id limit 10 offset 5;
+            expected: with recent as (select * from orders where order_date > current_date - 7) select distinct customer_id, count(*) as order_count, sum(amount) as total from recent where amount > 0 and status <> 'void' group by customer_id having count(*) > 2 window w as (partition by customer_id) order by total desc, customer_id limit 10 offset 5;
           - mode: compact
             expected: |-
               with recent as (select * from orders where order_date > current_date - 7)
@@ -1108,19 +1009,15 @@ formatter-snapshots:
               order by total desc, customer_id
               limit 10
               offset 5;
-        validation:
-          setup: |-
-            create table orders(customer_id int, order_date date, amount int, status text);
+        validation: {setup: 'create table orders(customer_id int, order_date date, amount int, status text);'}
 
   - name: long_arithmetic_mixed
-    input: |-
-      select (unit_price * quantity_ordered - discount_amount) / nullif(total_quantity_sold, 0) * 100 + adjustment_factor_value - (shipping_cost + handling_fee) as margin from sales
+    input: select (unit_price * quantity_ordered - discount_amount) / nullif(total_quantity_sold, 0) * 100 + adjustment_factor_value - (shipping_cost + handling_fee) as margin from sales
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select (unit_price * quantity_ordered - discount_amount) / nullif(total_quantity_sold, 0) * 100 + adjustment_factor_value - (shipping_cost + handling_fee) as margin from sales;
+            expected: select (unit_price * quantity_ordered - discount_amount) / nullif(total_quantity_sold, 0) * 100 + adjustment_factor_value - (shipping_cost + handling_fee) as margin from sales;
           - mode: compact
             expected: |-
               select (unit_price * quantity_ordered - discount_amount) / nullif(total_quantity_sold, 0) * 100 +
@@ -1132,18 +1029,14 @@ formatter-snapshots:
                   adjustment_factor_value - (shipping_cost + handling_fee) as margin
               from sales;
         validation:
-          setup: |-
-            create table sales(unit_price int, quantity_ordered int, discount_amount int, total_quantity_sold int, adjustment_factor_value int, shipping_cost int, handling_fee int);
+          setup: create table sales(unit_price int, quantity_ordered int, discount_amount int, total_quantity_sold int, adjustment_factor_value int, shipping_cost int, handling_fee int);
 
   - name: deep_arithmetic_narrow
-    input: |-
-      select ((a + b) * (c - d)) / ((e + f) * (g - h)) - (((i))) from t
+    input: select ((a + b) * (c - d)) / ((e + f) * (g - h)) - (((i))) from t
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              select (a + b) * (c - d) / ((e + f) * (g - h)) - i from t;
+          - {mode: inline, expected: 'select (a + b) * (c - d) / ((e + f) * (g - h)) - i from t;'}
           - mode: compact
             width: 20
             expected: |-
@@ -1166,19 +1059,15 @@ formatter-snapshots:
                       )
                   ) - i
               from t;
-        validation:
-          setup: |-
-            create table t(a int, b int, c int, d int, e int, f int, g int, h int, i int);
+        validation: {setup: 'create table t(a int, b int, c int, d int, e int, f int, g int, h int, i int);'}
 
   - name: long_exists_chain
-    input: |-
-      select * from customers c where exists (select 1 from orders o where o.customer_id = c.id) and not exists (select 1 from refunds r where r.customer_id = c.id) and c.active
+    input: select * from customers c where exists (select 1 from orders o where o.customer_id = c.id) and not exists (select 1 from refunds r where r.customer_id = c.id) and c.active
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from customers c where exists (select 1 from orders o where o.customer_id = c.id) and not exists (select 1 from refunds r where r.customer_id = c.id) and c.active;
+            expected: select * from customers c where exists (select 1 from orders o where o.customer_id = c.id) and not exists (select 1 from refunds r where r.customer_id = c.id) and c.active;
           - mode: compact
             expected: |-
               select *
@@ -1207,14 +1096,12 @@ formatter-snapshots:
             create table refunds(customer_id int);
 
   - name: long_scalar_subquery_comparison
-    input: |-
-      select * from products p where p.price > (select avg(price) * 1.5 from products q where q.category_id = p.category_id and q.discontinued = false) or p.featured
+    input: select * from products p where p.price > (select avg(price) * 1.5 from products q where q.category_id = p.category_id and q.discontinued = false) or p.featured
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select * from products p where p.price > (select avg(price) * 1.5 from products q where q.category_id = p.category_id and q.discontinued = false) or p.featured;
+            expected: select * from products p where p.price > (select avg(price) * 1.5 from products q where q.category_id = p.category_id and q.discontinued = false) or p.featured;
           - mode: compact
             expected: |-
               select *
@@ -1232,22 +1119,17 @@ formatter-snapshots:
                     where q.category_id = p.category_id and q.discontinued = false
                   )
                 or p.featured;
-        validation:
-          setup: |-
-            create table products(price int, category_id int, discontinued bool, featured bool);
+        validation: {setup: 'create table products(price int, category_id int, discontinued bool, featured bool);'}
 
   - name: scalar_subquery_arguments
-    input: |-
-      select coalesce((select max(a) from t), 0), greatest((select 1), (select 2)) + 1, abs((select 1) + 1) from t
+    input: select coalesce((select max(a) from t), 0), greatest((select 1), (select 2)) + 1, abs((select 1) + 1) from t
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select coalesce((select max(a) from t), 0), greatest((select 1), (select 2)) + 1, abs((select 1) + 1) from t;
+            expected: select coalesce((select max(a) from t), 0), greatest((select 1), (select 2)) + 1, abs((select 1) + 1) from t;
           - mode: compact
-            expected: |-
-              select coalesce((select max(a) from t), 0), greatest((select 1), (select 2)) + 1, abs((select 1) + 1) from t;
+            expected: select coalesce((select max(a) from t), 0), greatest((select 1), (select 2)) + 1, abs((select 1) + 1) from t;
           - mode: pretty
             expected: |-
               select coalesce(
@@ -1259,19 +1141,15 @@ formatter-snapshots:
                 greatest((select 1), (select 2)) + 1,
                 abs((select 1) + 1)
               from t;
-        validation:
-          setup: |-
-            create table t(a int);
+        validation: {setup: 'create table t(a int);'}
 
   - name: long_from_list
-    input: |-
-      select count(*) from customer_accounts ca, customer_addresses cad, customer_orders co, order_line_items oli where ca.id = cad.account_id
+    input: select count(*) from customer_accounts ca, customer_addresses cad, customer_orders co, order_line_items oli where ca.id = cad.account_id
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select count(*) from customer_accounts ca, customer_addresses cad, customer_orders co, order_line_items oli where ca.id = cad.account_id;
+            expected: select count(*) from customer_accounts ca, customer_addresses cad, customer_orders co, order_line_items oli where ca.id = cad.account_id;
           - mode: compact
             width: 60
             expected: |-
@@ -1296,14 +1174,12 @@ formatter-snapshots:
             create table order_line_items(id int);
 
   - name: indent_four_nested
-    input: |-
-      select a from (select a from (select a from t where a > 1 and b < 2) s where a in (select c from u)) r where r.a = 1
+    input: select a from (select a from (select a from t where a > 1 and b < 2) s where a in (select c from u)) r where r.a = 1
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a from (select a from (select a from t where a > 1 and b < 2) s where a in (select c from u)) r where r.a = 1;
+            expected: select a from (select a from (select a from t where a > 1 and b < 2) s where a in (select c from u)) r where r.a = 1;
           - mode: compact
             indent: 4
             width: 40
@@ -1343,14 +1219,12 @@ formatter-snapshots:
             create table u(c int);
 
   - name: indent_zero
-    input: |-
-      select a, b from (select a, b from t where a > 1) s where a in (select c from u) order by a
+    input: select a, b from (select a, b from t where a > 1) s where a in (select c from u) order by a
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              select a, b from (select a, b from t where a > 1) s where a in (select c from u) order by a;
+            expected: select a, b from (select a, b from t where a > 1) s where a in (select c from u) order by a;
           - mode: compact
             indent: 0
             width: 30

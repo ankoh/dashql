@@ -1,46 +1,35 @@
 parser-snapshots:
 
   - name: dot_test_space_ident
-    input: |-
-      select * from dbname. foo
+    input: select * from dbname. foo
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "select * f..bname. foo"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..bname. foo', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..bname. foo"
+            text: select * f..bname. foo
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from dbname. foo"
+                text: from dbname. foo
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "dbname. foo"
+                    text: dbname. foo
                     children:
                       - key: SQL_TABLEREF_NAME
                         type: ARRAY
-                        text: "dbname. foo"
-                        children:
-                          - type: NAME
-                            text: "dbname"
-                          - type: NAME
-                            text: "foo"
+                        text: dbname. foo
+                        children: [{type: NAME, text: dbname}, {type: NAME, text: foo}]
       scanner-errors: []
       parser-errors: []
       line-breaks: []
@@ -49,182 +38,126 @@ parser-snapshots:
       comment-warnings: []
 
   - name: dot_test_space_keyword
-    input: |-
-      select * from dbname.  where
+    input: select * from dbname.  where
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "select * f..me.  where"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..me.  where', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..me.  where"
+            text: select * f..me.  where
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from dbname."
+                text: from dbname.
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "dbname."
+                    text: dbname.
                     children:
                       - key: SQL_TABLEREF_NAME
                         type: ARRAY
-                        text: "dbname."
-                        children:
-                          - type: NAME
-                            text: "dbname"
-                          - type: OBJECT_EXT_TRAILING_DOT
-                            text: "."
-                            children: []
+                        text: dbname.
+                        children: [{type: NAME, text: dbname}, {type: OBJECT_EXT_TRAILING_DOT, text: ., children: []}]
       scanner-errors: []
-      parser-errors:
-        - message: name has a trailing dot
-          text: "."
+      parser-errors: [{message: 'name has a trailing dot', text: .}]
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: dot_test_eof
-    input: |-
-      select * from dbname.
+    input: select * from dbname.
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 9
-          description:
-            text: "select * f..om dbname."
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..om dbname.', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..om dbname."
+            text: select * f..om dbname.
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from dbname."
+                text: from dbname.
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "dbname."
+                    text: dbname.
                     children:
                       - key: SQL_TABLEREF_NAME
                         type: ARRAY
-                        text: "dbname."
-                        children:
-                          - type: NAME
-                            text: "dbname"
-                          - type: OBJECT_EXT_TRAILING_DOT
-                            text: "."
-                            children: []
+                        text: dbname.
+                        children: [{type: NAME, text: dbname}, {type: OBJECT_EXT_TRAILING_DOT, text: ., children: []}]
       scanner-errors: []
-      parser-errors:
-        - message: name has a trailing dot
-          text: "."
+      parser-errors: [{message: 'name has a trailing dot', text: .}]
       line-breaks: []
       comments: []
       comment-blocks: []
       comment-warnings: []
 
   - name: dot_where_recovery
-    input: |-
-      select * from dbname. where a = b
+    input: select * from dbname. where a = b
     expected:
       statements:
         - type: SELECT
           ast-begin: 0
           ast-size: 18
-          description:
-            text: "select * f..here a = b"
-            description-begin: 0
-            description-count: 0
+          description: {text: 'select * f..here a = b', description-begin: 0, description-count: 0}
           ast:
             type: OBJECT_SQL_SELECT
-            text: "select * f..here a = b"
+            text: select * f..here a = b
             children:
               - key: SQL_SELECT_TARGETS
                 type: ARRAY
-                text: "*"
+                text: '*'
                 children:
                   - type: OBJECT_SQL_RESULT_TARGET
-                    text: "*"
-                    children:
-                      - key: SQL_RESULT_TARGET_STAR
-                        type: BOOL
-                        value: 1
+                    text: '*'
+                    children: [{key: SQL_RESULT_TARGET_STAR, type: BOOL, value: 1}]
               - key: SQL_SELECT_FROM
                 type: ARRAY
-                text: "from dbname."
+                text: from dbname.
                 children:
                   - type: OBJECT_SQL_TABLEREF
-                    text: "dbname."
+                    text: dbname.
                     children:
                       - key: SQL_TABLEREF_NAME
                         type: ARRAY
-                        text: "dbname."
-                        children:
-                          - type: NAME
-                            text: "dbname"
-                          - type: OBJECT_EXT_TRAILING_DOT
-                            text: "."
-                            children: []
+                        text: dbname.
+                        children: [{type: NAME, text: dbname}, {type: OBJECT_EXT_TRAILING_DOT, text: ., children: []}]
               - key: SQL_SELECT_WHERE
                 type: OBJECT_SQL_NARY_EXPRESSION
-                text: "a = b"
+                text: a = b
                 children:
-                  - key: SQL_EXPRESSION_OPERATOR
-                    type: ENUM_SQL_EXPRESSION_OPERATOR
-                    value: EQUAL
+                  - {key: SQL_EXPRESSION_OPERATOR, type: ENUM_SQL_EXPRESSION_OPERATOR, value: EQUAL}
                   - key: SQL_EXPRESSION_ARGS
                     type: ARRAY
-                    text: "a = b"
+                    text: a = b
                     children:
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "a"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "a"
-                            children:
-                              - type: NAME
-                                text: "a"
+                        text: a
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: a, children: [{type: NAME, text: a}]}]
                       - type: OBJECT_SQL_COLUMN_REF
-                        text: "b"
-                        children:
-                          - key: SQL_COLUMN_REF_PATH
-                            type: ARRAY
-                            text: "b"
-                            children:
-                              - type: NAME
-                                text: "b"
+                        text: b
+                        children: [{key: SQL_COLUMN_REF_PATH, type: ARRAY, text: b, children: [{type: NAME, text: b}]}]
       scanner-errors: []
-      parser-errors:
-        - message: name has a trailing dot
-          text: "."
+      parser-errors: [{message: 'name has a trailing dot', text: .}]
       line-breaks: []
       comments: []
       comment-blocks: []

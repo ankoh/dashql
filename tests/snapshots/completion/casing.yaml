@@ -10,26 +10,18 @@ completion-snapshots:
         select * from cas
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: CaSeSeNsItIvE_TaBlE
-          text: "create tab..lE\"(a int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: a, text: "a int"}
-        - catalog-id: "256.65536.1:1"
+          text: create tab..lE"(a int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: a, text: 'a int'}]
+        - catalog-id: 256.65536.1:1
           name: casesensitive_table
-          text: "create tab..ble(a int)"
-          columns:
-            - {catalog-id: "256.65536.1:1.0", name: a, text: "a int"}
-      touched-relations:
-        - {statement-id: 0, name: CaSeSeNsItIvE_TaBlE}
-        - {statement-id: 1, name: casesensitive_table}
+          text: create tab..ble(a int)
+          columns: [{catalog-id: 256.65536.1:1.0, name: a, text: 'a int'}]
+      touched-relations: [{statement-id: 0, name: CaSeSeNsItIvE_TaBlE}, {statement-id: 1, name: casesensitive_table}]
       errors: []
-      table-refs:
-        - {type: name/unresolved, statement-id: 2, text: "cas"}
-    cursor:
-      search:
-        text: from cas
-        index: 8
+      table-refs: [{type: name/unresolved, statement-id: 2, text: cas}]
+    cursor: {search: {text: 'from cas', index: 8}}
     completions:
       limit: 3
       strategy: TABLE_REF
@@ -38,38 +30,38 @@ completion-snapshots:
       entries:
         - value: CaSeSeNsItIvE_TaBlE
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "cas"
-          location-qualified: "cas"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: cas
+          location-qualified: cas
           objects:
             - type: table
-              id: "256.65536.1:0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
+              id: 256.65536.1:0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
               qualified: '"CaSeSeNsItIvE_TaBlE"'
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["a integer"]
+              detail: 1 column
+              columns: ['a integer']
         - value: casesensitive_table
           name-tags: [TABLE_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "cas"
-          location-qualified: "cas"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: cas
+          location-qualified: cas
           objects:
             - type: table
-              id: "256.65536.1:1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
+              id: 256.65536.1:1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
               qualified: casesensitive_table
               qualified-idx: 0
               prefer-qualified: 0
-              detail: "1 column"
-              columns: ["a integer"]
+              detail: 1 column
+              columns: ['a integer']
         - value: cast
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "cas"
-          location-qualified: "cas"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: cas
+          location-qualified: cas
           objects: []
-      text: "cas"
+      text: cas
 
   - name: casing_1
     catalog: {}
@@ -81,61 +73,49 @@ completion-snapshots:
         select cas
       catalog-id: 1
       tables:
-        - catalog-id: "256.65536.1:0"
+        - catalog-id: 256.65536.1:0
           name: foo0
-          text: "create tab..tive\" int)"
-          columns:
-            - {catalog-id: "256.65536.1:0.0", name: Casesensitive, text: "\"Casesensitive\" int"}
-        - catalog-id: "256.65536.1:1"
+          text: create tab..tive" int)
+          columns: [{catalog-id: 256.65536.1:0.0, name: Casesensitive, text: '"Casesensitive" int'}]
+        - catalog-id: 256.65536.1:1
           name: foo1
-          text: "create tab..itive int)"
-          columns:
-            - {catalog-id: "256.65536.1:1.0", name: casesensitive, text: "casesensitive int"}
-      touched-relations:
-        - {statement-id: 0, name: foo0}
-        - {statement-id: 1, name: foo1}
+          text: create tab..itive int)
+          columns: [{catalog-id: 256.65536.1:1.0, name: casesensitive, text: 'casesensitive int'}]
+      touched-relations: [{statement-id: 0, name: foo0}, {statement-id: 1, name: foo1}]
       errors: []
-      expressions:
-        - {id: 0, type: colref/unresolved, statement-id: 2, text: "cas"}
-    cursor:
-      search:
-        text: select cas
-        index: 10
+      expressions: [{id: 0, type: colref/unresolved, statement-id: 2, text: cas}]
+    cursor: {search: {text: 'select cas', index: 10}}
     completions:
       limit: 3
       strategy: COLUMN_REF
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: cas
-          candidate-tags: [IDENTITY]
-          location: "cas"
-          location-qualified: "cas"
-          objects: []
+        - {value: cas, candidate-tags: [IDENTITY], location: cas, location-qualified: cas, objects: []}
         - value: Casesensitive
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "cas"
-          location-qualified: "cas"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: cas
+          location-qualified: cas
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
               qualified: foo0."Casesensitive"
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · foo0"
+              detail: integer · foo0
         - value: casesensitive
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "cas"
-          location-qualified: "cas"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: cas
+          location-qualified: cas
           objects:
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
               qualified: foo1.casesensitive
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · foo1"
-      text: "cas"
+              detail: integer · foo1
+      text: cas

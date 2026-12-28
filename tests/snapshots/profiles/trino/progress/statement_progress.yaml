@@ -2,10 +2,7 @@ trino-progress-snapshots:
 
   - name: select_one
     recording: select_one
-    fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
+    fragments: [{id: 0, engine-id: '0', operators: []}]
     updates:
       - time: 36
         entity: query
@@ -96,21 +93,10 @@ trino-progress-snapshots:
   - name: aggregate_lineitem_sf1
     recording: aggregate_lineitem_sf1
     fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
-      - id: 1
-        engine-id: "1"
-        parent: 0
-        operators: []
-      - id: 2
-        engine-id: "2"
-        parent: 1
-        operators: []
-      - id: 3
-        engine-id: "3"
-        parent: 2
-        operators: []
+      - {id: 0, engine-id: '0', operators: []}
+      - {id: 1, engine-id: '1', parent: 0, operators: []}
+      - {id: 2, engine-id: '2', parent: 1, operators: []}
+      - {id: 3, engine-id: '3', parent: 2, operators: []}
     updates:
       - time: 3
         entity: query
@@ -301,17 +287,9 @@ trino-progress-snapshots:
   - name: tpch_q3_sf1
     recording: tpch_q3_sf1
     fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
-      - id: 1
-        engine-id: "1"
-        parent: 0
-        operators: []
-      - id: 2
-        engine-id: "2"
-        parent: 1
-        operators: []
+      - {id: 0, engine-id: '0', operators: []}
+      - {id: 1, engine-id: '1', parent: 0, operators: []}
+      - {id: 2, engine-id: '2', parent: 1, operators: []}
     updates:
       - time: 1
         entity: query
@@ -472,14 +450,7 @@ trino-progress-snapshots:
 
   - name: cancelled_sf10
     recording: cancelled_sf10
-    fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
-      - id: 1
-        engine-id: "1"
-        parent: 0
-        operators: []
+    fragments: [{id: 0, engine-id: '0', operators: []}, {id: 1, engine-id: '1', parent: 0, operators: []}]
     updates:
       - time: 1
         entity: query
@@ -600,10 +571,7 @@ trino-progress-snapshots:
 
   - name: failed_cast
     recording: failed_cast
-    fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
+    fragments: [{id: 0, engine-id: '0', operators: []}]
     updates:
       - time: 1
         entity: query
@@ -662,109 +630,33 @@ trino-progress-snapshots:
   - name: handwritten_stage_states
     recording: handwritten_stage_states
     fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
-      - id: 1
-        engine-id: "1"
-        parent: 0
-        operators: []
-      - id: 2
-        engine-id: "2"
-        parent: 0
-        operators: []
-      - id: 3
-        engine-id: "3"
-        parent: 1
-        operators: []
+      - {id: 0, engine-id: '0', operators: []}
+      - {id: 1, engine-id: '1', parent: 0, operators: []}
+      - {id: 2, engine-id: '2', parent: 0, operators: []}
+      - {id: 3, engine-id: '3', parent: 1, operators: []}
     updates:
-      - time: 1
-        entity: query
-        status: pending
-      - time: 3
-        entity: fragment
-        index: 0
-        status: pending
-      - time: 3
-        entity: fragment
-        index: 1
-        status: pending
-      - time: 3
-        entity: fragment
-        index: 2
-        status: pending
-      - time: 4
-        entity: query
-        status: running
-        work-done: 1
-        work-total: 6
-      - time: 4
-        entity: fragment
-        index: 0
-        status: running
-      - time: 4
-        entity: fragment
-        index: 1
-        status: running
-        work-done: 0
-        work-total: 2
-      - time: 4
-        entity: fragment
-        index: 3
-        status: running
-        work-done: 1
-        work-total: 4
-      - time: 5
-        entity: query
-        status: running
-        work-done: 3
-        work-total: 6
-      - time: 5
-        entity: fragment
-        index: 1
-        status: running
-        work-done: 1
-        work-total: 2
-      - time: 5
-        entity: fragment
-        index: 2
-        status: failed
-      - time: 5
-        entity: fragment
-        index: 3
-        status: failed
-        work-done: 2
-        work-total: 4
-      - time: 6
-        entity: query
-        status: failed
-        work-done: 3
-        work-total: 6
-      - time: 6
-        entity: fragment
-        index: 0
-        status: skipped
-      - time: 6
-        entity: fragment
-        index: 1
-        status: skipped
-        work-done: 1
-        work-total: 2
+      - {time: 1, entity: query, status: pending}
+      - {time: 3, entity: fragment, index: 0, status: pending}
+      - {time: 3, entity: fragment, index: 1, status: pending}
+      - {time: 3, entity: fragment, index: 2, status: pending}
+      - {time: 4, entity: query, status: running, work-done: 1, work-total: 6}
+      - {time: 4, entity: fragment, index: 0, status: running}
+      - {time: 4, entity: fragment, index: 1, status: running, work-done: 0, work-total: 2}
+      - {time: 4, entity: fragment, index: 3, status: running, work-done: 1, work-total: 4}
+      - {time: 5, entity: query, status: running, work-done: 3, work-total: 6}
+      - {time: 5, entity: fragment, index: 1, status: running, work-done: 1, work-total: 2}
+      - {time: 5, entity: fragment, index: 2, status: failed}
+      - {time: 5, entity: fragment, index: 3, status: failed, work-done: 2, work-total: 4}
+      - {time: 6, entity: query, status: failed, work-done: 3, work-total: 6}
+      - {time: 6, entity: fragment, index: 0, status: skipped}
+      - {time: 6, entity: fragment, index: 1, status: skipped, work-done: 1, work-total: 2}
 
   - name: handwritten_irregular_polls
     recording: handwritten_irregular_polls
     fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
-      - id: 1
-        engine-id: "1"
-        parent: 0
-        operators: []
-      - id: 2
-        engine-id: "2"
-        parent: 0
-        operators: []
+      - {id: 0, engine-id: '0', operators: []}
+      - {id: 1, engine-id: '1', parent: 0, operators: []}
+      - {id: 2, engine-id: '2', parent: 0, operators: []}
     updates:
       - time: 30
         entity: query
@@ -774,10 +666,7 @@ trino-progress-snapshots:
         wall-time-us: 9000
         work-done: 5
         work-total: 10
-      - time: 30
-        entity: fragment
-        index: 0
-        status: running
+      - {time: 30, entity: fragment, index: 0, status: running}
       - time: 30
         entity: fragment
         index: 1
@@ -816,10 +705,7 @@ trino-progress-snapshots:
         wall-time-us: 9000
         work-done: 3
         work-total: 10
-      - time: 35
-        entity: fragment
-        index: 2
-        status: running
+      - {time: 35, entity: fragment, index: 2, status: running}
       - time: 0
         entity: query
         status: succeeded
@@ -828,10 +714,7 @@ trino-progress-snapshots:
         wall-time-us: 9000
         work-done: 10
         work-total: 10
-      - time: 0
-        entity: fragment
-        index: 0
-        status: succeeded
+      - {time: 0, entity: fragment, index: 0, status: succeeded}
       - time: 0
         entity: fragment
         index: 1
@@ -845,37 +728,14 @@ trino-progress-snapshots:
 
   - name: handwritten_operator_summaries
     recording: handwritten_operator_summaries
-    fragments:
-      - id: 0
-        engine-id: "0"
-        operators: []
-      - id: 1
-        engine-id: "1"
-        parent: 0
-        operators: []
+    fragments: [{id: 0, engine-id: '0', operators: []}, {id: 1, engine-id: '1', parent: 0, operators: []}]
     updates:
-      - time: 5
-        entity: query
-        status: running
-      - time: 5
-        entity: fragment
-        index: 0
-        status: running
-      - time: 5
-        entity: fragment
-        index: 1
-        status: running
-      - time: 10
-        entity: fragment
-        index: 1
-        status: succeeded
-      - time: 25
-        entity: query
-        status: succeeded
-      - time: 25
-        entity: fragment
-        index: 0
-        status: succeeded
+      - {time: 5, entity: query, status: running}
+      - {time: 5, entity: fragment, index: 0, status: running}
+      - {time: 5, entity: fragment, index: 1, status: running}
+      - {time: 10, entity: fragment, index: 1, status: succeeded}
+      - {time: 25, entity: query, status: succeeded}
+      - {time: 25, entity: fragment, index: 0, status: succeeded}
 
   - name: handwritten_plan_shapes_without_polls
     recording: handwritten_plan_shapes

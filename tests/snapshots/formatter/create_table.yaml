@@ -1,46 +1,30 @@
 formatter-snapshots:
 
   - name: create_table_basic
-    input: |-
-      create table t (a int, b int)
+    input: create table t (a int, b int)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table t (a integer, b integer);
-          - mode: compact
-            expected: |-
-              create table t (a integer, b integer);
-          - mode: pretty
-            expected: |-
-              create table t (a integer, b integer);
+          - {mode: inline, expected: 'create table t (a integer, b integer);'}
+          - {mode: compact, expected: 'create table t (a integer, b integer);'}
+          - {mode: pretty, expected: 'create table t (a integer, b integer);'}
 
   - name: create_table_if_not_exists
-    input: |-
-      create table if not exists schema_1.t_1 (a int)
+    input: create table if not exists schema_1.t_1 (a int)
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table if not exists schema_1.t_1 (a integer);
-          - mode: compact
-            expected: |-
-              create table if not exists schema_1.t_1 (a integer);
-          - mode: pretty
-            expected: |-
-              create table if not exists schema_1.t_1 (a integer);
+          - {mode: inline, expected: 'create table if not exists schema_1.t_1 (a integer);'}
+          - {mode: compact, expected: 'create table if not exists schema_1.t_1 (a integer);'}
+          - {mode: pretty, expected: 'create table if not exists schema_1.t_1 (a integer);'}
 
   - name: create_table_many_elements_long_wrap
-    input: |-
-      create table t_many (first_really_long_column_name int, second_really_long_column_name int, third_really_long_column_name int, fourth_really_long_column_name int, fifth_really_long_column_name int)
+    input: create table t_many (first_really_long_column_name int, second_really_long_column_name int, third_really_long_column_name int, fourth_really_long_column_name int, fifth_really_long_column_name int)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t_many (first_really_long_column_name integer, second_really_long_column_name integer, third_really_long_column_name integer, fourth_really_long_column_name integer, fifth_really_long_column_name integer);
+            expected: create table t_many (first_really_long_column_name integer, second_really_long_column_name integer, third_really_long_column_name integer, fourth_really_long_column_name integer, fifth_really_long_column_name integer);
           - mode: compact
             width: 70
             expected: |-
@@ -63,14 +47,12 @@ formatter-snapshots:
               );
 
   - name: create_table_many_elements_short_wrap
-    input: |-
-      create table t_many (a int, b int, c int, d int, e int, f int, g int, h int, i int, j int)
+    input: create table t_many (a int, b int, c int, d int, e int, f int, g int, h int, i int, j int)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t_many (a integer, b integer, c integer, d integer, e integer, f integer, g integer, h integer, i integer, j integer);
+            expected: create table t_many (a integer, b integer, c integer, d integer, e integer, f integer, g integer, h integer, i integer, j integer);
           - mode: compact
             width: 30
             expected: |-
@@ -98,14 +80,12 @@ formatter-snapshots:
               );
 
   - name: create_table_with_table_constraints
-    input: |-
-      create table t (a int, b int, constraint t_pk primary key (a, b), constraint t_u unique (b), constraint t_ck check (a > 0))
+    input: create table t (a int, b int, constraint t_pk primary key (a, b), constraint t_u unique (b), constraint t_ck check (a > 0))
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (a integer, b integer, constraint t_pk primary key (a, b), constraint t_u unique (b), constraint t_ck check (a > 0));
+            expected: create table t (a integer, b integer, constraint t_pk primary key (a, b), constraint t_u unique (b), constraint t_ck check (a > 0));
           - mode: compact
             expected: |-
               create table t (
@@ -118,14 +98,12 @@ formatter-snapshots:
               );
 
   - name: create_table_with_foreign_key_table_constraint
-    input: |-
-      create table t (ref_id int, constraint t_fk foreign key (ref_id) references ref_t (id) match full on update cascade on delete set null)
+    input: create table t (ref_id int, constraint t_fk foreign key (ref_id) references ref_t (id) match full on update cascade on delete set null)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (ref_id integer, constraint t_fk foreign key (ref_id) references ref_t (id) match full on update cascade on delete set null);
+            expected: create table t (ref_id integer, constraint t_fk foreign key (ref_id) references ref_t (id) match full on update cascade on delete set null);
           - mode: compact
             expected: |-
               create table t (
@@ -140,14 +118,12 @@ formatter-snapshots:
               );
 
   - name: coverage_create_table_like
-    input: |-
-      create table t (like u including defaults excluding constraints including all, a int, like v)
+    input: create table t (like u including defaults excluding constraints including all, a int, like v)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table t (like u including defaults excluding constraints including all, a integer, like v);
+            expected: create table t (like u including defaults excluding constraints including all, a integer, like v);
           - mode: compact
             width: 60
             expected: |-
@@ -156,34 +132,24 @@ formatter-snapshots:
                   including all, a integer, like v
               );
           - mode: pretty
-            expected: |-
-              create table t (like u including defaults excluding constraints including all, a integer, like v);
+            expected: create table t (like u including defaults excluding constraints including all, a integer, like v);
 
   - name: coverage_create_table_empty
-    input: |-
-      create table t ()
+    input: create table t ()
     dialects:
       hyper:
         formatted:
-          - mode: inline
-            expected: |-
-              create table t ();
-          - mode: compact
-            expected: |-
-              create table t ();
-          - mode: pretty
-            expected: |-
-              create table t ();
+          - {mode: inline, expected: 'create table t ();'}
+          - {mode: compact, expected: 'create table t ();'}
+          - {mode: pretty, expected: 'create table t ();'}
 
   - name: create_table_long_defaults_and_checks
-    input: |-
-      create table accounts (account_id bigint not null primary key, balance numeric(18, 2) not null default 0 check (balance >= 0 and balance < 1000000000), status text not null default 'active' check (status in ('active', 'frozen', 'closed')), created_at timestamp default current_timestamp)
+    input: create table accounts (account_id bigint not null primary key, balance numeric(18, 2) not null default 0 check (balance >= 0 and balance < 1000000000), status text not null default 'active' check (status in ('active', 'frozen', 'closed')), created_at timestamp default current_timestamp)
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              create table accounts (account_id bigint not null primary key, balance numeric(18, 2) not null default 0 check (balance >= 0 and balance < 1000000000), status text not null default 'active' check (status in ('active', 'frozen', 'closed')), created_at timestamp default current_timestamp);
+            expected: create table accounts (account_id bigint not null primary key, balance numeric(18, 2) not null default 0 check (balance >= 0 and balance < 1000000000), status text not null default 'active' check (status in ('active', 'frozen', 'closed')), created_at timestamp default current_timestamp);
           - mode: compact
             expected: |-
               create table accounts (

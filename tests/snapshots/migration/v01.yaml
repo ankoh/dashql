@@ -95,8 +95,8 @@ migration-snapshots:
         SELECT name, country
         FROM customers
         ORDER BY name;
-      notebooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: 'PAR1'
-      notebooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow: 'ARROW1'
+      notebooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/attachments/customers.parquet: PAR1
+      notebooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow: ARROW1
       notebooks/92a09cb7-5f7d-4f8e-8c78-0dc39d8fff36/cache/4f0c2a9e8b7d6c5b4a3928170f6e5d4c3b2a19087f6e5d4c3b2a190807f6e5d4.arrow.last_access: ''
       notebooks/5c1f6a52-3d7e-4b8a-9f21-6e0d4c7b8a13/dashql-notebook.json: |-
         {
@@ -211,7 +211,7 @@ migration-snapshots:
       notebooks/d4e5f607-1829-4a3b-8c4d-5e6f7a8b9c0d/scripts/01_hyper_version.sql: |
         SELECT version();
       dashql-shell/salesforce-login-history.json: '{"version":1,"entries":[]}'
-      dashql-session-9d8c7b6a-5f4e-4d3c-8b2a-190807060504/session.hyper: 'HYPER'
+      dashql-session-9d8c7b6a-5f4e-4d3c-8b2a-190807060504/session.hyper: HYPER
     native-files:
       /Users/ada/Documents/sales/.gitignore: |
         cache/
@@ -283,13 +283,10 @@ migration-snapshots:
         SELECT o_orderdate, sum(o_totalprice) AS revenue
         FROM orders
         GROUP BY 1;
-      /Users/ada/Documents/sales/cache/a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90.arrow: 'ARROW1'
+      /Users/ada/Documents/sales/cache/a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f90.arrow: ARROW1
     expected:
       summary: {steps: 9, workbooks: 4}
-      claims:
-        - /Users/ada/Documents/sales
-        - /Users/ada/Documents/sales
-        - /Users/ada/Documents/sales
+      claims: [/Users/ada/Documents/sales, /Users/ada/Documents/sales, /Users/ada/Documents/sales]
       log:
         - 'info: Migrating the storage (version=2, step=Rename notebooks as sessions)'
         - 'info: Migrating the storage (version=3, step=Move the connections of the sessions into the app manifest)'
@@ -624,16 +621,13 @@ migration-snapshots:
     files:
       dashql-manifest.json: '{"notebooks":[{"path":"11111111-0000-4000-8000-00000000000a"},{"path":"11111111-0000-4000-8000-00000000000b","storageType":"native","nativePath":"/home/user/session"}],"appSettings":{"keywordCase":"upper"}}'
       notebooks/11111111-0000-4000-8000-00000000000a/dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000a","mainDatabase":{"databaseId":"aaaaaaaa-0000-4000-8000-00000000000a","params":{"hyper":{"protocol":"WASM"}}},"attachedDatabases":[],"metadata":{}}'
-      notebooks/11111111-0000-4000-8000-00000000000a/dashql-relations.sql: 'CREATE TABLE a(id int);'
-      notebooks/11111111-0000-4000-8000-00000000000a/scripts/1_a.sql: 'SELECT 1'
+      notebooks/11111111-0000-4000-8000-00000000000a/dashql-relations.sql: CREATE TABLE a(id int);
+      notebooks/11111111-0000-4000-8000-00000000000a/scripts/1_a.sql: SELECT 1
     native-files:
       /home/user/session/dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000b","mainDatabase":{"databaseId":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}}},"attachedDatabases":[],"metadata":{}}'
     expected:
       summary: {steps: 9, workbooks: 2}
-      claims:
-        - /home/user/session
-        - /home/user/session
-        - /home/user/session
+      claims: [/home/user/session, /home/user/session, /home/user/session]
       log:
         - 'info: Migrating the storage (version=2, step=Rename notebooks as sessions)'
         - 'info: Migrating the storage (version=3, step=Move the connections of the sessions into the app manifest)'
@@ -726,7 +720,7 @@ migration-snapshots:
       rerun: {steps: 0, workbooks: 0}
 
   - name: ConnectionsOfTheManifestAreKept
-    description: 'A manifest of an app between the global connections and the storage version lists the connections'
+    description: A manifest of an app between the global connections and the storage version lists the connections
     files:
       dashql-manifest.json: '{"notebooks":[{"path":"11111111-0000-4000-8000-00000000000a"}],"connections":[{"id":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}},"createdAt":"2026-10-22T00:00:00.000Z"}]}'
       notebooks/11111111-0000-4000-8000-00000000000a/dashql-notebook.json: '{"formatVersion":2,"notebookId":"11111111-0000-4000-8000-00000000000a","mainDatabase":{"databaseId":"aaaaaaaa-0000-4000-8000-00000000000b","params":{"hyper":{"protocol":"WASM"}}},"attachedDatabases":[],"metadata":{}}'

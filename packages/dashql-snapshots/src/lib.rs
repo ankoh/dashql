@@ -5,20 +5,21 @@
 
 pub mod encode;
 pub mod executor;
-pub mod ryml;
+pub mod yaml;
 
 use encode::{
     analyzer, compiler, completion, dataflow, diff, edits, formatter, migration, parser, planner, query_profile,
     visualize,
 };
-use ryml::Node;
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
 pub use libtest_mimic::{run, Arguments, Failed, Trial};
+use yaml::{write_cases, YamlExt};
 pub use yaml_rust2::Yaml;
+use yaml_rust2::YamlLoader;
 
 /// The directory of the snapshot categories in the runfiles of a test and in the repository
 pub const SNAPSHOT_ROOT: &str = "tests/snapshots";
@@ -30,7 +31,7 @@ pub struct Category {
     /// The directory below `tests/snapshots`
     pub dir: &'static str,
     /// Completes a case of a template with what the code produces, an error if that breaks a rule of the category
-    pub complete: fn(&mut Node) -> Result<(), String>,
+    pub complete: fn(&mut Yaml) -> Result<(), String>,
 }
 
 /// The snapshot categories
@@ -81,7 +82,7 @@ impl Category {
     }
 
     /// Read the cases of a file, none if there is no such file
-    pub fn read(&self, file: &str) -> Result<Vec<Node>, String> {
+    pub fn read(&self, file: &str) -> Result<Vec<Yaml>, String> {
         let path = self.path(file);
         if !path.exists() {
             return Ok(Vec::new());
@@ -91,32 +92,27 @@ impl Category {
     }
 
     /// The cases in the text of a file
-    fn parse(&self, text: &str) -> Result<Vec<Node>, String> {
+    fn parse(&self, text: &str) -> Result<Vec<Yaml>, String> {
         let key = format!("{}-snapshots", self.name);
-        match ryml::parse(text)?.as_mut().and_then(|root| root.get_mut(&key)) {
-            Some(Node::Seq(cases, _)) => Ok(std::mem::take(cases)),
-            _ => Err(format!("no list {key}")),
-        }
+        let mut documents = YamlLoader::load_from_str(text).map_err(|e| e.to_string())?;
+        let cases = documents.first_mut().and_then(|root| root.get_mut(&key)).and_then(Yaml::as_mut_vec);
+        cases.map(std::mem::take).ok_or_else(|| format!("no list {key}"))
     }
 
     /// The text of a snapshot file
-    pub fn emit(&self, cases: Vec<Node>) -> String {
-        let mut root = Node::map();
-        root.set(&format!("{}-snapshots", self.name), Node::seq(cases));
-        let mut text = ryml::emit_root(&root);
-        ryml::inject_blank_lines(&mut text);
-        text
+    pub fn emit(&self, cases: &[Yaml]) -> String {
+        write_cases(&format!("{}-snapshots", self.name), cases)
     }
 
     /// Is the completed case of a template the case at the same position of the snapshot file?
-    fn check(&self, template: Option<Node>, snapshot: Option<Node>) -> Result<(), String> {
+    fn check(&self, template: Option<Yaml>, snapshot: Option<Yaml>) -> Result<(), String> {
         let lacks = |file| format!("the {file} lacks the case, run `bazel run //tests/snapshots/{}:update`", self.dir);
         let mut case = template.ok_or_else(|| lacks("template"))?;
         let snapshot = snapshot.ok_or_else(|| lacks("snapshot file"))?;
         (self.complete)(&mut case)?;
-        // As the snapshotter writes it, without trailing spaces
-        let written = self.parse(&self.emit(vec![case]))?;
-        compare(&snapshot.to_yaml(), &written[0].to_yaml())
+        // As the snapshotter writes it
+        let written = self.parse(&self.emit(&[case]))?;
+        compare(&snapshot, &written[0])
     }
 }
 
@@ -146,7 +142,7 @@ pub fn load_cases(name: &str) -> Result<Vec<(String, Yaml)>, String> {
     let mut cases = Vec::new();
     for stem in category.stems()? {
         for case in category.read(&format!("{stem}.yaml"))? {
-            cases.push((format!("{name}::{stem}::{}", case.text("name")), case.to_yaml()));
+            cases.push((format!("{name}::{stem}::{}", case.text("name")), case));
         }
     }
     Ok(cases)
@@ -241,7 +237,7 @@ mod tests {
     use super::*;
 
     fn yaml(text: &str) -> Yaml {
-        ryml::parse(text).unwrap().unwrap().to_yaml()
+        YamlLoader::load_from_str(text).unwrap().remove(0)
     }
 
     #[test]
@@ -271,7 +267,7 @@ mod tests {
             dir: "test",
             complete: |case| {
                 let length = case.text("input").len() as i64;
-                case.set("expected", Node::int(length));
+                case.set("expected", Yaml::Integer(length));
                 Ok(())
             },
         };

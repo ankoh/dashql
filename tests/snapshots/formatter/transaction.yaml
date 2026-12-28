@@ -58,9 +58,7 @@ formatter-snapshots:
               begin;
 
               abort;
-        validation:
-          setup: |-
-            select 1;
+        validation: {setup: 'select 1;'}
 
   - name: transaction_block
     input: |-
@@ -101,9 +99,7 @@ formatter-snapshots:
               where id = 1;
 
               commit;
-        validation:
-          setup: |-
-            create table items (id int);
+        validation: {setup: 'create table items (id int);'}
 
   - name: coverage_transaction_modes
     input: |-
@@ -150,14 +146,12 @@ formatter-snapshots:
               begin isolation level read uncommitted;
 
   - name: transaction_modes_wrapped
-    input: |-
-      start transaction isolation level serializable, read only, not deferrable, isolation level repeatable read
+    input: start transaction isolation level serializable, read only, not deferrable, isolation level repeatable read
     dialects:
       hyper:
         formatted:
           - mode: inline
-            expected: |-
-              start transaction isolation level serializable, read only, not deferrable, isolation level repeatable read;
+            expected: start transaction isolation level serializable, read only, not deferrable, isolation level repeatable read;
           - mode: compact
             width: 40
             expected: |-

@@ -1,25 +1,16 @@
 completion-snapshots:
 
   - name: clause_order_by_column
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from t order by na
+      input: select a from t order by na
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "na"}
-    cursor:
-      search:
-        text: 'by na'
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/unresolved, text: na}
+    cursor: {search: {text: 'by na', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -28,60 +19,47 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_order_by_after_comma
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from t order by a, na
+      input: select a from t order by a, na
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", text: "a"}
-        - {id: 2, type: colref/unresolved, text: "na"}
-    cursor:
-      search:
-        text: ', na'
-        index: 4
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, text: a}
+        - {id: 2, type: colref/unresolved, text: na}
+    cursor: {search: {text: ', na', index: 4}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -90,58 +68,44 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_order_by_desc
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from t order by a de
+      input: select a from t order by a de
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: ' de'
-        index: 3
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}]
+    cursor: {search: {text: ' de', index: 3}}
     completions:
       limit: 5
       strategy: DEFAULT
@@ -149,50 +113,29 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: desc
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "de"
-          location-qualified: "de"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: de
+          location-qualified: de
           objects: []
-        - value: and
-          location: "de"
-          location-qualified: "de"
-          objects: []
-        - value: asc
-          location: "de"
-          location-qualified: "de"
-          objects: []
-        - value: like
-          location: "de"
-          location-qualified: "de"
-          objects: []
-        - value: limit
-          location: "de"
-          location-qualified: "de"
-          objects: []
-      text: "de"
+        - {value: and, location: de, location-qualified: de, objects: []}
+        - {value: asc, location: de, location-qualified: de, objects: []}
+        - {value: like, location: de, location-qualified: de, objects: []}
+        - {value: limit, location: de, location-qualified: de, objects: []}
+      text: de
 
   - name: clause_having_column
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select name, count(*) from t group by name having na
+      input: select name, count(*) from t group by name having na
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "name"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "name"}
-        - {id: 2, type: colref/unresolved, text: "na"}
-        - {id: 3, type: function, name: count, text: "count(*)"}
-    cursor:
-      search:
-        text: 'having na'
-        index: 9
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.2, source: t, text: name}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.2, source: t, text: name}
+        - {id: 2, type: colref/unresolved, text: na}
+        - {id: 3, type: function, name: count, text: count(*)}
+    cursor: {search: {text: 'having na', index: 9}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -201,60 +144,47 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_window_partition_by
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select sum(a) over (partition by na) from t
+      input: select sum(a) over (partition by na) from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "na"}
-        - {id: 2, type: function, name: sum, text: "sum(a) ove..ion by na)"}
-    cursor:
-      search:
-        text: 'by na'
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/unresolved, text: na}
+        - {id: 2, type: function, name: sum, text: 'sum(a) ove..ion by na)'}
+    cursor: {search: {text: 'by na', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -263,60 +193,47 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_named_window_partition_by
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select sum(a) over w from t window w as (partition by na)
+      input: select sum(a) over w from t window w as (partition by na)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "na"}
-        - {id: 2, type: function, name: sum, text: "sum(a) over w"}
-    cursor:
-      search:
-        text: 'by na'
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/unresolved, text: na}
+        - {id: 2, type: function, name: sum, text: 'sum(a) over w'}
+    cursor: {search: {text: 'by na', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -325,115 +242,90 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_window_name_definition
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select sum(a) over w from t window na as (partition by a)
+      input: select sum(a) over w from t window na as (partition by a)
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 2, type: function, name: sum, text: "sum(a) over w"}
-    cursor:
-      search:
-        text: 'window na'
-        index: 9
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 2, type: function, name: sum, text: 'sum(a) over w'}
+    cursor: {search: {text: 'window na', index: 9}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: cardinality
-          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_where_after_join
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select * from t join u on t.a = u.a where c
+      input: select * from t join u on t.a = u.a where c
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-    cursor:
-      search:
-        text: 'where c'
-        index: 7
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+    cursor: {search: {text: 'where c', index: 7}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -442,60 +334,48 @@ completion-snapshots:
       entries:
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
+          location: c
+          location-qualified: c
           objects:
             - type: column
-              id: "256.65536.1:1.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              id: 256.65536.1:1.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
               qualified: u.c
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · u"
-        - value: c
-          candidate-tags: [IDENTITY]
-          location: "c"
-          location-qualified: "c"
-          objects: []
+              detail: integer · u
+        - {value: c, candidate-tags: [IDENTITY], location: c, location-qualified: c, objects: []}
         - value: case
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: c
+          location-qualified: c
           objects: []
         - value: cast
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: c
+          location-qualified: c
           objects: []
         - value: cache
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: c
+          location-qualified: c
           objects: []
-      text: "c"
+      text: c
 
   - name: clause_join_on_left_dot
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select * from t join u on t. = u.c
+      input: select * from t join u on t. = u.c
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/unresolved, text: "t."}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
-    cursor:
-      search:
-        text: 't.'
-        index: 2
+        - {id: 0, type: colref/unresolved, text: t.}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: u.c}
+    cursor: {search: {text: t., index: 2}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -505,66 +385,57 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "t."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: t.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.a
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · t"
+              detail: integer · t
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "t."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: t.
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.1
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.b
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · t"
+              detail: integer · t
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "t."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: t.
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-      text: "."
+              detail: text · t
+      text: .
 
   - name: clause_function_second_argument
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select coalesce(a, na) from t
+      input: select coalesce(a, na) from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "na"}
-        - {id: 2, type: function, known-function: COALESCE, text: "coalesce(a, na)"}
-    cursor:
-      search:
-        text: ', na'
-        index: 4
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/unresolved, text: na}
+        - {id: 2, type: function, known-function: COALESCE, text: 'coalesce(a, na)'}
+    cursor: {search: {text: ', na', index: 4}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -573,59 +444,46 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_after_plus
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a + na from t
+      input: select a + na from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/unresolved, text: "na"}
-    cursor:
-      search:
-        text: '+ na'
-        index: 4
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: colref/unresolved, text: na}
+    cursor: {search: {text: '+ na', index: 4}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -634,115 +492,87 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_cast_type
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select cast(a as var) from t
+      input: select cast(a as var) from t
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: function, known-function: CAST, text: "cast(a as var)"}
-    cursor:
-      search:
-        text: 'as var'
-        index: 6
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+        - {id: 1, type: function, known-function: CAST, text: 'cast(a as var)'}
+    cursor: {search: {text: 'as var', index: 6}}
     completions:
       limit: 5
       strategy: DEFAULT
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
+        - {value: var, candidate-tags: [IDENTITY], location: var, location-qualified: var, objects: []}
         - value: var
-          candidate-tags: [IDENTITY]
-          location: "var"
-          location-qualified: "var"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH, SUFFIX_DEPTH_MANY]
+          location: var
+          location-qualified: var
           objects: []
         - value: var
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH,SUFFIX_DEPTH_MANY]
-          location: "var"
-          location-qualified: "var"
-          objects: []
-        - value: var
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
-          location: "var"
-          location-qualified: "var"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, EXACT_MATCH]
+          location: var
+          location-qualified: var
           objects: []
         - value: varchar
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "var"
-          location-qualified: "var"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: var
+          location-qualified: var
           objects: []
         - value: varying
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "var"
-          location-qualified: "var"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: var
+          location-qualified: var
           objects: []
-      text: "var"
+      text: var
 
   - name: clause_insert_select_source
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        insert into u select c from t
+      input: insert into u select c from t
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", role: write, text: "u"}
-      inserts:
-        - target-ref: 1
-          source: "select c from t"
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "c"}
-    cursor:
-      search:
-        text: 'select c'
-        index: 8
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, role: write, text: u}
+      inserts: [{target-ref: 1, source: 'select c from t'}]
+      expressions: [{id: 0, type: colref/unresolved, text: c}]
+    cursor: {search: {text: 'select c', index: 8}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -751,59 +581,46 @@ completion-snapshots:
       entries:
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, UNRESOLVED_PEER, THROUGH_CATALOG, EXACT_MATCH]
+          location: c
+          location-qualified: c
           objects:
             - type: column
-              id: "256.65536.1:1.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+              id: 256.65536.1:1.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, UNRESOLVED_PEER, THROUGH_CATALOG, EXACT_MATCH]
               qualified: u.c
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · u"
-        - value: c
-          candidate-tags: [IDENTITY]
-          location: "c"
-          location-qualified: "c"
-          objects: []
+              detail: integer · u
+        - {value: c, candidate-tags: [IDENTITY], location: c, location-qualified: c, objects: []}
         - value: cache
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: c
+          location-qualified: c
           objects: []
         - value: called
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: c
+          location-qualified: c
           objects: []
         - value: cardinality
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: c
+          location-qualified: c
           objects: []
-      text: "c"
+      text: c
 
   - name: clause_update_set_value
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        update t set a = na
+      input: update t set a = na
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "na"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: '= na'
-        index: 4
+        - {id: 0, type: colref/unresolved, text: na}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+    cursor: {search: {text: '= na', index: 4}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -812,62 +629,50 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_update_from_where
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        update t set b = 1 from u where t.a = u.a and c
+      input: update t set b = 1 from u where t.a = u.a and c
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-    cursor:
-      search:
-        text: 'and c'
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.1, source: u, text: c}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+    cursor: {search: {text: 'and c', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -876,61 +681,49 @@ completion-snapshots:
       entries:
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
+          location: c
+          location-qualified: c
           objects:
             - type: column
-              id: "256.65536.1:1.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              id: 256.65536.1:1.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
               qualified: u.c
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · u"
-        - value: c
-          candidate-tags: [IDENTITY]
-          location: "c"
-          location-qualified: "c"
-          objects: []
+              detail: integer · u
+        - {value: c, candidate-tags: [IDENTITY], location: c, location-qualified: c, objects: []}
         - value: case
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: c
+          location-qualified: c
           objects: []
         - value: cast
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: c
+          location-qualified: c
           objects: []
         - value: cache
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "c"
-          location-qualified: "c"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: c
+          location-qualified: c
           objects: []
-      text: "c"
+      text: c
 
   - name: clause_merge_condition
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        merge into t using u on t.a = u.a when matched and na then delete
+      input: merge into t using u on t.a = u.a when matched and na then delete
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/unresolved, text: "na"}
-    cursor:
-      search:
-        text: 'and na'
-        index: 6
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/unresolved, text: na}
+    cursor: {search: {text: 'and na', index: 6}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -939,61 +732,50 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_merge_not_matched_sees_source_only
     catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int, note text);
-        errors: []
+      script: {input: 'create table t (a int, b int, name text); create table u (a int, c int, note text);', errors: []}
     editor:
-      input: |-
-        merge into t using u on t.a = u.a when not matched and n then do nothing
+      input: merge into t using u on t.a = u.a when not matched and n then do nothing
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/unresolved, text: "n"}
-    cursor:
-      search:
-        text: 'and n'
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/unresolved, text: n}
+    cursor: {search: {text: 'and n', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1002,69 +784,58 @@ completion-snapshots:
       entries:
         - value: note
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:1.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:1.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: u.note
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · u"
-        - value: n
-          candidate-tags: [IDENTITY]
-          location: "n"
-          location-qualified: "n"
-          objects: []
+              detail: text · u
+        - {value: n, candidate-tags: [IDENTITY], location: n, location-qualified: n, objects: []}
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
+              detail: text · t
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: n
+          location-qualified: n
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: n
+          location-qualified: n
           objects: []
-      text: "n"
+      text: n
 
   - name: clause_merge_not_matched_by_source_sees_target_only
     catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int, note text);
-        errors: []
+      script: {input: 'create table t (a int, b int, name text); create table u (a int, c int, note text);', errors: []}
     editor:
-      input: |-
-        merge into t using u on t.a = u.a when not matched by source and n then delete
+      input: merge into t using u on t.a = u.a when not matched by source and n then delete
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/unresolved, text: "n"}
-    cursor:
-      search:
-        text: 'and n'
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/unresolved, text: n}
+    cursor: {search: {text: 'and n', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1073,102 +844,79 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: n
-          candidate-tags: [IDENTITY]
-          location: "n"
-          location-qualified: "n"
-          objects: []
+              detail: text · t
+        - {value: n, candidate-tags: [IDENTITY], location: n, location-qualified: n, objects: []}
         - value: note
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:1.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:1.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: u.note
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · u"
+              detail: text · u
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: n
+          location-qualified: n
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: n
+          location-qualified: n
           objects: []
-      text: "n"
+      text: n
 
   - name: clause_merge_not_matched_target_alias
     catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int, note text);
-        errors: []
+      script: {input: 'create table t (a int, b int, name text); create table u (a int, c int, note text);', errors: []}
     editor:
-      input: |-
-        merge into t using u on t.a = u.a when not matched then insert (a) values (t.n)
+      input: merge into t using u on t.a = u.a when not matched then insert (a) values (t.n)
       catalog-id: 2
       errors:
-        - {type: INVALID_FROM_CLAUSE_REFERENCE, message: 'invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query', text: "t.n"}
+        - type: INVALID_FROM_CLAUSE_REFERENCE
+          message: invalid reference to FROM-clause entry for table t, it cannot be referenced from this part of the query
+          text: t.n
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/unresolved, text: "t.n"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: 't.n)'
-        index: 2
-    completions:
-      limit: 5
-      strategy: COLUMN_REF
-      dot: 1
-      symbol: NAME
-      relative: BEGIN_OF_SYMBOL
-      entries: []
-      text: "n"
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/unresolved, text: t.n}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+    cursor: {search: {text: t.n), index: 2}}
+    completions: {limit: 5, strategy: COLUMN_REF, dot: 1, symbol: NAME, relative: BEGIN_OF_SYMBOL, entries: [], text: n}
 
   - name: clause_merge_not_matched_target_alias_unqualified
     catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int, note text);
-        errors: []
+      script: {input: 'create table t (a int, b int, name text); create table u (a int, c int, note text);', errors: []}
     editor:
-      input: |-
-        merge into t as x using u on x.a = u.a when not matched and a then do nothing
+      input: merge into t as x using u on x.a = u.a when not matched and a then do nothing
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t as x"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: 't as x'}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t as x", text: "x.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-    cursor:
-      search:
-        text: 'and a'
-        index: 5
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: 't as x', text: x.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+    cursor: {search: {text: 'and a', index: 5}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -1177,67 +925,58 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
+          location: a
+          location-qualified: a
           objects:
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
               qualified: u.a
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · u"
+              detail: integer · u
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, EXACT_MATCH]
               qualified: t.a
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · t"
-        - value: a
-          candidate-tags: [IDENTITY]
-          location: "a"
-          location-qualified: "a"
-          objects: []
+              detail: integer · t
+        - {value: a, candidate-tags: [IDENTITY], location: a, location-qualified: a, objects: []}
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: a
+          location-qualified: a
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.2
+              candidate-tags: [SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-      text: "a"
+              detail: text · t
+      text: a
 
   - name: clause_update_from_join_hides_target
     catalog:
       script:
-        input: |-
-          create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
+        input: create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
         errors: []
     editor:
-      input: |-
-        update t set x = 1 from s join u on u.id = n
+      input: update t set x = 1 from s join u on u.id = n
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "s"}
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: s}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:2.0", source: "u", text: "u.id"}
-        - {id: 1, type: colref/unresolved, text: "n"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-    cursor:
-      search:
-        text: '= n'
-        index: 3
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:2.0, source: u, text: u.id}
+        - {id: 1, type: colref/unresolved, text: n}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: t, text: x}
+    cursor: {search: {text: '= n', index: 3}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1246,70 +985,61 @@ completion-snapshots:
       entries:
         - value: note
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:2.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:2.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: u.note
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · u"
-        - value: n
-          candidate-tags: [IDENTITY]
-          location: "n"
-          location-qualified: "n"
-          objects: []
+              detail: text · u
+        - {value: n, candidate-tags: [IDENTITY], location: n, location-qualified: n, objects: []}
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
+              detail: text · t
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: n
+          location-qualified: n
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: n
+          location-qualified: n
           objects: []
-      text: "n"
+      text: n
 
   - name: clause_update_from_join_hides_target_alias
     catalog:
       script:
-        input: |-
-          create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
+        input: create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
         errors: []
     editor:
-      input: |-
-        update t set x = 1 from s join u on u.id = t.
+      input: update t set x = 1 from s join u on u.id = t.
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "s"}
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: s}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:2.0", source: "u", text: "u.id"}
-        - {id: 1, type: colref/unresolved, text: "t."}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-    cursor:
-      search:
-        text: 't.'
-        index: 2
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:2.0, source: u, text: u.id}
+        - {id: 1, type: colref/unresolved, text: t.}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: t, text: x}
+    cursor: {search: {text: t., index: 2}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1317,30 +1047,25 @@ completion-snapshots:
       symbol: OBJECT_EXT_TRAILING_DOT
       relative: END_OF_SYMBOL
       entries: []
-      text: "."
+      text: .
 
   - name: clause_delete_using_join_hides_target
     catalog:
       script:
-        input: |-
-          create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
+        input: create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
         errors: []
     editor:
-      input: |-
-        delete from t using s join u on u.id = n
+      input: delete from t using s join u on u.id = n
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "s"}
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: s}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:2.0", source: "u", text: "u.id"}
-        - {id: 1, type: colref/unresolved, text: "n"}
-    cursor:
-      search:
-        text: '= n'
-        index: 3
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:2.0, source: u, text: u.id}
+        - {id: 1, type: colref/unresolved, text: n}
+    cursor: {search: {text: '= n', index: 3}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1349,70 +1074,61 @@ completion-snapshots:
       entries:
         - value: note
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:2.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:2.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: u.note
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · u"
-        - value: n
-          candidate-tags: [IDENTITY]
-          location: "n"
-          location-qualified: "n"
-          objects: []
+              detail: text · u
+        - {value: n, candidate-tags: [IDENTITY], location: n, location-qualified: n, objects: []}
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
+              detail: text · t
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: n
+          location-qualified: n
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: n
+          location-qualified: n
           objects: []
-      text: "n"
+      text: n
 
   - name: clause_update_from_subquery_hides_target
     catalog:
       script:
-        input: |-
-          create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
+        input: create table t (id int, name text, x int); create table s (id int, sv int); create table u (id int, note text);
         errors: []
     editor:
-      input: |-
-        update t set x = 1 from s join u on u.id = (select n)
+      input: update t set x = 1 from s join u on u.id = (select n)
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "s"}
-        - {type: name/catalog, catalog-id: "256.65536.1:2", text: "u"}
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: s}
+        - {type: name/catalog, catalog-id: 256.65536.1:2, text: u}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
       expressions:
-        - {id: 0, type: colref/unresolved, text: "n"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:2.0", source: "u", text: "u.id"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-    cursor:
-      search:
-        text: 'select n'
-        index: 8
+        - {id: 0, type: colref/unresolved, text: n}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:2.0, source: u, text: u.id}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: t, text: x}
+    cursor: {search: {text: 'select n', index: 8}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1421,72 +1137,56 @@ completion-snapshots:
       entries:
         - value: note
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:2.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:2.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: u.note
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · u"
-        - value: n
-          candidate-tags: [IDENTITY]
-          location: "n"
-          location-qualified: "n"
-          objects: []
+              detail: text · u
+        - {value: n, candidate-tags: [IDENTITY], location: n, location-qualified: n, objects: []}
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+          location: n
+          location-qualified: n
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              id: 256.65536.1:0.1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
+              detail: text · t
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: n
+          location-qualified: n
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "n"
-          location-qualified: "n"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: n
+          location-qualified: n
           objects: []
-      text: "n"
+      text: n
 
   - name: clause_insert_returning_hides_excluded
-    catalog:
-      script:
-        input: |-
-          create table t (id int primary key, name text, x int);
-        errors: []
+    catalog: {script: {input: 'create table t (id int primary key, name text, x int);', errors: []}}
     editor:
-      input: |-
-        insert into t values (1) on conflict (id) do update set x = 1 returning excluded.
+      input: insert into t values (1) on conflict (id) do update set x = 1 returning excluded.
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 0
-          source: "values (1)"
-          returning: true
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+      inserts: [{target-ref: 0, source: 'values (1)', returning: true}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "excluded."}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "id"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-    cursor:
-      search:
-        text: 'excluded.'
-        index: 9
+        - {id: 0, type: colref/unresolved, text: excluded.}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: id}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: t, text: x}
+    cursor: {search: {text: excluded., index: 9}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1494,32 +1194,21 @@ completion-snapshots:
       symbol: OBJECT_EXT_TRAILING_DOT
       relative: END_OF_SYMBOL
       entries: []
-      text: "."
+      text: .
 
   - name: clause_insert_do_update_sees_excluded
-    catalog:
-      script:
-        input: |-
-          create table t (id int primary key, name text, x int);
-        errors: []
+    catalog: {script: {input: 'create table t (id int primary key, name text, x int);', errors: []}}
     editor:
-      input: |-
-        insert into t values (1) on conflict (id) do update set x = excluded.
+      input: insert into t values (1) on conflict (id) do update set x = excluded.
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      inserts:
-        - target-ref: 0
-          source: "values (1)"
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+      inserts: [{target-ref: 0, source: 'values (1)'}]
       expressions:
-        - {id: 0, type: colref/unresolved, text: "excluded."}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "id"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-    cursor:
-      search:
-        text: 'excluded.'
-        index: 9
+        - {id: 0, type: colref/unresolved, text: excluded.}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: id}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:0.2, source: t, text: x}
+    cursor: {search: {text: excluded., index: 9}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1529,67 +1218,59 @@ completion-snapshots:
       entries:
         - value: id
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "excluded."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: excluded.
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.0
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: excluded.id
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · t"
+              detail: integer · t
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "excluded."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: excluded.
           objects:
             - type: column
-              id: "256.65536.1:0.1"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.1
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: excluded.name
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "text · t"
+              detail: text · t
         - value: x
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: ""
-          location-qualified: "excluded."
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: ''
+          location-qualified: excluded.
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: excluded.x
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · t"
-      text: "."
+              detail: integer · t
+      text: .
 
   - name: clause_select_join_alias_qualifies_columns
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from (t join u on t.a = u.a) as j(x)
+      input: select a from (t join u on t.a = u.a) as j(x)
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-    cursor:
-      search:
-        text: 'a from'
-        index: 1
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 2, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+    cursor: {search: {text: 'a from', index: 1}}
     completions:
       limit: 3
       strategy: COLUMN_REF
@@ -1598,59 +1279,48 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
+          location: a
+          location-qualified: a
           objects:
             - type: column
-              id: "256.65536.1:0.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              id: 256.65536.1:0.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
               qualified: j.x
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · t"
+              detail: integer · t
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE, EXACT_MATCH]
               qualified: j.a
               qualified-idx: 1
               prefer-qualified: 1
-              detail: "integer · u"
-        - value: a
-          candidate-tags: [IDENTITY]
-          location: "a"
-          location-qualified: "a"
-          objects: []
+              detail: integer · u
+        - {value: a, candidate-tags: [IDENTITY], location: a, location-qualified: a, objects: []}
         - value: abort
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "a"
-          location-qualified: "a"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: a
+          location-qualified: a
           objects: []
-      text: "a"
+      text: a
 
   - name: clause_merge_not_matched_source_alias
     catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int, note text);
-        errors: []
+      script: {input: 'create table t (a int, b int, name text); create table u (a int, c int, note text);', errors: []}
     editor:
-      input: |-
-        merge into t using u on t.a = u.a when not matched then insert (a) values (u.n)
+      input: merge into t using u on t.a = u.a when not matched then insert (a) values (u.n)
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "t.a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
-        - {id: 2, type: colref/unresolved, text: "u.n"}
-        - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: 'u.n)'
-        index: 2
+        - {id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: t.a}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:1.0, source: u, text: u.a}
+        - {id: 2, type: colref/unresolved, text: u.n}
+        - {id: 3, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}
+    cursor: {search: {text: u.n), index: 2}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1660,64 +1330,54 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "u.n"
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: u.n
           objects:
             - type: column
-              id: "256.65536.1:1.0"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:1.0
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: u.a
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · u"
+              detail: integer · u
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "u.n"
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: u.n
           objects:
             - type: column
-              id: "256.65536.1:1.1"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:1.1
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: u.c
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "integer · u"
+              detail: integer · u
         - value: note
           name-tags: [COLUMN_NAME]
-          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "n"
-          location-qualified: "u.n"
+          candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: n
+          location-qualified: u.n
           objects:
             - type: column
-              id: "256.65536.1:1.2"
-              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:1.2
+              candidate-tags: [THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: u.note
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · u"
-      text: "n"
+              detail: text · u
+      text: n
 
   - name: clause_order_by_nulls
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from t order by a desc nu
+      input: select a from t order by a desc nu
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: 'desc nu'
-        index: 7
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}]
+    cursor: {search: {text: 'desc nu', index: 7}}
     completions:
       limit: 5
       strategy: DEFAULT
@@ -1725,48 +1385,25 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: nulls
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "nu"
-          location-qualified: "nu"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: nu
+          location-qualified: nu
           objects: []
-        - value: limit
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-        - value: offset
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-        - value: fetch
-          keyword-continuation: first
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-        - value: for
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-      text: "nu"
+        - {value: limit, location: nu, location-qualified: nu, objects: []}
+        - {value: offset, location: nu, location-qualified: nu, objects: []}
+        - {value: fetch, keyword-continuation: first, location: nu, location-qualified: nu, objects: []}
+        - {value: for, location: nu, location-qualified: nu, objects: []}
+      text: nu
 
   - name: clause_order_by_nulls_without_direction
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from t order by a nu
+      input: select a from t order by a nu
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: 'a nu'
-        index: 4
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}]
+    cursor: {search: {text: 'a nu', index: 4}}
     completions:
       limit: 5
       strategy: DEFAULT
@@ -1774,49 +1411,25 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: nulls
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "nu"
-          location-qualified: "nu"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: nu
+          location-qualified: nu
           objects: []
-        - value: isnull
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-        - value: notnull
-          candidate-tags: [SUBSTRING_MATCH]
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-        - value: and
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-        - value: asc
-          location: "nu"
-          location-qualified: "nu"
-          objects: []
-      text: "nu"
+        - {value: isnull, candidate-tags: [SUBSTRING_MATCH], location: nu, location-qualified: nu, objects: []}
+        - {value: notnull, candidate-tags: [SUBSTRING_MATCH], location: nu, location-qualified: nu, objects: []}
+        - {value: and, location: nu, location-qualified: nu, objects: []}
+        - {value: asc, location: nu, location-qualified: nu, objects: []}
+      text: nu
 
   - name: clause_order_by_nulls_first
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select a from t order by a nulls fi
+      input: select a from t order by a nulls fi
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-    cursor:
-      search:
-        text: 'nulls fi'
-        index: 8
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, text: t}]
+      expressions: [{id: 0, type: colref/catalog, catalog: 256.65536.1:0.0, source: t, text: a}]
+    cursor: {search: {text: 'nulls fi', index: 8}}
     completions:
       limit: 5
       strategy: DEFAULT
@@ -1824,36 +1437,24 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: first
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "fi"
-          location-qualified: "fi"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: fi
+          location-qualified: fi
           objects: []
-        - value: last
-          location: "fi"
-          location-qualified: "fi"
-          objects: []
-      text: "fi"
+        - {value: last, location: fi, location-qualified: fi, objects: []}
+      text: fi
 
   - name: clause_join_on_column
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select * from t join u on na
+      input: select * from t join u on na
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "na"}
-    cursor:
-      search:
-        text: 'on na'
-        index: 5
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+      expressions: [{id: 0, type: colref/unresolved, text: na}]
+    cursor: {search: {text: 'on na', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1862,60 +1463,48 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_join_on_column_mid_statement
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select * from t join u on na where b = 1
+      input: select * from t join u on na where b = 1
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
       expressions:
-        - {id: 0, type: colref/unresolved, text: "na"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-    cursor:
-      search:
-        text: 'on na'
-        index: 5
+        - {id: 0, type: colref/unresolved, text: na}
+        - {id: 1, type: colref/catalog, catalog: 256.65536.1:0.1, source: t, text: b}
+    cursor: {search: {text: 'on na', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1924,59 +1513,46 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_parenthesized_join_on_column
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        select * from (t join u on na) j
+      input: select * from (t join u on na) j
       catalog-id: 2
       errors: []
       table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-        - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "na"}
-    cursor:
-      search:
-        text: 'on na'
-        index: 5
+        - {type: name/catalog, catalog-id: 256.65536.1:0, text: t}
+        - {type: name/catalog, catalog-id: 256.65536.1:1, text: u}
+      expressions: [{id: 0, type: colref/unresolved, text: na}]
+    cursor: {search: {text: 'on na', index: 5}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -1985,58 +1561,44 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na
 
   - name: clause_update_set_target
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int, name text); create table u (a int, c int);
-        errors: []
+    catalog: {script: {input: 'create table t (a int, b int, name text); create table u (a int, c int);', errors: []}}
     editor:
-      input: |-
-        update t set na = 1
+      input: update t set na = 1
       catalog-id: 2
       errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
-      expressions:
-        - {id: 0, type: colref/unresolved, text: "na"}
-    cursor:
-      search:
-        text: 'set na'
-        index: 6
+      table-refs: [{type: name/catalog, catalog-id: 256.65536.1:0, role: write, text: t}]
+      expressions: [{id: 0, type: colref/unresolved, text: na}]
+    cursor: {search: {text: 'set na', index: 6}}
     completions:
       limit: 5
       strategy: COLUMN_REF
@@ -2045,35 +1607,31 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: na
+          location-qualified: na
           objects:
             - type: column
-              id: "256.65536.1:0.2"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
               qualified: t.name
               qualified-idx: 1
               prefer-qualified: 0
-              detail: "text · t"
-        - value: na
-          candidate-tags: [IDENTITY]
-          location: "na"
-          location-qualified: "na"
-          objects: []
+              detail: text · t
+        - {value: na, candidate-tags: [IDENTITY], location: na, location-qualified: na, objects: []}
         - value: name
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: names
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
         - value: national
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
-          location: "na"
-          location-qualified: "na"
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, SUFFIX_DEPTH_MANY]
+          location: na
+          location-qualified: na
           objects: []
-      text: "na"
+      text: na

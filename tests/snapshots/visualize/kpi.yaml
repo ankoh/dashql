@@ -1,11 +1,7 @@
 visualize-snapshots:
 
   - name: kpi_default_size
-    catalog:
-      script:
-        input: |-
-          create table sales (day date, revenue decimal);
-        errors: []
+    catalog: {script: {input: 'create table sales (day date, revenue decimal);', errors: []}}
     script:
       input: |
         /**
@@ -14,13 +10,8 @@ visualize-snapshots:
          * @vis kpi value=revenue x=day
          */
         SELECT day, sum(revenue) AS revenue FROM sales GROUP BY day ORDER BY day;
-    dashboard:
-      width: 3
-      height: 3
-    kpi:
-      value: revenue
-      x: day
-      delta: previous
+    dashboard: {width: 3, height: 3}
+    kpi: {value: revenue, x: day, delta: previous}
 
   - name: kpi_board_width_only
     script:
@@ -28,25 +19,16 @@ visualize-snapshots:
         /* @vis kpi value="Total Revenue" delta=first
            @board row=0 width=6 */
         SELECT 1 AS "Total Revenue";
-    dashboard:
-      row: 0
-      width: 6
-      height: 3
-    kpi:
-      value: Total Revenue
-      delta: first
+    dashboard: {row: 0, width: 6, height: 3}
+    kpi: {value: 'Total Revenue', delta: first}
 
   - name: kpi_invalid_args
     script:
       input: |
         /* @vis kpi value=missing x='day' delta=weekly color=red */
         SELECT 1 AS a;
-    dashboard:
-      width: 3
-      height: 3
-    kpi:
-      value: missing
-      delta: previous
+    dashboard: {width: 3, height: 3}
+    kpi: {value: missing, delta: previous}
 
   - name: kpi_after_table
     script:
@@ -54,9 +36,7 @@ visualize-snapshots:
         /* @vis table
            @vis kpi value=a */
         SELECT 1 AS a;
-    dashboard:
-      width: 6
-      height: 6
+    dashboard: {width: 6, height: 6}
 
   - name: kpi_line_comments
     script:
@@ -65,12 +45,8 @@ visualize-snapshots:
         -- @vis kpi value=n delta=none
         -- the line after the args is ordinary text
         SELECT count(*) AS n FROM orders;
-    dashboard:
-      width: 3
-      height: 3
-    kpi:
-      value: n
-      delta: none
+    dashboard: {width: 3, height: 3}
+    kpi: {value: n, delta: none}
 
   - name: kpi_board_column_moved
     script:
@@ -78,13 +54,8 @@ visualize-snapshots:
         /* @vis kpi value=a
            @board column=11 */
         SELECT 1 AS a;
-    dashboard:
-      column: 9
-      width: 3
-      height: 3
-    kpi:
-      value: a
-      delta: previous
+    dashboard: {column: 9, width: 3, height: 3}
+    kpi: {value: a, delta: previous}
 
   - name: kpi_board_height_only
     script:
@@ -92,11 +63,8 @@ visualize-snapshots:
         /* @vis kpi
            @board height=5 */
         SELECT 1 AS a;
-    dashboard:
-      width: 3
-      height: 5
-    kpi:
-      delta: previous
+    dashboard: {width: 3, height: 5}
+    kpi: {delta: previous}
 
   - name: kpi_after_unknown_kind
     script:
@@ -104,13 +72,8 @@ visualize-snapshots:
         /* @vis sparkline value=a
            @vis kpi value=a chart=bar delta=none */
         SELECT 1 AS a;
-    dashboard:
-      width: 3
-      height: 3
-    kpi:
-      value: a
-      delta: none
-      chart: bar
+    dashboard: {width: 3, height: 3}
+    kpi: {value: a, delta: none, chart: bar}
 
   - name: kpi_board_before_vis
     script:
@@ -118,25 +81,13 @@ visualize-snapshots:
         /* @board column=11
            @vis kpi value=a */
         SELECT 1 AS a;
-    dashboard:
-      column: 9
-      width: 3
-      height: 3
-    kpi:
-      value: a
-      delta: previous
+    dashboard: {column: 9, width: 3, height: 3}
+    kpi: {value: a, delta: previous}
 
   - name: kpi_base_better_format
     script:
       input: |
         /* @vis kpi value=revenue base="last week" better=down format='.1%' */
         SELECT 0.25 AS revenue, 0.2 AS "last week";
-    dashboard:
-      width: 3
-      height: 3
-    kpi:
-      value: revenue
-      delta: previous
-      base: last week
-      better: down
-      format: ".1%"
+    dashboard: {width: 3, height: 3}
+    kpi: {value: revenue, delta: previous, base: 'last week', better: down, format: .1%}
