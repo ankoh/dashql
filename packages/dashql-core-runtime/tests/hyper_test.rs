@@ -1267,11 +1267,13 @@ fn labels_of_connections() {
 fn the_catalog_refreshes_only_online_without_a_running_refresh() {
     let mut connection = ConnectionState::from_params("h", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
     assert!(!connection.can_refresh_catalog());
+    let token = CancellationToken::new();
+    connection.begin_setup(token.clone());
     let params = object(json!({ "protocol": "WASM" }));
     let started = SetupEvent::Started { status: ConnectionStatus::ChannelSetupStarted, params };
-    connection.apply(ConnectionAction::Setup { epoch: 0, event: started }, 0.0).unwrap();
+    connection.apply(ConnectionAction::Setup { token: token.clone(), event: started }, 0.0).unwrap();
     let ready = SetupEvent::ChannelReady(ConnectionChannel::Host(1));
-    connection.apply(ConnectionAction::Setup { epoch: 0, event: ready }, 0.0).unwrap();
+    connection.apply(ConnectionAction::Setup { token: token.clone(), event: ready }, 0.0).unwrap();
     assert!(connection.can_refresh_catalog());
     let refresh = CatalogUpdateTask::new(7, CatalogUpdateVariant::FullCatalogRefresh, 0.0);
     connection.apply(ConnectionAction::UpdateCatalog(refresh), 0.0).unwrap();
@@ -1289,6 +1291,6 @@ fn the_catalog_refreshes_only_online_without_a_running_refresh() {
     assert!(connection.can_refresh_catalog());
     let failed =
         SetupEvent::Ended { status: ConnectionStatus::HealthCheckFailed, error: Some(DetailedError::new("down")) };
-    connection.apply(ConnectionAction::Setup { epoch: 0, event: failed }, 0.0).unwrap();
+    connection.apply(ConnectionAction::Setup { token, event: failed }, 0.0).unwrap();
     assert!(!connection.can_refresh_catalog());
 }

@@ -490,8 +490,10 @@ fn trino_oauth_takes_the_default_redirect_and_scopes_and_hands_the_token_to_the_
     assert_eq!(query_param(&format!("?{body}"), "redirect_uri"), Some(redirect), "{body}");
     // The code stays with the setup
     let mut connection = ConnectionState::from_params("c1", ConnectionParams::new(ConnectorType::Trino, params), 0.0);
+    let token = CancellationToken::new();
+    connection.begin_setup(token.clone());
     for event in host.reported.borrow().iter() {
-        connection.apply(ConnectionAction::Setup { epoch: 0, event: event.clone() }, 1000.0).unwrap();
+        connection.apply(ConnectionAction::Setup { token: token.clone(), event: event.clone() }, 1000.0).unwrap();
     }
     assert_eq!(connection.health(), ConnectionHealth::Connecting);
     // The channel of the connection is the one owner of the token
@@ -885,8 +887,10 @@ fn hyper_without_a_protocol_connects_the_embedded_hyper_and_is_online() {
     block_on(setup_hyper(host.clone(), params, CancellationToken::new())).unwrap();
     assert_eq!(host.hyper_channels.borrow()[0].kind, HyperChannelKind::Embedded);
     let mut connection = ConnectionState::from_params("c", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
+    let token = CancellationToken::new();
+    connection.begin_setup(token.clone());
     for event in host.reported.borrow().iter() {
-        connection.apply(ConnectionAction::Setup { epoch: 0, event: event.clone() }, 0.0).unwrap();
+        connection.apply(ConnectionAction::Setup { token: token.clone(), event: event.clone() }, 0.0).unwrap();
     }
     assert_eq!(connection.health(), ConnectionHealth::Online);
 }

@@ -12,7 +12,7 @@
 pub(crate) mod view;
 
 use std::cell::{BorrowError, Cell, OnceCell, RefCell};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::rc::{Rc, Weak};
 
 use dashql_core::error::{Error, Result};
@@ -27,6 +27,7 @@ use dashql_core_runtime::connections::{
 };
 use dashql_core_runtime::executor::QueryExecutor;
 use dashql_core_runtime::host::{Host, LogLevel};
+use dashql_core_runtime::http::CancellationToken;
 use dashql_core_runtime::query::{QueryExecutionHistory, QueryExecutionOutcome, QueryExecutionState, QueryId};
 use dashql_core_runtime::workbook::{next_revision, CatalogHandle};
 use dashql_core_storage::connection_persistence::{
@@ -42,7 +43,6 @@ use super::changes::Slice;
 use super::compute_tracking::ComputeTracker;
 use super::queries::{QueryHost, QueryRun};
 use super::runs::Runs;
-use super::setups::RunningSetup;
 use super::workbooks::Workbooks;
 use crate::host::JsPlatform;
 use crate::runtime::storage::view::StorageWriteOutcome;
@@ -88,10 +88,8 @@ pub(crate) struct Connections {
     pub runs: RefCell<HashMap<QueryId, Weak<QueryRun>>>,
     /// The executor, its host holds the connections weakly
     pub executor: RefCell<Option<QueryExecutor<QueryHost>>>,
-    /// The setups that run, few
-    pub setups: RefCell<Vec<RunningSetup>>,
-    /// The number of the last setup
-    pub setup_numbers: Cell<u64>,
+    /// The logins without a connection that run by their ids. The setup of a connection is in its state.
+    pub logins: RefCell<BTreeMap<String, CancellationToken>>,
     /// The connections that the openings of workbooks considered for a setup
     pub open_setups: RefCell<OpenSetups>,
     /// The catalog loader, its host holds the connections weakly
@@ -118,8 +116,7 @@ impl Connections {
             saves: RefCell::new(Vec::new()),
             runs: RefCell::new(HashMap::new()),
             executor: RefCell::new(None),
-            setups: RefCell::new(Vec::new()),
-            setup_numbers: Cell::new(0),
+            logins: RefCell::new(BTreeMap::new()),
             open_setups: RefCell::new(OpenSetups::new()),
             loader: RefCell::new(None),
             follow_requested: Cell::new(false),
@@ -183,8 +180,8 @@ impl Connections {
         for query_id in &outcome.superseded {
             self.delete_computation_of(*query_id);
         }
-        if outcome.cancel_setup {
-            self.cancel_setup(connection_id);
+        if let Some(setup) = &outcome.cancelled_setup {
+            setup.cancel();
         }
         if let Some(loader) = self.loader() {
             for (task_id, reason) in &outcome.cancelled_updates {

@@ -15,6 +15,7 @@ use super::label::is_hyper_wasm_connection;
 use super::{ConnectionAction, ConnectionState, ConnectorType, Timestamp};
 use crate::catalog_loader::FollowedConnection;
 use crate::handles::HandleEffect;
+use crate::http::CancellationToken;
 use crate::query::{
     QueryExecutionHistory, QueryExecutionOutcome, QueryExecutionState, QueryId, INTERNAL_QUERY_HISTORY_LIMIT,
 };
@@ -28,8 +29,8 @@ pub struct RegistryOutcome {
     pub effects: Vec<HandleEffect>,
     /// The queries that were active when the history was cleared, the executor stops them
     pub stopped: Vec<QueryId>,
-    /// Was the connection reset or deleted? Its setup is cancelled.
-    pub cancel_setup: bool,
+    /// The setup of a connection that was reset or deleted, the host cancels it
+    pub cancelled_setup: Option<CancellationToken>,
     /// The catalog updates that the catalog loader cancels, with the reason
     pub cancelled_updates: Vec<(u32, &'static str)>,
     /// The queries whose results a later result of their owner superseded, the host drops their computations
@@ -284,7 +285,7 @@ impl ConnectionRegistry {
             .apply(action, now)?;
         let mut outcome = RegistryOutcome {
             changed: applied.changed,
-            cancel_setup: applied.stopped,
+            cancelled_setup: applied.cancelled_setup,
             cancelled_updates: applied.cancelled_updates,
             deleted,
             ..Default::default()
@@ -527,9 +528,11 @@ mod tests {
             registry.start_query(owner, state).unwrap();
         }
         assert_eq!(registry.query_history(first).map(|(owner, _)| owner).as_deref(), Some(owner));
+        let setup = CancellationToken::new();
+        assert!(registry.get("t").unwrap().state.borrow_mut().begin_setup(setup.clone()).is_none());
         let outcome = registry.apply("t", ConnectionAction::Reset, 0.0).unwrap();
         assert_eq!(outcome.stopped, [first, second]);
-        assert!(outcome.cancel_setup);
+        assert_eq!(outcome.cancelled_setup, Some(setup));
         assert!(registry.query_history(first).is_none());
         assert!(registry.get("t").unwrap().queries.borrow().active_ids().is_empty());
     }
@@ -653,12 +656,15 @@ mod tests {
         let mut registry = ConnectionRegistry::default();
         registry.insert(trino("a")).unwrap();
         let connection = registry.get("a").unwrap().clone();
-        let (revision, epoch) = (connection.state.borrow().revision(), connection.state.borrow().setup_epoch());
+        let setup = CancellationToken::new();
+        connection.state.borrow_mut().begin_setup(setup.clone());
+        let revision = connection.state.borrow().revision();
         let held = connection.queries.borrow_mut();
         assert!(registry.apply("a", ConnectionAction::Reset, 1.0).is_err());
         drop(held);
-        assert_eq!((connection.state.borrow().revision(), connection.state.borrow().setup_epoch()), (revision, epoch));
+        assert_eq!(connection.state.borrow().revision(), revision);
+        assert_eq!(connection.state.borrow().setup(), Some(&setup));
         assert!(registry.apply("a", ConnectionAction::Reset, 1.0).is_ok());
-        assert!(connection.state.borrow().setup_epoch() > epoch);
+        assert_eq!(connection.state.borrow().setup(), None);
     }
 }

@@ -34,6 +34,13 @@ pub struct CancellationToken {
     state: Rc<RefCell<TokenState>>,
 }
 
+/// Clones are equal, they share the cancellation
+impl PartialEq for CancellationToken {
+    fn eq(&self, other: &Self) -> bool {
+        Rc::ptr_eq(&self.state, &other.state)
+    }
+}
+
 impl std::fmt::Debug for CancellationToken {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("CancellationToken").field("cancelled", &self.is_cancelled()).finish()

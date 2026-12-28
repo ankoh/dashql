@@ -225,8 +225,9 @@ impl FakeHost {
 
     /// Apply an event of the setup of the connection `database`
     fn setup(&self, event: SetupEvent) {
-        let epoch = self.connections.borrow()["database"].state.borrow().setup_epoch();
-        self.apply("database", ConnectionAction::Setup { epoch, event });
+        let token = CancellationToken::new();
+        self.connections.borrow()["database"].state.borrow_mut().begin_setup(token.clone());
+        self.apply("database", ConnectionAction::Setup { token, event });
     }
 
     /// Hand the loader the connections, like the runtime does whenever the registry changed

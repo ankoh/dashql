@@ -6,6 +6,7 @@ use dashql_core::pack::pack_catalog_descriptor;
 use dashql_core::script::Script;
 use dashql_core_runtime::connections::*;
 use dashql_core_runtime::handles::HandleEffect;
+use dashql_core_runtime::http::CancellationToken;
 use serde_json::json;
 
 /// 2026-01-01T00:00:00.000Z
@@ -27,10 +28,17 @@ fn apply(connection: &mut ConnectionState, action: ConnectionAction) -> Vec<Hand
     connection.apply(action, NOW).unwrap().effects
 }
 
-/// Apply an event of the setup of a connection
+/// Begin a setup of a connection
+fn begin(connection: &mut ConnectionState) -> CancellationToken {
+    let token = CancellationToken::new();
+    connection.begin_setup(token.clone());
+    token
+}
+
+/// Apply an event of the setup that runs, or of a new one
 fn report(connection: &mut ConnectionState, event: SetupEvent) -> Vec<HandleEffect> {
-    let epoch = connection.setup_epoch();
-    apply(connection, ConnectionAction::Setup { epoch, event })
+    let token = connection.setup().cloned().unwrap_or_else(|| begin(connection));
+    apply(connection, ConnectionAction::Setup { token, event })
 }
 
 fn reached(status: ConnectionStatus) -> SetupEvent {
@@ -684,6 +692,24 @@ fn trino_session_defaults_need_a_catalog() {
     );
 }
 
+#[test]
+fn a_setup_that_ended_leaves_the_later_one_running() {
+    let mut connection = hyper();
+    let first = begin(&mut connection);
+    let second = begin(&mut connection);
+    connection.end_setup(&first);
+    assert_eq!(connection.setup(), Some(&second));
+    connection.end_setup(&second);
+    assert_eq!(connection.setup(), None);
+}
+
+#[test]
+fn keeps_the_connector_while_a_setup_begins() {
+    let mut connection = hyper();
+    begin(&mut connection);
+    assert!(!connection.apply(ConnectionAction::SwitchConnectorType(ConnectorType::Trino), NOW).unwrap().changed);
+}
+
 // Trino
 
 /// The Trino channel of the params is ready
@@ -776,9 +802,9 @@ fn trino_reset_and_delete_drop_the_channel_and_clear_the_setup() {
     }
 }
 
-/// An event of a setup attempt
-fn step(epoch: u64, event: SetupEvent) -> ConnectionAction {
-    ConnectionAction::Setup { epoch, event }
+/// An event of a setup
+fn step(token: &CancellationToken, event: SetupEvent) -> ConnectionAction {
+    ConnectionAction::Setup { token: token.clone(), event }
 }
 
 #[test]
@@ -788,27 +814,28 @@ fn a_setup_ignores_the_steps_of_the_attempt_that_it_replaced() {
     let handle =
         |connection: &ConnectionState| connection.details().channel.as_ref().and_then(ConnectionChannel::host_handle);
     // The first setup is stuck connecting, a second one replaces it and succeeds
-    let first = connection.begin_setup();
-    apply(&mut connection, step(first, started(params.clone())));
-    let second = connection.begin_setup();
-    apply(&mut connection, step(second, started(params.clone())));
-    apply(&mut connection, step(second, ready(5)));
-    apply(&mut connection, step(second, reached(ConnectionStatus::HealthCheckSucceeded)));
+    let first = begin(&mut connection);
+    apply(&mut connection, step(&first, started(params.clone())));
+    let second = CancellationToken::new();
+    assert_eq!(connection.begin_setup(second.clone()), Some(first.clone()));
+    apply(&mut connection, step(&second, started(params.clone())));
+    apply(&mut connection, step(&second, ready(5)));
+    apply(&mut connection, step(&second, reached(ConnectionStatus::HealthCheckSucceeded)));
     assert_eq!((connection.health(), handle(&connection)), (ConnectionHealth::Online, Some(5)));
     let revision = connection.revision();
 
     // The first setup ends late: its cancellation changes nothing, its channel belongs to no connection and is closed
-    let effects = apply(&mut connection, step(first, ended(ConnectionStatus::ChannelSetupCancelled, "cancelled")));
+    let effects = apply(&mut connection, step(&first, ended(ConnectionStatus::ChannelSetupCancelled, "cancelled")));
     assert!(effects.is_empty());
-    let effects = apply(&mut connection, step(first, ready(6)));
+    let effects = apply(&mut connection, step(&first, ready(6)));
     assert_eq!(effects, [HandleEffect::Close { handle: 6 }]);
     assert_eq!((connection.health(), handle(&connection)), (ConnectionHealth::Online, Some(5)));
     assert_eq!(connection.revision(), revision);
     // The late ready step of Trino hands no handle, its channel goes with the step
     let mut connection = trino();
-    let first = connection.begin_setup();
-    connection.begin_setup();
-    assert!(apply(&mut connection, step(first, trino_ready())).is_empty());
+    let first = begin(&mut connection);
+    begin(&mut connection);
+    assert!(apply(&mut connection, step(&first, trino_ready())).is_empty());
     assert!(connection.details().channel.is_none());
 }
 
@@ -816,17 +843,20 @@ fn a_setup_ignores_the_steps_of_the_attempt_that_it_replaced() {
 fn a_reset_or_delete_ignores_the_late_steps_of_the_setup() {
     for stop in [ConnectionAction::Reset, ConnectionAction::Delete] {
         let mut connection = trino();
-        let attempt = connection.begin_setup();
-        apply(&mut connection, step(attempt, started(trino_params())));
-        apply(&mut connection, step(attempt, trino_ready()));
-        apply(&mut connection, step(attempt, reached(ConnectionStatus::HealthCheckStarted)));
-        assert!(connection.apply(stop.clone(), NOW).unwrap().stopped);
+        let setup = begin(&mut connection);
+        apply(&mut connection, step(&setup, started(trino_params())));
+        apply(&mut connection, step(&setup, trino_ready()));
+        apply(&mut connection, step(&setup, reached(ConnectionStatus::HealthCheckStarted)));
+        let outcome = connection.apply(stop.clone(), NOW).unwrap();
+        assert!(outcome.stopped);
+        assert_eq!(outcome.cancelled_setup, Some(setup.clone()));
+        assert_eq!(connection.setup(), None);
         // The probe of the health check ends after the stop, the setup reports its cancellation
         apply(
             &mut connection,
-            step(attempt, SetupEvent::Ended { status: ConnectionStatus::HealthCheckCancelled, error: None }),
+            step(&setup, SetupEvent::Ended { status: ConnectionStatus::HealthCheckCancelled, error: None }),
         );
-        apply(&mut connection, step(attempt, ended(ConnectionStatus::ChannelSetupCancelled, "cancelled")));
+        apply(&mut connection, step(&setup, ended(ConnectionStatus::ChannelSetupCancelled, "cancelled")));
         assert_eq!(
             (connection.status(), connection.health()),
             (ConnectionStatus::NotStarted, ConnectionHealth::NotStarted)
@@ -840,10 +870,13 @@ fn a_failed_token_refresh_fails_the_connection_that_is_online() {
     report(&mut connection, trino_ready());
     report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
     assert_eq!(connection.health(), ConnectionHealth::Online);
-    let epoch = connection.setup_epoch();
+    let channel = connection.details().channel.clone().unwrap();
     apply(
         &mut connection,
-        ConnectionAction::TokenRefreshFailed { epoch, error: error("The refresh of the access token timed out") },
+        ConnectionAction::TokenRefreshFailed {
+            channel: channel.clone(),
+            error: error("The refresh of the access token timed out"),
+        },
     );
     assert_eq!((connection.status(), connection.health()), (ConnectionStatus::AuthFailed, ConnectionHealth::Failed));
     assert_eq!(connection.details().error, Some(error("The refresh of the access token timed out")));
@@ -851,9 +884,8 @@ fn a_failed_token_refresh_fails_the_connection_that_is_online() {
     // A refresh that ends after the connection went offline changes nothing
     let mut connection = trino();
     let revision = connection.revision();
-    let epoch = connection.setup_epoch();
     assert!(
-        !connection.apply(ConnectionAction::TokenRefreshFailed { epoch, error: error("late") }, NOW).unwrap().changed
+        !connection.apply(ConnectionAction::TokenRefreshFailed { channel, error: error("late") }, NOW).unwrap().changed
     );
     assert_eq!((connection.health(), connection.revision()), (ConnectionHealth::NotStarted, revision));
 }
@@ -861,28 +893,30 @@ fn a_failed_token_refresh_fails_the_connection_that_is_online() {
 #[test]
 fn a_failed_token_refresh_of_a_replaced_channel_changes_nothing() {
     let mut connection = trino();
-    let first = connection.begin_setup();
-    apply(&mut connection, step(first, started(trino_params())));
-    apply(&mut connection, step(first, trino_ready()));
-    apply(&mut connection, step(first, reached(ConnectionStatus::HealthCheckSucceeded)));
+    let first = begin(&mut connection);
+    apply(&mut connection, step(&first, started(trino_params())));
+    apply(&mut connection, step(&first, trino_ready()));
+    apply(&mut connection, step(&first, reached(ConnectionStatus::HealthCheckSucceeded)));
     assert_eq!(connection.health(), ConnectionHealth::Online);
+    let replaced = connection.details().channel.clone().unwrap();
     // A query on the first channel starts a refresh, the user sets the connection up again meanwhile
-    let second = connection.begin_setup();
-    apply(&mut connection, step(second, started(trino_params())));
-    apply(&mut connection, step(second, trino_ready()));
-    apply(&mut connection, step(second, reached(ConnectionStatus::HealthCheckSucceeded)));
+    let second = begin(&mut connection);
+    apply(&mut connection, step(&second, started(trino_params())));
+    apply(&mut connection, step(&second, trino_ready()));
+    apply(&mut connection, step(&second, reached(ConnectionStatus::HealthCheckSucceeded)));
     assert_eq!(connection.health(), ConnectionHealth::Online);
     let revision = connection.revision();
     // The refresh on the first channel fails late, the new channel stays online
     let late = ConnectionAction::TokenRefreshFailed {
-        epoch: first,
+        channel: replaced,
         error: error("The refresh of the access token timed out"),
     };
     assert!(!connection.apply(late, NOW).unwrap().changed);
     assert_eq!((connection.health(), connection.revision()), (ConnectionHealth::Online, revision));
     assert_eq!(connection.details().error, None);
     // A refresh on the channel of the second setup fails the connection
-    apply(&mut connection, ConnectionAction::TokenRefreshFailed { epoch: second, error: error("expired") });
+    let channel = connection.details().channel.clone().unwrap();
+    apply(&mut connection, ConnectionAction::TokenRefreshFailed { channel, error: error("expired") });
     assert_eq!(connection.health(), ConnectionHealth::Failed);
 }
 

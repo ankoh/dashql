@@ -23,7 +23,7 @@
 //! probes of the health checks, and the statements of the runs of workbooks (`run_statement`). They are queries of
 //! their connection like the others and are described in the same way.
 
-use std::cell::{Cell, RefCell};
+use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
@@ -204,9 +204,9 @@ pub(crate) struct QueryRun {
     pub preset_failure: bool,
     /// Cancels the query
     pub token: CancellationToken,
-    /// The setup epoch of the channel that the query was described on, none before. A failed refresh of a token of that
-    /// channel fails the connection only while it keeps the channel.
-    channel_epoch: Cell<Option<u64>>,
+    /// The channel of the connection that the query runs on, none before. A failed refresh of its token fails the
+    /// connection only while it keeps the channel.
+    channel: RefCell<Option<ConnectionChannel>>,
     /// The query for a channel of the host (`ChannelQuery`), null for the channels that the module speaks
     channel_query: RefCell<JsValue>,
     /// The views of the profile of the query
@@ -256,7 +256,7 @@ impl QueryRun {
             log_details,
             preset_failure,
             token: CancellationToken::new(),
-            channel_epoch: Cell::new(None),
+            channel: RefCell::new(None),
             channel_query: RefCell::new(JsValue::NULL),
             controls: QueryControls::default(),
             caller: QueryCaller::default(),
@@ -719,9 +719,9 @@ impl ExecutorHost for QueryHost {
 
     fn token_refresh_ended(&self, run: &QueryRun, outcome: Result<(), DetailedError>) {
         // The executor refreshes the token of a channel that the description of the query named
-        let Some(epoch) = run.channel_epoch.get() else { return };
+        let Some(channel) = run.channel.borrow().clone() else { return };
         if let Some(connections) = self.connections.upgrade() {
-            connections.token_refresh_ended(&run.connection_id, epoch, outcome);
+            connections.token_refresh_ended(&run.connection_id, channel, outcome);
         }
     }
 
@@ -732,19 +732,18 @@ impl ExecutorHost for QueryHost {
 
 impl Connections {
     /// The refresh of a token of the channel of a connection ended. The channel keeps a new token, the view of the
-    /// connection summarizes it; a failed refresh fails the connection that is online and still keeps the channel of
-    /// setup epoch `epoch`.
+    /// connection summarizes it; a failed refresh fails the connection that is online and still keeps the channel.
     pub(crate) fn token_refresh_ended(
         self: &Rc<Self>,
         connection_id: &str,
-        epoch: u64,
+        channel: ConnectionChannel,
         outcome: Result<(), DetailedError>,
     ) {
         match outcome {
             Ok(()) => self.platform.changed(super::changes::Slice::Connection(connection_id), false),
             Err(error) => {
                 if let Err(failure) =
-                    self.apply(connection_id, ConnectionAction::TokenRefreshFailed { epoch, error }, None)
+                    self.apply(connection_id, ConnectionAction::TokenRefreshFailed { channel, error }, None)
                 {
                     self.platform.log_on(
                         LogLevel::Warn,
@@ -854,16 +853,16 @@ impl Connections {
             let registry = self.registry.borrow();
             registry.get(connection_id).and_then(|connection| {
                 let state = connection.state.try_borrow().ok()?;
-                Some((state.connector_type(), state.details().channel.clone(), state.setup_epoch()))
+                Some((state.connector_type(), state.details().channel.clone()))
             })
         };
-        let Some((connector, channel, epoch)) = connection else {
+        let Some((connector, channel)) = connection else {
             return Err(QueryFailure::new(
                 FailureKind::Error,
                 format!("Couldn't find a connection with id {connection_id}"),
             ));
         };
-        run.channel_epoch.set(Some(epoch));
+        run.channel.replace(channel.clone());
         // Credentials about to expire, e.g. a Data Cloud token, are refreshed before the query uses them, the channel
         // keeps the new ones. A failed refresh fails the connection.
         if let Some(channel) = &channel {
@@ -874,7 +873,7 @@ impl Connections {
                     &[("connectionId", connection_id), ("error", &message)],
                     LOG_TARGET,
                 );
-                self.token_refresh_ended(connection_id, epoch, Err(DetailedError::new(message.clone())));
+                self.token_refresh_ended(connection_id, channel.clone(), Err(DetailedError::new(message.clone())));
                 return Err(QueryFailure::new(FailureKind::Error, message));
             }
         }

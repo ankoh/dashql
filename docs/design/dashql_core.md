@@ -199,14 +199,14 @@ that wants the composition would depend on that rather than copy it.
   Params that don't read fail a setup before it cancels the one that runs. A login (`authenticateSalesforce`) has no
   connection: its listener hears how far it got (`ConnectionStatus`), the tokens are in its outcome.
   The status is the one step from the connectors to the app, which words it; the health of a connection follows from it.
-- **Setup attempts are fenced by epochs.** A setup begins an attempt (`ConnectionState::begin_setup`) and its events
-  carry the epoch (`ConnectionAction::Setup`). A later setup, a reset or a delete begins the next one; the events of
-  a replaced attempt change nothing and a channel of the host that such an attempt made ready is closed. A cancellation stops
+- **A setup is known by its token.** The connection holds the `CancellationToken` of the setup that runs
+  (`ConnectionState::begin_setup`), the events of the setup carry it (`ConnectionAction::Setup`). A later setup, a reset
+  or a delete takes its place and cancels it; the events of a replaced setup change nothing and a channel of the host
+  that it made ready is closed. A cancellation stops
   the wait for a connect, a channel that connects after it is closed. The platform aborts the work of a host call that
   the runtime drops before it settled: a fetch, an OAuth flow (its loopback server or window), and a connect closes its
-  channel once it is there. A failed refresh of a token carries the epoch of the channel it ran on
-  (`ConnectionAction::TokenRefreshFailed`): a query remembers the epoch it was described on, and a refresh of a
-  replaced channel fails nothing.
+  channel once it is there. A failed refresh of a token carries the channel it ran on
+  (`ConnectionAction::TokenRefreshFailed`), the refresh on a replaced channel fails nothing.
 - **OAuth.** `connection_setup::OAuthHost` adds the flows to `HttpHost`: the PKCE challenge and random ids come from the
   platform, `authorize_with_loopback` serves Trino, `authorize_with_redirect_page` Salesforce. See
   [oauth_salesforce.md](oauth_salesforce.md).

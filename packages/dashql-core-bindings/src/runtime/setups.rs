@@ -4,8 +4,8 @@
 //! A setup drives the setup of the connector of its connection (`dashql_core_runtime::connection_setup`) on a host of
 //! the runtime: its events go to the connection right away, the OAuth flows, the requests and the channels go through
 //! the platform, and the health check runs its probe as a query of the connection on the executor of the runtime. A
-//! connection whose channel is ready but that is not online yet runs the health check. A setup is known by an id, the
-//! id of its connection or of a login; a new setup of an id cancels the one that runs, a reset or a delete of the
+//! connection whose channel is ready but that is not online yet runs the health check. The user knows a setup by an
+//! id, the id of its connection or of a login, the runtime tells it by its token (`CancellationToken`); a new setup of an id cancels the one that runs, a reset or a delete of the
 //! connection cancels it as well. Params that don't read fail the setup before it cancels the one that runs. A login
 //! has no connection: its listener hears how far it got (`ConnectionStatus`), never a code, a verifier or a token,
 //! and its outcome holds the tokens.
@@ -40,7 +40,6 @@ use tsify::Tsify;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
-use super::changes::Slice;
 use super::connections::Connections;
 use crate::host::{field, host_value, string_field, JsPlatform};
 use crate::runtime::connections::view::{ConnectionStatus, JsonParams};
@@ -102,16 +101,6 @@ impl SetupOutcome {
     }
 }
 
-/// A setup that runs
-pub(crate) struct RunningSetup {
-    /// The id of the setup, the id of its connection or of a login
-    pub id: String,
-    /// The number of the setup, a later setup of the same id has a larger one
-    pub number: u64,
-    /// Cancels the setup
-    pub token: CancellationToken,
-}
-
 /// The host of a setup: the platform and the connection of the setup
 pub(crate) struct RuntimeSetupHost {
     connections: Weak<Connections>,
@@ -120,9 +109,8 @@ pub(crate) struct RuntimeSetupHost {
     setup_id: String,
     /// The connection that the events go to, none for a login
     connection_id: Option<String>,
-    /// The setup attempt of the connection that the events belong to, the connection ignores them once a later setup,
-    /// a reset or a delete replaced the attempt
-    epoch: u64,
+    /// The token of the setup, the connection ignores its events once a later setup, a reset or a delete replaced it
+    token: CancellationToken,
     /// The listener of a login, it hears how far the login got
     events: Option<Function>,
 }
@@ -272,7 +260,7 @@ impl SetupHost for RuntimeSetupHost {
             return;
         };
         let Some(connections) = self.connections.upgrade() else { return };
-        connections.apply_setup_event(connection_id, ConnectionAction::Setup { epoch: self.epoch, event });
+        connections.apply_setup_event(connection_id, ConnectionAction::Setup { token: self.token.clone(), event });
     }
 
     fn connect_hyper_channel(
@@ -367,67 +355,58 @@ impl Connections {
         }
     }
 
-    /// Register a setup under its id, a setup of the same id that runs is cancelled. Returns the number of the setup
-    /// and its token.
-    fn start_setup(&self, setup_id: &str) -> (u64, CancellationToken) {
+    /// Begin the setup of a connection. The one that runs is cancelled, its events change nothing from now on.
+    fn begin_setup(&self, connection_id: &str) -> CancellationToken {
         let token = CancellationToken::new();
-        let number = self.setup_numbers.get() + 1;
-        self.setup_numbers.set(number);
-        let previous = {
-            let mut setups = self.setups.borrow_mut();
-            let previous =
-                setups.iter().position(|setup| setup.id == setup_id).map(|index| setups.swap_remove(index).token);
-            setups.push(RunningSetup { id: setup_id.to_string(), number, token: token.clone() });
-            previous
-        };
-        if let Some(previous) = previous {
-            previous.cancel();
+        let replaced = self
+            .registry
+            .borrow()
+            .get(connection_id)
+            .and_then(|connection| connection.state.borrow_mut().begin_setup(token.clone()));
+        if let Some(replaced) = replaced {
+            replaced.cancel();
         }
-        // The id of the setup of a connection is the id of the connection, its view shows that a setup runs
-        self.platform.changed(Slice::Connection(setup_id), true);
-        (number, token)
+        token
     }
 
-    /// Forget a setup that ended, unless another one of its id replaced it
-    fn end_setup(&self, setup_id: &str, number: u64) {
-        self.setups.borrow_mut().retain(|setup| !(setup.id == setup_id && setup.number == number));
-        self.platform.changed(Slice::Connection(setup_id), true);
+    /// The setup of a connection that runs
+    fn setup_of(&self, connection_id: &str) -> Option<CancellationToken> {
+        self.registry.borrow().get(connection_id)?.state.borrow().setup().cloned()
     }
 
-    /// Cancel the setup of an id that runs
+    /// Cancel the setup of a connection or the login of an id
     pub(crate) fn cancel_setup(&self, setup_id: &str) {
-        let token = self.setups.borrow().iter().find(|setup| setup.id == setup_id).map(|setup| setup.token.clone());
+        let token = self.setup_of(setup_id).or_else(|| self.logins.borrow().get(setup_id).cloned());
         if let Some(token) = token {
             token.cancel();
         }
     }
 
-    /// Does a setup of an id run?
-    pub(crate) fn setup_running(&self, setup_id: &str) -> bool {
-        self.setups.borrow().iter().any(|setup| setup.id == setup_id)
+    /// Cancel every setup and every login, the runtime stops
+    pub(crate) fn cancel_setups(&self) {
+        let mut tokens: Vec<CancellationToken> = self.logins.borrow().values().cloned().collect();
+        for (_, connection) in self.registry.borrow().connections() {
+            tokens.extend(connection.state.borrow().setup().cloned());
+        }
+        for token in tokens {
+            token.cancel();
+        }
     }
 
-    /// A host of a setup. The setup of a connection begins a setup attempt of the connection, its events carry it.
+    /// The host of a setup or of a login
     fn setup_host(
         self: &Rc<Self>,
         setup_id: &str,
         connection_id: Option<String>,
+        token: CancellationToken,
         events: Option<Function>,
     ) -> Rc<RuntimeSetupHost> {
-        let epoch = connection_id
-            .as_deref()
-            .and_then(|connection_id| self.registry.borrow().get(connection_id).cloned())
-            .map(|connection| connection.state.borrow_mut().begin_setup())
-            .unwrap_or_default();
-        if let Some(connection_id) = connection_id.as_deref() {
-            self.platform.changed(Slice::Connection(connection_id), true);
-        }
         Rc::new(RuntimeSetupHost {
             connections: Rc::downgrade(self),
             platform: self.platform.clone(),
             setup_id: setup_id.to_string(),
             connection_id,
-            epoch,
+            token,
             events,
         })
     }
@@ -464,15 +443,15 @@ impl Connections {
             Ok((connector, params))
         })();
         // Params that don't read fail the setup before it touches the connection: the setup that runs goes on. The
-        // attempt of a setup begins right away, the events of the setup that it cancelled change nothing from now on.
+        // new one begins right away.
         let started = prepared.map(|(connector, params)| {
-            let (number, token) = self.start_setup(&connection_id);
-            let host = self.setup_host(&connection_id, Some(connection_id.clone()), None);
-            (connector, params, number, token, host)
+            let token = self.begin_setup(&connection_id);
+            let host = self.setup_host(&connection_id, Some(connection_id.clone()), token.clone(), None);
+            (connector, params, token, host)
         });
         let connections = self.clone();
         async move {
-            let (connector, params, number, token, host) = match started {
+            let (connector, params, token, host) = match started {
                 Ok(started) => started,
                 Err(message) => return SetupOutcome::of(SetupFailure::failed(message)),
             };
@@ -521,7 +500,9 @@ impl Connections {
                 }
                 Err(failure) => Err(failure),
             };
-            connections.end_setup(&connection_id, number);
+            if let Some(connection) = connections.registry.borrow().get(&connection_id) {
+                connection.state.borrow_mut().end_setup(&token);
+            }
             match outcome {
                 Ok(()) => {
                     if !with_other {
@@ -539,7 +520,7 @@ impl Connections {
     fn set_up_with(self: &Rc<Self>, connection_id: &str, oauth_redirect: Option<String>) {
         let siblings = self.registry.borrow().authentication_siblings(connection_id);
         for sibling in siblings {
-            if self.connected(&sibling) || self.setup_running(&sibling) {
+            if self.connected(&sibling) || self.setup_of(&sibling).is_some() {
                 continue;
             }
             let options = SetupOptions { oauth_redirect: oauth_redirect.clone(), ..Default::default() };
@@ -632,15 +613,24 @@ impl Connections {
         options: SetupOptions,
         events: Option<Function>,
     ) -> impl Future<Output = SetupOutcome> + 'static {
-        let (number, token) = self.start_setup(&setup_id);
-        let host = self.setup_host(&setup_id, None, events);
+        // A login of an id cancels the one that runs
+        let token = CancellationToken::new();
+        let replaced = self.logins.borrow_mut().insert(setup_id.clone(), token.clone());
+        if let Some(replaced) = replaced {
+            replaced.cancel();
+        }
+        let host = self.setup_host(&setup_id, None, token.clone(), events);
         let connections = self.clone();
         async move {
             let config = SalesforceOAuthConfig { oauth_redirect: options.oauth_redirect.unwrap_or_default() };
             let login =
                 authenticate_salesforce(host, params, config, options.force_relogin.unwrap_or(false), token.clone())
                     .await;
-            connections.end_setup(&setup_id, number);
+            let mut logins = connections.logins.borrow_mut();
+            if logins.get(&setup_id) == Some(&token) {
+                logins.remove(&setup_id);
+            }
+            drop(logins);
             match login {
                 Ok(login) => SetupOutcome::succeeded(Some(SetupAuthentication {
                     tokens: JsonValue(tokens_json(&login.tokens)),

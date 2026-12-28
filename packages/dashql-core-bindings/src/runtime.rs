@@ -2210,10 +2210,7 @@ impl Shutdown {
         if let Some(loader) = self.connections.loader.borrow_mut().take() {
             loader.stop();
         }
-        let setups: Vec<String> = self.connections.setups.borrow().iter().map(|setup| setup.id.clone()).collect();
-        for setup_id in setups {
-            self.connections.cancel_setup(&setup_id);
-        }
+        self.connections.cancel_setups();
         let running: Vec<QueryId> = self.connections.run_ids();
         for query_id in running {
             drop(self.connections.cancel(query_id));

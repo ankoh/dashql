@@ -1463,7 +1463,9 @@ fn salesforce() -> Fixture {
     let mut salesforce =
         Fixture::new(ConnectorType::SalesforceDataCloud, json!({ "instanceUrl": "https://example.my.salesforce.com" }));
     let ready = SetupEvent::ChannelReady(ConnectionChannel::Salesforce(salesforce_channel()));
-    salesforce.connection.apply(ConnectionAction::Setup { epoch: 0, event: ready }, NOW).unwrap();
+    let token = CancellationToken::new();
+    salesforce.connection.begin_setup(token.clone());
+    salesforce.connection.apply(ConnectionAction::Setup { token, event: ready }, NOW).unwrap();
     salesforce
 }
 
@@ -1738,8 +1740,9 @@ impl Registry {
     }
 
     fn reach(&mut self, status: ConnectionStatus) {
-        let epoch = self.connection.setup_epoch();
-        self.apply(ConnectionAction::Setup { epoch, event: SetupEvent::Reached(status) });
+        let token = CancellationToken::new();
+        self.connection.begin_setup(token.clone());
+        self.apply(ConnectionAction::Setup { token, event: SetupEvent::Reached(status) });
     }
 
     fn online(&mut self) {

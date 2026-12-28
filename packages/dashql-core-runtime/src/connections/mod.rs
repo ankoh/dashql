@@ -47,6 +47,7 @@ pub use setup::{ConnectionHealth, ConnectionStatus, SetupEvent};
 
 use crate::catalog_loader::sql::function_script_header;
 use crate::handles::HandleEffect;
+use crate::http::CancellationToken;
 pub use crate::workbook::CatalogHandle;
 use crate::workbook::{new_catalog, next_revision, ScriptConnection, ScriptConnectionProfile};
 use dashql_buffers::formatting::FormattingDialect;
@@ -83,14 +84,13 @@ pub enum ConnectionAction {
     /// The error is that of an update that didn't succeed.
     CatalogUpdateFinished { task_id: u32, status: CatalogUpdateTaskStatus, error: Option<DetailedError> },
 
-    /// An event of a setup attempt (`begin_setup`). An event of an attempt that a later setup, a reset or a delete
+    /// An event of the setup with a token (`begin_setup`). An event of a setup that a later one, a reset or a delete
     /// replaced changes nothing, the channel of a ready one is closed.
-    Setup { epoch: u64, event: SetupEvent },
+    Setup { token: CancellationToken, event: SetupEvent },
 
     /// The refresh of a token of the channel failed: the connection that is online fails with the error, its channel
-    /// stays until the user sets it up again. `epoch` is the setup epoch of the channel that the refresh ran on, a
-    /// refresh of a channel that a later setup, a reset or a delete replaced changes nothing.
-    TokenRefreshFailed { epoch: u64, error: DetailedError },
+    /// stays until the user sets it up again. A refresh on a channel that the connection no longer has changes nothing.
+    TokenRefreshFailed { channel: ConnectionChannel, error: DetailedError },
 }
 
 impl ConnectionAction {
@@ -111,8 +111,10 @@ pub struct ConnectionOutcome {
     pub changed: bool,
     /// The channels of the host that the connection owned, the host closes them
     pub effects: Vec<HandleEffect>,
-    /// Was the connection reset or deleted? Its setup and its queries stop, the holder of the history clears it.
+    /// Was the connection reset or deleted? Its queries stop, the holder of the history clears it.
     pub stopped: bool,
+    /// The setup that ran when the connection stopped, the host cancels it
+    pub cancelled_setup: Option<CancellationToken>,
     /// The catalog updates that ran when the connection stopped with the reason why they are cancelled
     pub cancelled_updates: Vec<(u32, &'static str)>,
 }
@@ -161,8 +163,8 @@ pub struct ConnectionState {
     function_script: Option<Script>,
     /// The revision of the connection, it changes with every change
     revision: u64,
-    /// The setup attempt whose events the connection takes, a new setup, a reset and a delete start the next one
-    setup_epoch: u64,
+    /// The setup that runs by its token, the connection takes no events of another one
+    setup: Option<CancellationToken>,
 }
 
 impl ConnectionState {
@@ -212,7 +214,7 @@ impl ConnectionState {
             relation_entry_id,
             function_script: Some(function_script),
             revision: 0,
-            setup_epoch: 0,
+            setup: None,
         };
         state.refresh_script_connection();
         state
@@ -300,15 +302,22 @@ impl ConnectionState {
     pub fn revision(&self) -> u64 {
         self.revision
     }
-    pub fn setup_epoch(&self) -> u64 {
-        self.setup_epoch
+    /// The setup that runs
+    pub fn setup(&self) -> Option<&CancellationToken> {
+        self.setup.as_ref()
     }
 
-    /// Begin a setup attempt: the events of earlier attempts change nothing from now on. Returns the epoch that the
-    /// events of the attempt carry (`ConnectionAction::Setup`).
-    pub fn begin_setup(&mut self) -> u64 {
-        self.setup_epoch += 1;
-        self.setup_epoch
+    /// Begin a setup, its events carry its token (`ConnectionAction::Setup`). Returns the setup that it replaces, the
+    /// caller cancels it.
+    pub fn begin_setup(&mut self, token: CancellationToken) -> Option<CancellationToken> {
+        self.setup.replace(token)
+    }
+
+    /// A setup ended, a later one that replaced it goes on
+    pub fn end_setup(&mut self, token: &CancellationToken) {
+        if self.setup.as_ref() == Some(token) {
+            self.setup = None;
+        }
     }
 
     /// Apply an action that happened at a time. A failed action leaves the connection unchanged.
@@ -349,15 +358,15 @@ impl ConnectionState {
             }
             ConnectionAction::SwitchConnectorType(connector) => {
                 // Only a connection that was never configured switches
-                let configured =
-                    self.status != ConnectionStatus::NotStarted || self.active || self.params_draft.is_some();
+                let configured = self.status != ConnectionStatus::NotStarted
+                    || self.active
+                    || self.params_draft.is_some()
+                    || self.setup.is_some();
                 if !configured && connector != self.connector_type() {
                     details::replace_channel(&mut self.details.channel, None, &mut outcome.effects);
                     self.details = ConnectionDetails::default_for(connector);
                     self.params = ConnectionParams::default_for(connector);
                     self.params_draft = None;
-                    // The events of a setup of the former connector change nothing
-                    self.setup_epoch += 1;
                     outcome.changed = true;
                 }
             }
@@ -407,17 +416,17 @@ impl ConnectionState {
             ConnectionAction::CatalogUpdateFinished { task_id, status, error } => {
                 outcome.changed = self.catalog_updates.finish(task_id, status, error, now);
             }
-            ConnectionAction::Setup { epoch, event } if epoch == self.setup_epoch => {
+            ConnectionAction::Setup { token, event } if self.setup.as_ref() == Some(&token) => {
                 self.apply_setup(event, &mut outcome);
             }
             action @ ConnectionAction::Setup { .. } => {
-                // An event of an attempt that was replaced, e.g. the failure of a setup that a newer one cancelled. The
+                // An event of a setup that was replaced, e.g. the failure of a setup that a newer one cancelled. The
                 // channel of the host that it made ready belongs to no connection, it is closed.
                 outcome.effects.extend(action.ready_channel().map(|handle| HandleEffect::Close { handle }));
             }
-            ConnectionAction::TokenRefreshFailed { epoch, error } => {
+            ConnectionAction::TokenRefreshFailed { channel, error } => {
                 // A refresh that ends after the connection went offline or got a new channel changes nothing
-                if epoch == self.setup_epoch && self.health() == ConnectionHealth::Online {
+                if self.details.channel.as_ref() == Some(&channel) && self.health() == ConnectionHealth::Online {
                     self.status = ConnectionStatus::AuthFailed;
                     self.details.error = Some(error);
                     outcome.changed = true;
@@ -455,9 +464,8 @@ impl ConnectionState {
     /// Stop a connection that is reset or deleted: cancel the setup, the catalog updates and the queries, close the
     /// channel.
     fn stop(&mut self, reason: &'static str, outcome: &mut ConnectionOutcome) {
-        // The events of the setup that runs change nothing anymore
-        self.setup_epoch += 1;
         outcome.stopped = true;
+        outcome.cancelled_setup = self.setup.take();
         let updates = std::mem::take(&mut self.catalog_updates);
         outcome.cancelled_updates = updates.tasks_running.keys().map(|task_id| (*task_id, reason)).collect();
         self.status = ConnectionStatus::NotStarted;
