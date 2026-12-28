@@ -5,7 +5,6 @@ import type { ImportSource } from '@akohn/dashql/runtime';
 import { StorageBackendType, type WorkbookData, type WorkbookEntry } from '@akohn/dashql/platform/storage/storage_backend';
 import { findWorkbookQueries, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { displayPath, locationFromEntry } from '@akohn/dashql/platform/storage/workbook_locator';
-import { useStorageReader } from '../../storage/storage_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
 import { WorkbookImportConflictDialog } from './workbook_import_conflict_dialog.js';
 import { WorkbookConnectionImportDialog } from './workbook_connection_import_dialog.js';
@@ -150,7 +149,6 @@ interface Props {
 export function WorkbookImportProvider(props: React.PropsWithChildren<Props>) {
     const { reload = reloadPage } = props;
     const logger = useLogger();
-    const reader = useStorageReader();
     // The connections are read from the store when importing instead of re-creating the import context for every query
     // event
     const runtime = useRuntime();
@@ -168,12 +166,9 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<Props>) {
         setConnectionDialog(next);
     }, []);
 
-    const backend = reader.workbookFolders;
-
     const readImport = React.useCallback(async (source: ImportSource): Promise<core.ImportPreview> => {
-        if (backend == null) throw new Error('Workbook imports require the storage of the app');
         return await runtime.readImport(source);
-    }, [backend, runtime]);
+    }, [runtime]);
 
     const dropImport = React.useCallback((preview: core.ImportPreview) => {
         runtime.dropImport(preview.importId);
@@ -226,7 +221,6 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<Props>) {
         choice: ConflictChoice | null,
         options: WorkbookCommitOptions = {},
     ): Promise<string> => {
-        if (backend == null) throw new Error('Workbook imports require the storage of the app');
         const { preview } = prepared;
         // The registered workbooks may have changed since the import was read, the runtime checks again
         const replaces = prepared.conflict != null && choice === 'replace';
@@ -250,7 +244,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<Props>) {
             logger.warn('Importing a workbook failed', { workbookId: importedWorkbook(preview).workbookId, error: String(error) }, 'workbook_import');
             throw error;
         }
-    }, [backend, runtime, logger, reload, stopWorkbookWork]);
+    }, [runtime, logger, reload, stopWorkbookWork]);
 
     const requestConflictChoice = React.useCallback((
         preview: core.ImportPreview,

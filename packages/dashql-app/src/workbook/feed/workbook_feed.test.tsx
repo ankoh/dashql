@@ -16,7 +16,7 @@ import { WorkbookDataCard, type WorkbookDataCardProps } from './workbook_data_ca
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { HostProvider, type DownloadFile } from '@akohn/dashql-react/host';
 import { StorageProvider } from '../../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { WorkbookFeed, type WorkbookFeedProps } from './workbook_feed.js';
 import { FEED_GAP, REVEAL_MARGIN, feedTopSpace } from './workbook_feed_layout.js';
 import type { ShownScript } from '../shown_script.js';
@@ -56,7 +56,7 @@ function baseProps() {
     const scripts = { 1: fakeScript(1, '01_alpha.sql'), 2: fakeScript(2, '02_beta.sql') } as { [key: number]: ScriptData };
     return {
         workbookId: 'workbook', connections: new Map(),
-        storageReader: { backend: {}, getWorkbookLocation: () => ({ type: 'opfs' }) },
+        appStorage: { getWorkbookLocation: () => ({ type: 'opfs' }) },
         entries: [{ scriptId: 1, fileName: '01_alpha.sql' }, { scriptId: 2, fileName: '02_beta.sql' }],
         scripts, scriptDebugMode: false, formattingDebugMode: false,
         keywordCase: dashql.buffers.formatting.KeywordCase.UPPER,
@@ -87,7 +87,7 @@ describe('V2 workbook feed rows', () => {
         const workbookId = '12345678-1234-1234-1234-123456789abc';
         const props: WorkbookDataCardProps = {
             workbookId, attachment: { fileName: 'sales 2.parquet', name: 'sales 2', sizeBytes: 42 },
-            conn: null, storageReader: { backend: new WorkbookTestBackend() } as unknown as WorkbookDataCardProps['storageReader'], onRemove: vi.fn(async () => {}),
+            conn: null, appStorage: new TestAppStorage(), onRemove: vi.fn(async () => {}),
         };
         for (const conn of [null,
             { connectorType: ConnectorType.HYPER, details: { setupParams: { protocol: 'V3_HTTP' }, channel: null } },
@@ -115,7 +115,7 @@ describe('V2 workbook feed rows', () => {
         const wasm = { connectorType: ConnectorType.HYPER, readsAttachments: true, details: { setupParams: { protocol: 'WASM' }, channel: null } } as unknown as WorkbookDataCardProps['conn'];
         act(() => root.render(<LoggerProvider>
             <WorkbookDataCard workbookId="workbook" attachment={{ fileName: 'sales.parquet', name: 'sales', sizeBytes: 3 }} conn={wasm}
-                storageReader={{ backend: new WorkbookTestBackend() } as unknown as WorkbookDataCardProps['storageReader']} onRemove={vi.fn(async () => {})} onMention={onMention} onRename={onRename} collides />
+                appStorage={new TestAppStorage()} onRemove={vi.fn(async () => {})} onMention={onMention} onRename={onRename} collides />
         </LoggerProvider>));
         const tag = container.querySelector<HTMLButtonElement>('[data-testid="script-mention"]')!;
         expect(tag.textContent).toBe(':sales');
@@ -135,7 +135,7 @@ describe('V2 workbook feed rows', () => {
     });
 
     it('downloads data bytes and detaches the file for HyperDB WASM', async () => {
-        const backend = new WorkbookTestBackend();
+        const backend = new TestAppStorage();
         const bytes = new Uint8Array([0, 255, 13]);
         await backend.saveDataFile('workbook', 'sales.parquet', bytes);
         const onRemove = vi.fn(async () => {});
@@ -145,14 +145,14 @@ describe('V2 workbook feed rows', () => {
                 <HostProvider value={{ setupCore: null, downloadFile: download }}>
                     <WorkbookDataCard workbookId="workbook" attachment={{ fileName: 'sales.parquet', name: 'sales', sizeBytes: 3 }}
                         conn={{ connectorType: ConnectorType.HYPER, readsAttachments: true, details: { setupParams: { protocol: 'WASM' }, channel: null } } as unknown as WorkbookDataCardProps['conn']}
-                        storageReader={{ backend } as unknown as WorkbookDataCardProps['storageReader']} onRemove={onRemove} />
+                        appStorage={backend} onRemove={onRemove} />
                 </HostProvider>
             </LoggerProvider>));
             const downloadButton = container.querySelector<HTMLButtonElement>('[data-testid="data-file-download"]');
             expect(downloadButton).not.toBeNull();
             expect(Array.from(container.querySelectorAll('button')).every(button => !button.disabled)).toBe(true);
             await act(async () => { downloadButton!.click(); });
-            expect(download).toHaveBeenCalledExactlyOnceWith(bytes, 'sales.parquet');
+            await vi.waitFor(() => expect(download).toHaveBeenCalledExactlyOnceWith(bytes, 'sales.parquet'));
             await vi.waitFor(() => expect(container.querySelector<HTMLButtonElement>('[data-testid="data-file-remove"]')!.disabled).toBe(false));
             await act(async () => { container.querySelector<HTMLButtonElement>('[data-testid="data-file-remove"]')!.click(); });
             expect(onRemove).toHaveBeenCalledExactlyOnceWith();
@@ -202,7 +202,7 @@ describe('Workbook feed', () => {
     // The scripts and the derived view that the feed reads
     const runtime = fakeRuntime({}, (kind, id) => kind === 'script' ? feedState.scripts[id as number] ?? null
         : kind === 'workbookDerived' ? feedState.derived : null);
-    const storage = new WorkbookTestBackend();
+    const storage = new TestAppStorage();
     /// A row of the heights of `feedState.rowLayouts`
     const FakeRow = (props: RowProps) => {
         feedState.rowProps = props;
@@ -270,7 +270,7 @@ describe('Workbook feed', () => {
 
     function render(workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }, modifyWorkbookScripts: ModifyWorkbookScripts, conn: ConnectionState | null = onlineConn, scriptConnections?: Map<string, ConnectionState>) {
         feedState.scripts = workbookScripts.scripts;
-        act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider><StorageProvider backend={storage}>
+        act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider><StorageProvider storage={storage}>
             <WorkbookConnectionAttentionContext.Provider value={attention}>
                 <MemoryRouter><FeedOnPage workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
                     conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} row={FakeRow} /></MemoryRouter>
@@ -310,7 +310,7 @@ describe('Workbook feed', () => {
         const onInsets = vi.fn();
         feedState.scripts = {};
         act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
-            <StorageProvider backend={storage}><MemoryRouter><WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
+            <StorageProvider storage={storage}><MemoryRouter><WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
                 onInsets={onInsets} row={FakeRow} /></MemoryRouter></StorageProvider>
         </LoggerProvider></FakeRuntime>));
         expect(container.querySelector<HTMLElement>('[data-testid="feed-list"]')?.hidden).toBe(true);
@@ -444,7 +444,7 @@ describe('Workbook feed', () => {
             };
             const renderFeed = (workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }) => act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
                 <WorkbookConnectionAttentionContext.Provider value={attention}>
-                    <StorageProvider backend={storage}><MemoryRouter><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
+                    <StorageProvider storage={storage}><MemoryRouter><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
                         scriptConnections={connectionsOf(onlineConn)} active={true} row={ScriptFeedRow} /></MemoryRouter></StorageProvider>
                 </WorkbookConnectionAttentionContext.Provider>
             </LoggerProvider></FakeRuntime>));
@@ -581,7 +581,7 @@ describe('Workbook feed on a runtime', () => {
         const modify: ModifyWorkbookScripts = action => rt.dispatch({ workbook: workbook.workbookId }, action);
         act(() => root.render(<RuntimeContextProvider value={rt}>
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}><MemoryRouter><WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
+                <StorageProvider storage={new TestAppStorage()}><MemoryRouter><WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
                     conn={rt.connection('database') ?? null} scriptConnections={connectionsOf(rt.connection('database') ?? null)}
                     active={true} row={CountedRow} /></MemoryRouter></StorageProvider>
             </LoggerProvider>

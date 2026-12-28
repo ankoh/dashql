@@ -9,7 +9,7 @@ import { useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 
 import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
-import type { StorageReader } from '../../storage/storage_provider.js';
+import type { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import type { getScriptRefs } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { useScriptModel } from '@akohn/dashql-react/models/script_model';
@@ -37,7 +37,7 @@ export interface ScriptFeedRowProps {
     workbookId: string;
     /// The connections of the workbook, those of its scripts and the pending one
     connections: ReadonlyMap<string, ScriptConnectionView>;
-    storageReader: StorageReader;
+    appStorage: AppStorage;
     entries: ReturnType<typeof getScriptRefs>;
     scriptDebugMode: boolean;
     formattingDebugMode: boolean;
@@ -206,7 +206,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                     display={display}
                     result={result}
                     feed={props.feed}
-                    storageReader={props.storageReader}
+                    appStorage={props.appStorage}
                     editor={editor}
                     resultPanel={resultPanel}
                     resultTable={resultTable}

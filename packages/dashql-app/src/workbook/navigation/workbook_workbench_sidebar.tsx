@@ -47,7 +47,7 @@ import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_s
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
 import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.js';
-import { useStorageReader, useWorkbookTree } from '../../storage/storage_provider.js';
+import { useAppStorage, useWorkbookTree } from '../../storage/storage_provider.js';
 import { browserWorkbookFolder } from '../persistence/browser_workbook_folder.js';
 import { useWorkbookImport } from '../persistence/workbook_import_provider.js';
 import { EPHEMERAL_WORKBOOK_NAME, type ScriptKey, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
@@ -456,7 +456,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const ensureEphemeralWorkbook = useEnsureEphemeralWorkbook();
     const resolveNewWorkbookConnection = useNewWorkbookConnection();
     const deleteWorkbookFromRuntime = useDeleteWorkbook();
-    const storageReader = useStorageReader();
+    const appStorage = useAppStorage();
     const { listShown = false, onOpenScript } = props;
     const setupCore = useDashQLCoreSetup();
     const workbookImport = useWorkbookImport();
@@ -469,7 +469,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const fileInputRef = React.useRef<HTMLInputElement>(null);
     const openWorkbookFile = useOpenWorkbookFile();
     // The folders and workbooks of the sidebar as the storage shows them, with the changes of every sidebar
-    const workbookTree = useWorkbookTree(storageReader.workbookFolders);
+    const workbookTree = useWorkbookTree(appStorage);
     // The collapsed folders, by folder path key
     const [collapsedFolders, setCollapsedFolders] = React.useState<ReadonlySet<string>>(() => new Set());
     // The workbook whose scripts are listed, all are collapsed at first
@@ -484,7 +484,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         for (const [workbookId, scripts] of scriptsRegistry) {
             // The ephemeral workbook has its own row at the end of the list
             if (scripts.ephemeral) continue;
-            const location = storageReader.getWorkbookLocation(workbookId);
+            const location = appStorage.getWorkbookLocation(workbookId);
             const path = displayPath(workbookId, location);
             items.set(workbookId, {
                 workbookId,
@@ -495,7 +495,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             });
         }
         return items;
-    }, [scriptsRegistry, storageReader]);
+    }, [scriptsRegistry, appStorage]);
 
     // The workbooks that the tree doesn't list yet, e.g. new ones before their first write, show where their
     // first write registers them, at the end of the root
@@ -534,7 +534,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     );
 
     const invalidItems = React.useMemo<InvalidWorkbookItem[]>(() => [...invalidWorkbooks.values()].map(invalid => {
-        const location = storageReader.getWorkbookLocation(invalid.workbookId);
+        const location = appStorage.getWorkbookLocation(invalid.workbookId);
         return {
             workbookId: invalid.workbookId,
             label: invalid.title,
@@ -542,7 +542,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             isNative: location.type === StorageBackendType.Native,
             invalidReason: invalid.description,
         };
-    }), [invalidWorkbooks, storageReader]);
+    }), [invalidWorkbooks, appStorage]);
 
     const dndSensors = useSensors(
         useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -550,15 +550,13 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     );
     /// Change the workbook tree, the storage shows a move of a workbook right away and the other changes once they are
     /// written. A write that fails, e.g. a taken folder name, is logged.
-    const treeFolders = storageReader.workbookFolders;
-    const changeWorkbookTree = React.useCallback((what: string, write: (folders: NonNullable<typeof treeFolders>) => Promise<void>) => {
-        if (treeFolders == null) return;
-        write(treeFolders).catch(error => logger.warn(`failed to ${what}`, { error: String(error) }, 'workbook_workbench'));
-    }, [logger, treeFolders]);
+    const changeWorkbookTree = React.useCallback((what: string, write: () => Promise<void>) => {
+        write().catch(error => logger.warn(`failed to ${what}`, { error: String(error) }, 'workbook_workbench'));
+    }, [logger]);
 
     const moveWorkbook = React.useCallback((workbookId: string, folderPath: string[], index: number) => {
-        changeWorkbookTree('move the workbook', folders => folders.moveWorkbook(workbookId, folderPath, index));
-    }, [changeWorkbookTree]);
+        changeWorkbookTree('move the workbook', () => appStorage.moveWorkbook(workbookId, folderPath, index));
+    }, [appStorage, changeWorkbookTree]);
 
     /// Where the dragged row would land
     const dropOf = React.useCallback((event: DragMoveEvent | DragEndEvent): WorkbookListDrop | null => {
@@ -585,9 +583,9 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             moveWorkbook(active.item.workbookId, target.folderPath, target.index);
         } else {
             const path = active.folder.path;
-            changeWorkbookTree('move the folder', folders => folders.moveFolder(path, target.folderPath));
+            changeWorkbookTree('move the folder', () => appStorage.moveFolder(path, target.folderPath));
         }
-    }, [changeWorkbookTree, dropOf, endDrag, moveWorkbook, rows]);
+    }, [appStorage, changeWorkbookTree, dropOf, endDrag, moveWorkbook, rows]);
 
     const toggleFolder = React.useCallback((folder: WorkbookTreeFolder) => {
         const key = folderPathKey(folder.path);
@@ -613,8 +611,8 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             return next;
         });
         setRenamingFolder(folderPathKey(path));
-        changeWorkbookTree('create the folder', folders => folders.createFolder(path));
-    }, [changeWorkbookTree, runtime, workbookTree]);
+        changeWorkbookTree('create the folder', () => appStorage.createFolder(path));
+    }, [appStorage, changeWorkbookTree, runtime, workbookTree]);
 
     const renameFolder = React.useCallback((folder: WorkbookTreeFolder, input: string) => {
         setRenamingFolder(null);
@@ -629,16 +627,16 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
             logger.warn('failed to rename the folder', { error }, 'workbook_workbench');
             return;
         }
-        changeWorkbookTree('rename the folder', folders => folders.moveFolder(folder.path, parentPath, name));
-    }, [changeWorkbookTree, logger, runtime, workbookTree]);
+        changeWorkbookTree('rename the folder', () => appStorage.moveFolder(folder.path, parentPath, name));
+    }, [appStorage, changeWorkbookTree, logger, runtime, workbookTree]);
 
     const deleteFolder = React.useCallback((folder: WorkbookTreeFolder) => {
         const count = flattenWorkbookTree(folder).length;
         const into = folder.path.length > 1 ? `"${folder.path[folder.path.length - 2]}"` : 'the top level';
         const workbooksNote = count === 0 ? '' : ` Its ${count === 1 ? 'workbook moves' : `${count} workbooks move`} to ${into}.`;
         if (!window.confirm(`Delete the folder "${folder.name}"?${workbooksNote}`)) return;
-        changeWorkbookTree('delete the folder', folders => folders.deleteFolder(folder.path));
-    }, [changeWorkbookTree]);
+        changeWorkbookTree('delete the folder', () => appStorage.deleteFolder(folder.path));
+    }, [appStorage, changeWorkbookTree]);
 
     /// Open the greeter, its first script creates the workbook
     const openGreeter = useOpenGreeter();
@@ -682,8 +680,6 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     }, [runtime, logger, setupCore]);
 
     const openWorkbookFolder = React.useCallback(async () => {
-        const workbookFolders = storageReader.workbookFolders;
-        if (workbookFolders == null) return;
         const openDirectory = globalThis.dashqlHost?.openDirectory;
         if (openDirectory === undefined) {
             folderInputRef.current?.click();
@@ -692,7 +688,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         const folder = await openDirectory('Open an existing workbook folder');
         if (folder == null) return;
         try {
-            await workbookImport.importWorkbook({ folder: workbookFolders.importFolder(folder) }, {
+            await workbookImport.importWorkbook({ folder: appStorage.importFolder(folder) }, {
                 presentation: {
                     mode: 'anchored',
                     anchorRef: openButtonRef,
@@ -702,7 +698,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         } catch (error) {
             logger.error('adding native workbook from folder failed', { error: String(error) }, 'workbook_workbench');
         }
-    }, [logger, workbookImport, storageReader.workbookFolders]);
+    }, [logger, workbookImport, appStorage]);
 
     const openBrowserWorkbookFolder = React.useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
         const input = event.currentTarget;
@@ -762,96 +758,90 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                         <h2 id="workbench-workbooks-heading" className={styles.section_heading}>Workbooks</h2>
                     </div>
                     <div className={styles.section_actions}>
-                        {storageReader.workbookFolders != null && (
-                            <>
-                                <AnchoredOverlay
-                                    open={openMenuShown}
-                                    onOpen={() => setOpenMenuShown(true)}
-                                    onClose={() => setOpenMenuShown(false)}
-                                    side={AnchorSide.OutsideBottom}
-                                    align={AnchorAlignment.Start}
-                                    anchorOffset={4}
-                                    anchorRef={openButtonRef}
-                                    returnFocusRef={openButtonRef}
-                                    renderAnchor={anchorProps => (
-                                        <IconButton
-                                            {...anchorProps}
-                                            ref={openButtonRef}
-                                            data-testid="open-workbook"
-                                            size={ButtonSize.Small}
-                                            variant={ButtonVariant.Invisible}
-                                            aria-label="Open workbook"
-                                        >
-                                            <UploadIcon size={14} />
-                                        </IconButton>
-                                    )}
+                        <AnchoredOverlay
+                            open={openMenuShown}
+                            onOpen={() => setOpenMenuShown(true)}
+                            onClose={() => setOpenMenuShown(false)}
+                            side={AnchorSide.OutsideBottom}
+                            align={AnchorAlignment.Start}
+                            anchorOffset={4}
+                            anchorRef={openButtonRef}
+                            returnFocusRef={openButtonRef}
+                            renderAnchor={anchorProps => (
+                                <IconButton
+                                    {...anchorProps}
+                                    ref={openButtonRef}
+                                    data-testid="open-workbook"
+                                    size={ButtonSize.Small}
+                                    variant={ButtonVariant.Invisible}
+                                    aria-label="Open workbook"
                                 >
-                                    <div className={actionMenuStyles.menu_wide} role="dialog" aria-label="Open workbook">
-                                        <ActionList.List aria-label="Open workbook">
-                                            {/* The picker of a browser takes either files or a folder */}
-                                            <ActionList.ListItem data-testid="open-workbook-item" data-action="open-disk" onClick={() => {
-                                                setOpenMenuShown(false);
-                                                fileInputRef.current?.click();
-                                            }}>
-                                                <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
-                                                <ActionList.ItemText>Open from Disk</ActionList.ItemText>
-                                            </ActionList.ListItem>
-                                            <ActionList.ListItem data-testid="open-workbook-item" data-action="open-folder" onClick={() => {
-                                                setOpenMenuShown(false);
-                                                void openWorkbookFolder();
-                                            }}>
-                                                <ActionList.Leading><FileDirectoryIcon size={16} /></ActionList.Leading>
-                                                <ActionList.ItemText>Open Folder from Disk</ActionList.ItemText>
-                                            </ActionList.ListItem>
-                                            <>{drives.backends.map(backend => (
-                                                <ActionList.ListItem key={backend.id} data-testid="open-workbook-item" data-action={`open-${backend.id}`} onClick={() => {
-                                                    setOpenMenuShown(false);
-                                                    drives.open(backend);
-                                                }}>
-                                                    <ActionList.Leading><DriveIcon size={16} /></ActionList.Leading>
-                                                    <ActionList.ItemText>{`Open from ${backend.displayName}`}</ActionList.ItemText>
-                                                </ActionList.ListItem>
-                                            ))}</>
-                                        </ActionList.List>
-                                    </div>
-                                </AnchoredOverlay>
-                                <input
-                                    ref={fileInputRef}
-                                    className={styles.folder_input}
-                                    data-testid="open-workbook-file"
-                                    type="file"
-                                    accept={`.${DASHQL_ARCHIVE_FILENAME_EXT}`}
-                                    tabIndex={-1}
-                                    aria-hidden="true"
-                                    onChange={event => {
-                                        const file = event.currentTarget.files?.[0];
-                                        event.currentTarget.value = '';
-                                        if (file != null) openWorkbookFile(file);
-                                    }}
-                                />
-                                {globalThis.dashqlHost?.openDirectory === undefined && (
-                                    <input
-                                        ref={folderInputRef}
-                                        className={styles.folder_input}
-                                        type="file"
-                                        multiple
-                                        {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
-                                        tabIndex={-1}
-                                        aria-hidden="true"
-                                        onChange={openBrowserWorkbookFolder}
-                                    />
-                                )}
-                            </>
+                                    <UploadIcon size={14} />
+                                </IconButton>
+                            )}
+                        >
+                            <div className={actionMenuStyles.menu_wide} role="dialog" aria-label="Open workbook">
+                                <ActionList.List aria-label="Open workbook">
+                                    {/* The picker of a browser takes either files or a folder */}
+                                    <ActionList.ListItem data-testid="open-workbook-item" data-action="open-disk" onClick={() => {
+                                        setOpenMenuShown(false);
+                                        fileInputRef.current?.click();
+                                    }}>
+                                        <ActionList.Leading><FileZipIcon size={16} /></ActionList.Leading>
+                                        <ActionList.ItemText>Open from Disk</ActionList.ItemText>
+                                    </ActionList.ListItem>
+                                    <ActionList.ListItem data-testid="open-workbook-item" data-action="open-folder" onClick={() => {
+                                        setOpenMenuShown(false);
+                                        void openWorkbookFolder();
+                                    }}>
+                                        <ActionList.Leading><FileDirectoryIcon size={16} /></ActionList.Leading>
+                                        <ActionList.ItemText>Open Folder from Disk</ActionList.ItemText>
+                                    </ActionList.ListItem>
+                                    <>{drives.backends.map(backend => (
+                                        <ActionList.ListItem key={backend.id} data-testid="open-workbook-item" data-action={`open-${backend.id}`} onClick={() => {
+                                            setOpenMenuShown(false);
+                                            drives.open(backend);
+                                        }}>
+                                            <ActionList.Leading><DriveIcon size={16} /></ActionList.Leading>
+                                            <ActionList.ItemText>{`Open from ${backend.displayName}`}</ActionList.ItemText>
+                                        </ActionList.ListItem>
+                                    ))}</>
+                                </ActionList.List>
+                            </div>
+                        </AnchoredOverlay>
+                        <input
+                            ref={fileInputRef}
+                            className={styles.folder_input}
+                            data-testid="open-workbook-file"
+                            type="file"
+                            accept={`.${DASHQL_ARCHIVE_FILENAME_EXT}`}
+                            tabIndex={-1}
+                            aria-hidden="true"
+                            onChange={event => {
+                                const file = event.currentTarget.files?.[0];
+                                event.currentTarget.value = '';
+                                if (file != null) openWorkbookFile(file);
+                            }}
+                        />
+                        {globalThis.dashqlHost?.openDirectory === undefined && (
+                            <input
+                                ref={folderInputRef}
+                                className={styles.folder_input}
+                                type="file"
+                                multiple
+                                {...({ webkitdirectory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+                                tabIndex={-1}
+                                aria-hidden="true"
+                                onChange={openBrowserWorkbookFolder}
+                            />
                         )}
-                        {storageReader.workbookFolders != null && (
-                            <IconButton
-                                data-testid="create-folder"
-                                size={ButtonSize.Small}
-                                variant={ButtonVariant.Invisible}
-                                aria-label="Create folder"
-                                onClick={() => createFolder([])}
-                            ><FileDirectoryPlusIcon size={14} /></IconButton>
-                        )}
+                        <IconButton
+                            data-testid="create-folder"
+                            size={ButtonSize.Small}
+                            variant={ButtonVariant.Invisible}
+                            aria-label="Create folder"
+                            onClick={() => createFolder([])}
+                        ><FileDirectoryPlusIcon size={14} /></IconButton>
                         <IconButton
                             data-testid="create-workbook"
                             size={ButtonSize.Small}
@@ -886,7 +876,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                         onRename={name => renameFolder(row.folder, name)}
                                         onCancelRename={() => setRenamingFolder(null)}
                                         onNewWorkbook={() => createWorkbookInFolder(row.folder.path)}
-                                        onMoveToTopLevel={row.depth === 0 ? null : () => changeWorkbookTree('move the folder', folders => folders.moveFolder(row.folder.path, []))}
+                                        onMoveToTopLevel={row.depth === 0 ? null : () => changeWorkbookTree('move the folder', () => appStorage.moveFolder(row.folder.path, []))}
                                         onDelete={() => deleteFolder(row.folder)}
                                         dropTarget={drop?.targetId === row.id}
                                     />
@@ -917,9 +907,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                 {ephemeralWorkbook != null && (
                                     <EphemeralWorkbookRow selected={ephemeralWorkbookSelected} depth={0} onOpen={openGreeter} />
                                 )}
-                                {storageReader.workbookFolders != null && (
-                                    <TopLevelDropZone targeted={drop?.targetId === TOP_LEVEL_DROP_ID} depth={0} />
-                                )}
+                                <TopLevelDropZone targeted={drop?.targetId === TOP_LEVEL_DROP_ID} depth={0} />
                             </ul>
                         </SortableContext>
                     </DndContext>

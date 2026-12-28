@@ -21,7 +21,7 @@ import { DashQLCoreProvider } from '../../host/core_provider.js';
 import { DashQLShell, type DashQLShellOptions } from '../../shell/terminal/api.js';
 import { ShellFileRegistry } from '../../shell/terminal/shell_files.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { tableFromArrays } from '@akohn/dashql/platform/testing/arrow_fixtures';
 import { WorkbookViewMode, WorkbookViewModeProvider, useWorkbookViewMode } from '../workbook_view_mode.js';
 import { WorkbookShellPage, type WorkbookShellPageDependencies } from './workbook_shell_page.js';
@@ -167,7 +167,7 @@ describe('WorkbookShellPage', () => {
     let cancel: ReturnType<typeof vi.fn>;
     let executor: TestQueryExecutorFunctions;
     let database: EmbeddedComputeDatabase | null;
-    let backend: WorkbookTestBackend;
+    let backend: TestAppStorage;
     let createShell: (options: DashQLShellOptions) => Promise<DashQLShell>;
 
     beforeEach(async () => {
@@ -185,7 +185,7 @@ describe('WorkbookShellPage', () => {
             destroyed.add(this);
             destroy.call(this);
         });
-        backend = new WorkbookTestBackend();
+        backend = new TestAppStorage();
         nextQueryId = 100;
         execute = vi.fn((_connectionId: string, _args: unknown) => [
             nextQueryId++,
@@ -232,7 +232,7 @@ describe('WorkbookShellPage', () => {
     function tree(props: PageProps = {}) {
         return (
             <LoggerProvider>
-                <StorageProvider backend={backend}>
+                <StorageProvider storage={backend}>
                     <AppConfigProvider>
                         <EmbeddedDatabaseProvider setupDatabase={async () => database ?? ({} as EmbeddedComputeDatabase)}>
                             <TestRuntime {...executor}>

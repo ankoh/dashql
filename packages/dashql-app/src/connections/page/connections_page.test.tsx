@@ -8,7 +8,7 @@ import type { Runtime } from '@akohn/dashql/runtime';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { CONNECTOR_INFOS, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
@@ -48,7 +48,7 @@ describe('ConnectionsPage', () => {
         root.render(
             <LoggerProvider>
                 <MemoryRouter initialEntries={[{ pathname, search: search && `?${search}`, state }]}>
-                    <StorageProvider backend={new WorkbookTestBackend()}>
+                    <StorageProvider storage={new TestAppStorage()}>
                         <TestRuntime execute={execute as never} cancel={cancel}>
                             <Capture />
                             {shown && <div style={{ width: 1200, height: 800 }}><ConnectionsPage workbookId={WORKBOOK} /></div>}

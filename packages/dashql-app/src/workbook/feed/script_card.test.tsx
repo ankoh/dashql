@@ -62,7 +62,7 @@ function cardProps(model: ScriptModel = fakeScriptModel({ script: fakeScript(1, 
         },
         result,
         feed: feed as unknown as ScriptFeedCommands,
-        storageReader: { backend: {}, getWorkbookLocation: () => ({ type: 'opfs' }) } as unknown as ScriptCardProps['storageReader'],
+        appStorage: { getWorkbookLocation: () => ({ type: 'opfs' }) } as unknown as ScriptCardProps['appStorage'],
         editor: slot => <EditorSlot setView={slot.setView} />,
         resultPanel: slot => (
             <>

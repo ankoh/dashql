@@ -1,4 +1,4 @@
-import type * as core from '../../core/index.js';
+import { DashQL } from '../../core/index.js';
 import type { Logger } from '../logger/logger.js';
 import { AppStorage } from '../storage/app_storage.js';
 import {
@@ -15,10 +15,11 @@ import { OPFSDirectoryMock } from './opfs_mock.js';
 import { TestLogger } from './test_logger.js';
 
 /// The storage of the app over an origin private file system in memory, a test reads the files that it wrote. Its
-/// workbook tree starts without the folder My Workbooks.
+/// workbook tree starts without the folder My Workbooks, a storage without files needs no `initialize`.
 export class TestAppStorage extends AppStorage {
     constructor(
-        core: core.DashQL,
+        /// The core of the storage, by default the one that the package instantiated
+        core: DashQL = DashQL.instantiated()!,
         logger: Logger = new TestLogger(),
         /// The files by their paths
         readonly opfsFiles = new Map<string, string | ArrayBuffer>(),

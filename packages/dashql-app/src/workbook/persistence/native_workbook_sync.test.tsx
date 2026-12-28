@@ -117,7 +117,7 @@ describe('NativeWorkbookSync', () => {
         await act(async () => {
             root!.render(
                 <LoggerProvider>
-                    <StorageProvider backend={backend}>
+                    <StorageProvider storage={backend}>
                         <TestRuntime>
                             <App restore={restore} capture={next => { api = next; }} />
                         </TestRuntime>

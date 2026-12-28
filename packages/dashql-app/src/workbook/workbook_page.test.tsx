@@ -8,7 +8,7 @@ import * as core from '@akohn/dashql';
 
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { getGlobalLogger, LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { TestRuntime } from '../tests/test_runtime.js';
@@ -109,7 +109,7 @@ describe('WorkbookPage view transitions', () => {
         root.render(
             <LoggerProvider>
                 <MemoryRouter initialEntries={[initial]}>
-                    <StorageProvider backend={new WorkbookTestBackend()}>
+                    <StorageProvider storage={new TestAppStorage()}>
                         <TestRuntime>
                             <WorkbookViewModeProvider>
                                 <Capture />

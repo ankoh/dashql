@@ -14,12 +14,13 @@ import { buildHyperConnectionPageState, buildHyperConnectionSetupParams, type Hy
 import { buildPageStateFromParams } from './trino_connection_settings.js';
 import { LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend, TEST_CONNECTION_ID, TEST_WORKBOOK_ID } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
+import { TEST_CONNECTION_ID, TEST_WORKBOOK_ID } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import { TestRuntime } from '../tests/test_runtime.js';
 
 /// The draft of the test connection in the app manifest
-function globalDraft(backend: WorkbookTestBackend): ConnectionParams | undefined {
+function globalDraft(backend: TestAppStorage): ConnectionParams | undefined {
     return backend.connections?.find(entry => entry.id === TEST_CONNECTION_ID)?.paramsDraft;
 }
 
@@ -57,7 +58,7 @@ function edited(params: ConnectionParams, endpoint: string): ConnectionParams {
 // the forms of the app over them
 describe('durable connection drafts', () => {
     it.each([false, true])('saves invalid edits with active=%s into the app manifest and does not resurrect a discarded draft', async active => {
-        const backend = new WorkbookTestBackend();
+        const backend = new TestAppStorage();
         let appRuntime!: Runtime;
         let edit!: React.Dispatch<React.SetStateAction<string>>;
         let dispatch!: (action: core.ConnectionAction) => core.DispatchOutcome;
@@ -76,7 +77,7 @@ describe('durable connection drafts', () => {
         }
         const root = createRoot(document.createElement('div'));
         try {
-            await act(async () => root.render(<LoggerProvider><StorageProvider backend={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>));
+            await act(async () => root.render(<LoggerProvider><StorageProvider storage={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>));
             await act(async () => {
                 database(ConnectorType.TRINO, active, appRuntime);
                 workbookOnConnection(appRuntime);
@@ -105,7 +106,7 @@ describe('durable connection drafts', () => {
     });
 
     it('persists and rehydrates incomplete duplicate header rows without flattening the form', async () => {
-        const backend = new WorkbookTestBackend();
+        const backend = new TestAppStorage();
         let appRuntime!: Runtime;
         let edit!: React.Dispatch<React.SetStateAction<HyperConnectionPageState>>;
         let dispatch!: (action: core.ConnectionAction) => core.DispatchOutcome;
@@ -125,7 +126,7 @@ describe('durable connection drafts', () => {
         }
         const root = createRoot(document.createElement('div'));
         try {
-            await act(async () => root.render(<LoggerProvider><StorageProvider backend={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>));
+            await act(async () => root.render(<LoggerProvider><StorageProvider storage={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>));
             await act(async () => {
                 database(ConnectorType.HYPER, false, appRuntime);
                 workbookOnConnection(appRuntime);

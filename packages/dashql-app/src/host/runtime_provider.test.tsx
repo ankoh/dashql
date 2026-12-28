@@ -6,7 +6,7 @@ import * as core from '@akohn/dashql';
 
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 
 import { LoggerProvider, useLogger } from './logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
@@ -40,7 +40,7 @@ describe('the runtime of the app', () => {
         // which does nothing in the production build of the tests
         const renderIn = (mode: 'visible' | 'hidden') => root.render(<React.Activity mode={mode}>
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <TestRuntime core={dql}>
                         <Probe capture={runtime => { runtimes.add(runtime); current = runtime; }} />
                     </TestRuntime>
@@ -72,7 +72,7 @@ describe('the runtime of the app', () => {
         try {
             await act(async () => {
                 root.render(<LoggerProvider>
-                    <StorageProvider backend={new WorkbookTestBackend()}>
+                    <StorageProvider storage={new TestAppStorage()}>
                         <TestRuntime core={dql}>
                             <Probe capture={(_runtime, l, d) => { logger = l; dispatch = d; }} />
                         </TestRuntime>

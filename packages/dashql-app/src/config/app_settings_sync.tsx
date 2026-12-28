@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { useAppConfig, useAppReconfigure } from './app_config.js';
-import { useStorageReader } from '../storage/storage_provider.js';
+import { useAppStorage } from '../storage/storage_provider.js';
 import { useLogger } from '../host/logger_provider.js';
 import { applyColorSchemeToDocument } from './color_scheme.js';
 import type { Device } from './app_settings.js';
@@ -21,7 +21,7 @@ export const useAppSettingsReady = (): boolean => React.useContext(APP_SETTINGS_
 export const AppSettingsSync: React.FC<Props> = (props: Props) => {
     const config = useAppConfig();
     const reconfigure = useAppReconfigure();
-    const storageReader = useStorageReader();
+    const appStorage = useAppStorage();
     const logger = useLogger();
 
     const [hydrated, setHydrated] = React.useState(false);
@@ -31,7 +31,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
         if (hydrating.current) return;
         if (config == null) return;
         hydrating.current = true;
-        storageReader.backend.loadAppSettings().then(stored => {
+        appStorage.loadAppSettings().then(stored => {
             if (stored != null) {
                 logger.info("Hydrated app settings from manifest", {}, LOG_CTX);
                 // Drop retired settings, the AI provider settings may hold credentials.
@@ -91,7 +91,7 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
         }).finally(() => {
             setHydrated(true);
         });
-    }, [config, storageReader, reconfigure, logger]);
+    }, [config, appStorage, reconfigure, logger]);
 
     // Apply the color scheme of the settings, the document follows the OS until they are hydrated
     const colorScheme = config?.settings?.colorScheme ?? null;
@@ -104,12 +104,12 @@ export const AppSettingsSync: React.FC<Props> = (props: Props) => {
         if (config?.settings == null) return;
         const settings = config.settings;
         const handle = setTimeout(() => {
-            storageReader.backend.saveAppSettings(settings).catch(e => {
+            appStorage.saveAppSettings(settings).catch(e => {
                 logger.warn("Failed to persist app settings", { error: String(e) }, LOG_CTX);
             });
         }, 250);
         return () => clearTimeout(handle);
-    }, [hydrated, config?.settings, storageReader, logger]);
+    }, [hydrated, config?.settings, appStorage, logger]);
 
     return <APP_SETTINGS_READY_CTX.Provider value={hydrated}>{props.children}</APP_SETTINGS_READY_CTX.Provider>;
 };

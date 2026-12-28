@@ -18,7 +18,7 @@ import {
 } from '@akohn/dashql/platform/query/query_execution_state';
 
 import { vectorFromArray } from '@akohn/dashql/platform/testing/arrow_fixtures';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { createTestConnection } from '@akohn/dashql/runtime/testing/connection_fixtures';
@@ -162,7 +162,7 @@ describe('the queries of the app', () => {
                 const setupDatabase = async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase;
                 await act(async () => {
                     root.render(<LoggerProvider>
-                        <StorageProvider backend={new WorkbookTestBackend()}>
+                        <StorageProvider storage={new TestAppStorage()}>
                             <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
                                 <TestRuntime>
                                     <>
@@ -228,7 +228,7 @@ describe('the model of a query', () => {
             const setupDatabase = async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase;
             await act(async () => {
                 root.render(<LoggerProvider>
-                    <StorageProvider backend={new WorkbookTestBackend()}>
+                    <StorageProvider storage={new TestAppStorage()}>
                         <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
                             <TestRuntime>
                                 <>
@@ -287,11 +287,11 @@ describe('useQueryProfileDetail', () => {
     it('watches the profile while mounted and enabled', async () => {
         const stop = vi.fn();
         const watchProfile = vi.fn(() => stop);
-        const backend = new WorkbookTestBackend();
+        const backend = new TestAppStorage();
         const render = (queryId: number | null, enabled?: boolean) => act(async () => {
             root.render(
                 <LoggerProvider>
-                    <StorageProvider backend={backend}>
+                    <StorageProvider storage={backend}>
                         <TestRuntime watchProfile={watchProfile as WatchQueryProfile}>
                             <Viewer queryId={queryId} enabled={enabled} />
                         </TestRuntime>

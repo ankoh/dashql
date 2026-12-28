@@ -15,7 +15,7 @@ import { type TestQueryExecutorFunctions, TestRuntime } from '../tests/test_runt
 import { TrinoConnectorSettings } from './trino_connection_settings.js';
 import { LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useConnections, useRuntime } from '@akohn/dashql-react/hooks';
 
@@ -77,7 +77,7 @@ describe('TrinoConnectorSettings', () => {
     async function render(database: TestConnection | null) {
         const tree = (showSettings: boolean) => (
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <TestRuntime {...executor}>
                         <>
                             <Capture />

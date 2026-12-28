@@ -8,7 +8,8 @@ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
-import { WorkbookTestBackend, TEST_WORKBOOK_ID } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
+import { TEST_WORKBOOK_ID } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import { StorageWriterView } from './storage_writer_view.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
@@ -62,7 +63,7 @@ describe('StorageWriterView', () => {
         vi.spyOn(StorageCommands.prototype, 'getStatistics').mockImplementation(workbookId => ofWorkbook(workbookId, initial));
         await act(async () => root.render(
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <TestRuntime>
                         <StorageWriterView workbookId={workbookId} onClose={onClose} />
                     </TestRuntime>

@@ -8,7 +8,7 @@ import type { ConnectionState } from '@akohn/dashql/platform/connections/connect
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useLogger } from '../../host/logger_provider.js';
-import { useStorageReader } from '../../storage/storage_provider.js';
+import { useAppStorage } from '../../storage/storage_provider.js';
 import { renameAttachment, type RenameDraftReferences } from '../attachment_rename.js';
 import { insertMentionAtCursor } from '../editor/editor_focus.js';
 import { StageSection } from '../stage_section.js';
@@ -49,7 +49,7 @@ export function WorkbookAttachments(props: WorkbookAttachmentsProps): React.Reac
     // The runtime derives the collisions again when an analysis changes
     const colliding = useCollidingAttachments(workbookId) ?? NO_FILE_NAMES;
     const runtime = useRuntime();
-    const storageReader = useStorageReader();
+    const appStorage = useAppStorage();
     const logger = useLogger();
     const [renameError, setRenameError] = React.useState<string | null>(null);
     // An attachment renames like a script, the scripts and the draft that read it follow
@@ -66,7 +66,7 @@ export function WorkbookAttachments(props: WorkbookAttachmentsProps): React.Reac
         <div className={props.column ? styles.column_cards : styles.row_cards}>
             {attachments.map(attachment => (
                 <WorkbookDataCard key={`${workbookId}/${attachment.fileName}`} workbookId={workbookId}
-                    attachment={attachment} conn={props.connection} storageReader={storageReader}
+                    attachment={attachment} conn={props.connection} appStorage={appStorage}
                     onRemove={async () => { await runtime.detachFile(workbookId, attachment.fileName); }}
                     onMention={props.onMention}
                     onRename={name => rename(attachment.fileName, name)}

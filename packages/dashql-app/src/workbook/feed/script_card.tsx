@@ -11,7 +11,7 @@ import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
-import type { StorageReader } from '../../storage/storage_provider.js';
+import type { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import { deriveScriptStatus } from '../script_status_model.js';
@@ -120,7 +120,7 @@ export interface ScriptCardProps {
     result: ScriptResultFold;
     feed: ScriptFeedCommands;
     /// Where the files of the workbook are, the action menu shows the path of the script
-    storageReader: StorageReader;
+    appStorage: AppStorage;
     editor: (slot: ScriptEditorSlot) => React.ReactNode;
     resultPanel: (slot: ScriptResultSlot) => React.ReactNode;
     resultTable: (slot: ScriptResultTableSlot) => React.ReactNode;
@@ -180,7 +180,7 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
                     connection={connection}
                     display={display}
                     editorView={editorView}
-                    storageReader={props.storageReader}
+                    appStorage={props.appStorage}
                     onTarget={() => feed.target(fileName)}
                     onPickConnection={pickConnection}
                     onRename={name => feed.rename(fileName, name)}

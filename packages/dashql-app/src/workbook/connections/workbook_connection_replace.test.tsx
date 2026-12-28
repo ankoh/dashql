@@ -12,7 +12,8 @@ import { createTestConnection } from '@akohn/dashql/runtime/testing/connection_f
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useComputeReady, useConnections, useRuntime, useWorkbooks } from '@akohn/dashql-react/hooks';
 
-import { WorkbookTestBackend, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
+import { testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { StorageProvider } from '../../storage/storage_provider.js';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
@@ -73,14 +74,14 @@ describe('useReplaceConnections', () => {
     let container: HTMLDivElement;
     let root: Root;
     let api: Api | null;
-    let backend: WorkbookTestBackend;
+    let backend: TestAppStorage;
 
     beforeEach(async () => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
         api = null;
-        backend = new WorkbookTestBackend();
+        backend = new TestAppStorage();
         await backend.saveWorkbook(WORKBOOK_ID, testWorkbook({
             workbookId: WORKBOOK_ID,
             connections: [{ connectionId: 'source', params: SOURCE_PARAMS }],
@@ -88,7 +89,7 @@ describe('useReplaceConnections', () => {
         const setupDatabase = async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase;
         await act(async () => {
             root.render(<LoggerProvider>
-                <StorageProvider backend={backend}>
+                <StorageProvider storage={backend}>
                     <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
                         <TestRuntime>
                             <Capture capture={next => { api = next; }} />
@@ -209,7 +210,7 @@ describe('useReplaceConnections of a connection with running queries', () => {
         const setupDatabase = async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase;
         await act(async () => {
             root.render(<LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
                         <TestRuntime>
                             <CaptureRunning databases={[source.database, target.database]} capture={next => { api = next; }} />

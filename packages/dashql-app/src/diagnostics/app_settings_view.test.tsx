@@ -10,14 +10,14 @@ import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { APP_RESTART_CTX } from '../host/app_hand_over.js';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { AppSetupConfirmationProvider } from '../app/loading/app_setup_confirmation.js';
 import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 describe('AppSettings', () => {
     let root: ReturnType<typeof createTestRoot>;
-    let backend: WorkbookTestBackend;
+    let backend: TestAppStorage;
     let restart: ReturnType<typeof vi.fn<() => Promise<void>>>;
     let onClose: ReturnType<typeof vi.fn<() => void>>;
     let config: AppConfig | null;
@@ -35,7 +35,7 @@ describe('AppSettings', () => {
             <FakeRuntime><LoggerProvider>
                 <AppConfigProvider>
                     <MemoryRouter initialEntries={['/']}>
-                        <StorageProvider backend={backend}>
+                        <StorageProvider storage={backend}>
                             <APP_RESTART_CTX.Provider value={restart}>
                                 <AppSetupConfirmationProvider value={confirmFinishedSetup}>
                                     <Capture />
@@ -64,7 +64,7 @@ describe('AppSettings', () => {
 
     beforeEach(() => {
         root = createTestRoot();
-        backend = new WorkbookTestBackend();
+        backend = new TestAppStorage();
         restart = vi.fn<() => Promise<void>>(async () => {});
         onClose = vi.fn<() => void>();
         config = null;
@@ -144,7 +144,7 @@ describe('AppSettings', () => {
         await act(async () => settingSwitch('Wasm Backend').click());
         await vi.waitFor(() => expect(restart).toHaveBeenCalledOnce());
         // The settings are saved before the restart reloads the tab
-        expect((backend.appSettings as AppConfig['settings'])?.experimental_wasm_backend).toBe(true);
+        expect((await backend.loadAppSettings() as AppConfig['settings'])?.experimental_wasm_backend).toBe(true);
         await vi.waitFor(() => expect(config!.settings?.experimental_wasm_backend).toBe(true));
         expect(settingSwitch('Wasm Backend').getAttribute('aria-checked')).toBe('true');
         // The switch stays disabled while the app restarts
@@ -174,17 +174,8 @@ describe('AppSettings', () => {
         expect(confirmFinishedSetup).toHaveBeenCalledExactlyOnceWith(false);
     });
 
-    it('does not reset a backend without clearAllStorage', async () => {
-        await render();
-        const confirm = vi.spyOn(window, 'confirm');
-        await act(async () => button('Reset App State').click());
-        expect(confirm).not.toHaveBeenCalled();
-        expect(records().some(r => r.message === 'clearAllStorage not supported by storage backend')).toBe(true);
-    });
-
     it('resets the app state only once confirmed and reports a failure', async () => {
-        const clearAllStorage = vi.fn<() => Promise<void>>(async () => { throw new Error('disk busy'); });
-        (backend as WorkbookTestBackend & { clearAllStorage?: () => Promise<void> }).clearAllStorage = clearAllStorage;
+        const clearAllStorage = vi.spyOn(backend, 'clearAllStorage').mockRejectedValue(new Error('disk busy'));
         await render();
 
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);

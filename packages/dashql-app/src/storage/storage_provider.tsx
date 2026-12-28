@@ -1,13 +1,10 @@
 import * as React from 'react';
-import type * as core from '@akohn/dashql';
-import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
-import { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
+import type { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import { openPageStorage } from '@akohn/dashql/platform/storage/page_storage';
 import { migrateStorage } from '@akohn/dashql/platform/storage/storage_migration';
 import { importStorageHandoff } from '@akohn/dashql/platform/storage/storage_handoff';
 import { getOPFSRoot } from '@akohn/dashql/platform/opfs_root';
-import { type WorkbookLocation } from '@akohn/dashql/platform/storage/workbook_locator';
-import { type WorkbookTreeFolder, emptyWorkbookTree } from '@akohn/dashql/platform/storage/workbook_tree';
+import type { WorkbookTreeFolder } from '@akohn/dashql/platform/storage/workbook_tree';
 import { useLogger } from '../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useAppHandOver } from '../host/app_hand_over.js';
@@ -15,51 +12,35 @@ import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator
 import { APP_SETUP_NOT_STARTED, AppSetupPage } from '../app/app_setup_page.js';
 import { useDashQLCoreSetup } from '../host/core_provider.js';
 
-/// The storage of the runtime with the settings of the app: an `AppStorage`, or the storage of a test
-export type StorageBackend = core.RuntimeStorage
-    & Pick<AppStorage, 'loadAppSettings' | 'saveAppSettings'>
-    & Partial<Pick<AppStorage, 'clearAllStorage'>>;
-
-// Storage context for reading
-export interface StorageReader {
-    backend: StorageBackend;
-    /// The storage of the app with its workbook tree and the native workbook folders. Null for a storage without them,
-    /// e.g. the one of a test.
-    workbookFolders: AppStorage | null;
-    /// The physical location of a workbook's files (used by the UI for a display path).
-    getWorkbookLocation(workbookId: string): WorkbookLocation;
-    /// The user-facing workbook order (the order of the workbook tree), as workbook UUIDs. Empty for a
-    /// bare backend without per-workbook routing.
-    getWorkbookOrder(): string[];
-}
-const StorageReaderContext = React.createContext<StorageReader | null>(null);
-/// The status of the migration of the storage at startup, skipped for a provided backend
+const AppStorageContext = React.createContext<AppStorage | null>(null);
+/// The status of the migration of the storage at startup, skipped for a provided storage
 const StorageMigrationStatusContext = React.createContext<IndicatorStatus>(IndicatorStatus.Skip);
 
 interface StorageProviderProps {
-    backend?: StorageBackend;
+    /// The storage of a test, by default the one of the page
+    storage?: AppStorage;
     children?: React.ReactNode;
 }
 
-export const StorageProvider: React.FC<StorageProviderProps> = ({ backend: providedBackend, children }) => {
+export const StorageProvider: React.FC<StorageProviderProps> = ({ storage: provided, children }) => {
     const logger = useLogger();
     const setupCore = useDashQLCoreSetup();
-    const [backend, setBackend] = React.useState<StorageBackend | null>(providedBackend || null);
-    const [migrationStatus, setMigrationStatus] = React.useState<IndicatorStatus>(providedBackend ? IndicatorStatus.Skip : IndicatorStatus.None);
+    const [storage, setStorage] = React.useState<AppStorage | null>(provided ?? null);
+    const [migrationStatus, setMigrationStatus] = React.useState<IndicatorStatus>(provided ? IndicatorStatus.Skip : IndicatorStatus.None);
     const [migrationError, setMigrationError] = React.useState<string | null>(null);
     const initialization = React.useRef<Promise<void> | null>(null);
 
-    // Initialize the configured backend if no backend was provided, with the logger and the core of the render that
+    // Set up the storage of the page if none was provided, with the logger and the core of the render that
     // starts it. The storage is set up once: an effect that runs again (StrictMode, Fast Refresh) keeps the first setup.
-    const setUpBackend = React.useEffectEvent((providedBackend: StorageBackend | undefined) => {
-        if (providedBackend) {
+    const setUpStorage = React.useEffectEvent((provided: AppStorage | undefined) => {
+        if (provided) {
             logger.info("Using provided storage backend", {}, "storage_provider");
-            setBackend(providedBackend);
+            setStorage(provided);
             return;
         }
         if (initialization.current != null) return;
 
-        const initBackend = async () => {
+        const initStorage = async () => {
             const initStartTime = performance.now();
 
             // The storage is brought to the current version before anything reads it, the runtime of the core migrates it
@@ -91,51 +72,28 @@ export const StorageProvider: React.FC<StorageProviderProps> = ({ backend: provi
                 durationMs: initDuration.toFixed(2)
             }, "storage_provider");
 
-            setBackend(storage);
+            setStorage(storage);
         };
 
-        initialization.current = initBackend();
+        initialization.current = initStorage();
     });
-    React.useEffect(() => setUpBackend(providedBackend), [providedBackend]);
+    React.useEffect(() => setUpStorage(provided), [provided]);
 
     // Another tab takes over the app, the migration finishes first. The runtime stops its writer.
     useAppHandOver(async () => {
         await initialization.current;
     });
 
-
-    // Create storage reader
-    const reader = React.useMemo<StorageReader | null>(() => {
-        if (!backend) return null;
-
-        const workbookFolders = backend instanceof AppStorage ? backend : null;
-        return {
-            backend,
-            workbookFolders,
-            getWorkbookLocation(workbookId: string): WorkbookLocation {
-                if (workbookFolders != null) {
-                    return workbookFolders.getWorkbookLocation(workbookId);
-                }
-                // A bare backend (e.g. an injected test backend) has no per-workbook routing.
-                return { type: StorageBackendType.OPFS };
-            },
-            getWorkbookOrder(): string[] {
-                // A bare backend has no workbook tree; the caller falls back to its own order.
-                return workbookFolders?.getWorkbookOrder() ?? [];
-            },
-        };
-    }, [backend]);
-
-    if (!backend || !reader) {
+    if (!storage) {
         // Still migrating or initializing, the app providers below are not set up yet
         return <AppSetupPage status={{ ...APP_SETUP_NOT_STARTED, applyMigrations: migrationStatus }} error={migrationError} showInternals={false} />;
     }
 
     return (
         <StorageMigrationStatusContext.Provider value={migrationStatus}>
-            <StorageReaderContext.Provider value={reader}>
+            <AppStorageContext.Provider value={storage}>
                 {children}
-            </StorageReaderContext.Provider>
+            </AppStorageContext.Provider>
         </StorageMigrationStatusContext.Provider>
     );
 };
@@ -145,25 +103,18 @@ export function useStorageMigrationStatus(): IndicatorStatus {
     return React.useContext(StorageMigrationStatusContext);
 }
 
-/// The tree of a backend without per-workbook routing
-const EMPTY_WORKBOOK_TREE = emptyWorkbookTree();
-/// Listen to nothing
-const NO_SUBSCRIPTION = () => () => {};
-
 /// The workbook tree of the storage, the folders and workbooks of the sidebar: a change of the tree renders again, also
-/// one of another component. Empty for a bare backend without per-workbook routing.
-export function useWorkbookTree(workbookFolders: AppStorage | null): WorkbookTreeFolder {
-    const subscribe = React.useMemo(
-        () => workbookFolders == null ? NO_SUBSCRIPTION : (listener: () => void) => workbookFolders.subscribeWorkbookTree(listener),
-        [workbookFolders],
-    );
-    return React.useSyncExternalStore(subscribe, () => workbookFolders?.getWorkbookTree() ?? EMPTY_WORKBOOK_TREE);
+/// one of another component
+export function useWorkbookTree(storage: AppStorage): WorkbookTreeFolder {
+    const subscribe = React.useCallback((listener: () => void) => storage.subscribeWorkbookTree(listener), [storage]);
+    return React.useSyncExternalStore(subscribe, () => storage.getWorkbookTree());
 }
 
-export function useStorageReader(): StorageReader {
-    const reader = React.useContext(StorageReaderContext);
-    if (!reader) {
-        throw new Error('useStorageReader must be used within StorageProvider');
+/// The storage of the app
+export function useAppStorage(): AppStorage {
+    const storage = React.useContext(AppStorageContext);
+    if (!storage) {
+        throw new Error('useAppStorage must be used within StorageProvider');
     }
-    return reader;
+    return storage;
 }

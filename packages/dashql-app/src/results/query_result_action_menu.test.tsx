@@ -9,7 +9,7 @@ import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/pl
 import { scriptResultOwner } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { createTestConnection } from '@akohn/dashql/runtime/testing/connection_fixtures';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { tableFromArrays } from '@akohn/dashql/platform/testing/arrow_fixtures';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
@@ -74,7 +74,7 @@ describe('QueryResultActionMenu', () => {
         await act(async () => {
             root!.render(
                 <LoggerProvider>
-                    <StorageProvider backend={new WorkbookTestBackend()}>
+                    <StorageProvider storage={new TestAppStorage()}>
                         <TestRuntime core={core}>
                             <Seed text={text}>
                                 <Menu result={result} />

@@ -16,7 +16,7 @@ import { HYPERDB_WASM_ENGINE_SETTING_ELEMENTS, HyperConnectorSettings } from './
 import { HttpClientProvider } from '../host/http/http_client_provider.js';
 import { LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useConnections, useRuntime } from '@akohn/dashql-react/hooks';
 
@@ -111,7 +111,7 @@ describe('HyperConnectorSettings', () => {
             );
             return (
                 <LoggerProvider>
-                    <StorageProvider backend={new WorkbookTestBackend()}>
+                    <StorageProvider storage={new TestAppStorage()}>
                         <TestRuntime {...executor}>
                             {options.clients
                                 ? <HttpClientProvider>{settings}</HttpClientProvider>

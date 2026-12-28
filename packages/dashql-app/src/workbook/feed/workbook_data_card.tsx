@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './workbook_feed.module.css';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type * as dashql from '@akohn/dashql';
-import type { StorageReader } from '../../storage/storage_provider.js';
+import type { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import { useHost } from '@akohn/dashql-react/host';
 import { useLogger } from '../../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
@@ -16,7 +16,7 @@ export interface WorkbookDataCardProps {
     /// The attachment as the view of the workbook lists it
     attachment: Pick<dashql.WorkbookAttachmentView, 'fileName' | 'name' | 'sizeBytes'>;
     conn: ConnectionState | null;
-    storageReader: StorageReader;
+    appStorage: AppStorage;
     /// Detach the attachment, the runtime deletes its file (`detachFile`). Resolves once the workbook no longer lists it.
     onRemove: () => Promise<void>;
     /// Insert the table parameter of the attachment, `:sales`, where the user last wrote
@@ -44,7 +44,7 @@ export const WorkbookDataCard: React.FC<WorkbookDataCardProps> = (props) => {
         setBusy(true);
         setError(null);
         try {
-            const bytes = await props.storageReader.backend.loadDataFile(props.workbookId, fileName);
+            const bytes = await props.appStorage.loadDataFile(props.workbookId, fileName);
             await host.downloadFile(bytes, fileName);
         } catch (e) {
             setError('Downloading data file failed');

@@ -13,7 +13,7 @@ import type { EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_da
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { analyzeWorkbook } from '@akohn/dashql/runtime/testing/test_runtime';
 import { workbookPath } from '../../app/router.js';
 import { WorkbookViewsPage } from './workbook_views_page.js';
@@ -101,7 +101,7 @@ function app(into: Captured, children: React.ReactNode) {
         <LoggerProvider>
             <AppConfigProvider>
                 <MemoryRouter initialEntries={[workbookPath(WORKBOOK)]}>
-                    <StorageProvider backend={new WorkbookTestBackend()}>
+                    <StorageProvider storage={new TestAppStorage()}>
                         <EmbeddedDatabaseProvider setupDatabase={async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase}>
                             <TestRuntime>
                                 <WorkbookViewModeProvider>

@@ -18,7 +18,7 @@ import { usePlatformEventListener } from './events/event_listener_provider.js';
 import { useHttpClient } from './http/http_client_provider.js';
 import { useLogger } from './logger_provider.js';
 import { useWorkbookResults } from '../storage/workbook_results_provider.js';
-import { useStorageReader } from '../storage/storage_provider.js';
+import { useAppStorage } from '../storage/storage_provider.js';
 import { useAppHandOver } from './app_hand_over.js';
 import { useDashQLCore } from './core_provider.js';
 import { useAppConfig } from '../config/app_config.js';
@@ -55,7 +55,7 @@ export function RuntimeProvider(props: Props) {
 /// The runtime over the providers of the app, it lives as long as the component
 function AppRuntime(props: { core: core.DashQL; telemetry: core.RuntimeTelemetry | null; catalogLoader?: boolean; queryCommands?: Partial<QueryCommands>; children?: React.ReactNode }) {
     const logger = useLogger();
-    const storage = useStorageReader();
+    const storage = useAppStorage();
     const http = useHttpClient();
     const results = useWorkbookResults();
     const appEvents = usePlatformEventListener();
@@ -83,7 +83,7 @@ function AppRuntime(props: { core: core.DashQL; telemetry: core.RuntimeTelemetry
         return createRuntime({
             logger,
             core: props.core,
-            storage: storage.backend,
+            storage,
             http: mockSalesforceHttp(() => ref.current.salesforceMock, http ?? NO_HTTP),
             scheduler: FRAME_UPDATE_SCHEDULER,
             oauthFlow: mockSalesforceOAuthFlow(() => ref.current.salesforceMock, new AppOAuthFlow(appEvents, isNativeHost())),

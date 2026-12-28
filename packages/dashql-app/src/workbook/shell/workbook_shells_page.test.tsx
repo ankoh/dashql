@@ -8,7 +8,7 @@ import * as core from '@akohn/dashql';
 
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
 import { AppConfigProvider } from '../../config/app_config.js';
@@ -47,7 +47,7 @@ describe('WorkbookShellsPage', () => {
 
     const render = (page: boolean = true) => root.render(
         <LoggerProvider><AppConfigProvider><MemoryRouter initialEntries={[workbookPath(WORKBOOK_ID, 'shell')]}>
-            <StorageProvider backend={new WorkbookTestBackend()}>
+            <StorageProvider storage={new TestAppStorage()}>
                 <TestRuntime>
                     <Capture />
                     {page ? (

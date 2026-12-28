@@ -8,7 +8,8 @@ import type { WorkbookData } from '@akohn/dashql/platform/storage/storage_backen
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { HostProvider, type DownloadFile } from '@akohn/dashql-react/host';
 import { StorageProvider } from '../../storage/storage_provider.js';
-import { WorkbookTestBackend, TEST_CONNECTION_ID, TEST_WORKBOOK_ID, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
+import { TEST_CONNECTION_ID, TEST_WORKBOOK_ID, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { WorkbookFileSaveOverlay } from './workbook_file_save_overlay.js';
@@ -59,7 +60,7 @@ const WORKBOOK = {
 
 describe('WorkbookFileSaveOverlay', () => {
     let root: ReturnType<typeof createTestRoot>;
-    let backend: WorkbookTestBackend;
+    let backend: TestAppStorage;
     const download = vi.fn<DownloadFile>();
     // The host of the overlay saves into the spy, the core provider keeps it
     const withHost = (children: React.ReactElement) => <HostProvider value={{ setupCore: null, downloadFile: download }}>{children}</HostProvider>;
@@ -76,7 +77,7 @@ describe('WorkbookFileSaveOverlay', () => {
             <LoggerProvider>
                 <EmbeddedDatabaseProvider setupDatabase={async () => withoutTermination(database)}>
 <DashQLCoreProvider>
-                    <StorageProvider backend={backend}>
+                    <StorageProvider storage={backend}>
                         <TestRuntime>
                             <Capture />
                             {overlay && <WorkbookFileSaveOverlay isOpen setIsOpen={vi.fn()} workbookScripts={WORKBOOK} {...props} />}
@@ -96,7 +97,7 @@ describe('WorkbookFileSaveOverlay', () => {
 
     beforeEach(async () => {
         root = createTestRoot();
-        backend = new WorkbookTestBackend();
+        backend = new TestAppStorage();
         await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook({ name: 'Orders' }));
         download.mockReset().mockResolvedValue();
     });
@@ -176,7 +177,7 @@ describe('WorkbookFileSaveOverlay', () => {
                 <LoggerProvider>
                     <EmbeddedDatabaseProvider setupDatabase={async () => withoutTermination(database)}>
                         <DashQLCoreProvider>
-                            <StorageProvider backend={backend}>
+                            <StorageProvider storage={backend}>
                                 <TestRuntime>
                                     <Capture />
                                     <WorkbookFileSaveOverlay isOpen setIsOpen={vi.fn()} workbookScripts={workbook} />

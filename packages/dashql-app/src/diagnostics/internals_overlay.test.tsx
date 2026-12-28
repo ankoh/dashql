@@ -9,7 +9,7 @@ import { QueryType } from '@akohn/dashql/platform/query/query_execution_state';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { OPFSDirectoryMock } from '@akohn/dashql/platform/testing/opfs_mock';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { TestRuntime } from '../tests/test_runtime.js';
@@ -78,7 +78,7 @@ describe('InternalsViewer', () => {
             <LoggerProvider>
                 <AppConfigProvider>
                     <MemoryRouter>
-                        <StorageProvider backend={new WorkbookTestBackend()}>
+                        <StorageProvider storage={new TestAppStorage()}>
                             <TestRuntime>
                                 <>
                                     <Capture />

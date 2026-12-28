@@ -21,7 +21,7 @@ import { formatBytes } from '@akohn/dashql-react/format/format';
 import { formatRelativeTime } from '@akohn/dashql-react/format/time_format';
 import { useLogger } from '../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
-import { useStorageReader } from '../storage/storage_provider.js';
+import { useAppStorage } from '../storage/storage_provider.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import {
     type OPFSCleanupCandidate,
@@ -255,14 +255,14 @@ function describeCleanupResult(result: OPFSCleanupResult): string {
     return `${removed} Kept ${result.skipped.length}: ${kept}`;
 }
 
-/// A read-only browser of the folders the storage backend knows about: the OPFS root and, on desktop,
+/// A read-only browser of the folders the storage knows about: the OPFS root and, on desktop,
 /// the native workbook folders. Directories are listed when expanded, together with the stats of their files.
 export function StorageBrowserView(props: { onClose: () => void }) {
-    const storageReader = useStorageReader();
+    const appStorage = useAppStorage();
     const { core: instance, storage: storageWriter } = useRuntime();
     const logger = useLogger();
 
-    const [roots, setRoots] = React.useState<StorageTreeRoot[]>(() => listStorageTreeRoots(storageReader));
+    const [roots, setRoots] = React.useState<StorageTreeRoot[]>(() => listStorageTreeRoots(appStorage));
     const [expanded, setExpanded] = React.useState<Set<string>>(() => new Set([`${OPFS_TREE_ROOT_KEY}\0`]));
     const [listings, setListings] = React.useState<Map<string, StorageTreeListing>>(() => new Map());
 
@@ -310,9 +310,9 @@ export function StorageBrowserView(props: { onClose: () => void }) {
     // Drop all listings, the visible expanded directories are listed again
     const refresh = React.useCallback(() => {
         ++generation.current;
-        setRoots(listStorageTreeRoots(storageReader));
+        setRoots(listStorageTreeRoots(appStorage));
         setListings(new Map());
-    }, [storageReader]);
+    }, [appStorage]);
 
     // Find the OPFS entries the current version doesn't use, the deletion waits for the user to confirm
     const [cleanup, setCleanup] = React.useState<CleanupState | null>(null);

@@ -17,7 +17,7 @@ import { DashQLCoreProvider } from '../host/core_provider.js';
 import { useConnections, useWorkbooks } from '@akohn/dashql-react/hooks';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { TestRuntime } from '../tests/test_runtime.js';
 
 const LOCAL_LINK = { endpoint: 'http://127.0.0.1:7484', token: 'first' };
@@ -58,7 +58,7 @@ describe('following Hyper links', () => {
         root = createRoot(document.createElement('div'));
         await act(async () => root.render(
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <MemoryRouter initialEntries={['/']}>
                         <PlatformEventListenerProvider>
                             <DashQLCoreProvider>

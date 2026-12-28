@@ -14,7 +14,7 @@ import { STORAGE_SCRIPTS_FOLDER } from '@akohn/dashql/platform/storage/storage_b
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
 import { ExecuteConnectionGuard, WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
-import type { StorageReader } from '../../storage/storage_provider.js';
+import type { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { ScriptDiagnosticsButton } from '../scripts/script_diagnostics.js';
 import { ScriptStatisticsBar } from '../scripts/script_statistics_bar.js';
@@ -71,7 +71,7 @@ export interface ScriptCardHeaderProps {
     /// The editor of the script, formatting needs it
     editorView: EditorView | null;
     /// Where the files of the workbook are, the action menu shows the path of the script
-    storageReader: StorageReader;
+    appStorage: AppStorage;
     onTarget: () => void;
     onPickConnection: (connectionId: string) => void;
     /// Rename the script, the name is the new display name
@@ -126,11 +126,11 @@ export function ScriptCardHeader(props: ScriptCardHeaderProps): React.ReactEleme
     const format = (mode: dashql.buffers.formatting.FormattingMode) => {
         formatScriptEditor(editorView, script, mode, text => void model.setText(text), formattingDebugMode, keywordCase, formattingDialect);
     };
-    const { storageReader } = props;
+    const { appStorage } = props;
     const workbookId = model.workbookId;
     const storage: ScriptStorage = {
         fileName,
-        resolvePath: () => `${displayPath(workbookId, storageReader.getWorkbookLocation(workbookId))}/${STORAGE_SCRIPTS_FOLDER}/${fileName}`,
+        resolvePath: () => `${displayPath(workbookId, appStorage.getWorkbookLocation(workbookId))}/${STORAGE_SCRIPTS_FOLDER}/${fileName}`,
         onRename: props.onRename,
     };
     // Is the name being edited in the tag of the entry? Rename in the script menu starts it

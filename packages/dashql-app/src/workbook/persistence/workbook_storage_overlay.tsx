@@ -10,7 +10,7 @@ import { ButtonVariant, IconButton } from '@akohn/dashql-react/components/button
 import { OverlaySize } from '@akohn/dashql-react/components/overlay';
 import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
-import { useStorageReader } from '../../storage/storage_provider.js';
+import { useAppStorage } from '../../storage/storage_provider.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { useLogger } from '../../host/logger_provider.js';
 import { relocateWorkbookToNative } from './workbook_relocation.js';
@@ -67,29 +67,28 @@ interface WorkbookStorageViewerProps {
 }
 
 export const WorkbookStorageViewer: React.FC<WorkbookStorageViewerProps> = (props) => {
-    const reader = useStorageReader();
+    const appStorage = useAppStorage();
     const runtime = useRuntime();
     const logger = useLogger();
 
     const [migrating, setMigrating] = React.useState(false);
 
-    const location = props.workbookId ? reader.getWorkbookLocation(props.workbookId) : null;
+    const location = props.workbookId ? appStorage.getWorkbookLocation(props.workbookId) : null;
     const isNative = location?.type === StorageBackendType.Native;
     const canRelocate =
         globalThis.dashqlHost?.openDirectory !== undefined &&
         !isNative &&
-        props.workbookId != null &&
-        reader.workbookFolders != null;
+        props.workbookId != null;
 
     const onRelocate = React.useCallback(async () => {
-        if (props.workbookId == null || reader.workbookFolders == null) return;
+        if (props.workbookId == null) return;
         setMigrating(true);
         try {
             await relocateWorkbookToNative(props.workbookId, runtime, logger);
         } catch {
             setMigrating(false);
         }
-    }, [props.workbookId, reader.workbookFolders, runtime, logger]);
+    }, [props.workbookId, runtime, logger]);
 
     const backendValue = isNative ? 'Host File System' : 'Origin Private File System (Browser)';
     const schemaValue = props.workbookId && location ? displayPath(props.workbookId, location) : '';

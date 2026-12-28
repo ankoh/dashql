@@ -8,7 +8,8 @@ import type { ConnectionState } from '@akohn/dashql/platform/connections/connect
 import { LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
-import { WorkbookTestBackend, TEST_CONNECTION_ID } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
+import { TEST_CONNECTION_ID } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useEphemeralWorkbook, useWorkbookCreation, type WorkbookCreation } from './workbook_creation.js';
 import { setHyperLinkToken } from '../connections/hyper/hyper_link.js';
@@ -23,7 +24,7 @@ beforeAll(async () => { await core.DashQL.create({ wasmBinary: await DASHQL_PREC
 
 describe('workbook creation', () => {
     it('registers the scripts of a new workbook and writes its workbook file with the default connection', async () => {
-        const backend = new WorkbookTestBackend();
+        const backend = new TestAppStorage();
         const params = { hyper: { protocol: 'WASM', endpoint: '', tls: { clientKeyPath: '', clientCertPath: '', caCertsPath: '' } } } as const;
         let runtime!: Runtime;
         let createWorkbook!: WorkbookCreation;
@@ -39,7 +40,7 @@ describe('workbook creation', () => {
         const root = createRoot(document.createElement('div'));
         try {
             await act(async () => root.render(
-                <LoggerProvider><StorageProvider backend={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>,
+                <LoggerProvider><StorageProvider storage={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>,
             ));
             // The embedded database of the runtime of the test
             const database = runtime.createConnection(newConnectionFromParams(params), TEST_CONNECTION_ID);
@@ -67,7 +68,7 @@ describe('workbook creation', () => {
 
     it('holds a single ephemeral workbook that gives up its name and writes its marker', async () => {
         sessionStorage.removeItem('dashql.hyper_links');
-        const backend = new WorkbookTestBackend();
+        const backend = new TestAppStorage();
         const params = { hyper: { protocol: 'WASM', endpoint: '', tls: { clientKeyPath: '', clientCertPath: '', caCertsPath: '' } } } as const;
         let runtime!: Runtime;
         /// A connection of the runtime of the test
@@ -87,7 +88,7 @@ describe('workbook creation', () => {
         const root = createRoot(document.createElement('div'));
         try {
             await act(async () => root.render(
-                <LoggerProvider><StorageProvider backend={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>,
+                <LoggerProvider><StorageProvider storage={backend}><TestRuntime><Harness /></TestRuntime></StorageProvider></LoggerProvider>,
             ));
             const database = connection(TEST_CONNECTION_ID);
             let firstId = '';

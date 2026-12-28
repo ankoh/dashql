@@ -4,8 +4,7 @@ import * as core from '@akohn/dashql';
 
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
-
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { workbookPath } from '../../app/router.js';
 import { addTestConnection } from '../../tests/test_connections.js';
 import { SidebarTestApp } from './workbook_sidebar_test_app.js';
@@ -53,7 +52,7 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
     const workbooks = () => app.runtime.store.all('workbook');
 
     beforeEach(async () => {
-        app = new SidebarTestApp(new WorkbookTestBackend());
+        app = new SidebarTestApp(new TestAppStorage());
         // The sidebar takes the height of the container, the panel of the connections has its own below it
         container().style.height = '800px';
         app.render(null);

@@ -5,8 +5,9 @@ import type { Runtime } from '@akohn/dashql/runtime';
 import { useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
+import type { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import { LoggerProvider } from '../../host/logger_provider.js';
-import { StorageProvider, type StorageBackend } from '../../storage/storage_provider.js';
+import { StorageProvider } from '../../storage/storage_provider.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import { WorkbookViewModeProvider } from '../workbook_view_mode.js';
 import { WorkbookImportProvider } from '../persistence/workbook_import_provider.js';
@@ -29,7 +30,7 @@ export class SidebarTestApp {
     transitions = 0;
     setTransitions!: (next: number) => void;
 
-    constructor(private readonly backend: StorageBackend) { }
+    constructor(private readonly storage: AppStorage) { }
 
     /// Render what is pending, e.g. a navigation. The router navigates in a transition, React renders the pending
     /// transitions together: once a transition of the test commits, a navigation that was pending before it has too.
@@ -51,7 +52,7 @@ export class SidebarTestApp {
         this.root.render(
             <LoggerProvider>
                 <MemoryRouter>
-                    <StorageProvider backend={this.backend}>
+                    <StorageProvider storage={this.storage}>
                         <TestRuntime>
                             <WorkbookViewModeProvider>
                                 <WorkbookImportProvider>

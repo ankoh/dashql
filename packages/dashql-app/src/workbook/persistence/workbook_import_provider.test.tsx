@@ -12,9 +12,9 @@ import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
 import { DashQLCoreProvider } from '../../host/core_provider.js';
 import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { NativeStorageBackend } from '@akohn/dashql/platform/storage/native_storage_backend';
-import { WorkbookTestBackend, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { STORAGE_WORKBOOK_FILE, StorageBackendType, type WorkbookData } from '@akohn/dashql/platform/storage/storage_backend';
-import { StorageProvider, type StorageBackend } from '../../storage/storage_provider.js';
+import { StorageProvider } from '../../storage/storage_provider.js';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import { fsStore, makeFsMock, resetFsStore } from '@akohn/dashql/platform/testing/test_fs_mock';
 import { WorkbookImportProvider, importConflictOf, useWorkbookImport, type ConflictChoice, type WorkbookImportOptions } from './workbook_import_provider.js';
@@ -146,12 +146,12 @@ describe('WorkbookImportProvider', () => {
         delete globalThis.dashqlHost;
     });
 
-    async function renderProvider(backend: StorageBackend = storage) {
+    async function renderProvider() {
         const executor = { execute: vi.fn(), cancel: cancelQuery, watchProfile: () => () => { } };
         await act(async () => {
             root.render(
                 <MemoryRouter><LoggerProvider>
-                    <StorageProvider backend={backend}>
+                    <StorageProvider storage={storage}>
                         <TestRuntime {...executor}>
                             <DashQLCoreProvider>
                                 <WorkbookImportProvider reload={reload}>
@@ -723,15 +723,6 @@ describe('WorkbookImportProvider', () => {
                 expect(await folderWorkbook()).toEqual(before);
                 expect(reload).toHaveBeenCalledOnce();
             });
-        });
-    });
-
-    describe('without the storage of the app', () => {
-        it('rejects every import', async () => {
-            await renderProvider(new WorkbookTestBackend());
-            await expect(importBundle(bundleOf(), CENTERED)).rejects.toThrow('Workbook imports require the storage of the app');
-            await expect(findConflict(bundleOf())).rejects.toThrow('Workbook imports require the storage of the app');
-            await expect(importWithChoice(bundleOf(), 'replace')).rejects.toThrow('Workbook imports require the storage of the app');
         });
     });
 });

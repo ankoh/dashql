@@ -9,7 +9,7 @@ import { StorageBrowserView } from './storage_browser_view.js';
 import * as styles from './storage_browser_view.module.css';
 import { LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { OPFS_TESTS_FOLDER } from '@akohn/dashql/platform/opfs_root';
 import { OPFSDirectoryMock } from '@akohn/dashql/platform/testing/opfs_mock';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
@@ -50,7 +50,7 @@ describe('StorageBrowserView', () => {
     async function render() {
         await root.render(
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <RuntimeContextProvider value={runtime as unknown as Runtime}>
                         <StorageBrowserView onClose={onClose} />
                     </RuntimeContextProvider>

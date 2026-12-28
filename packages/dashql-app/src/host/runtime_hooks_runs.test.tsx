@@ -11,7 +11,7 @@ import { createQueryResponseStreamMetrics, type QueryExecutionResponseStream } f
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { createTestConnection } from '@akohn/dashql/runtime/testing/connection_fixtures';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { analyzeWorkbook } from '@akohn/dashql/runtime/testing/test_runtime';
 import { useComputeReady, useRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
@@ -119,7 +119,7 @@ describe('the runs of workbooks in the app', () => {
     let observer: Execution;
     let early: Execution | null = null;
     let observerCommits = 0;
-    let backend: WorkbookTestBackend;
+    let backend: TestAppStorage;
     let setupDatabase: () => Promise<EmbeddedComputeDatabase>;
     const capture = (execution: Execution) => { current = execution; };
     const captureObserver = (execution: Execution) => { observer = execution; observerCommits += 1; };
@@ -127,7 +127,7 @@ describe('the runs of workbooks in the app', () => {
     beforeEach(() => {
         fixtures = [fixture('first'), fixture('second')];
         early = null;
-        backend = new WorkbookTestBackend();
+        backend = new TestAppStorage();
         setupDatabase = async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase;
         container = document.createElement('div');
         document.body.appendChild(container);
@@ -148,7 +148,7 @@ describe('the runs of workbooks in the app', () => {
         const previousObserverCommits = observerCommits;
         await act(async () => {
             root.render(<LoggerProvider>
-                <StorageProvider backend={backend}>
+                <StorageProvider storage={backend}>
                     <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
                         {showRuntime ? <TestRuntime>
                             <SeedRuntime fixtures={fixtures}>

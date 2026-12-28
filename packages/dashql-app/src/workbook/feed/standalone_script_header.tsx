@@ -3,7 +3,7 @@ import type { EditorView } from '@codemirror/view';
 
 import { useAppConfig } from '../../config/app_config.js';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
-import { useStorageReader } from '../../storage/storage_provider.js';
+import { useAppStorage } from '../../storage/storage_provider.js';
 import { useConnectionLabeler } from '../connections/connection_labels.js';
 import type { ModifyWorkbookScripts, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { deleteScript, useScriptSelection } from '../scripts/script_selection.js';
@@ -43,7 +43,7 @@ export const StandaloneScriptHeader: React.FC<StandaloneScriptHeaderProps> = Rea
     const model = useScriptModel(workbookId, props.scriptKey);
     const fileName = model?.script.fileName ?? 'script.sql';
     const config = useAppConfig();
-    const storageReader = useStorageReader();
+    const appStorage = useAppStorage();
 
     // The connection of the script, labeled like the feed labels it
     const labeler = useConnectionLabeler();
@@ -80,7 +80,7 @@ export const StandaloneScriptHeader: React.FC<StandaloneScriptHeaderProps> = Rea
             connection={connection}
             display={display}
             editorView={props.editorView ?? null}
-            storageReader={storageReader}
+            appStorage={appStorage}
             onTarget={NO_TARGET}
             onPickConnection={pickConnection}
             onRename={rename}

@@ -10,7 +10,7 @@ import type { EmbeddedComputeDatabase } from '@akohn/dashql/platform/embedded_da
 import { createDefaultConnectionParamsForConnector, newConnectionFromParams, newDefaultHyperWasmConnection } from '@akohn/dashql/platform/connections/connection_params';
 import type { NewConnection } from '@akohn/dashql/platform/connections/connection_state';
 import { CONNECTOR_INFOS, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
 import { EmbeddedDatabaseProvider } from '../host/embedded_database_provider.js';
@@ -66,7 +66,7 @@ for (const [name, newConnection] of CASES) describe(`deleting a connection in it
         const setupDatabase = async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase;
         await act(async () => {
             root.render(<LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
                         <TestRuntime>
                             <Settings newConnection={newConnection} capture={next => { runtime = next; }} onClose={onClose} />

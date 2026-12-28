@@ -6,7 +6,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import * as core from '@akohn/dashql';
 
 import { STORAGE_WORKBOOK_FILE } from '@akohn/dashql/platform/storage/storage_backend';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { useSharedWorkbookImport } from './shared_workbook_import.js';
 import { PlatformEventListenerProvider, usePlatformEventListener } from '../../host/events/event_listener_provider.js';
 import type { PlatformEventListener } from '../../host/events/event_listener.js';
@@ -55,7 +55,7 @@ describe('the import of a shared workbook', () => {
         // which does nothing in the production build of the tests
         const renderWith = (importer: 'none' | 'visible' | 'hidden') => root.render(
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <MemoryRouter initialEntries={['/']}>
                         <PlatformEventListenerProvider>
                             <DashQLCoreProvider>

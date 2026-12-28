@@ -32,7 +32,7 @@ import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types'
 import { useLastFocusedEditor } from '../editor/editor_focus.js';
 import { scriptEditorState, type DashQLParameterClick } from '../editor/script_editor_state.js';
 import { type KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
-import { useStorageReader } from '../../storage/storage_provider.js';
+import { useAppStorage } from '../../storage/storage_provider.js';
 import { FEED_GAP, REVEAL_MARGIN, useWorkbookFeedLayout } from './workbook_feed_layout.js';
 import { revealShift } from '../../utils/reveal.js';
 import { ScriptFeedRow, type ScriptFeedRowProps } from './workbook_feed_row.js';
@@ -167,7 +167,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         setDisplayEntries({ source: canonicalEntries, entries: canonicalEntries });
     }, [canonicalEntries]);
     const scriptConnections = useScriptConnectionViews(props.scriptConnections);
-    const storageReader = useStorageReader();
+    const appStorage = useAppStorage();
     const workbookId = props.workbookScripts.workbookId;
 
     // The workbook and the connections change with their views.
@@ -431,7 +431,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         workbookId,
         connections: scriptConnections,
         entries,
-        storageReader: storageReader,
+        appStorage,
         scriptDebugMode,
         formattingDebugMode,
         keywordCase,
@@ -441,7 +441,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         feed: feedCommands,
         onParameterClick: handleParameterClick,
         topInset,
-    }), [workbookId, entries, rowsActive, scriptConnections, storageReader, scriptDebugMode, formattingDebugMode, keywordCase, resultToggles, handleToggleResult, feedCommands, handleParameterClick, topInset]);
+    }), [workbookId, entries, rowsActive, scriptConnections, appStorage, scriptDebugMode, formattingDebugMode, keywordCase, resultToggles, handleToggleResult, feedCommands, handleParameterClick, topInset]);
 
     const getScrollElement = React.useCallback(() => feedLayout.listRef.current?.element ?? null, [feedLayout.listRef]);
     // The sortable items keep their identity with the entries, every row reads them

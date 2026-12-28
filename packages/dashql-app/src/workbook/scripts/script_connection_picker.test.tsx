@@ -8,7 +8,7 @@ import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_
 
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 
 import { ScriptConnectionPicker, type ScriptConnectionView } from './script_connection_picker.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
@@ -33,7 +33,7 @@ describe('ScriptConnectionPicker', () => {
     function render(connection: ScriptConnectionView | null = null) {
         act(() => root.render(
             <LoggerProvider>
-                <StorageProvider backend={new WorkbookTestBackend()}>
+                <StorageProvider storage={new TestAppStorage()}>
                     <TestRuntime>
                         <ScriptConnectionPicker
                             workbookId="workbook"

@@ -10,7 +10,7 @@ import { AppConfig, AppSettings as AppSettingsValue, useAppConfig, useAppReconfi
 import { useAppSetupConfirmation } from '../app/loading/app_setup_confirmation.js';
 import { useLogger } from '../host/logger_provider.js';
 import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
-import { useStorageReader } from '../storage/storage_provider.js';
+import { useAppStorage } from '../storage/storage_provider.js';
 import { useAppRestart } from '../host/app_hand_over.js';
 import { reloadPage } from '../host/reload_page.js';
 import { useColorSchemeSetting } from '../config/color_scheme.js';
@@ -57,7 +57,7 @@ export function AppSettings(props: { onClose: () => void; }) {
     const reconfigure = useAppReconfigure();
     const confirmFinishedSetup = useAppSetupConfirmation();
     const logger = useLogger();
-    const storageReader = useStorageReader();
+    const appStorage = useAppStorage();
     const restartApp = useAppRestart();
 
     const [isClearing, setIsClearing] = React.useState(false);
@@ -84,7 +84,7 @@ export function AppSettings(props: { onClose: () => void; }) {
         setIsRestarting(true);
         try {
             // The restart reloads the tab before the settings sync would persist the settings
-            await storageReader.backend.saveAppSettings(settings);
+            await appStorage.saveAppSettings(settings);
             reconfigure((value: AppConfig | null) => (value == null ? null : { ...value, settings }));
             await restartApp();
         } catch (error) {
@@ -93,7 +93,7 @@ export function AppSettings(props: { onClose: () => void; }) {
             }, "app_settings");
             setIsRestarting(false);
         }
-    }, [config, reconfigure, restartApp, storageReader, logger]);
+    }, [config, reconfigure, restartApp, appStorage, logger]);
     const revertSetupConfirmation = React.useCallback(() => {
         // Pause after the setup, the app shows the setup page again until the user confirms it
         reconfigure((value: AppConfig | null) => (value == null ? null : {
@@ -132,11 +132,6 @@ export function AppSettings(props: { onClose: () => void; }) {
     }, [reconfigure]);
 
     const clearStorage = React.useCallback(async () => {
-        if (!storageReader.backend.clearAllStorage) {
-            logger.warn("clearAllStorage not supported by storage backend", {}, "app_settings");
-            return;
-        }
-
         const confirmed = confirm(
             "This will delete ALL stored data including all connections, workbooks, and scripts. This action cannot be undone.\n\nAre you sure you want to clear all storage?"
         );
@@ -148,7 +143,7 @@ export function AppSettings(props: { onClose: () => void; }) {
         try {
             setIsClearing(true);
             logger.info("Clearing all storage", {}, "app_settings");
-            await storageReader.backend.clearAllStorage();
+            await appStorage.clearAllStorage();
             logger.info("Storage cleared successfully", {}, "app_settings");
             alert("Storage cleared successfully. The page will now reload.");
             reloadPage();
@@ -160,7 +155,7 @@ export function AppSettings(props: { onClose: () => void; }) {
         } finally {
             setIsClearing(false);
         }
-    }, [storageReader, logger]);
+    }, [appStorage, logger]);
 
     // A row with the name of a boolean setting and its switch
     const toggle = (key: ToggleSettingKey, name: string) => {

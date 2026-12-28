@@ -3,7 +3,6 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import type { ConnectionEntry, WorkbookData } from '@akohn/dashql/platform/storage/storage_backend';
 import { makeFsMock, resetFsStore } from '@akohn/dashql/platform/testing/test_fs_mock';
 import type { ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
@@ -37,7 +36,7 @@ type SeedScript = [string, string, string];
 let formatVersion = 0;
 
 /// Store a workbook with both connections in the manifest
-async function seedWorkbook(backend: WorkbookTestBackend | TestAppStorage, scripts: SeedScript[], connectionIds: string[] = [HYPER_ID, TRINO_ID]): Promise<void> {
+async function seedWorkbook(backend: TestAppStorage, scripts: SeedScript[], connectionIds: string[] = [HYPER_ID, TRINO_ID]): Promise<void> {
     const params = new Map([[HYPER_ID, HYPER_PARAMS], [TRINO_ID, TRINO_PARAMS]]);
     backend.connections = [HYPER_ID, TRINO_ID].map(id => ({ id, params: params.get(id)! } as ConnectionEntry));
     await backend.saveWorkbook(WORKBOOK_ID, {
@@ -115,7 +114,7 @@ describe('Workbook connections', () => {
 
     describe('restoring', () => {
         it('analyzes every script in the catalog of its own connection', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [
                 ['define.sql', HYPER_ID, 'create table items (id int)'],
                 ['remote.sql', TRINO_ID, 'select id from items'],
@@ -134,7 +133,7 @@ describe('Workbook connections', () => {
         });
 
         it('attaches a known connection that a script uses but the workbook file misses', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [['remote.sql', TRINO_ID, 'select 1']], [HYPER_ID]);
             const restored = await restore(backend);
 
@@ -144,7 +143,7 @@ describe('Workbook connections', () => {
         });
 
         it('registers a connection that only the workbook file knows', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [['remote.sql', TRINO_ID, 'select 1']]);
             backend.connections = backend.connections!.filter(entry => entry.id !== TRINO_ID);
             const restored = await restore(backend);
@@ -155,7 +154,7 @@ describe('Workbook connections', () => {
         });
 
         it('drops the copies of connections that no script uses', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [['query.sql', HYPER_ID, 'select 1']]);
             const restored = await restore(backend);
 
@@ -168,7 +167,7 @@ describe('Workbook connections', () => {
 
     describe('changing the connection of a script', () => {
         it('moves the script between catalogs and keeps it there across a reload', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [
                 ['define.sql', HYPER_ID, 'create table items (id int)'],
                 ['query.sql', TRINO_ID, 'select id from items'],
@@ -195,7 +194,7 @@ describe('Workbook connections', () => {
         });
 
         it('takes the declarations of a moved script out of the catalog it leaves', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [
                 ['define.sql', HYPER_ID, 'create table items (id int)'],
                 ['local.sql', HYPER_ID, 'select id from items'],
@@ -219,7 +218,7 @@ describe('Workbook connections', () => {
         });
 
         it('attaches a newly picked connection to the workbook file before the scripts reference it', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [['query.sql', HYPER_ID, 'select 1']], [HYPER_ID]);
             const restored = await restore(backend);
             pickConnection(restored, 'query.sql', TRINO_ID);
@@ -232,7 +231,7 @@ describe('Workbook connections', () => {
         });
 
         it('keeps the reference to a connection that the app can not resolve', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             const unknownId = 'dddddddd-eeee-4fff-8aaa-bbbbbbbbbbbb';
             // A hand-edited workbook file names a connection without a copy
             await seedWorkbook(backend, [['query.sql', unknownId, 'select 1'], ['other.sql', HYPER_ID, 'select 2']], [HYPER_ID]);
@@ -258,7 +257,7 @@ describe('Workbook connections', () => {
         });
 
         it('releases a connection after its last script moved away', async () => {
-            const backend = new WorkbookTestBackend();
+            const backend = new TestAppStorage(dql);
             await seedWorkbook(backend, [['query.sql', TRINO_ID, 'select 1']]);
             let restored = await restore(backend);
             expect(workbooksOf(restored, TRINO_ID)).toEqual([WORKBOOK_ID]);

@@ -7,12 +7,12 @@ import { AppConfigProvider, CONFIG_URL, useAppConfig, useAppReconfigure, type Ap
 import { LoggerProvider, useLogger } from '../host/logger_provider.js';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { StorageProvider } from '../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 
 describe('AppSettingsSync', () => {
     let root: ReturnType<typeof createTestRoot>;
-    let backend: WorkbookTestBackend;
+    let backend: TestAppStorage;
     let config: AppConfig | null;
     let ready: boolean;
     let logger: Logger;
@@ -30,7 +30,7 @@ describe('AppSettingsSync', () => {
         await root.render(
             <LoggerProvider>
                 <AppConfigProvider>
-                    <StorageProvider backend={backend}>
+                    <StorageProvider storage={backend}>
                         <AppSettingsSync>
                             <Capture />
                         </AppSettingsSync>
@@ -44,7 +44,7 @@ describe('AppSettingsSync', () => {
 
     beforeEach(() => {
         root = createTestRoot();
-        backend = new WorkbookTestBackend();
+        backend = new TestAppStorage();
         config = null;
         ready = false;
     });
@@ -66,7 +66,7 @@ describe('AppSettingsSync', () => {
             agentEnabled: true,
             agentPort: 9010,
         } as NonNullable<AppConfig['settings']>;
-        backend.appSettings = stored;
+        await backend.saveAppSettings(stored);
         await render();
         expect(ready).toBe(false);
         await vi.waitFor(() => expect(ready).toBe(true));
@@ -91,7 +91,7 @@ describe('AppSettingsSync', () => {
             root.unmount();
             root = createTestRoot();
             ready = false;
-            backend.appSettings = stored as NonNullable<AppConfig['settings']>;
+            await backend.saveAppSettings(stored as NonNullable<AppConfig['settings']>);
             await render();
             await vi.waitFor(() => expect(ready).toBe(true));
             expect(config!.settings).not.toHaveProperty('windowLayout');
@@ -113,7 +113,7 @@ describe('AppSettingsSync', () => {
 
         act(() => reconfigure(c => c == null ? null : { ...c, settings: { ...c.settings, scriptDebugMode: true } }));
         // The settings are saved after the changes pause
-        await vi.waitFor(() => expect(backend.appSettings?.scriptDebugMode).toBe(true));
+        await vi.waitFor(async () => expect((await backend.loadAppSettings())?.scriptDebugMode).toBe(true));
     });
 
     it('logs failures to load and save the settings', async () => {
