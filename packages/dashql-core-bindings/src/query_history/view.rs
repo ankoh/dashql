@@ -351,7 +351,7 @@ pub struct QueryView {
     pub error: Option<QueryErrorView>,
     pub result_table: Option<QueryResultTableView>,
     /// Was the result read from the stored result of its script?
-    pub served_from_cache: bool,
+    pub from_stored_result: bool,
     pub latest_progress_update: Option<QueryLatestProgressView>,
     pub revision: u64,
 }
@@ -388,7 +388,7 @@ impl QueryView {
                 .as_ref()
                 .map(|e| QueryErrorView { message: e.message.clone(), details: e.details.clone() }),
             result_table: query.result_table.map(|t| QueryResultTableView { id: t.id, rows: t.rows }),
-            served_from_cache: query.read_from_file,
+            from_stored_result: query.read_from_file,
             latest_progress_update: query
                 .latest_progress_update
                 .as_ref()

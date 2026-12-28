@@ -9,9 +9,9 @@ export type RunEvent =
     /// A connection that statements run on can't be used, by its label, e.g. `trino http://localhost:8080`
     | { type: 'connection_failed'; connection: string; error: string }
     | { type: 'script_started'; script: string }
-    /// A script ran or the cache served its result: the query of the result, its rows, a table with its schema and its
-    /// first rows (`rows` of the options of the run) and the file of its stored result
-    | { type: 'script_done'; script: string; ms: number; queryId: number | null; rows: number | null; table: arrow.Table | null; cached: boolean; file: string | null }
+    /// A script ran or the run reused its stored result: the query of the result, its rows, a table with its schema and
+    /// its first rows (`rows` of the options of the run) and the file of its stored result
+    | { type: 'script_done'; script: string; ms: number; queryId: number | null; rows: number | null; table: arrow.Table | null; fromStoredResult: boolean; file: string | null }
     /// A statement of a script failed: the error and the statement that was sent
     | { type: 'script_failed'; script: string; ms: number; error: string; statement: string | null }
     /// The run stopped a running script, e.g. after another script failed

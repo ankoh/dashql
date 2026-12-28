@@ -382,7 +382,7 @@ fn http() -> Value {
 fn go_online(host: &FakeHost, params: Value) {
     let params = object(params);
     host.setup(SetupEvent::Started { status: ConnectionStatus::ChannelSetupStarted, params });
-    host.setup(SetupEvent::ChannelReady(ConnectionChannel::Host(1)));
+    host.setup(SetupEvent::ChannelReady(ConnectionChannel::Platform(1)));
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
 }
 

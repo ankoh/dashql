@@ -643,7 +643,7 @@ fn a_trino_refresh_without_catalogs_reads_the_catalogs_of_the_server() {
     assert_eq!(host.queries.borrow()[0].query_type, QueryType::CatalogQueryInformationSchema);
     assert!(host.queries.borrow()[1].sql.contains("FROM \"hive\".information_schema.columns\nUNION ALL"));
     assert!(host.queries.borrow()[1].sql.contains("FROM \"system\".information_schema.columns"));
-    assert!(trino.connection.catalog_updates().described);
+    assert!(trino.connection.catalog_updates().loaded_once);
 }
 
 #[test]
@@ -652,7 +652,7 @@ fn a_trino_refresh_rejects_an_empty_metadata_result() {
     let (outcome, _) = trino.run(None, &mut Host::new(|_| Ok(no_rows())));
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Failed);
     assert_eq!(outcome.error.as_deref(), Some("information_schema returned no catalog relations"));
-    assert!(!trino.connection.catalog_updates().described);
+    assert!(!trino.connection.catalog_updates().loaded_once);
 }
 
 #[test]
@@ -1049,7 +1049,7 @@ fn hyper_queries_standard_and_cloud_attachments_and_merges_their_catalogs() {
         "CREATE FUNCTION \"hyper\".\"pg_catalog\".\"wasm_catalog_function\"(\"arg1\" integer) RETURNS bigint;"
     ));
     assert_eq!(hyper.function_count(), 1);
-    assert!(hyper.connection.catalog_updates().described);
+    assert!(hyper.connection.catalog_updates().loaded_once);
 }
 
 #[test]
@@ -1201,7 +1201,7 @@ fn an_update_of_the_functions_reads_only_the_functions() {
     assert_eq!(hyper.function_count(), bundled_function_count() + 1);
     assert_eq!(hyper.relations_text(), relations);
     // It describes nothing, only a full refresh does
-    assert!(hyper.connection.catalog_updates().described);
+    assert!(hyper.connection.catalog_updates().loaded_once);
 
     // Trino has no functions to read
     let mut trino = trino(json!({}));
@@ -1360,7 +1360,7 @@ fn hyper_answers_about_relations_without_parsing_and_leaves_the_functions_alone(
     assert!(hyper.relations_text().contains("\"b\" \"int8\""));
     assert_eq!(hyper.function_count(), 0);
     // A lookup doesn't describe the connection
-    assert!(!hyper.connection.catalog_updates().described);
+    assert!(!hyper.connection.catalog_updates().loaded_once);
 
     // The next answer replaces the table
     *columns.borrow_mut() = vec!["c"];
@@ -1837,7 +1837,7 @@ fn a_forced_refresh_cancels_a_running_one_once_and_starts_after_it_ended() {
     let outcome = registry.finish(true);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded);
     assert!(outcome.announces());
-    assert!(registry.connection.catalog_updates().described);
+    assert!(registry.connection.catalog_updates().loaded_once);
 }
 
 #[test]

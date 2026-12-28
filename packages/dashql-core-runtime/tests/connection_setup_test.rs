@@ -873,7 +873,7 @@ fn hyper_connects_the_channel_of_its_protocol() {
         let host = Rc::new(FakeHost::default());
         block_on(setup_hyper(host.clone(), hyper_params(protocol), CancellationToken::new())).unwrap();
         assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelReady"]);
-        assert_eq!(host.ready_channel(), ConnectionChannel::Host(9));
+        assert_eq!(host.ready_channel(), ConnectionChannel::Platform(9));
         let params = host.params();
         assert!(params.get("draftRows").is_none());
         assert_eq!(params["protocol"], protocol);

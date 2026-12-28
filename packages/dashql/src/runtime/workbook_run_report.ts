@@ -95,7 +95,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
             return null;
         }
     };
-    const resultOf = async (script: string, queryId: number | null, cached: boolean): Promise<RunEvent> => {
+    const resultOf = async (script: string, queryId: number | null, fromStoredResult: boolean): Promise<RunEvent> => {
         const ms = elapsed(script);
         // The history of the connection counts the rows of the result of the query
         const rows = queryId == null ? null : queryOf(queryId)?.resultTable?.rows ?? null;
@@ -103,7 +103,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
         // The executor writes the stored result after the query resolved
         await runtime.module.flushResultWrites();
         const file = queryId == null || options.resultFile == null ? null : await options.resultFile(script);
-        return { type: 'script_done', script, ms, queryId, rows, table, cached, file };
+        return { type: 'script_done', script, ms, queryId, rows, table, fromStoredResult, file };
     };
     const onScript = (script: string, event: ScriptRunEvent) => {
         switch (event.type) {
@@ -111,11 +111,10 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
                 startedAt.set(script, performance.now());
                 report(async () => ({ type: 'script_started', script }));
                 break;
-            case 'cached':
+            case 'reused':
             case 'done': {
                 record(script, 'ok');
-                const cached = event.type === 'cached';
-                report(() => resultOf(script, event.queryId, cached));
+                report(() => resultOf(script, event.queryId, event.type === 'reused'));
                 break;
             }
             case 'failed': {

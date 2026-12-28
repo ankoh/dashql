@@ -448,7 +448,7 @@ back unchanged. A call that was cancelled fails with `HostError::cancelled()`, t
 never matches the text of a message. How errors reach the callers is in
 [Errors](dashql_runtime.md#errors). A `CancellationToken` keeps one waker per future that waits for it and drops it
 with the future, so a token that lives long gathers nothing. `host::signal` has a value sent once (`oneshot`) and a
-condition that tasks wait for (`Notify`), `host::shared_task` a task that runs once for everyone who waits for it, e.g.
+condition that tasks wait for (`Notify`), `host::single_flight` a task that runs once for everyone who waits for it, e.g.
 the refresh of a token.
 
 **Shutdown.** `Runtime::shutdown` of the module stops the runs and the catalog loader, waits for the writes of the
@@ -492,7 +492,7 @@ The module runs on one thread and a panic kills it. The runtime crates follow th
   its locals: no phase enum, no ids of requests and timers that a caller feeds back, no `poll` of its own. What runs at
   the same time is composed with `futures-util`: `join_all` and `try_join`, `select` of a future and one that never ends
   (`-> Infallible`, e.g. the profile next to the pages of a Trino query), `FuturesOrdered` (the chunks of Hyper),
-  `FuturesUnordered` (the statements of a run), `Shared` (`SharedTask`). A cancellation drops the future at one place,
+  `FuturesUnordered` (the statements of a run), `Shared` (`SingleFlight`). A cancellation drops the future at one place,
   `CancellationToken::run`, instead of a check per step; what has to outlive it runs in a task of its own
   (`Host::spawn`). A `Future` is implemented by hand only for the primitives of `host::signal` and the token. Tests run
   the functions on a `TestHost` (`dashql_snapshots::executor`), whose time they advance. Deciding what to do stays a

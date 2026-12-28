@@ -18,7 +18,7 @@ use super::api::{
 };
 use super::types::{SalesforceConnectionParams, SalesforceCoreAccessToken, SalesforceTokens};
 use crate::connections::ConnectorType;
-use crate::host::shared_task::SharedTask;
+use crate::host::single_flight::SingleFlight;
 use crate::host::timeout;
 use crate::http::{CancellationToken, Headers, HttpHost, HttpRequest};
 use crate::hyper::{HyperChannelContext, HyperHttpChannel};
@@ -49,14 +49,14 @@ struct CredentialsState {
 pub struct SalesforceCredentials {
     state: Rc<RefCell<CredentialsState>>,
     /// The refresh of the tokens
-    refresh: SharedTask<RefreshOutcome>,
+    refresh: SingleFlight<RefreshOutcome>,
 }
 
 impl SalesforceCredentials {
     /// The credentials of a login with its tokens
     pub fn new(params: &SalesforceConnectionParams, tokens: SalesforceTokens) -> Self {
         let state = CredentialsState { tokens, params: params.clone() };
-        Self { state: Rc::new(RefCell::new(state)), refresh: SharedTask::default() }
+        Self { state: Rc::new(RefCell::new(state)), refresh: SingleFlight::default() }
     }
 
     /// The tokens as they are now

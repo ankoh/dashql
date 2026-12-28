@@ -46,8 +46,8 @@ pub struct OAuthPkceChallenge {
 /// go of is closed.
 #[derive(Clone, PartialEq)]
 pub enum ConnectionChannel {
-    /// A channel of the host by its handle: the embedded Hyper, or Hyper over gRPC through the native proxy
-    Host(ChannelId),
+    /// A channel that the platform holds, by its handle: the embedded Hyper, or Hyper over gRPC through the native proxy
+    Platform(ChannelId),
     /// A Trino server, with the auth and the access token
     Trino(SharedTrinoChannel),
     /// The HTTP API of a Hyper with the headers of every request, e.g. the token of a link
@@ -62,14 +62,16 @@ impl ConnectionChannel {
     pub async fn fresh<H: crate::http::HttpHost>(&self, host: &std::rc::Rc<H>) -> Result<(), String> {
         match self {
             ConnectionChannel::Salesforce(channel) => channel.fresh(host).await,
-            ConnectionChannel::Host(_) | ConnectionChannel::Trino(_) | ConnectionChannel::HyperHttp { .. } => Ok(()),
+            ConnectionChannel::Platform(_) | ConnectionChannel::Trino(_) | ConnectionChannel::HyperHttp { .. } => {
+                Ok(())
+            }
         }
     }
 
     /// The handle of a channel of the host, none for the channels that the connection speaks itself
     pub fn host_handle(&self) -> Option<ChannelId> {
         match self {
-            ConnectionChannel::Host(handle) => Some(*handle),
+            ConnectionChannel::Platform(handle) => Some(*handle),
             _ => None,
         }
     }
@@ -95,7 +97,7 @@ impl ConnectionChannel {
 impl fmt::Debug for ConnectionChannel {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ConnectionChannel::Host(handle) => f.debug_tuple("Host").field(handle).finish(),
+            ConnectionChannel::Platform(handle) => f.debug_tuple("Platform").field(handle).finish(),
             ConnectionChannel::Trino(channel) => f.debug_tuple("Trino").field(channel).finish(),
             ConnectionChannel::HyperHttp { channel, .. } => {
                 f.debug_struct("HyperHttp").field("endpoint", &channel.client().endpoint().to_string()).finish()

@@ -42,16 +42,16 @@ export function workbookEvents(prev: WorkbookActivity, next: WorkbookActivity): 
 /// The queries that finished. A run of all scripts tells its successes as a whole.
 function queryEvents(prev: WorkbookActivity, next: WorkbookActivity): WorkbookEvent[] {
     const events: WorkbookEvent[] = [];
-    for (const { scriptKey, name, queryId, status, durationMs, error, rows, fromCache } of next.queries) {
+    for (const { scriptKey, name, queryId, status, durationMs, error, rows, fromStoredResult } of next.queries) {
         if (!queryIsDone(status)) continue;
         const before = prev.queries.find(q => q.scriptKey === scriptKey);
         if (before != null && before.queryId === queryId && queryIsDone(before.status)) continue;
         if (status === QueryExecutionStatus.SUCCEEDED) {
             if (next.run?.busy) continue;
             // A stored result that a script without a query shows is the workbook opening, no script ran
-            if (fromCache && before == null) continue;
+            if (fromStoredResult && before == null) continue;
             const parts: string[] = [];
-            if (fromCache) parts.push('stored result');
+            if (fromStoredResult) parts.push('stored result');
             else if (durationMs != null) parts.push(`in ${formatMilliseconds(durationMs)}`);
             if (rows != null) parts.push(rows === 1 ? '1 row' : `${rows.toLocaleString()} rows`);
             events.push({ source: 'query', text: `${name} ran`, detail: parts.length > 0 ? parts.join(' · ') : null, scriptKey });

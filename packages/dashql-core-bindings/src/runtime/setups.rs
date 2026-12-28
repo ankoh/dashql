@@ -406,14 +406,14 @@ impl Connections {
     /// Set up a connection with its connector and check its health, see `Runtime.setupConnection`. A connection of an
     /// authentication whose login another connection holds takes its credentials, no OAuth flow runs
     /// (docs/design/connection_authentication.md). Credentials that no longer refresh run the login again, unless the
-    /// setup is the one of a connection that connects with another (`with_other`): it never opens a login page, it
+    /// setup is the one of a connection that connects with another (`reuses_login`): it never opens a login page, it
     /// fails without credentials to take. A setup that succeeded sets up the other connections of the authentication
     /// that are neither online nor setting up.
     pub(crate) fn setup(
         self: &Rc<Self>,
         connection_id: String,
         options: SetupOptions,
-        with_other: bool,
+        reuses_login: bool,
     ) -> impl Future<Output = SetupOutcome> + 'static {
         let force_relogin = options.force_relogin.unwrap_or(false);
         // The credentials of the login of the authentication, unless the user logs in again
@@ -429,7 +429,7 @@ impl Connections {
                 Some(params) => connector_params(params, connector)?,
                 None => state.params().without_draft_rows().params,
             };
-            if with_other && credentials.is_none() && connector.connector().logs_in(&params) {
+            if reuses_login && credentials.is_none() && connector.connector().logs_in(&params) {
                 return Err("no connection of the authentication holds a login to share".to_string());
             }
             Ok((connector, params))
@@ -470,7 +470,7 @@ impl Connections {
             };
             let ready = match shared {
                 Some(Ok(())) => Ok(()),
-                Some(Err(failure)) if failure.cancelled || with_other => Err(failure),
+                Some(Err(failure)) if failure.cancelled || reuses_login => Err(failure),
                 // The login runs again: the shared credentials no longer refresh, or there are none
                 Some(Err(_)) | None => match connector {
                     ConnectorType::Hyper => setup_hyper(host.clone(), params, token.clone()).await,
@@ -497,7 +497,7 @@ impl Connections {
             }
             match outcome {
                 Ok(()) => {
-                    if !with_other {
+                    if !reuses_login {
                         connections.set_up_with(&connection_id, oauth_redirect);
                     }
                     SetupOutcome::succeeded(None)

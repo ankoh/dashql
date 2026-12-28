@@ -642,7 +642,7 @@ describe('the runs of scripts of the runtime', () => {
         // The workbook keeps one file of the script, named after the script and its key
         expect(f.cache!.names(f.workbookId)).toEqual([expect.stringMatching(/^foo\.[0-9a-f]{64}\.[0-9a-f]{20}\.parquet$/)]);
         f.core.flush();
-        expect(queryView(f.core, f.script('foo.sql').latestQueryId!)).toMatchObject({ servedFromCache: false });
+        expect(queryView(f.core, f.script('foo.sql').latestQueryId!)).toMatchObject({ fromStoredResult: false });
         // The second run reuses the stored result instead of the connection. The script shows the result that it wrote
         // to that file already, the run doesn't read the file again.
         const shown = f.script('foo.sql').latestQueryId;
@@ -784,7 +784,7 @@ describe('the runs of scripts of the runtime', () => {
         f.core.showWorkbook(f.workbookId);
         await vi.waitFor(() => expect(f.script('foo.sql').latestResultQueryId).not.toBeNull());
         const query = queryView(f.core, f.script('foo.sql').latestResultQueryId!)!;
-        expect(query).toMatchObject({ servedFromCache: true });
+        expect(query).toMatchObject({ fromStoredResult: true });
         expect(f.core.table(query.resultTable?.id)?.getChild('a')?.toArray()).toEqual(Int32Array.from([41]));
         expect(f.script('bar.sql').latestResultQueryId).toBeNull();
         expect(f.executeQuery).not.toHaveBeenCalled();

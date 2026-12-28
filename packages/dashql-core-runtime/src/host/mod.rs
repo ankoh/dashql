@@ -9,8 +9,8 @@
 //! e.g. `storage::StorageHost` for the storage writer. A host call that fails returns a `HostError`, the error of the
 //! task that made it, never a panic.
 
-pub mod shared_task;
 pub mod signal;
+pub mod single_flight;
 
 use std::any::Any;
 use std::fmt;

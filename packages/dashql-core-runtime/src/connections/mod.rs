@@ -444,10 +444,10 @@ impl ConnectionState {
     }
 
     /// Restore the state of the catalog updates that the files of a restored catalog hold: whether the catalog
-    /// describes the connection and the relations that no update answered yet
-    pub fn restore_catalog_updates(&mut self, described: Option<bool>, touched_relations: Option<Vec<RelationName>>) {
-        if let Some(described) = described {
-            self.catalog_updates.described = described;
+    /// was loaded and the relations that no update answered yet
+    pub fn restore_catalog_updates(&mut self, loaded_once: Option<bool>, touched_relations: Option<Vec<RelationName>>) {
+        if let Some(loaded_once) = loaded_once {
+            self.catalog_updates.loaded_once = loaded_once;
         }
         if let Some(touched_relations) = touched_relations {
             self.catalog_updates.touched_relations = touched_relations;

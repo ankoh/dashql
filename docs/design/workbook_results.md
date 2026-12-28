@@ -207,7 +207,7 @@ The query is in the history of its connection before the runtime describes it. O
 through the mount while it is pinned, and the history records it like the result of a streamed query, with empty
 metadata and zeroed stream metrics; then the shared success path runs, the analysis of the result follows the query like
 the one of a streamed result and holds up neither the query nor the run. The query records whether it was
-read from the file (`servedFromCache`), for the UI.
+read from the file (`fromStoredResult`), for the UI.
 
 Cancellation during a lookup is treated like any other cancellation, the query ends at once. A read runs to its end,
 the run of the query owns the table that it read, then the query ends as cancelled.

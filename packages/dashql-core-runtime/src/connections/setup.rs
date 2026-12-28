@@ -133,12 +133,12 @@ impl ConnectionState {
         self.status.health()
     }
 
-    /// A connection that comes online is described if nothing describes it yet, and always if its database doesn't
+    /// The catalog of a connection that comes online is loaded if it never was, and always if its database doesn't
     /// outlive the app
     fn request_catalog(&mut self) {
         if !self.params.connector.connector().catalog_is_durable(&self.params.params) {
             self.catalog_updates.request(CatalogRefreshRequest::Forced);
-        } else if !self.catalog_updates.described {
+        } else if !self.catalog_updates.loaded_once {
             self.catalog_updates.request(CatalogRefreshRequest::Missing);
         }
     }

@@ -62,12 +62,12 @@ export interface QueryChannelsDependencies {
 }
 
 /// The half of the queries of the runtime that touches the objects of the platform (docs/design/dashql_runtime.md). The
-/// runtime describes a query itself: the target on the channel of its connection, the key of its result and what the
-/// executor does around it; the connections own the channels that the runtime speaks (Trino, Hyper over HTTP, the
+/// runtime decides itself how a query runs: the target on the channel of its connection, the key of its result and what
+/// the executor does around it; the connections own the channels that the runtime speaks (Trino, Hyper over HTTP, the
 /// Hyper of Salesforce) with their tokens. This class keeps the channel of the host of a query, runs the queries of the
 /// channels of the host (the gRPC channel of Hyper, the embedded Hyper, the channels of tests), keeps the stored
-/// results of the scripts over the compute database, and gives a caller in TypeScript the result table and the error
-/// of a failed query.
+/// results of the scripts over the compute database, and gives a caller in TypeScript the result table and the error of
+/// a failed query.
 export class QueryChannels {
     private readonly records = new Map<number, QueryRecord>();
 

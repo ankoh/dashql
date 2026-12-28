@@ -156,7 +156,7 @@ describe('the card of a script', () => {
     it('marks a result that was read from its stored file in the status bar', async () => {
         const stored = { name: 'n', key: 'key', writtenAt: Date.now() - 8 * 60_000, current: true };
         const script = fakeScript(1, '01_alpha.sql', 'SELECT 1', { latestQueryId: 42, analysisOutdated: false, storedResult: stored } as never);
-        const { props } = cardProps(fakeScriptModel({ script, query: fakeQueryModel(succeeded(42, { servedFromCache: true } as never)) }));
+        const { props } = cardProps(fakeScriptModel({ script, query: fakeQueryModel(succeeded(42, { fromStoredResult: true } as never)) }));
         render({ ...props, connection: connection() });
         expect(container.textContent).toContain('Result read from its stored file');
         await vi.waitFor(() => expect(container.querySelector('[data-testid="stored-result"]')?.textContent).toBe('Stored'));
@@ -169,7 +169,7 @@ describe('the card of a script', () => {
     it('marks a stored result of an earlier text of the script as outdated', async () => {
         const stored = { name: 'n', key: 'key', writtenAt: Date.now(), current: false };
         const script = fakeScript(1, '01_alpha.sql', 'SELECT 1', { latestQueryId: 42, analysisOutdated: false, storedResult: stored } as never);
-        const { props } = cardProps(fakeScriptModel({ script, query: fakeQueryModel(succeeded(42, { servedFromCache: true } as never)) }));
+        const { props } = cardProps(fakeScriptModel({ script, query: fakeQueryModel(succeeded(42, { fromStoredResult: true } as never)) }));
         render({ ...props, connection: connection() });
         await vi.waitFor(() => expect(container.querySelector('[data-testid="stored-result"]')?.textContent).toBe('Outdated'));
         click('stored-result');

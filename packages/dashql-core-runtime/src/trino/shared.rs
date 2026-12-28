@@ -16,7 +16,7 @@ use std::rc::Rc;
 use super::error::TrinoResult;
 use super::protocol::{TrinoAccessToken, TrinoChannel, TrinoRequest};
 use crate::connections::TrinoSessionDefaults;
-use crate::host::shared_task::SharedTask;
+use crate::host::single_flight::SingleFlight;
 use crate::host::{timeout, LogLevel};
 use crate::http::{CancellationToken, FetchOutcome, HttpHost, HttpRequest};
 use crate::time::Millis;
@@ -33,7 +33,7 @@ pub struct TrinoCredentials {
     /// The channel of the login, its defaults are the ones of the connection that logged in
     channel: Rc<RefCell<TrinoChannel>>,
     /// The refresh of the access token
-    refresh: SharedTask<TrinoResult<()>>,
+    refresh: SingleFlight<TrinoResult<()>>,
 }
 
 impl TrinoCredentials {
@@ -61,7 +61,8 @@ impl SharedTrinoChannel {
     /// Share a channel, with credentials of its own
     pub fn new(channel: TrinoChannel) -> Self {
         let defaults = channel.defaults.clone();
-        let credentials = TrinoCredentials { channel: Rc::new(RefCell::new(channel)), refresh: SharedTask::default() };
+        let credentials =
+            TrinoCredentials { channel: Rc::new(RefCell::new(channel)), refresh: SingleFlight::default() };
         Self { credentials, defaults }
     }
 

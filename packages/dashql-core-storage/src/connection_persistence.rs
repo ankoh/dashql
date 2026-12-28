@@ -165,7 +165,7 @@ pub fn connection_writes(
         let succeeded =
             matches!(status, CatalogUpdateTaskStatus::Succeeded | CatalogUpdateTaskStatus::PartiallySucceeded);
         // A lookup that changed nothing has nothing to save
-        if succeeded && durable && next.catalog_updates().described && (*refreshed || *changed != Some(false)) {
+        if succeeded && durable && next.catalog_updates().loaded_once && (*refreshed || *changed != Some(false)) {
             let catalog = next.catalog().clone();
             let entry_id = next.relation_entry_id();
             // A reset cleared the catalog in the meantime, what is on disk is better than nothing

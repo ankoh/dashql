@@ -32,7 +32,7 @@ pub fn next_update(connection: &ConnectionState, active_queries: usize, now: Tim
     }
     match updates.requested {
         Some(CatalogRefreshRequest::Forced) => return NextUpdate::Start(CatalogUpdateScope::All),
-        Some(CatalogRefreshRequest::Missing) if !updates.described => {
+        Some(CatalogRefreshRequest::Missing) if !updates.loaded_once => {
             return NextUpdate::Start(CatalogUpdateScope::All)
         }
         _ => {}

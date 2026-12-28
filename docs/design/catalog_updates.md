@@ -116,7 +116,7 @@ A full refresh only runs:
 - on user input: the refresh buttons of a connection and the refresh command of a workbook (`refreshCatalog` of the
   runtime with `force`),
 - for the initial description of a connection when it comes online and nothing describes it yet
-  (`CatalogUpdates.described`): no file was restored and no refresh succeeded,
+  (`CatalogUpdates.loaded_once`): no file was restored and no refresh succeeded,
 - whenever a connection whose database doesn't outlive the app comes online: its database is new.
 
 Nothing else starts one. A restored catalog is kept until the user refreshes it.

@@ -89,6 +89,6 @@ pub async fn setup_hyper<H: SetupHost>(
         host.close_channel(channel);
         return cancel(&host);
     }
-    host.report(SetupEvent::ChannelReady(ConnectionChannel::Host(channel)));
+    host.report(SetupEvent::ChannelReady(ConnectionChannel::Platform(channel)));
     Ok(())
 }

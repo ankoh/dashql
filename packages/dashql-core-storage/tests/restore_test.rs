@@ -451,7 +451,7 @@ fn restores_the_catalogs_of_a_bundle_into_memory() {
     let restored = fixture.run(restore.restore_workbook(WORKBOOK)).unwrap();
     let remote = connection(&restored, REMOTE);
     assert_eq!(relation_tables(remote), 1);
-    assert!(remote.catalog_updates().described);
+    assert!(remote.catalog_updates().loaded_once);
     assert!(fixture.host.store.borrow().calls.is_empty());
 }
 
@@ -590,7 +590,7 @@ fn registers_connections_that_only_a_workbook_knows_with_their_names_and_catalog
     assert_eq!(registered.name(), Some("Production"));
     assert_eq!(connection(&restored, OTHER_CONNECTION).name(), Some("Mine"));
     assert_eq!(relation_tables(registered), 1);
-    assert!(registered.catalog_updates().described);
+    assert!(registered.catalog_updates().loaded_once);
     let connections = fixture.host.store.borrow().connections.clone().unwrap_or_default();
     let names: Vec<&Value> = connections.iter().map(|c| &c["name"]).collect();
     assert_eq!(names, vec![&json!("Mine"), &json!("Production")]);
@@ -696,7 +696,7 @@ fn restores_the_relations_and_functions_of_a_connection() {
     let main = connection(&restored, CONNECTION);
     assert_eq!(relation_tables(main), 1);
     assert_eq!(main.function_script().map(|script| script.to_text()), Some(functions.to_string()));
-    assert!(main.catalog_updates().described);
+    assert!(main.catalog_updates().loaded_once);
 }
 
 #[test]
@@ -713,7 +713,7 @@ fn leaves_a_catalog_that_does_not_read_to_a_refresh() {
 
         let main = connection(&restored, CONNECTION);
         assert_eq!(relation_tables(main), 0);
-        assert!(!main.catalog_updates().described);
+        assert!(!main.catalog_updates().loaded_once);
         assert_eq!(fixture.logged("Failed to restore connection catalog").len(), 1);
     }
 }
@@ -736,7 +736,7 @@ fn clears_the_catalog_changes_of_older_versions_and_asks_about_their_relations()
 
     let main = connection(&restored, CONNECTION);
     assert_eq!(relation_tables(main), 1);
-    assert!(main.catalog_updates().described);
+    assert!(main.catalog_updates().loaded_once);
     assert_eq!(main.catalog_updates().touched_relations, vec![RelationName::new("hyper", "public", "kept")]);
     assert_eq!(fixture.file(CONNECTION, "dashql-catalog-changes.sql").as_deref(), Some(""));
     let state: Value =
@@ -803,7 +803,7 @@ fn drops_the_persisted_relations_of_an_embedded_connection() {
     let main = connection(&restored, CONNECTION);
     assert_eq!(relation_tables(main), 0);
     assert_eq!(main.function_script().map(|script| script.to_text()), Some(functions.to_string()));
-    assert!(!main.catalog_updates().described);
+    assert!(!main.catalog_updates().loaded_once);
     assert_eq!(fixture.file(CONNECTION, "dashql-catalog-relations.sql").as_deref(), Some(""));
     assert_eq!(fixture.file(CONNECTION, "dashql-catalog-changes.sql").as_deref(), Some(""));
     assert_eq!(fixture.file(CONNECTION, "dashql-catalog-functions.sql").as_deref(), Some(functions));

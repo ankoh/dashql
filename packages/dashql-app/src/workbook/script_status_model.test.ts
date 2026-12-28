@@ -77,7 +77,7 @@ describe('deriveScriptStatus', () => {
             indicator: IndicatorStatus.Running, message: 'Executing query', errorDetail: null,
         });
         expect(deriveScriptStatus(query({ status: QueryExecutionStatus.SUCCEEDED }))).toMatchObject({ indicator: IndicatorStatus.Succeeded, message: 'Statement executed successfully' });
-        expect(deriveScriptStatus(query({ status: QueryExecutionStatus.SUCCEEDED, servedFromCache: true }))).toMatchObject({ message: 'Result read from its stored file' });
+        expect(deriveScriptStatus(query({ status: QueryExecutionStatus.SUCCEEDED, fromStoredResult: true }))).toMatchObject({ message: 'Result read from its stored file' });
         expect(deriveScriptStatus(null)).toEqual({ indicator: IndicatorStatus.None, message: 'Not run yet', errorDetail: null });
     });
 

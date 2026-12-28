@@ -2,7 +2,7 @@
 //! views of a query (docs/design/dashql_core.md).
 //!
 //! A query of a connection is in the history of the connection from the start: `executeQuery` hands out its id from
-//! the registry, registers it and runs it once the runtime described it (`Connections::describe`): the target on the
+//! the registry, registers it and runs it once its request is ready (`Connections::prepare_request`): the target on the
 //! channel of its connection and what the executor does around it. The connection owns its channel: the module
 //! speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, the platform opens the queries of a channel of the
 //! host (`channels.open`) and keeps them until their runs are dropped (`channels.forget`). The executor reports every
@@ -862,11 +862,11 @@ impl Connections {
         (query_id, done)
     }
 
-    /// Describe where a query runs and what the executor does around it: the target on the channel of its connection,
-    /// its stored result, whether it touches relations and the details of its log messages. The connection owns its
-    /// channel: the module speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, a query of a channel of the
-    /// host reaches the platform when the executor opens the channel.
-    async fn describe(
+    /// The request of the executor, where a query runs and what happens around it: the target on the channel of its
+    /// connection, its stored result, whether it touches relations and the details of its log messages. The connection
+    /// owns its channel: the module speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, a query of a
+    /// channel of the host reaches the platform when the executor opens the channel.
+    async fn prepare_request(
         self: &Rc<Self>,
         run: &QueryRun,
         description: &QueryDescription,
@@ -943,8 +943,9 @@ impl Connections {
         })
     }
 
-    /// Describe a query and run it, the query ended once the future completed. Every step waits on the token of the run:
-    /// a cancel before the executor runs the query ends it as cancelled, one while it runs stops it at the backend.
+    /// Prepare the request of a query and run it, the query ended once the future completed. Every step waits on the
+    /// token of the run: a cancel before the executor runs the query ends it as cancelled, one while it runs stops it
+    /// at the backend.
     async fn run(self: &Rc<Self>, run: &Rc<QueryRun>, description: QueryDescription, failure: JsValue) -> QueryOutcome {
         let outcome = self.run_steps(run, description, failure).await;
         run.end();
@@ -974,7 +975,7 @@ impl Connections {
             return fail(QueryFailure { value: Some(value), ..QueryFailure::new(FailureKind::Error, message) });
         }
         let token = &run.token;
-        let request = match token.run(self.describe(run, &description)).await {
+        let request = match token.run(self.prepare_request(run, &description)).await {
             None => return fail(QueryFailure::cancelled()),
             Some(Err(failure)) => return fail(failure),
             Some(Ok(request)) => request,

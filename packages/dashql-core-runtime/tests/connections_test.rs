@@ -52,7 +52,7 @@ fn started(params: JsonObject) -> SetupEvent {
 
 /// The channel of the host is ready
 fn ready(handle: ChannelId) -> SetupEvent {
-    SetupEvent::ChannelReady(ConnectionChannel::Host(handle))
+    SetupEvent::ChannelReady(ConnectionChannel::Platform(handle))
 }
 
 fn ended(status: ConnectionStatus, message: &str) -> SetupEvent {
@@ -194,7 +194,7 @@ fn touched_relations_are_taken_by_a_catalog_update_that_succeeds() {
     assert!(!database.catalog_updates().is_refresh_running());
     assert!(finish(&mut database, 1, CatalogUpdateTaskStatus::Succeeded));
     assert!(database.catalog_updates().touched_relations.is_empty());
-    assert!(!database.catalog_updates().described);
+    assert!(!database.catalog_updates().loaded_once);
 }
 
 #[test]
@@ -365,10 +365,10 @@ fn a_partially_successful_refresh_does_not_describe_the_connection() {
     assert!(finish(&mut connection, 7, CatalogUpdateTaskStatus::PartiallySucceeded));
     let updates = connection.catalog_updates();
     assert_eq!((updates.running.as_ref(), updates.last_finished_at), (None, NOW));
-    assert!(!updates.described);
+    assert!(!updates.loaded_once);
     update(&mut connection, 8, CatalogUpdateScope::All);
     assert!(finish(&mut connection, 8, CatalogUpdateTaskStatus::Succeeded));
-    assert!(connection.catalog_updates().described);
+    assert!(connection.catalog_updates().loaded_once);
 }
 
 // Drafts and the params of a setup
@@ -429,7 +429,7 @@ fn an_embedded_hyper_is_online_with_its_channel_and_commits_the_params_of_the_se
     assert_eq!(connection.status(), ConnectionStatus::ChannelReady);
     assert_eq!(connection.health(), ConnectionHealth::Online);
     assert!(connection.active());
-    assert_eq!(connection.details().channel, Some(ConnectionChannel::Host(1)));
+    assert_eq!(connection.details().channel, Some(ConnectionChannel::Platform(1)));
     // The raw form rows stay in the draft, which the setup settled
     assert_eq!(connection.params(), &hyper_params("a"));
     assert_eq!(connection.params_draft(), None);
@@ -936,7 +936,7 @@ fn restoring_the_catalog_updates_and_the_function_script_text() {
     let revision = connection.revision();
     let relation = RelationName::new("hyper", "public", "t");
     connection.restore_catalog_updates(Some(true), Some(vec![relation.clone()]));
-    assert!(connection.catalog_updates().described);
+    assert!(connection.catalog_updates().loaded_once);
     assert_eq!(connection.catalog_updates().touched_relations, vec![relation]);
     assert!(connection.revision() > revision);
     connection.replace_function_script_text("CREATE FUNCTION f() RETURNS int;").unwrap();

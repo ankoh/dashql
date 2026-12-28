@@ -14,7 +14,7 @@ export type ScriptRunEvent =
     /// It runs once the scripts that it follows in the plan are done
     | { type: 'planned'; follows: string[] }
     /// A stored result whose key fits served it instead of its connection, the query reads the stored file
-    | { type: 'cached'; key: string; queryId: number }
+    | { type: 'reused'; key: string; queryId: number }
     /// It doesn't run: its connection can't run or can't be used, or it follows a script that doesn't run.
     /// `needsConnection` is false if it wouldn't run with its connection either, e.g. a script on request.
     | { type: 'skipped'; reason: string; needsConnection: boolean }

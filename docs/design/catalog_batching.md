@@ -92,7 +92,7 @@ The catalog loader of the runtime publishes what an update read (`CatalogUpdate`
   functions stay published if the relations fail, so a refresh is atomic per descriptor but not across descriptors.
   The text of the function script is replaced once its descriptor is published.
 - A forced refresh aborts the running update of the connection. An automatic refresh only describes a connection that
-  nothing describes yet (`CatalogUpdates::described`); only a forced refresh replaces a catalog.
+  nothing describes yet (`CatalogUpdates::loaded_once`); only a forced refresh replaces a catalog.
 
 ## Uses
 

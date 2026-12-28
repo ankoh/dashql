@@ -80,7 +80,7 @@ export function deriveScriptStatus(query: QueryExecutionState | null): ScriptSta
     if (query != null) {
         return {
             indicator: IndicatorStatus.Succeeded,
-            message: query.status === QueryExecutionStatus.SUCCEEDED && query.servedFromCache
+            message: query.status === QueryExecutionStatus.SUCCEEDED && query.fromStoredResult
                 ? 'Result read from its stored file'
                 : getQueryStatusText(query.status),
             errorDetail: null,

@@ -132,9 +132,9 @@ pub struct CatalogUpdates {
     pub requested: Option<CatalogRefreshRequest>,
     /// When the last update ended, a lookup that failed waits from then on
     pub last_finished_at: Timestamp,
-    /// Does the catalog describe the connection, from a restored file or a full refresh that succeeded? Until then a
-    /// connection is described when it comes online, and nothing is saved: a few relations aren't a catalog.
-    pub described: bool,
+    /// Was the catalog loaded, from a restored file or by a full refresh that succeeded? Until then it is loaded when
+    /// the connection comes online, and nothing is saved: a few relations aren't a catalog.
+    pub loaded_once: bool,
     /// The relations that executed statements created or dropped and that no update has answered yet
     pub touched_relations: Vec<RelationName>,
     /// Did the functions change since an update read them, e.g. an extension installed some? Pending like the
@@ -219,7 +219,7 @@ impl CatalogUpdates {
         };
         self.last_finished_at = now;
         if status == CatalogUpdateTaskStatus::Succeeded {
-            self.described |= task.scope == CatalogUpdateScope::All;
+            self.loaded_once |= task.scope == CatalogUpdateScope::All;
             self.touched_failures = 0;
             return true;
         }

@@ -244,7 +244,7 @@ pub enum WorkbookScriptRunEvent {
     /// It runs once the scripts that it follows in the plan are done, by their files
     Planned { follows: Vec<String> },
     /// The run reuses its stored result
-    Cached { key: String, query_id: u64 },
+    Reused { key: String, query_id: u64 },
     /// It doesn't run: its connection can't run or can't be used, or it follows a script that doesn't run.
     /// `needs_connection` is false if it wouldn't run with its connection either, e.g. a script on request.
     Skipped { reason: String, needs_connection: bool },
@@ -267,7 +267,7 @@ impl WorkbookScriptRunEvent {
         let view = match event {
             ScriptEvent::Planned { follows } => WorkbookScriptRunEvent::Planned { follows: follows.clone() },
             ScriptEvent::Reused { key, query_id } => {
-                WorkbookScriptRunEvent::Cached { key: key.clone(), query_id: *query_id }
+                WorkbookScriptRunEvent::Reused { key: key.clone(), query_id: *query_id }
             }
             ScriptEvent::Skipped { reason, needs_connection } => {
                 WorkbookScriptRunEvent::Skipped { reason: reason.clone(), needs_connection: *needs_connection }

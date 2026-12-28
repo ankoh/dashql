@@ -12,7 +12,7 @@ import { latestScriptQueries, workbookStatus, type ScriptQuery, type WorkbookAct
 function query(scriptKey: number, queryId: number, status: QueryExecutionStatus, extra: Partial<ScriptQuery> = {}): ScriptQuery {
     return {
         scriptKey, name: `${scriptKey}_script`, queryId, status, durationMs: 120, error: null,
-        rows: 42, fromCache: false, ...extra,
+        rows: 42, fromStoredResult: false, ...extra,
     };
 }
 
@@ -124,7 +124,7 @@ describe('Workbook events', () => {
         // Nothing new, nothing to tell
         expect(events({ queries: done }, { queries: done })).toEqual([]);
         // A query that started and finished between two renders
-        const stored = [query(1, 12, QueryExecutionStatus.SUCCEEDED, { fromCache: true })];
+        const stored = [query(1, 12, QueryExecutionStatus.SUCCEEDED, { fromStoredResult: true })];
         expect(events({ queries: done }, { queries: stored })).toEqual([['1_script ran', 'stored result · 42 rows', false]]);
         // The stored result of a script that showed no query is the workbook opening
         expect(events({}, { queries: stored })).toEqual([]);

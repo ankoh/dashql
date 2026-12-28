@@ -16,7 +16,7 @@ export interface ScriptQuery {
     error: string | null;
     /// The rows that the query received
     rows: number | null;
-    fromCache: boolean;
+    fromStoredResult: boolean;
 }
 
 /// A connection of the workbook
@@ -66,7 +66,7 @@ export function latestScriptQueries(
             durationMs: query.metrics.queryDurationMs,
             error: query.error?.message ?? null,
             rows: query.metrics.streamMetrics?.totalRowsReceived ?? null,
-            fromCache: query.servedFromCache === true,
+            fromStoredResult: query.fromStoredResult === true,
         });
     }
     return queries;
