@@ -1,37 +1,49 @@
 import * as React from 'react';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type * as core from '@akohn/dashql';
 
 import type { PreparedImport, WorkbookCommitOptions } from '../workbook/persistence/workbook_import_provider.js';
-import { OPEN_IMPORTED_WORKBOOK } from './router.js';
+import { useRouteContext } from './router.js';
+import { LoggerProvider } from '../host/logger_provider.js';
+import { WorkbookImportContext } from '../workbook/persistence/workbook_import_provider.js';
 
 const state = {
     readImport: vi.fn(),
     prepareImport: vi.fn(),
     commitImport: vi.fn(),
     dropImport: vi.fn(),
-    navigate: vi.fn(),
+    opened: vi.fn(),
 };
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-import { FileLoader, type FileLoaderDependencies } from './file_loader.js';
+import { FileLoader } from './file_loader.js';
 
-const dependencies = {
-    workbookImportCard: {
-        CompactNavBar: () => <></>,
-    },
-    useWorkbookImport: () => ({
-        readImport: state.readImport,
-        prepareImport: state.prepareImport,
-        commitImport: state.commitImport,
-        dropImport: state.dropImport,
-    }),
-    useRouterNavigate: () => state.navigate,
-} as FileLoaderDependencies;
+/// The workbook that the route opens after an import
+function OpenedWorkbook() {
+    const workbookId = useRouteContext().importedWorkbookId;
+    React.useEffect(() => { if (workbookId != null) state.opened(workbookId); }, [workbookId]);
+    return null;
+}
+
+const workbookImport = { ...state, importWorkbook: vi.fn() } as unknown as React.ContextType<typeof WorkbookImportContext>;
+const app = (loader: React.ReactElement) => (
+    <FakeRuntime>
+        <LoggerProvider>
+            <MemoryRouter>
+                <WorkbookImportContext.Provider value={workbookImport}>
+                    {loader}
+                    <OpenedWorkbook />
+                </WorkbookImportContext.Provider>
+            </MemoryRouter>
+        </LoggerProvider>
+    </FakeRuntime>
+);
 
 const PREVIEW: core.ImportPreview = {
     importId: 1,
@@ -90,7 +102,7 @@ describe('FileLoader', () => {
         state.prepareImport.mockReset().mockImplementation(async (preview: core.ImportPreview) => prepared(preview));
         state.commitImport.mockReset().mockResolvedValue('imported-workbook');
         state.dropImport.mockReset();
-        state.navigate.mockReset();
+        state.opened.mockReset();
         state.readImport.mockReset().mockResolvedValue(PREVIEW);
     });
 
@@ -101,7 +113,7 @@ describe('FileLoader', () => {
 
     it('resolves the connections of the file and waits for permission before importing', async () => {
         const onDone = vi.fn();
-        await act(async () => root.render(<FileLoader file={file()} onDone={onDone} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={onDone} />)));
 
         await vi.waitFor(() => expect(button(container, 'workbook-import-confirm')).not.toBeNull());
         expect(state.prepareImport).toHaveBeenCalledWith(PREVIEW);
@@ -116,12 +128,12 @@ describe('FileLoader', () => {
         await vi.waitFor(() => expect(onDone).toHaveBeenCalledOnce());
         expect(state.commitImport).toHaveBeenCalledOnce();
         expect(state.commitImport).toHaveBeenCalledWith(prepared(PREVIEW), null, { onProgress: expect.any(Function) });
-        expect(state.navigate).toHaveBeenCalledOnce();
+        await waitForRender(() => expect(state.opened).toHaveBeenCalledOnce());
     });
 
     it('reads a dropped file in place', async () => {
         const input = file();
-        await act(async () => root.render(<FileLoader file={input} onDone={() => {}} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={input} onDone={() => {}} />)));
 
         await vi.waitFor(() => expect(button(container, 'workbook-import-confirm')).not.toBeNull());
         expect(state.readImport).toHaveBeenCalledWith({ archive: input });
@@ -133,7 +145,7 @@ describe('FileLoader', () => {
         state.readImport.mockReturnValue(new Promise<core.ImportPreview>(resolve => { finishValidation = resolve; }));
         state.prepareImport.mockReturnValue(new Promise<PreparedImport>(resolve => { finishResolving = resolve; }));
 
-        act(() => root.render(<FileLoader file={file()} onDone={() => {}} dependencies={dependencies} />));
+        act(() => root.render(app(<FileLoader file={file()} onDone={() => {}} />)));
         const stage = () => container.querySelector('[data-testid="workbook-import-file-status"]')?.getAttribute('data-stage');
         expect(card(container)?.getAttribute('aria-busy')).toBe('true');
         await vi.waitFor(() => expect(stage()).toBe('validating'));
@@ -155,9 +167,9 @@ describe('FileLoader', () => {
         const input = file();
         const onDone = vi.fn();
 
-        act(() => root.render(<FileLoader file={input} onDone={onDone} dependencies={dependencies} />));
+        act(() => root.render(app(<FileLoader file={input} onDone={onDone} />)));
         await act(async () => {
-            root.render(<FileLoader file={input} onDone={() => onDone()} dependencies={dependencies} />);
+            root.render(app(<FileLoader file={input} onDone={() => onDone()} />));
             finishValidation(PREVIEW);
         });
 
@@ -169,7 +181,7 @@ describe('FileLoader', () => {
 
     it('shows an accessible validation error and retries', async () => {
         state.readImport.mockRejectedValueOnce(new Error('Invalid ZIP: missing dashql-workbook.json'));
-        await act(async () => root.render(<FileLoader file={file()} onDone={() => {}} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={() => {}} />)));
 
         await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull());
         const alert = container.querySelector('[role="alert"]');
@@ -185,7 +197,7 @@ describe('FileLoader', () => {
     it('closes when the user cancels the question about the connections', async () => {
         state.prepareImport.mockResolvedValueOnce(null);
         const onDone = vi.fn();
-        await act(async () => root.render(<FileLoader file={file()} onDone={onDone} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={onDone} />)));
 
         await vi.waitFor(() => expect(onDone).toHaveBeenCalledOnce());
         expect(state.commitImport).not.toHaveBeenCalled();
@@ -193,7 +205,7 @@ describe('FileLoader', () => {
 
     it('lets go of the import when the user closes the card', async () => {
         const onDone = vi.fn();
-        await act(async () => root.render(<FileLoader file={file()} onDone={onDone} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={onDone} />)));
         await vi.waitFor(() => expect(button(container, 'workbook-import-confirm')).not.toBeNull());
         await act(async () => container.querySelector<HTMLButtonElement>('[aria-label="Close"]')?.click());
 
@@ -204,7 +216,7 @@ describe('FileLoader', () => {
 
     it('marks the connections when resolving them failed', async () => {
         state.prepareImport.mockRejectedValueOnce(new Error('Unknown connector of the connection params with the keys [sidb]'));
-        await act(async () => root.render(<FileLoader file={file()} onDone={() => {}} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={() => {}} />)));
 
         await vi.waitFor(() => expect(container.querySelector('[role="alert"]')).not.toBeNull());
         expect(container.querySelector('[role="alert"]')?.getAttribute('data-stage')).toBe('resolving');
@@ -215,7 +227,7 @@ describe('FileLoader', () => {
     it('asks to replace or copy a registered workbook with the same id', async () => {
         state.prepareImport.mockImplementation(async (preview: core.ImportPreview) =>
             prepared(preview, { workbookId: 'Explain', displayLocation: 'opfs://workbooks/Explain', isNative: false }));
-        await act(async () => root.render(<FileLoader file={file()} onDone={() => {}} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={() => {}} />)));
 
         await vi.waitFor(() => expect(button(container, 'workbook-import-replace')).not.toBeNull());
         expect(button(container, 'workbook-import-confirm')).toBeNull();
@@ -229,7 +241,7 @@ describe('FileLoader', () => {
     it('shows import failures without falsely completing the dropzone', async () => {
         const onDone = vi.fn();
         state.commitImport.mockRejectedValueOnce(new Error('Storage is unavailable'));
-        await act(async () => root.render(<FileLoader file={file()} onDone={onDone} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={onDone} />)));
         await vi.waitFor(() => expect(button(container, 'workbook-import-confirm')).not.toBeNull());
         await act(async () => button(container, 'workbook-import-confirm')!.click());
 
@@ -240,7 +252,7 @@ describe('FileLoader', () => {
         expect(steps(container)).toMatchObject({ workbook: 'Failed' });
         expect(steps(container)).not.toHaveProperty('results');
         expect(onDone).not.toHaveBeenCalled();
-        expect(state.navigate).not.toHaveBeenCalled();
+        expect(state.opened).not.toHaveBeenCalled();
     });
 
     it('shows the steps of the import as they run', async () => {
@@ -251,7 +263,7 @@ describe('FileLoader', () => {
             report = options.onProgress!;
             return new Promise<string>(resolve => { finish = resolve; });
         });
-        await act(async () => root.render(<FileLoader file={file()} onDone={() => {}} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={() => {}} />)));
         await vi.waitFor(() => expect(button(container, 'workbook-import-confirm')).not.toBeNull());
         expect(steps(container)).toMatchObject({ workbook: 'None', results: 'None' });
         expect(container.querySelector('[data-testid="workbook-import-step-results"]')?.textContent).toContain('2 results');
@@ -269,7 +281,7 @@ describe('FileLoader', () => {
 
         await act(async () => finish('imported-workbook'));
         // All results are in the workbook, it opens once the commit resolved
-        await vi.waitFor(() => expect(state.navigate).toHaveBeenCalledOnce());
+        await waitForRender(() => expect(state.opened).toHaveBeenCalledOnce());
     });
 
     it('keeps the card open when query results were not added', async () => {
@@ -280,7 +292,7 @@ describe('FileLoader', () => {
             return 'imported-workbook';
         });
         const onDone = vi.fn();
-        await act(async () => root.render(<FileLoader file={file()} onDone={onDone} dependencies={dependencies} />));
+        await act(async () => root.render(app(<FileLoader file={file()} onDone={onDone} />)));
         await vi.waitFor(() => expect(button(container, 'workbook-import-confirm')).not.toBeNull());
         await act(async () => button(container, 'workbook-import-confirm')!.click());
 
@@ -289,12 +301,12 @@ describe('FileLoader', () => {
         const warning = container.querySelector('[data-testid="workbook-import-warning"]')!;
         expect(warning.textContent).toContain('1 of 2 query results was not added to the workbook (1 failed)');
         expect(warning.textContent).toContain('The checksum of b.parquet differs');
-        expect(state.navigate).not.toHaveBeenCalled();
+        expect(state.opened).not.toHaveBeenCalled();
         expect(onDone).not.toHaveBeenCalled();
 
         await act(async () => button(container, 'workbook-import-open')!.click());
         // A dropped file opens as an imported workbook, its dashboard or dataflow shows without the workbench
-        expect(state.navigate).toHaveBeenCalledWith({ type: OPEN_IMPORTED_WORKBOOK, value: 'imported-workbook' });
+        await waitForRender(() => expect(state.opened).toHaveBeenCalledWith('imported-workbook'));
         expect(onDone).toHaveBeenCalledOnce();
     });
 });

@@ -3,11 +3,11 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 
 import { importedWorkbook, useWorkbookImport, type ConflictChoice, type PreparedImport, type WorkbookImportProgress } from '../workbook/persistence/workbook_import_provider.js';
-import { WorkbookImportCard, type WorkbookFileStepStatus, type WorkbookImportCardDependencies } from '../workbook/persistence/workbook_import_card.js';
+import { WorkbookImportCard, type WorkbookFileStepStatus } from '../workbook/persistence/workbook_import_card.js';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { OPEN_IMPORTED_WORKBOOK, useRouterNavigate } from './router.js';
 import { useLogger } from '../host/logger_provider.js';
-import { stringifyError, type LoggerLike } from '@akohn/dashql/platform/logger/logger';
+import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 
 /// The stages of a file before the user decides
 type PreparationPhase = 'reading' | 'validating' | 'resolving';
@@ -39,31 +39,17 @@ type FileLoadState =
         preview: core.ImportPreview | null; progress: ImportProgress | null;
     };
 
-export interface FileLoaderDependencies {
-    workbookImportCard?: WorkbookImportCardDependencies;
-    useWorkbookImport(): Pick<ReturnType<typeof useWorkbookImport>, 'readImport' | 'prepareImport' | 'commitImport' | 'dropImport'>;
-    useRouterNavigate: typeof useRouterNavigate;
-    useLogger?: () => LoggerLike | null;
-}
-
-const DEFAULT_DEPENDENCIES: FileLoaderDependencies = {
-    useWorkbookImport,
-    useRouterNavigate,
-    useLogger,
-};
-
 const LOG_CTX = 'file_loader';
 
 interface Props {
     file: File;
     onDone(): void;
-    dependencies?: FileLoaderDependencies;
 }
 
-export function FileLoader({ file, onDone, dependencies = DEFAULT_DEPENDENCIES }: Props): React.ReactElement {
-    const navigate = dependencies.useRouterNavigate();
-    const logger = (dependencies.useLogger ?? (() => null))();
-    const { readImport, prepareImport, commitImport, dropImport } = dependencies.useWorkbookImport();
+export function FileLoader({ file, onDone }: Props): React.ReactElement {
+    const navigate = useRouterNavigate();
+    const logger = useLogger();
+    const { readImport, prepareImport, commitImport, dropImport } = useWorkbookImport();
     const [attempt, setAttempt] = React.useState(0);
     const [state, setState] = React.useState<FileLoadState>({ phase: 'reading' });
     const prepareFile = React.useEffectEvent(async (input: File, signal: AbortSignal) => {
@@ -76,7 +62,7 @@ export function FileLoader({ file, onDone, dependencies = DEFAULT_DEPENDENCIES }
                 dropImport(preview);
                 return;
             }
-            logger?.info('Read a workbook file', {
+            logger.info('Read a workbook file', {
                 file: input.name, bytes: input.size.toString(),
                 scripts: preview.scriptCount.toString(), connections: importedWorkbook(preview).connections.length.toString(),
                 results: preview.results.count.toString(), resultBytes: preview.results.bytes.toString(),
@@ -86,7 +72,7 @@ export function FileLoader({ file, onDone, dependencies = DEFAULT_DEPENDENCIES }
             setState({ phase: 'resolving', preview, fileByteCount: input.size });
             const prepared = await prepareImport(preview);
             if (prepared == null) {
-                logger?.info('Cancelled the import of a workbook file while resolving its connections', { file: input.name }, LOG_CTX);
+                logger.info('Cancelled the import of a workbook file while resolving its connections', { file: input.name }, LOG_CTX);
                 if (!signal.aborted) onDone();
                 return;
             }
@@ -97,7 +83,7 @@ export function FileLoader({ file, onDone, dependencies = DEFAULT_DEPENDENCIES }
             setState({ phase: 'ready', prepared, preview, fileByteCount: input.size });
         } catch (error) {
             if (signal.aborted) return;
-            logger?.warn('Preparing a workbook file failed', { file: input.name, error: stringifyError(error) }, LOG_CTX);
+            logger.warn('Preparing a workbook file failed', { file: input.name, error: stringifyError(error) }, LOG_CTX);
             setState(current => ({
                 phase: 'failed',
                 failedPhase: current.phase === 'validating' || current.phase === 'resolving' ? current.phase : 'reading',
@@ -142,7 +128,7 @@ export function FileLoader({ file, onDone, dependencies = DEFAULT_DEPENDENCIES }
             // Query results that weren't added are shown before the workbook opens, their scripts need a connection
             const results = progress.results;
             if (results != null && missingResults(results) > 0) {
-                logger?.info('Kept the import card open, some query results were not added', {
+                logger.info('Kept the import card open, some query results were not added', {
                     file: file.name, workbookId, results: results.total.toString(), missing: missingResults(results).toString(),
                 }, LOG_CTX);
                 setState({ phase: 'imported', preview, fileByteCount, workbookId, results });
@@ -151,7 +137,7 @@ export function FileLoader({ file, onDone, dependencies = DEFAULT_DEPENDENCIES }
             navigate({ type: OPEN_IMPORTED_WORKBOOK, value: workbookId });
             onDone();
         } catch (error) {
-            logger?.warn('Importing a workbook file failed', { file: file.name, step: progress.step, error: stringifyError(error) }, LOG_CTX);
+            logger.warn('Importing a workbook file failed', { file: file.name, step: progress.step, error: stringifyError(error) }, LOG_CTX);
             setState({
                 phase: 'failed',
                 failedPhase: 'importing',
@@ -167,27 +153,26 @@ export function FileLoader({ file, onDone, dependencies = DEFAULT_DEPENDENCIES }
     }, [state]);
 
     const steps = fileImportSteps(state);
-    const card = dependencies.workbookImportCard;
     switch (state.phase) {
         case 'reading':
-            return <WorkbookImportCard phase="file-loading" sourcePath={file.name} stage="reading" steps={steps} fileByteCount={null} preview={null} onClose={requestClose} dependencies={card} />;
+            return <WorkbookImportCard phase="file-loading" sourcePath={file.name} stage="reading" steps={steps} fileByteCount={null} preview={null} onClose={requestClose} />;
         case 'validating':
-            return <WorkbookImportCard phase="file-loading" sourcePath={file.name} stage="validating" steps={steps} fileByteCount={state.fileByteCount} preview={null} onClose={requestClose} dependencies={card} />;
+            return <WorkbookImportCard phase="file-loading" sourcePath={file.name} stage="validating" steps={steps} fileByteCount={state.fileByteCount} preview={null} onClose={requestClose} />;
         case 'resolving':
-            return <WorkbookImportCard phase="file-loading" sourcePath={file.name} stage="resolving" steps={steps} fileByteCount={state.fileByteCount} preview={state.preview} onClose={requestClose} dependencies={card} />;
+            return <WorkbookImportCard phase="file-loading" sourcePath={file.name} stage="resolving" steps={steps} fileByteCount={state.fileByteCount} preview={state.preview} onClose={requestClose} />;
         case 'ready':
         case 'importing':
             return <WorkbookImportCard phase="file-ready" sourcePath={file.name} fileByteCount={state.fileByteCount} preview={state.preview} steps={steps}
                 conflict={state.prepared.conflict} busy={state.phase === 'importing'}
                 onImport={() => requestImport(null)} onReplace={() => requestImport('replace')} onCreateNew={() => requestImport('create-new')}
-                onClose={requestClose} dependencies={card} />;
+                onClose={requestClose} />;
         case 'imported':
             return <WorkbookImportCard phase="file-imported" sourcePath={file.name} fileByteCount={state.fileByteCount}
                 preview={state.preview} steps={steps} warning={resultsWarning(state.results)} warningDetail={state.results.error}
-                onOpen={openImported} onClose={requestClose} dependencies={card} />;
+                onOpen={openImported} onClose={requestClose} />;
         case 'failed':
             return <WorkbookImportCard phase="file-error" sourcePath={file.name} fileByteCount={state.fileByteCount} preview={state.preview} steps={steps}
-                failedStage={state.failedPhase} errorMessage={state.error.message} onRetry={retry} onClose={requestClose} dependencies={card} />;
+                failedStage={state.failedPhase} errorMessage={state.error.message} onRetry={retry} onClose={requestClose} />;
     }
 }
 

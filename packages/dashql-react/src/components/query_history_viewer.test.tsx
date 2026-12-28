@@ -1,24 +1,15 @@
 import * as React from 'react';
 import { act } from '../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { ResizeObserverMock } from '../testing/resize_observer_mock.js';
-import { fakeReactWindowModule } from '../testing/react_window_mock.js';
-
-vi.stubGlobal('ResizeObserver', ResizeObserverMock);
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 import { QueryExecutionStatus, QueryType, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import {
     getQueryTarget,
     QueryHistoryViewer,
-    type QueryHistoryViewerDependencies,
     QueryTarget,
     type QueryEntry,
 } from './query_history_viewer.js';
-
-// The fake List renders every row and takes only the props that it reads
-const dependencies = fakeReactWindowModule(React, vi.fn()) as unknown as QueryHistoryViewerDependencies;
 
 /// A queued query as far as the history viewer reads it
 function createExecution(queryType: QueryType, userProvided: boolean): QueryExecutionState {
@@ -60,7 +51,7 @@ describe('QueryHistoryViewer', () => {
         const query = createExecution(QueryType.INTERNAL_SQLFRAME, false);
         const entries: QueryEntry[] = [{ sourceName: 'Hyper', query }];
 
-        act(() => root.render(<QueryHistoryViewer entries={entries} onClose={() => {}} dependencies={dependencies} />));
+        act(() => root.render(<QueryHistoryViewer entries={entries} onClose={() => {}} />));
 
         const rows = container.querySelectorAll('[data-testid="query-history-row"]');
         expect(rows.length).toBe(1);

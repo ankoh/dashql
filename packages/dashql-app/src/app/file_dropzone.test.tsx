@@ -1,26 +1,35 @@
 import * as React from 'react';
+import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DRAG_TIMEOUT, FileDropzone } from './file_dropzone.js';
 import { useFileDropHandler, type FileDropHandler } from './file_drop_handler.js';
-import type { FileLoaderDependencies } from './file_loader.js';
+import { LoggerProvider } from '../host/logger_provider.js';
+import { WorkbookImportContext } from '../workbook/persistence/workbook_import_provider.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-const fileLoader = {
-    workbookImportCard: {
-        CompactNavBar: () => <></>,
-    },
-    useWorkbookImport: () => ({
-        readImport: vi.fn(() => new Promise(() => { })),
-        prepareImport: vi.fn(),
-        commitImport: vi.fn(),
-        dropImport: vi.fn(),
-    }),
-    useRouterNavigate: () => vi.fn(),
-} as unknown as FileLoaderDependencies;
+/// Imports of files that are never read
+const workbookImport = {
+    readImport: vi.fn(() => new Promise(() => { })),
+    prepareImport: vi.fn(),
+    commitImport: vi.fn(),
+    dropImport: vi.fn(),
+    importWorkbook: vi.fn(),
+} as unknown as React.ContextType<typeof WorkbookImportContext>;
+
+const app = (children: React.ReactElement) => (
+    <FakeRuntime>
+        <LoggerProvider>
+            <MemoryRouter>
+                <WorkbookImportContext.Provider value={workbookImport}>{children}</WorkbookImportContext.Provider>
+            </MemoryRouter>
+        </LoggerProvider>
+    </FakeRuntime>
+);
 
 describe('FileDropzone', () => {
     let container: HTMLDivElement;
@@ -30,7 +39,7 @@ describe('FileDropzone', () => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
-        act(() => root.render(<FileDropzone fileLoader={fileLoader}><div data-testid="app" /></FileDropzone>));
+        act(() => root.render(app(<FileDropzone><div data-testid="app" /></FileDropzone>)));
     });
 
     afterEach(() => {
@@ -104,7 +113,7 @@ describe('FileDropzone', () => {
             useFileDropHandler(takeParquet);
             return null;
         }
-        act(() => root.render(<FileDropzone fileLoader={fileLoader}><div data-testid="app"><Workbook /></div></FileDropzone>));
+        act(() => root.render(app(<FileDropzone><div data-testid="app"><Workbook /></div></FileDropzone>)));
 
         drag('drop', [new File(['p'], 'sales.parquet')]);
         expect(takeParquet).toHaveBeenCalledExactlyOnceWith([expect.objectContaining({ name: 'sales.parquet' })]);

@@ -10,21 +10,9 @@ import { LoggerProvider } from '../../host/logger_provider.js';
 import {
     usePlanDialog,
     type PlanDialogController,
-    type PlanDialogDependencies,
 } from './plan_dialog.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-
-const dependencies: PlanDialogDependencies = {
-    createProfileLayoutConfig: () => new dashql.buffers.profile.ProfileLayoutConfigT(),
-    QueryProfileView: props => (
-        <div
-            data-testid="plan-view"
-            data-operator-count={props.plan.read().operatorsLength()}
-            data-auto-focus={props.autoFocus}
-        />
-    ),
-};
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -78,8 +66,9 @@ function closeButton(): HTMLButtonElement {
     return document.querySelector<HTMLButtonElement>('[role="dialog"] [data-testid="dialog-close"]')!;
 }
 
-function planView(): HTMLElement | null {
-    return document.querySelector<HTMLElement>('[data-testid="plan-view"]');
+/// The operators that the viewer draws
+function planOperators(): number {
+    return document.querySelectorAll('[role="dialog"] [data-plan-operator-id]').length;
 }
 
 describe('query plan dialog', () => {
@@ -100,7 +89,7 @@ describe('query plan dialog', () => {
     };
 
     const Harness = () => {
-        const planDialog = usePlanDialog(appEvents, dependencies);
+        const planDialog = usePlanDialog(appEvents);
         controller = planDialog.controller;
         return (
             <LoggerProvider>
@@ -154,8 +143,9 @@ describe('query plan dialog', () => {
 
         expect(modeButton('viewer').disabled).toBe(false);
         act(() => modeButton('viewer').click());
-        expect(planView()?.getAttribute('data-operator-count')).toBe('2');
-        expect(planView()?.getAttribute('data-auto-focus')).toBe('true');
+        expect(planOperators()).toBe(2);
+        // The viewer takes the focus, its keys move through the plan
+        expect(document.activeElement).toBe(document.querySelector('[role="dialog"] [aria-label^="Query execution plan"]'));
 
         act(() => modeButton('raw').click());
         expect(editorText()).toBe(raw);
@@ -193,7 +183,7 @@ describe('query plan dialog', () => {
             fallbackPasteHandler?.(`  ${VALID_PLAN}\n`);
             await Promise.resolve();
         });
-        expect(planView()?.getAttribute('data-operator-count')).toBe('2');
+        expect(planOperators()).toBe(2);
         expect(modeButton('viewer').disabled).toBe(false);
 
         act(() => modeButton('raw').click());

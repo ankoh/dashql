@@ -17,14 +17,6 @@ import { WorkbookConnectionAttentionContext } from './workbook_connection_attent
 
 import * as styles from './workbook_connection_strip.module.css';
 
-export interface WorkbookConnectionRowsDependencies {
-    ConnectionSettingsOverlay: typeof ConnectionSettingsOverlay;
-}
-
-const DEFAULT_DEPENDENCIES: WorkbookConnectionRowsDependencies = {
-    ConnectionSettingsOverlay,
-};
-
 interface RowsProps {
     /// The connections that the scripts of the workbook run on
     connections: readonly ConnectionState[];
@@ -32,7 +24,6 @@ interface RowsProps {
     attention: boolean;
     /// Open the overview of a connection, without it the rows have no button for it
     onOpenOverview?: ((connectionId: string) => void) | null;
-    dependencies?: WorkbookConnectionRowsDependencies;
 }
 
 /// The connections of a workbook, a small card each: the logo of the connector and the name, the health at the right
@@ -41,7 +32,6 @@ interface RowsProps {
 /// A card opens the settings of its connection, where it connects, nothing connects by itself.
 export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | null {
     const connectorIcon = useConnectorIcon();
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const labeler = useConnectionLabeler();
     const [settingsConnectionId, setSettingsConnectionId] = React.useState<string | null>(null);
     const anchorRef = React.useRef<HTMLElement | null>(null);
@@ -96,7 +86,7 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
             })}
             {/* Mounted only while open, the overlay subscribes to the connection */}
             {settingsConnectionId != null && (
-                <dependencies.ConnectionSettingsOverlay
+                <ConnectionSettingsOverlay
                     connectionId={settingsConnectionId}
                     isOpen
                     onClose={() => setSettingsConnectionId(null)}

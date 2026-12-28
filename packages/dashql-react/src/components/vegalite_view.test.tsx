@@ -5,8 +5,10 @@ import type { TopLevelSpec } from 'vega-lite';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+// Without an observer every chart counts as near the viewport, the frame of the tests may lie outside of it
+vi.stubGlobal('IntersectionObserver', undefined);
 
-import { useNearViewport, VegaLiteView, type VegaLiteViewDependencies } from './vegalite_view.js';
+import { VegaLiteView } from './vegalite_view.js';
 import { tableFromArrays } from '@akohn/dashql/platform/testing/arrow_fixtures';
 import { fakeResultModel } from '../testing/fake_models.js';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
@@ -24,11 +26,6 @@ const loadVega = vi.fn(async () => ({
     embed: vegaEmbed,
     expressionInterpreter,
 }));
-const dependencies = {
-    loadVega,
-    useNearViewport: () => true,
-} as VegaLiteViewDependencies;
-
 /// A query that succeeded with an analyzed result of one row
 function succeededQuery() {
     return fakeResultModel(tableFromArrays({ value: [1] }));
@@ -69,7 +66,7 @@ describe('VegaLiteView', () => {
                         encoding: { x: { field: 'value' } },
                     }}
                     height={180}
-                    dependencies={dependencies}
+                    loadVega={loadVega}
                 />,
             );
         });
@@ -83,7 +80,7 @@ describe('VegaLiteView', () => {
     it('does not rebuild Vega for an equivalent analyzed spec', async () => {
         const model = succeededQuery();
         const render = (spec: TopLevelSpec) => root.render(
-            <VegaLiteView model={model} vegaLiteSpec={spec} height={180} dependencies={dependencies} />,
+            <VegaLiteView model={model} vegaLiteSpec={spec} height={180} loadVega={loadVega} />,
         );
 
         await act(async () => {
@@ -137,7 +134,7 @@ describe('VegaLiteView', () => {
                         model={model}
                         vegaLiteSpec={{ data: { values: [] }, mark: 'point', encoding: { x: { field: 'value' } } }}
                         height={180}
-                        dependencies={{ ...dependencies, useNearViewport }}
+                        loadVega={loadVega}
                     />,
                 );
                 await Promise.resolve();
@@ -177,7 +174,7 @@ describe('VegaLiteView', () => {
                 model={model}
                 vegaLiteSpec={{ data: { values: [] }, mark: 'point', encoding: { x: { field: 'value' } } }}
                 height={180}
-                dependencies={dependencies}
+                loadVega={loadVega}
             />,
         ));
         await rowsRead(container);
@@ -193,7 +190,7 @@ describe('VegaLiteView', () => {
                 <VegaLiteView
                     model={model}
                     vegaLiteSpec={{ data: { values: [] }, mark: 'point', encoding: { x: { field: 'value' } } }}
-                    dependencies={dependencies}
+                    loadVega={loadVega}
                 />
             </LoggerContext.Provider>,
         ));

@@ -96,9 +96,10 @@ whether a cancel stops the run of the workbook or the query of a script, is a co
    runtime package, or a model for more than its types.
 4. **Test the component** with a plain model, e.g. `fakeScriptModel` or `fakeQueryModel` of
    `@akohn/dashql-react/testing/fake_models`: its operations are spies. A test of a component that downloads a file
-   wraps it in `HostProvider` with a spy as `downloadFile`. Don't add a `dependencies` prop to swap the children of a
-   thin container: hand the component a fake model instead, and keep `dependencies` for heavy leaf parts that a test
-   can't run, e.g. the embedding of Vega or the layout of a plan. Test a new operation of a model on a runtime, e.g. `models/script_model.test.tsx` of
+   wraps it in `HostProvider` with a spy as `downloadFile`. A component imports the hooks it
+   calls and the children it renders, no prop swaps them for a test: hand it a fake model, or views and commands on a
+   fake runtime (below). What is left are plain optional props for an effect outside of the page (`loadVega`, `reload`),
+   and `dependencies` for heavy leaf parts that a test can't run, e.g. a chart or the layout of a plan. Test a new operation of a model on a runtime, e.g. `models/script_model.test.tsx` of
    `@akohn/dashql-react` with `createTestRuntime` of `@akohn/dashql/runtime/testing/test_runtime`.
    A component whose children read the runtime renders below `FakeRuntime` of `@akohn/dashql-react/testing/fake_runtime`:
    its views are empty, and a command that the test doesn't pass throws. The hooks have no mode without a runtime.

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as styles from './file_dropzone.module.css';
 
-import { FileLoader, type FileLoaderDependencies } from './file_loader.js';
+import { FileLoader } from './file_loader.js';
 import { DashQLLogo } from './dashql_logo.js';
 import { FileDropHandlers, OpenWorkbookFile, type FileDropHandler } from './file_drop_handler.js';
 
@@ -22,7 +22,7 @@ function FileDropzoneArea() {
 
 /// Shows the dropzone over the app while a file is dragged over the window. A drop goes to the handlers first, the
 /// dropzone loads the first file of a drop that none of them takes, and the files of `useOpenWorkbookFile`.
-export function FileDropzone(props: { children: React.ReactElement; fileLoader?: FileLoaderDependencies }) {
+export function FileDropzone(props: { children: React.ReactElement }) {
     const [droppedFile, setDroppedFile] = React.useState<File | null>(null);
     const [dragOngoing, setDragOngoing] = React.useState(false);
     const [handlers] = React.useState(() => new Set<React.RefObject<FileDropHandler | null>>());
@@ -88,7 +88,7 @@ export function FileDropzone(props: { children: React.ReactElement; fileLoader?:
             <OpenWorkbookFile.Provider value={setDroppedFile}>
                 <div className={styles.root}>
                     {droppedFile != null
-                        ? <FileLoader file={droppedFile} onDone={closeDropzone} dependencies={props.fileLoader} />
+                        ? <FileLoader file={droppedFile} onDone={closeDropzone} />
                         : props.children}
                     {droppedFile == null && dragOngoing && <FileDropzoneArea />}
                 </div>

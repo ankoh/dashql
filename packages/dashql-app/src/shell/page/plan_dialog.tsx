@@ -6,7 +6,7 @@ import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import { type Extension } from '@codemirror/state';
 import { EditorView, drawSelection, keymap, lineNumbers } from '@codemirror/view';
 
-import { QueryProfileView, type QueryProfileViewProps } from '@akohn/dashql-react/components/query_profile/query_profile_view';
+import { QueryProfileView } from '@akohn/dashql-react/components/query_profile/query_profile_view';
 import { createProfileLayoutConfig, rotateProfileLayoutOrientation } from '@akohn/dashql/platform/query/profile_layout_config';
 import { ProfileExecutionState } from '@akohn/dashql/platform/query/profile_execution_state';
 import { CodeMirror } from '../../workbook/editor/codemirror.js';
@@ -46,19 +46,8 @@ export interface PlanDialogHookResult {
 
 type PlanDialogEvents = Pick<PlatformEventListener, 'subscribeFallbackPasteEvents'>;
 
-export interface PlanDialogDependencies {
-    createProfileLayoutConfig: typeof createProfileLayoutConfig;
-    QueryProfileView: React.ComponentType<QueryProfileViewProps>;
-}
-
-const DEFAULT_DEPENDENCIES: PlanDialogDependencies = {
-    createProfileLayoutConfig,
-    QueryProfileView,
-};
-
 export function usePlanDialog(
     appEvents: PlanDialogEvents,
-    dependencies: PlanDialogDependencies = DEFAULT_DEPENDENCIES,
 ): PlanDialogHookResult {
     const { pending, request, dismiss } = usePendingRequest<PlanResources, void>('query plan', undefined);
     const controller = React.useMemo<PlanDialogController>(() => ({
@@ -70,7 +59,6 @@ export function usePlanDialog(
             <PlanDialog
                 appEvents={appEvents}
                 core={pending.args.core}
-                dependencies={dependencies}
                 onClose={dismiss}
             />
         ),
@@ -79,12 +67,10 @@ export function usePlanDialog(
 
 interface PlanDialogProps extends PlanResources {
     appEvents: PlanDialogEvents;
-    dependencies: PlanDialogDependencies;
     onClose: () => void;
 }
 
 function PlanDialog(props: PlanDialogProps) {
-    const ProfileViewComponent = props.dependencies.QueryProfileView;
     const headingId = React.useId();
     const dialogRef = React.useRef<HTMLElement>(null);
     const editorFocusRef = React.useRef<HTMLElement>(null);
@@ -98,7 +84,7 @@ function PlanDialog(props: PlanDialogProps) {
     const [expanded, setExpanded] = React.useState(false);
     const onRawChangeRef = React.useRef<(text: string) => void>(() => {});
     const rawTextIsValidRef = React.useRef(false);
-    const layoutConfig = React.useMemo(() => props.dependencies.createProfileLayoutConfig(), [props.dependencies]);
+    const layoutConfig = React.useMemo(() => createProfileLayoutConfig(), []);
 
     const validate = React.useCallback((text: string): boolean => {
         setPlan(null);
@@ -128,8 +114,8 @@ function PlanDialog(props: PlanDialogProps) {
         const viewModel = viewModelRef.current;
         if (viewModel == null || plan == null) return;
         const orientation = rotateProfileLayoutOrientation(viewModel.layout.orientation);
-        setPlan(viewModel.relayout(props.dependencies.createProfileLayoutConfig(orientation)));
-    }, [plan, props.dependencies]);
+        setPlan(viewModel.relayout(createProfileLayoutConfig(orientation)));
+    }, [plan]);
 
     const validationTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
     const cancelValidation = React.useCallback(() => {
@@ -289,7 +275,7 @@ function PlanDialog(props: PlanDialogProps) {
                     )}
                     {mode === PlanMode.Viewer && plan != null && (
                         <div className={styles.viewer}>
-                            <ProfileViewComponent plan={plan} execution={execution} onRotate={rotate} autoFocus />
+                            <QueryProfileView plan={plan} execution={execution} onRotate={rotate} autoFocus />
                         </div>
                     )}
                 </div>

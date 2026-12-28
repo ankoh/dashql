@@ -1,18 +1,15 @@
 import * as React from 'react';
 import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HttpWorkbookLoadResult } from './http_workbook_bundle.js';
-import { WorkbookImportCard, type WorkbookImportCardDependencies } from './workbook_import_card.js';
+import { WorkbookImportCard } from './workbook_import_card.js';
 import { testImportPreview } from './import_test_sources.js';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-
-const dependencies: WorkbookImportCardDependencies = {
-    CompactNavBar: () => <></>,
-};
 
 const RESULT: HttpWorkbookLoadResult = {
     preview: testImportPreview({
@@ -34,12 +31,13 @@ describe('WorkbookImportCard V2 ready state', () => {
     let root: Root;
     beforeEach(() => { container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container); });
     afterEach(() => { act(() => root.unmount()); container.remove(); });
+    const render = (card: React.ReactElement) => root.render(<MemoryRouter>{card}</MemoryRouter>);
 
     it('summarizes flat scripts and starts import', () => {
         const onImport = vi.fn();
-        act(() => root.render(<WorkbookImportCard phase="ready" result={RESULT} conflictLocation={null}
+        act(() => render(<WorkbookImportCard phase="ready" result={RESULT} conflictLocation={null}
             conflictIsNative={false} busy={false} onImport={onImport} onReplace={() => {}}
-            onCreateNew={() => {}} onClose={() => {}} dependencies={dependencies} />));
+            onCreateNew={() => {}} onClose={() => {}} />));
         expect(container.textContent).toContain('Flat workbook');
         expect(container.querySelector('[data-testid="workbook-import-incomplete"]')).toBeNull();
         expect(container.querySelector('[data-testid="workbook-import-conflict"]')).toBeNull();
@@ -49,9 +47,9 @@ describe('WorkbookImportCard V2 ready state', () => {
     });
 
     it('surfaces incomplete index state and native replacement safety', () => {
-        act(() => root.render(<WorkbookImportCard phase="ready" result={{ ...RESULT, listedScriptCount: 3, incomplete: true }}
+        act(() => render(<WorkbookImportCard phase="ready" result={{ ...RESULT, listedScriptCount: 3, incomplete: true }}
             conflictLocation="/tmp/native" conflictIsNative busy={false} onImport={() => {}} onReplace={() => {}}
-            onCreateNew={() => {}} onClose={() => {}} dependencies={dependencies} />));
+            onCreateNew={() => {}} onClose={() => {}} />));
         expect(container.querySelector('[data-testid="workbook-import-incomplete"]')).not.toBeNull();
         expect(container.querySelector('[data-testid="workbook-import-conflict"]')?.hasAttribute('data-native')).toBe(true);
         expect(container.textContent).toContain('/tmp/native');

@@ -4,7 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { WorkbookImportCard, type WorkbookImportCardDependencies } from './workbook_import_card.js';
+import { WorkbookImportCard } from './workbook_import_card.js';
 import { testImportPreview } from './import_test_sources.js';
 
 const FILE_PREVIEW = testImportPreview({
@@ -27,10 +27,6 @@ const FILE_PREVIEW = testImportPreview({
 });
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-
-const dependencies: WorkbookImportCardDependencies = {
-    CompactNavBar: () => <></>,
-};
 
 describe('WorkbookImportCard loading state', () => {
     let container: HTMLDivElement;
@@ -57,7 +53,6 @@ describe('WorkbookImportCard loading state', () => {
                 sourceUrl="https://example.com/dashql-workbook.json"
                 progress={{ phase: 'manifest' }}
                 onClose={onCancel}
-                dependencies={dependencies}
             />,
         ));
 
@@ -85,7 +80,6 @@ describe('WorkbookImportCard loading state', () => {
                     totalScriptCount: 4,
                 }}
                 onClose={() => { }}
-                dependencies={dependencies}
             />,
         ));
 
@@ -99,7 +93,7 @@ describe('WorkbookImportCard loading state', () => {
         const onRetry = vi.fn();
         act(() => render(
             <WorkbookImportCard phase="file-ready" sourcePath="/tmp/local.dashql" fileByteCount={1200}
-                preview={FILE_PREVIEW} steps={[]} conflict={null} busy={false} onImport={onImport} onReplace={() => {}} onCreateNew={() => {}} onClose={() => {}} dependencies={dependencies} />,
+                preview={FILE_PREVIEW} steps={[]} conflict={null} busy={false} onImport={onImport} onReplace={() => {}} onCreateNew={() => {}} onClose={() => {}} />,
         ));
         expect(container.textContent).toContain('Local workbook');
         const importButton = container.querySelector('[data-testid="workbook-import-confirm"]') as HTMLButtonElement;
@@ -108,7 +102,7 @@ describe('WorkbookImportCard loading state', () => {
 
         act(() => render(
             <WorkbookImportCard phase="file-error" sourcePath="/tmp/local.dashql" fileByteCount={1200} steps={[]} preview={null}
-                failedStage="validating" errorMessage="Invalid ZIP" onRetry={onRetry} onClose={() => {}} dependencies={dependencies} />,
+                failedStage="validating" errorMessage="Invalid ZIP" onRetry={onRetry} onClose={() => {}} />,
         ));
         const alert = container.querySelector('[role="alert"]');
         expect(alert?.getAttribute('data-stage')).toBe('validating');

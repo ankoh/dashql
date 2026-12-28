@@ -122,37 +122,24 @@ interface FileImportedState {
 export type WorkbookImportCardState = LoadingState | ReadyState | ConflictState
     | FileLoadingState | FileReadyState | FileErrorState | FileImportedState;
 
-export interface WorkbookImportCardDependencies {
-    CompactNavBar: typeof CompactNavBar;
+export function WorkbookImportCard(props: WorkbookImportCardState): React.ReactElement {
+    if (props.phase === 'loading') return <LoadingCard state={props} />;
+    if (props.phase === 'conflict') return <ConflictCard state={props} />;
+    if (props.phase === 'file-loading') return <FileLoadingCard state={props} />;
+    if (props.phase === 'file-ready') return <FileReadyCard state={props} />;
+    if (props.phase === 'file-error') return <FileErrorCard state={props} />;
+    if (props.phase === 'file-imported') return <FileImportedCard state={props} />;
+    return <ReadyCard state={props} />;
 }
 
-const DEFAULT_DEPENDENCIES: WorkbookImportCardDependencies = {
-    CompactNavBar,
-};
-
-export type WorkbookImportCardProps = WorkbookImportCardState & {
-    dependencies?: WorkbookImportCardDependencies;
-};
-
-export function WorkbookImportCard(props: WorkbookImportCardProps): React.ReactElement {
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
-    if (props.phase === 'loading') return <LoadingCard state={props} dependencies={dependencies} />;
-    if (props.phase === 'conflict') return <ConflictCard state={props} dependencies={dependencies} />;
-    if (props.phase === 'file-loading') return <FileLoadingCard state={props} dependencies={dependencies} />;
-    if (props.phase === 'file-ready') return <FileReadyCard state={props} dependencies={dependencies} />;
-    if (props.phase === 'file-error') return <FileErrorCard state={props} dependencies={dependencies} />;
-    if (props.phase === 'file-imported') return <FileImportedCard state={props} dependencies={dependencies} />;
-    return <ReadyCard state={props} dependencies={dependencies} />;
-}
-
-function LoadingCard({ state, dependencies }: { state: LoadingState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
+function LoadingCard({ state }: { state: LoadingState }): React.ReactElement {
     const details = progressDetails(state.progress);
     const fileProgress = state.progress.phase === 'files' ? state.progress : null;
     const percentage = fileProgress == null
         ? null
         : fileProgress.completedFileCount / fileProgress.totalFileCount * 100;
     return (
-        <CardShell title="Loading Workbook" busy onClose={state.onClose} dependencies={dependencies}>
+        <CardShell title="Loading Workbook" busy onClose={state.onClose}>
             <WorkbookSummary name={details.workbookName} facts={[state.sourceUrl]} />
             <div className={styles.status} role="status" aria-live="polite">
                 <span aria-hidden="true">
@@ -171,7 +158,7 @@ function LoadingCard({ state, dependencies }: { state: LoadingState; dependencie
     );
 }
 
-function ReadyCard({ state, dependencies }: { state: ReadyState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
+function ReadyCard({ state }: { state: ReadyState }): React.ReactElement {
     const { preview, listedScriptCount, loadedScriptCount, incomplete } = state.result;
     const workbook = importedWorkbook(preview);
     const scriptCount = incomplete
@@ -182,7 +169,6 @@ function ReadyCard({ state, dependencies }: { state: ReadyState; dependencies: W
     return (
         <CardShell title="Import Workbook" busy={state.busy} closeDisabled={state.busy} onClose={state.onClose}
             actions={<ImportActions busy={state.busy} conflict={state.conflictLocation != null} onImport={state.onImport} onReplace={state.onReplace} onCreateNew={state.onCreateNew} />}
-            dependencies={dependencies}
         >
             <WorkbookSummary name={importedWorkbookName(preview)} facts={[workbook.metadata.originalHttpUrl, scriptSummary]} />
             {incomplete && (
@@ -201,9 +187,9 @@ const FILE_STAGE_STATUS: Record<WorkbookFileLoadStage, string> = {
     resolving: 'Resolving the connections...',
 };
 
-function FileLoadingCard({ state, dependencies }: { state: FileLoadingState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
+function FileLoadingCard({ state }: { state: FileLoadingState }): React.ReactElement {
     return (
-        <CardShell title="Loading Workbook" busy onClose={state.onClose} dependencies={dependencies}>
+        <CardShell title="Loading Workbook" busy onClose={state.onClose}>
             <FileSummary {...state} />
             <FileSteps steps={state.steps} />
             <div className={styles.visuallyHidden} role="status" aria-live="polite" data-testid="workbook-import-file-status" data-stage={state.stage}>
@@ -213,7 +199,7 @@ function FileLoadingCard({ state, dependencies }: { state: FileLoadingState; dep
     );
 }
 
-function FileReadyCard({ state, dependencies }: { state: FileReadyState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
+function FileReadyCard({ state }: { state: FileReadyState }): React.ReactElement {
     return (
         <CardShell
             title="Import Workbook"
@@ -221,7 +207,6 @@ function FileReadyCard({ state, dependencies }: { state: FileReadyState; depende
             closeDisabled={state.busy}
             onClose={state.onClose}
             actions={<ImportActions busy={state.busy} conflict={state.conflict != null} onImport={state.onImport} onReplace={state.onReplace} onCreateNew={state.onCreateNew} />}
-            dependencies={dependencies}
         >
             <FileSummary {...state} />
             <FileSteps steps={state.steps} />
@@ -233,13 +218,12 @@ function FileReadyCard({ state, dependencies }: { state: FileReadyState; depende
     );
 }
 
-function FileImportedCard({ state, dependencies }: { state: FileImportedState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
+function FileImportedCard({ state }: { state: FileImportedState }): React.ReactElement {
     return (
         <CardShell
             title="Workbook Imported"
             onClose={state.onClose}
             actions={<Button data-testid="workbook-import-open" autoFocus variant={ButtonVariant.Primary} onClick={state.onOpen}>Open Workbook</Button>}
-            dependencies={dependencies}
         >
             <FileSummary {...state} />
             <FileSteps steps={state.steps} />
@@ -248,7 +232,7 @@ function FileImportedCard({ state, dependencies }: { state: FileImportedState; d
     );
 }
 
-function FileErrorCard({ state, dependencies }: { state: FileErrorState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
+function FileErrorCard({ state }: { state: FileErrorState }): React.ReactElement {
     const summary = state.failedStage === 'reading'
         ? 'DashQL could not read this file.'
         : state.failedStage === 'validating'
@@ -261,7 +245,6 @@ function FileErrorCard({ state, dependencies }: { state: FileErrorState; depende
             title="Workbook Import Failed"
             onClose={state.onClose}
             actions={<Button data-testid="workbook-import-retry" autoFocus variant={ButtonVariant.Primary} onClick={state.onRetry}>Try Again</Button>}
-            dependencies={dependencies}
         >
             <FileSummary {...state} />
             <FileSteps steps={state.steps} />
@@ -270,7 +253,7 @@ function FileErrorCard({ state, dependencies }: { state: FileErrorState; depende
     );
 }
 
-function ConflictCard({ state, dependencies }: { state: ConflictState; dependencies: WorkbookImportCardDependencies }): React.ReactElement {
+function ConflictCard({ state }: { state: ConflictState }): React.ReactElement {
     return (
         <CardShell
             title="Import Workbook"
@@ -278,7 +261,6 @@ function ConflictCard({ state, dependencies }: { state: ConflictState; dependenc
             closeDisabled={state.busy}
             onClose={state.onClose}
             actions={<ImportActions busy={state.busy} conflict onImport={() => {}} onReplace={state.onReplace} onCreateNew={state.onCreateNew} />}
-            dependencies={dependencies}
         >
             <WorkbookSummary name={state.workbookName} facts={[formatCount(state.scriptCount, 'script')]} />
             <ConflictNote location={state.existingLocation} native={state.existingIsNative} />
@@ -384,14 +366,12 @@ interface ShellProps {
     busy?: boolean;
     closeDisabled?: boolean;
     onClose?: () => void;
-    dependencies: WorkbookImportCardDependencies;
 }
 
 function CardShell(props: ShellProps): React.ReactElement {
-    const { CompactNavBar: NavBar } = props.dependencies;
     return (
         <div className={baseStyles.page} data-electron-drag-region>
-            <NavBar />
+            <CompactNavBar />
             <main className={baseStyles.banner_and_content_container}>
                 <div className={baseStyles.content_container}>
                     <section className={`${baseStyles.card} ${styles.card}`} data-testid="workbook-import-card" aria-labelledby="workbook-import-card-title" aria-busy={props.busy || undefined}>

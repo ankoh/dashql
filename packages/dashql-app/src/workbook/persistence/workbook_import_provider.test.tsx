@@ -7,6 +7,7 @@ import * as core from '@akohn/dashql';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
+import { MemoryRouter } from 'react-router-dom';
 import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
 import { DashQLCoreProvider } from '../../host/core_provider.js';
 import { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
@@ -149,20 +150,19 @@ describe('WorkbookImportProvider', () => {
 
     async function renderProvider(backend: StorageBackend = composite) {
         const executor = { execute: vi.fn(), cancel: cancelQuery, watchProfile: () => () => { } };
-        const dependencies = { reload, card: { CompactNavBar: () => <></> } };
         await act(async () => {
             root.render(
-                <LoggerProvider>
+                <MemoryRouter><LoggerProvider>
                     <StorageProvider backend={backend}>
                         <TestRuntime {...executor}>
                             <DashQLCoreProvider>
-                                <WorkbookImportProvider dependencies={dependencies}>
+                                <WorkbookImportProvider reload={reload}>
                                     <Capture capture={next => { api = next; }} />
                                 </WorkbookImportProvider>
                             </DashQLCoreProvider>
                         </TestRuntime>
                     </StorageProvider>
-                </LoggerProvider>,
+                </LoggerProvider></MemoryRouter>,
             );
         });
         await vi.waitFor(() => expect(api).toBeDefined());

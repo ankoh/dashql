@@ -25,13 +25,8 @@ import {
 type VegaEmbed = typeof import('vega-embed').default;
 type VegaExpressionInterpreter = typeof import('vega-interpreter').expressionInterpreter;
 
-export interface VegaLiteViewDependencies {
-    loadVega(): Promise<{
-        embed: VegaEmbed;
-        expressionInterpreter: VegaExpressionInterpreter;
-    }>;
-    useNearViewport(ref: React.RefObject<HTMLElement | null>, mounted: boolean): boolean;
-}
+/// Loads Vega with its embedder
+export type LoadVega = () => Promise<{ embed: VegaEmbed; expressionInterpreter: VegaExpressionInterpreter }>;
 
 /// How far ahead of the viewport a chart is embedded, scrolling then rarely shows an empty chart
 const VIEWPORT_MARGIN = '50% 0px';
@@ -39,7 +34,7 @@ const VIEWPORT_MARGIN = '50% 0px';
 /// Has the element come near the viewport? Latches once it did.
 /// Embedding a chart costs the main thread a lot, the charts out of view wait.
 /// The scroll margin also extends nested scroll containers like the feed list.
-export function useNearViewport(ref: React.RefObject<HTMLElement | null>, mounted: boolean): boolean {
+function useNearViewport(ref: React.RefObject<HTMLElement | null>, mounted: boolean): boolean {
     const [near, setNear] = React.useState(() => typeof IntersectionObserver === 'undefined');
     React.useEffect(() => {
         const element = ref.current;
@@ -55,11 +50,6 @@ export function useNearViewport(ref: React.RefObject<HTMLElement | null>, mounte
     }, [ref, near, mounted]);
     return near;
 }
-
-const DEFAULT_DEPENDENCIES: VegaLiteViewDependencies = {
-    loadVega,
-    useNearViewport,
-};
 
 export interface VegaLiteViewProps {
     /// The query of the chart: the chart shows the first rows of its result, at most `CHART_ROWS`, and follows the cross
@@ -82,7 +72,8 @@ export interface VegaLiteViewProps {
     config?: (colors: ChartColors) => Config;
     /// The class of the root, the root style of the visualizations by default
     className?: string;
-    dependencies?: VegaLiteViewDependencies;
+    /// Load Vega, a test replaces the charts
+    loadVega?: LoadVega;
 }
 
 /// The encoding channels that can produce a legend in Vega-Lite. Setting `legend: null` on any of
@@ -132,10 +123,10 @@ function getSpecSignature(spec: object): string {
 }
 
 export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
+    const load = props.loadVega ?? loadVega;
     const containerRef = React.useRef<HTMLDivElement | null>(null);
     const crossFilterUpdaterRef = React.useRef<VegaCrossFilterUpdater | null>(null);
     const [error, setError] = React.useState<string | null>(null);
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     // The canvas does not follow the color scheme or the brand, the chart is embedded again with their new colors
     const colorScheme = useColorScheme();
     const brandId = useBrand().id;
@@ -158,7 +149,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
     const rowNumberColumnName = computation?.computation.rowNumberColumnName ?? null;
     const filterTable = useComputationTables(computation?.computation ?? null, computation?.tables ?? null).filterTable;
     // The chart container is rendered only for a spec with a result, see below
-    const nearViewport = dependencies.useNearViewport(containerRef, spec != null && dataTable != null);
+    const nearViewport = useNearViewport(containerRef, spec != null && dataTable != null);
     // The rows are converted for the embedded chart only
     const rows = React.useMemo<Record<string, unknown>[] | null>(() => {
         if (!dataTable || !nearViewport) return null;
@@ -219,7 +210,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
         const embedStarted = perfMarks.start();
         const embedDetail = () => `${rows.length} rows`;
         // Lazy-load vega-embed and vega-interpreter to keep them out of the import graph for non-vis paths.
-        dependencies.loadVega().then(({ embed, expressionInterpreter }) => {
+        load().then(({ embed, expressionInterpreter }) => {
             if (disposed) return;
             // The charts of the app share a theme and the embed options, e.g. the CSP-safe expression interpreter
             const config = (props.config ?? createVegaLiteConfig)(colors);
@@ -263,7 +254,7 @@ export function VegaLiteView(props: VegaLiteViewProps): React.ReactElement {
             finalizeView?.();
             if (el) el.replaceChildren();
         };
-    }, [rows, crossFilterBinding, width, height, highlight, props.config, dependencies, colorScheme, brandId]);
+    }, [rows, crossFilterBinding, width, height, highlight, props.config, load, colorScheme, brandId]);
 
     if (!spec) {
         return <CardPlaceholder message="No visualization available" />;

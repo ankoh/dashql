@@ -7,7 +7,6 @@ import { findWorkbookQueries, type ConnectionState } from '@akohn/dashql/platfor
 import { displayPath, locationFromEntry } from '@akohn/dashql/platform/storage/workbook_locator';
 import { useStorageReader } from '../../storage/storage_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
-import type { WorkbookImportCardDependencies } from './workbook_import_card.js';
 import { WorkbookImportConflictDialog } from './workbook_import_conflict_dialog.js';
 import { WorkbookConnectionImportDialog } from './workbook_connection_import_dialog.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
@@ -134,28 +133,22 @@ interface ConnectionDialogState {
     resolve(choices: Map<string, core.ImportChoice> | null): void;
 }
 
-const WORKBOOK_IMPORT_CTX = React.createContext<WorkbookImportContextValue | null>(null);
+/// The import of workbooks, `WorkbookImportProvider` provides it
+export const WorkbookImportContext = React.createContext<WorkbookImportContextValue | null>(null);
 
 export function useWorkbookImport(): WorkbookImportContextValue {
-    const value = React.useContext(WORKBOOK_IMPORT_CTX);
+    const value = React.useContext(WorkbookImportContext);
     if (value == null) throw new Error('useWorkbookImport must be used within WorkbookImportProvider');
     return value;
 }
 
-/// What the provider needs from the page, tests replace it
-export interface WorkbookImportDependencies {
-    /// Reload the app, an import that changes registered workbooks runs the restoration again
-    reload: () => void;
-    /// The dependencies of the card of the conflict dialog
-    card?: WorkbookImportCardDependencies;
+interface Props {
+    /// Reload the app, an import that changes registered workbooks runs the restoration again. A test replaces it.
+    reload?: () => void;
 }
 
-const DEFAULT_DEPENDENCIES: WorkbookImportDependencies = {
-    reload: () => reloadPage(),
-};
-
-export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependencies?: WorkbookImportDependencies }>) {
-    const { reload, card } = props.dependencies ?? DEFAULT_DEPENDENCIES;
+export function WorkbookImportProvider(props: React.PropsWithChildren<Props>) {
+    const { reload = reloadPage } = props;
     const logger = useLogger();
     const reader = useStorageReader();
     // The connections are read from the store when importing instead of re-creating the import context for every query
@@ -329,7 +322,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
     }), [commitImport, dropImport, importWorkbook, prepareImport, readImport]);
 
     return (
-        <WORKBOOK_IMPORT_CTX.Provider value={value}>
+        <WorkbookImportContext.Provider value={value}>
             <div
                 aria-hidden={dialog?.presentation.mode === 'centered' || undefined}
                 style={{ display: dialog?.presentation.mode === 'centered' ? 'none' : 'contents' }}
@@ -337,7 +330,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
                 {props.children}
             </div>
             {/* The connections are asked after the conflict choice, the conflict dialog waits behind them */}
-            {connectionDialog == null && dialog != null && renderConflictDialog(dialog, handleChoice, cancelDialog, card)}
+            {connectionDialog == null && dialog != null && renderConflictDialog(dialog, handleChoice, cancelDialog)}
             {connectionDialog != null && (
                 <WorkbookConnectionImportDialog
                     workbookName={connectionDialog.workbookName}
@@ -347,7 +340,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
                     onCancel={() => connectionDialog.resolve(null)}
                 />
             )}
-        </WORKBOOK_IMPORT_CTX.Provider>
+        </WorkbookImportContext.Provider>
     );
 }
 
@@ -355,7 +348,6 @@ function renderConflictDialog(
     dialog: ConflictDialogState,
     handleChoice: (choice: ConflictChoice) => Promise<void>,
     onCancel: () => void,
-    dependencies: WorkbookImportCardDependencies | undefined,
 ): React.ReactElement {
     const common = {
         workbookName: importedWorkbookName(dialog.preview),
@@ -367,7 +359,6 @@ function renderConflictDialog(
         onReplace: () => void handleChoice('replace'),
         onCreateNew: () => void handleChoice('create-new'),
         onCancel,
-        dependencies,
     };
     return dialog.presentation.mode === 'centered'
         ? <WorkbookImportConflictDialog mode="centered" {...common} />

@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './query_history_viewer.module.css';
 
 import { List, useListCallbackRef } from 'react-window';
-import type { ListImperativeAPI, RowComponentProps } from 'react-window';
+import type { RowComponentProps } from 'react-window';
 import { XIcon, ChevronUpIcon, ChevronDownIcon } from './symbol_icon.js';
 
 import { ButtonVariant, IconButton } from './button.js';
@@ -123,24 +123,11 @@ export const QueryRow = (props: RowComponentProps<QueryRowProps>) => {
     );
 };
 
-export interface QueryHistoryViewerDependencies {
-    List: typeof List;
-    useListCallbackRef(initialValue: ListImperativeAPI | null): [ListImperativeAPI | null, React.Dispatch<React.SetStateAction<ListImperativeAPI | null>>];
-}
-
-const DEFAULT_DEPENDENCIES: QueryHistoryViewerDependencies = {
-    List,
-    useListCallbackRef,
-};
-
 export function QueryHistoryViewer(props: {
     entries: QueryEntry[];
     onClose: () => void;
-    dependencies?: QueryHistoryViewerDependencies;
 }) {
     const { entries } = props;
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
-    const ListComponent = dependencies.List;
     // Container dimensions
     const containerRef = React.useRef<HTMLDivElement>(null);
     const containerSize = useObservedSize(containerRef);
@@ -187,7 +174,7 @@ export function QueryHistoryViewer(props: {
     );
 
     // Auto-scroll to bottom when entries change; scroll to selected row when modal opens
-    const [listApi, setListApi] = dependencies.useListCallbackRef(null);
+    const [listApi, setListApi] = useListCallbackRef(null);
     const getScrollElement = React.useCallback(() => listApi?.element ?? null, [listApi]);
     React.useEffect(() => {
         if (modalIndex >= 0 && listApi) {
@@ -238,7 +225,7 @@ export function QueryHistoryViewer(props: {
                     {entries.length === 0 ? (
                         <InspectorEmpty>Nothing to see here</InspectorEmpty>
                     ) : (
-                        <ListComponent
+                        <List
                             listRef={setListApi}
                             style={{ width: containerWidth, height: containerHeight }}
                             rowCount={entries.length}

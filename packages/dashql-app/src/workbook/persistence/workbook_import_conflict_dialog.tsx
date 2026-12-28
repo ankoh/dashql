@@ -4,7 +4,7 @@ import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { Button } from '@akohn/dashql-react/components/button';
 import { OverlaySize } from '@akohn/dashql-react/components/overlay';
-import { WorkbookImportCard, type WorkbookImportCardDependencies } from './workbook_import_card.js';
+import { WorkbookImportCard } from './workbook_import_card.js';
 
 import * as styles from './workbook_import_conflict_dialog.module.css';
 
@@ -18,7 +18,6 @@ interface WorkbookImportConflictDialogBaseProps {
     onReplace: () => void;
     onCreateNew: () => void;
     onCancel: () => void;
-    dependencies?: WorkbookImportCardDependencies;
 }
 
 interface CenteredWorkbookImportConflictDialogProps extends WorkbookImportConflictDialogBaseProps {
@@ -111,7 +110,6 @@ function CenteredConflictCard(props: CenteredWorkbookImportConflictDialogProps) 
             onClose={props.onCancel}
             onReplace={props.onReplace}
             onCreateNew={props.onCreateNew}
-            dependencies={props.dependencies}
         />
     );
 }

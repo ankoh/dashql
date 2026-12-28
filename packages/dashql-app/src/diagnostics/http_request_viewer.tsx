@@ -3,7 +3,7 @@ import * as styles from './http_request_viewer.module.css';
 import { InspectorDetail, InspectorEmpty, InspectorOverlay, inspectorRowClassName } from '@akohn/dashql-react/components/inspector_overlay';
 
 import { List, useListCallbackRef } from 'react-window';
-import type { ListImperativeAPI, RowComponentProps } from 'react-window';
+import type { RowComponentProps } from 'react-window';
 
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon, CopyIcon, TrashIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
@@ -149,16 +149,6 @@ const RequestRow = (props: RowComponentProps<RequestRowProps>) => {
     );
 };
 
-export interface HttpRequestViewerDependencies {
-    List: typeof List;
-    useListCallbackRef(initialValue: ListImperativeAPI | null): [ListImperativeAPI | null, React.Dispatch<React.SetStateAction<ListImperativeAPI | null>>];
-}
-
-const DEFAULT_DEPENDENCIES: HttpRequestViewerDependencies = {
-    List,
-    useListCallbackRef,
-};
-
 const EMPTY_SNAPSHOT: readonly HttpRequestEntry[] = [];
 const subscribeNothing = () => () => { };
 const getEmptySnapshot = () => EMPTY_SNAPSHOT;
@@ -167,13 +157,10 @@ const getEmptySnapshot = () => EMPTY_SNAPSHOT;
 export function HttpRequestViewer(props: {
     onClose: () => void;
     log?: HttpRequestLog | null;
-    dependencies?: HttpRequestViewerDependencies;
 }) {
     const providedLog = useHttpRequestLog();
     const log = props.log ?? providedLog;
     const entries = React.useSyncExternalStore(log?.subscribe ?? subscribeNothing, log?.getSnapshot ?? getEmptySnapshot);
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
-    const ListComponent = dependencies.List;
 
     const containerRef = React.useRef<HTMLDivElement>(null);
     const containerSize = useObservedSize(containerRef);
@@ -216,7 +203,7 @@ export function HttpRequestViewer(props: {
     );
 
     // Follow new requests, keep the selected request in view
-    const [listApi, setListApi] = dependencies.useListCallbackRef(null);
+    const [listApi, setListApi] = useListCallbackRef(null);
     const getScrollElement = React.useCallback(() => listApi?.element ?? null, [listApi]);
     React.useEffect(() => {
         if (selectedIndex >= 0 && listApi) {
@@ -277,7 +264,7 @@ export function HttpRequestViewer(props: {
                 {entries.length === 0 ? (
                     <InspectorEmpty>Nothing to see here</InspectorEmpty>
                 ) : (
-                    <ListComponent
+                    <List
                         listRef={setListApi}
                         style={{ width: containerWidth, height: containerHeight }}
                         rowCount={entries.length}

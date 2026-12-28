@@ -1,9 +1,9 @@
 import * as React from 'react';
 import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { WorkbookImportCardDependencies } from './workbook_import_card.js';
 import { WorkbookImportConflictDialog, type WorkbookImportConflictDialogProps } from './workbook_import_conflict_dialog.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -12,10 +12,6 @@ vi.stubGlobal('ResizeObserver', class {
     unobserve() { }
     disconnect() { }
 });
-
-const dependencies: WorkbookImportCardDependencies = {
-    CompactNavBar: () => <></>,
-};
 
 const DETAILS = {
     workbookName: 'Quarterly pipeline',
@@ -56,7 +52,7 @@ describe('WorkbookImportConflictDialog', () => {
     });
 
     function render(props: Partial<Extract<WorkbookImportConflictDialogProps, { mode: 'centered' }>> = {}) {
-        act(() => root.render(
+        act(() => root.render(<MemoryRouter>
             <WorkbookImportConflictDialog
                 mode="centered"
                 {...DETAILS}
@@ -64,10 +60,9 @@ describe('WorkbookImportConflictDialog', () => {
                 onReplace={onReplace}
                 onCreateNew={onCreateNew}
                 onCancel={onCancel}
-                dependencies={dependencies}
                 {...props}
-            />,
-        ));
+            />
+        </MemoryRouter>));
     }
 
     it('renders a page-level conflict card with workbook details', () => {
@@ -127,7 +122,7 @@ describe('WorkbookImportConflictDialog', () => {
         const anchorRef = { current: anchor };
         const returnFocusRef = { current: returnFocus };
 
-        act(() => root.render(
+        act(() => root.render(<MemoryRouter>
             <WorkbookImportConflictDialog
                 mode="anchored"
                 anchorRef={anchorRef}
@@ -137,9 +132,8 @@ describe('WorkbookImportConflictDialog', () => {
                 onReplace={onReplace}
                 onCreateNew={onCreateNew}
                 onCancel={onCancel}
-                dependencies={dependencies}
-            />,
-        ));
+            />
+        </MemoryRouter>));
 
         expect(document.querySelector('[role="dialog"]')).not.toBeNull();
         expect(document.activeElement).not.toBe(button('workbook-import-create-new'));

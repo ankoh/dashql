@@ -4,18 +4,16 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+// Without an observer every chart counts as near the viewport, the frame of the tests may lie outside of it
+vi.stubGlobal('IntersectionObserver', undefined);
 
 import { VEGALITE_PREVIEW_INSET, VegaLitePreview } from './vegalite_preview.js';
 import { createVegaLitePreviewConfig, resolveChartColors } from '../../vegalite/vegalite_theme.js';
-import type { VegaLiteViewDependencies } from '../vegalite_view.js';
 import { tableFromArrays } from '@akohn/dashql/platform/testing/arrow_fixtures';
 import { fakeResultModel } from '../../testing/fake_models.js';
 
 const vegaEmbed = vi.fn<typeof import('vega-embed').default>(() => new Promise<never>(() => { }));
-const dependencies = {
-    loadVega: async () => ({ embed: vegaEmbed, expressionInterpreter: {} as typeof import('vega-interpreter').expressionInterpreter }),
-    useNearViewport: () => true,
-} as VegaLiteViewDependencies;
+const loadVega = async () => ({ embed: vegaEmbed, expressionInterpreter: {} as typeof import('vega-interpreter').expressionInterpreter });
 
 describe('VegaLitePreview', () => {
     let container: HTMLDivElement;
@@ -46,7 +44,7 @@ describe('VegaLitePreview', () => {
                     }}
                     width={262}
                     height={198}
-                    dependencies={dependencies}
+                    loadVega={loadVega}
                 />,
             );
             await Promise.resolve();

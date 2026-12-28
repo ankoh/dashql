@@ -11,14 +11,6 @@ import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ChevronDownIcon, ChevronRightIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 
-export interface ScriptStatusBarDependencies {
-    AnchoredOverlay: typeof AnchoredOverlay;
-}
-
-const DEFAULT_DEPENDENCIES: ScriptStatusBarDependencies = {
-    AnchoredOverlay,
-};
-
 interface ScriptStatusBarProps {
     /// The derived status to show. When null the caller shouldn't render the bar at all.
     status: ScriptStatus;
@@ -35,7 +27,6 @@ interface ScriptStatusBarProps {
     /// Result tabs shown right of the expand caret. With tabs, the caret toggles on its own and the
     /// status message moves to the right, next to the actions.
     tabs?: React.ReactNode;
-    dependencies?: ScriptStatusBarDependencies;
 }
 
 const ErrorDetailCard: React.FC<{
@@ -70,12 +61,11 @@ const ErrorDetailCard: React.FC<{
 /// The result-card header: it renders a spinner (or check/cross) plus a one-line status message and
 /// optionally toggles the result content below it. Failed-query details are available from a
 /// separate control so the toggle never contains nested interactive elements.
-export const ScriptStatusBar: React.FC<ScriptStatusBarProps> = ({ status, onToggleExpanded, expanded, controls, onCancel, actions, tabs, dependencies = DEFAULT_DEPENDENCIES }) => {
+export const ScriptStatusBar: React.FC<ScriptStatusBarProps> = ({ status, onToggleExpanded, expanded, controls, onCancel, actions, tabs }) => {
     const [showDetail, setShowDetail] = React.useState(false);
     const hasErrorDetail = status.errorDetail != null;
     const CancelIcon = SymbolIcon('x_16');
     const InfoIcon = SymbolIcon('info_circle_16');
-    const AnchoredOverlayComponent = dependencies.AnchoredOverlay;
 
     const message = (
         <span className={styles.status_bar_message}>
@@ -85,7 +75,7 @@ export const ScriptStatusBar: React.FC<ScriptStatusBarProps> = ({ status, onTogg
     // Keep error details separate from the log button. Nesting the overlay's focusable anchor inside
     // that button would create two interactive controls in one another.
     const errorDetail = hasErrorDetail ? (
-        <AnchoredOverlayComponent
+        <AnchoredOverlay
             open={showDetail}
             onOpen={() => setShowDetail(true)}
             onClose={() => setShowDetail(false)}
@@ -108,7 +98,7 @@ export const ScriptStatusBar: React.FC<ScriptStatusBarProps> = ({ status, onTogg
             }}
         >
             <ErrorDetailCard detail={status.errorDetail!} onClose={() => setShowDetail(false)} />
-        </AnchoredOverlayComponent>
+        </AnchoredOverlay>
     ) : null;
     const indicator = (
         <StatusIndicator
