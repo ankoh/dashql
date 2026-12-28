@@ -60,12 +60,8 @@ function sharePlacements(next: DashboardPlacement[], previous: DashboardPlacemen
     return changed ? shared : previous;
 }
 
-/// The functions and components that tests replace
+/// The overlays and the views of the cards that tests replace, they need an editor, Vega and the grid
 export interface DashboardDependencies {
-    /// The scripts of the workbook by key
-    useWorkbookScriptMap: typeof useWorkbookScriptMap;
-    /// The model of a script: a card runs, stops, accepts and rejects through it
-    useScriptModel: typeof useScriptModel;
     /// The editor dialog of a script, the one of the feed and the dataflow
     ScriptEditorDialog: typeof ScriptEditorDialog;
     DashboardTableOverlay: typeof DashboardTableOverlay;
@@ -75,8 +71,6 @@ export interface DashboardDependencies {
 }
 
 const DEFAULT_DEPENDENCIES: DashboardDependencies = {
-    useWorkbookScriptMap,
-    useScriptModel,
     ScriptEditorDialog,
     DashboardTableOverlay,
     DashboardChartOverlay,
@@ -127,10 +121,9 @@ function readLayout(workbookScripts: WorkbookScripts, scripts: ScriptDataMap): D
 }
 
 /// The card of a script with the model of the script, the cards of a section are a list
-function DashboardScriptCard({ workbookId, scriptKey, useScriptModel, ...card }: Omit<DashboardCardProps, 'model'> & {
+function DashboardScriptCard({ workbookId, scriptKey, ...card }: Omit<DashboardCardProps, 'model'> & {
     workbookId: string;
     scriptKey: number;
-    useScriptModel: DashboardDependencies['useScriptModel'];
 }): React.ReactElement | null {
     const model = useScriptModel(workbookId, scriptKey);
     return model == null ? null : <DashboardCard model={model} {...card} />;
@@ -143,7 +136,7 @@ export function Dashboard(props: Props): React.ReactElement {
     const scrollRef = React.useRef<HTMLDivElement | null>(null);
     const getScrollElement = React.useCallback(() => scrollRef.current, []);
     const resizeBaselineRef = React.useRef<DashboardPlacement[] | null>(null);
-    const scriptMap = dependencies.useWorkbookScriptMap(props.workbookScripts.workbookId);
+    const scriptMap = useWorkbookScriptMap(props.workbookScripts.workbookId);
     const scripts = readScripts(props.workbookScripts, scriptMap);
     const layoutSourceKey = scripts.map(script => {
         const spec = preferredPlacement(script);
@@ -280,7 +273,7 @@ export function Dashboard(props: Props): React.ReactElement {
     }, [modifyWorkbookScripts, selection]);
     // The overlays of the table and the chart builder show the model of the script of a card, the chart builder
     // stages the edits of the spec like in the feed
-    const overlayModel = dependencies.useScriptModel(workbookId, overlay?.scriptKey ?? null);
+    const overlayModel = useScriptModel(workbookId, overlay?.scriptKey ?? null);
 
     // The card of the shown script shows once the layout placed it, clear of the prompt over the bottom of the board,
     // which the bottom padding of the scrolled cards keeps free
@@ -331,7 +324,6 @@ export function Dashboard(props: Props): React.ReactElement {
                                 key={script.scriptKey}
                                 workbookId={workbookId}
                                 scriptKey={script.scriptKey}
-                                useScriptModel={dependencies.useScriptModel}
                                 placement={placement}
                                 columnStep={columnStep}
                                 rowStep={rowStep}

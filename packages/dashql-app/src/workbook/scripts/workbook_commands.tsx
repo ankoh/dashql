@@ -7,6 +7,7 @@ import { useScriptSelection } from './script_selection.js';
 import type { ScriptRef } from '@akohn/dashql/platform/workbook/script_types';
 import { useLogger } from '../../host/logger_provider.js';
 import { useRouteContext } from '../../app/router.js';
+import type { Runtime } from '@akohn/dashql/runtime';
 import { useConnectionViews, useRuntime, useScriptRun, useWorkbook, useWorkbookExecution } from '@akohn/dashql-react/hooks';
 import { connectionHealthKey, WorkbookConnectionAttentionContext, useWorkbookConnectionAttention } from '../connections/workbook_connection_attention.js';
 import { WorkbookViewMode, useWorkbookViewMode } from '../workbook_view_mode.js';
@@ -18,86 +19,40 @@ const LOG_CTX = "workbook_commands";
 function selectedScriptConnection(
     workbookScripts: WorkbookScripts,
     entry: ScriptRef | undefined,
-    readConnection: (connectionId: string) => ConnectionState | null,
-    readScript: (scriptKey: number) => ScriptData | null,
+    store: Runtime['store'],
 ): { scriptData: ScriptData | undefined; scriptConnection: ConnectionState | null } {
-    const scriptData = entry != null ? readScript(entry.scriptId) ?? undefined : undefined;
+    const scriptData = entry != null ? store.get('script', entry.scriptId) ?? undefined : undefined;
     const connectionId = scriptData?.connectionId ?? workbookScripts.nextScriptConnectionId ?? null;
-    const scriptConnection = connectionId == null ? null : readConnection(connectionId);
+    const scriptConnection = connectionId == null ? null : store.get('connection', connectionId);
     return { scriptData, scriptConnection };
 }
 
 interface Props {
     children?: React.ReactElement | React.ReactElement[];
-    dependencies?: WorkbookCommandsDependencies;
 }
-
-export interface WorkbookCommandsDependencies {
-    useWorkbook: typeof useWorkbook;
-    useConnectionsOfWorkbook: typeof useConnectionsOfWorkbook;
-    useConnectionReader: typeof useConnectionReader;
-    useRefreshCatalog: typeof useRefreshCatalog;
-    useLogger: typeof useLogger;
-    useWorkbookViewMode: typeof useWorkbookViewMode;
-    useScriptReader: typeof useScriptReader;
-    useScriptRun: typeof useScriptRun;
-    useWorkbookExecution: typeof useWorkbookExecution;
-}
-
-/// Read a script of the last flush without subscribing to it
-function useScriptReader(): (scriptKey: number) => ScriptData | null {
-    const runtime = useRuntime();
-    return React.useCallback((scriptKey: number) => runtime.store.get('script', scriptKey), [runtime]);
-}
-
-/// Read a connection of the last flush without subscribing to it
-function useConnectionReader(): (connectionId: string) => ConnectionState | null {
-    const runtime = useRuntime();
-    return React.useCallback((connectionId: string) => runtime.store.get('connection', connectionId), [runtime]);
-}
-
-/// Refresh the catalog of a connection, `force` refreshes the whole catalog.
-function useRefreshCatalog(): (connectionId: string, force: boolean) => void {
-    const runtime = useRuntime();
-    return React.useCallback((connectionId: string, force: boolean) => runtime.refreshCatalog(connectionId, force), [runtime]);
-}
-
-/// The connections that a workbook uses, from the view of the workbook: the connections of its scripts, then its
-/// pending connection. Null while one of them is unknown.
-function useConnectionsOfWorkbook(workbookId: string | null): ConnectionState[] | null {
-    return useConnectionViews(useWorkbook(workbookId)?.connectionIds);
-}
-
-const DEFAULT_DEPENDENCIES: WorkbookCommandsDependencies = {
-    useWorkbook, useConnectionsOfWorkbook, useConnectionReader,
-    useRefreshCatalog, useLogger, useWorkbookViewMode, useScriptReader, useScriptRun, useWorkbookExecution,
-};
 
 export const WorkbookCommands: React.FC<Props> = (props: Props) => {
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
+    const runtime = useRuntime();
     const route = useRouteContext();
-    const logger = dependencies.useLogger();
-    const viewMode = dependencies.useWorkbookViewMode().mode;
+    const logger = useLogger();
+    const viewMode = useWorkbookViewMode().mode;
 
-    const workbookScripts = dependencies.useWorkbook(route.workbookId ?? null);
-    const connections = dependencies.useConnectionsOfWorkbook(workbookScripts?.workbookId ?? null);
-    const readConnection = dependencies.useConnectionReader();
+    const workbookScripts = useWorkbook(route.workbookId ?? null);
+    const connections = useConnectionViews(workbookScripts?.connectionIds);
     const connectionAttention = useWorkbookConnectionAttention(workbookScripts?.workbookId ?? null, connectionHealthKey(connections));
-    const refreshCatalog = dependencies.useRefreshCatalog();
-    const readScript = dependencies.useScriptReader();
-    const runScript = dependencies.useScriptRun();
-    const execution = dependencies.useWorkbookExecution(workbookScripts?.workbookId ?? null);
+    const runScript = useScriptRun();
+    const execution = useWorkbookExecution(workbookScripts?.workbookId ?? null);
     const selection = useScriptSelection();
 
     // The workbook and the connection change with the workbook and with every query event. Read them through a ref to
     // keep the key handlers stable.
-    const latest = React.useRef({ workbookScripts, connectionAttention, refreshCatalog, viewMode, workbookId: route.workbookId, readConnection, readScript, runScript, execution });
-    latest.current = { workbookScripts, connectionAttention, refreshCatalog, viewMode, workbookId: route.workbookId, readConnection, readScript, runScript, execution };
+    const latest = React.useRef({ workbookScripts, connectionAttention, viewMode, workbookId: route.workbookId, runScript, execution });
+    latest.current = { workbookScripts, connectionAttention, viewMode, workbookId: route.workbookId, runScript, execution };
 
     // Ctrl+E runs the selected script: the feed runs the script, the console its script with what it needs like Execute
     // of the bar.
     const executeQuery = React.useCallback(async () => {
-        const { workbookScripts, connectionAttention, viewMode, workbookId, readConnection, readScript, runScript, execution } = latest.current;
+        const { workbookScripts, connectionAttention, viewMode, workbookId, runScript, execution } = latest.current;
         if (workbookScripts == null) {
             logger.warn("Workbook is null", {});
             return;
@@ -119,7 +74,7 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
             logger.warn("Ignoring Ctrl+E outside the feed and the console", { workbookId }, LOG_CTX);
             return;
         }
-        const { scriptData, scriptConnection } = selectedScriptConnection(workbookScripts, selected, readConnection, readScript);
+        const { scriptData, scriptConnection } = selectedScriptConnection(workbookScripts, selected, runtime.store);
         if (scriptConnection == null || scriptConnection.connectionHealth !== ConnectionHealth.ONLINE) {
             connectionAttention.request();
             logger.warn("Cannot execute query command with an unhealthy connection", {
@@ -136,24 +91,24 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
         } else {
             await runScript(workbookScripts.workbookId, scriptData.scriptKey);
         }
-    }, [logger, selection]);
+    }, [logger, runtime, selection]);
 
     // Ctrl+R refreshes the catalog of the connection that the selected script runs on
     const refreshSelectedCatalog = React.useCallback(() => {
-        const { workbookScripts, refreshCatalog, readConnection, readScript } = latest.current;
+        const { workbookScripts } = latest.current;
         if (workbookScripts == null) {
             logger.warn("Workbook is null", {});
             return;
         }
-        const { scriptConnection } = selectedScriptConnection(workbookScripts, selection.selectedRef(workbookScripts), readConnection, readScript);
+        const { scriptConnection } = selectedScriptConnection(workbookScripts, selection.selectedRef(workbookScripts), runtime.store);
         if (scriptConnection?.connectionHealth != ConnectionHealth.ONLINE) {
             logger.warn("Cannot refresh the catalog of unhealthy connection", {}, LOG_CTX);
         } else if (scriptConnection.catalogUpdates.refreshRunning) {
             logger.debug("Catalog refresh already running", { workbookId: workbookScripts.workbookId }, LOG_CTX);
         } else {
-            refreshCatalog(scriptConnection.connectionId, true);
+            runtime.refreshCatalog(scriptConnection.connectionId, true);
         }
-    }, [logger, selection]);
+    }, [logger, runtime, selection]);
 
     // Create key event handlers
     const keyHandlers = React.useMemo<KeyEventHandler[]>(

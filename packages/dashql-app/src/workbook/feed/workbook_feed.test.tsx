@@ -5,8 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vite
 import * as dashql from '@akohn/dashql';
 import { ScriptFeedRow, type ScriptFeedRowDependencies } from './workbook_feed_row.js';
 import type { ScriptCardProps } from './script_card.js';
-import { fakeScript, fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
-import { useScriptModel, type ScriptModel } from '@akohn/dashql-react/models/script_model';
+import { fakeScript } from '@akohn/dashql-react/testing/fake_models';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
@@ -15,8 +14,9 @@ type Attention = NonNullable<React.ContextType<typeof WorkbookConnectionAttentio
 import { WorkbookDataCard, type WorkbookDataCardProps } from './workbook_data_card.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { HostProvider, type DownloadFile } from '@akohn/dashql-react/host';
+import { StorageProvider } from '../../storage/storage_provider.js';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
-import { WorkbookFeed, type WorkbookFeedDependencies, type WorkbookFeedProps } from './workbook_feed.js';
+import { WorkbookFeed, type WorkbookFeedProps } from './workbook_feed.js';
 import { FEED_GAP, REVEAL_MARGIN, feedTopSpace } from './workbook_feed_layout.js';
 import type { ShownScript } from '../shown_script.js';
 import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookDerived, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
@@ -25,8 +25,6 @@ import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import { useSortable } from '@dnd-kit/sortable';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { createTestRuntime, type TestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
-import { useKeyEvents } from '@akohn/dashql-react/dom/key_events';
-import { usePickScriptConnection } from '../scripts/script_connection_picker.js';
 import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import { scriptSelectionOf } from '../scripts/script_selection.js';
 import { WorkbookOverviewProvider } from '../views/workbook_overview.js';
@@ -34,23 +32,11 @@ import { ScriptReferenceKind } from '@akohn/dashql/platform/workbook/script_refe
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-const state = { sortableTransform: null as { x: number; y: number; scaleX: number; scaleY: number } | null, scripts: {} as { [key: number]: ScriptData } };
-const scriptModels = new WeakMap<ScriptData, ScriptModel>();
+const state = { sortableTransform: null as { x: number; y: number; scaleX: number; scaleY: number } | null };
 /// The connections of the scripts that run on one connection
 const connectionsOf = (conn: ConnectionState | null) => new Map(conn == null ? [] : [[conn.connectionId, conn]]);
 // The row connects a card, the tests of the card are in script_card.test.tsx
 const dependencies: ScriptFeedRowDependencies = {
-    // A fake model of each script of the row, one per script, the scripts come from the props of the row
-    useScriptModel: (workbookId: string, scriptKey: number | null | undefined) => {
-        const script = scriptKey == null ? undefined : state.scripts[scriptKey];
-        if (script == null) return null;
-        let model = scriptModels.get(script);
-        if (model == null) {
-            model = fakeScriptModel({ workbookId, script });
-            scriptModels.set(script, model);
-        }
-        return model;
-    },
     useSortable: () => ({
         attributes: {}, listeners: {}, setNodeRef: vi.fn(), transform: state.sortableTransform, transition: undefined, isDragging: false,
     }),
@@ -85,10 +71,10 @@ function baseProps() {
     };
 }
 
-/// Render a row of the feed over fake models of its scripts
+/// Render a row of the feed over its scripts
 function renderRow(root: Root, props: ReturnType<typeof baseProps>, wrap: (row: React.ReactElement) => React.ReactElement = row => row) {
-    state.scripts = props.scripts;
-    act(() => root.render(<FakeRuntime>{wrap(<ScriptFeedRow {...({ ...props, index: 0, style: {} } as unknown as React.ComponentProps<typeof ScriptFeedRow>)} />)}</FakeRuntime>));
+    const runtime = fakeRuntime({}, (kind, id) => kind === 'script' ? props.scripts[id as number] ?? null : null);
+    act(() => root.render(<FakeRuntime runtime={runtime}>{wrap(<ScriptFeedRow {...({ ...props, index: 0, style: {} } as unknown as React.ComponentProps<typeof ScriptFeedRow>)} />)}</FakeRuntime>));
 }
 
 describe('V2 workbook feed rows', () => {
@@ -200,9 +186,8 @@ describe('V2 workbook feed rows', () => {
 
 describe('Workbook feed', () => {
     /// The props of a row of the feed
-    type RowProps = React.ComponentProps<WorkbookFeedDependencies['ScriptFeedRow']>;
+    type RowProps = React.ComponentProps<typeof ScriptFeedRow>;
     const feedState = {
-        keyHandlers: [] as Parameters<WorkbookFeedDependencies['useKeyEvents']>[0],
         /// The scripts of the workbook that the feed shows, and the workbook that the runtime holds after an action
         scripts: {} as ScriptDataMap,
         next: null as (WorkbookScripts & { scripts: ScriptDataMap }) | null,
@@ -217,27 +202,22 @@ describe('Workbook feed', () => {
     // The scripts and the derived view that the feed reads
     const runtime = fakeRuntime({}, (kind, id) => kind === 'script' ? feedState.scripts[id as number] ?? null
         : kind === 'workbookDerived' ? feedState.derived : null);
-    // Stable like the storage contexts
-    const storageReader = { backend: {} } as unknown as ReturnType<WorkbookFeedDependencies['useStorageReader']>;
-    const feedDependencies: WorkbookFeedDependencies = {
-        useStorageReader: () => storageReader,
-        usePickScriptConnection: () => vi.fn(),
-        useKeyEvents: handlers => { feedState.keyHandlers = handlers; },
-        ScriptFeedRow: (props: RowProps) => {
-            feedState.rowProps = props;
-            const entry = props.entries[props.index];
-            const layout = entry != null ? feedState.rowLayouts.get(entry.scriptId) : undefined;
-            return (
-                <div style={props.style}>
-                    <div data-script-key={entry?.scriptId}>
-                        {layout != null && <>
-                            <div style={{ height: layout.text }} />
-                            <div data-feed-result="" style={{ height: layout.result }} />
-                        </>}
-                    </div>
+    const storage = new WorkbookTestBackend();
+    /// A row of the heights of `feedState.rowLayouts`
+    const FakeRow = (props: RowProps) => {
+        feedState.rowProps = props;
+        const entry = props.entries[props.index];
+        const layout = entry != null ? feedState.rowLayouts.get(entry.scriptId) : undefined;
+        return (
+            <div style={props.style}>
+                <div data-script-key={entry?.scriptId}>
+                    {layout != null && <>
+                        <div style={{ height: layout.text }} />
+                        <div data-feed-result="" style={{ height: layout.result }} />
+                    </>}
                 </div>
-            );
-        },
+            </div>
+        );
     };
     const onlineConn = {
         connectionId: 'database', connectionHealth: ConnectionHealth.ONLINE,
@@ -267,7 +247,6 @@ describe('Workbook feed', () => {
     // The attention of the connections that the tests read, its request is a mock
     let attention: Attention & { request: Mock<Attention['request']> };
     beforeEach(() => {
-        feedState.keyHandlers = [];
         feedState.rowProps = null;
         feedState.rowLayouts.clear();
         feedState.derived = null;
@@ -291,12 +270,12 @@ describe('Workbook feed', () => {
 
     function render(workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }, modifyWorkbookScripts: ModifyWorkbookScripts, conn: ConnectionState | null = onlineConn, scriptConnections?: Map<string, ConnectionState>) {
         feedState.scripts = workbookScripts.scripts;
-        act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
+        act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider><StorageProvider backend={storage}>
             <WorkbookConnectionAttentionContext.Provider value={attention}>
                 <WorkbookOverviewProvider><FeedOnPage workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
-                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} dependencies={feedDependencies} /></WorkbookOverviewProvider>
+                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} row={FakeRow} /></WorkbookOverviewProvider>
             </WorkbookConnectionAttentionContext.Provider>
-        </LoggerProvider></FakeRuntime>));
+        </StorageProvider></LoggerProvider></FakeRuntime>));
     }
 
     /// The size observer of the feed reports the heights of the cards, by the index of their row
@@ -331,8 +310,8 @@ describe('Workbook feed', () => {
         const onInsets = vi.fn();
         feedState.scripts = {};
         act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
-            <WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
-                onInsets={onInsets} dependencies={feedDependencies} /></WorkbookOverviewProvider>
+            <StorageProvider backend={storage}><WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbook()} modifyWorkbookScripts={vi.fn()} conn={onlineConn} scriptConnections={connectionsOf(onlineConn)} active={true}
+                onInsets={onInsets} row={FakeRow} /></WorkbookOverviewProvider></StorageProvider>
         </LoggerProvider></FakeRuntime>));
         expect(container.querySelector<HTMLElement>('[data-testid="feed-list"]')?.hidden).toBe(true);
         expect(onInsets).toHaveBeenLastCalledWith(expect.objectContaining({ head: expect.any(Number) }));
@@ -465,8 +444,8 @@ describe('Workbook feed', () => {
             };
             const renderFeed = (workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }) => act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
                 <WorkbookConnectionAttentionContext.Provider value={attention}>
-                    <WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
-                        scriptConnections={connectionsOf(onlineConn)} active={true} dependencies={{ ...feedDependencies, ScriptFeedRow }} /></WorkbookOverviewProvider>
+                    <StorageProvider backend={storage}><WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={vi.fn()} conn={onlineConn}
+                        scriptConnections={connectionsOf(onlineConn)} active={true} row={ScriptFeedRow} /></WorkbookOverviewProvider></StorageProvider>
                 </WorkbookConnectionAttentionContext.Provider>
             </LoggerProvider></FakeRuntime>));
             const rows = () => Array.from(container.querySelectorAll<HTMLElement>('[data-testid="row"]'))
@@ -540,8 +519,8 @@ describe('Workbook feed', () => {
         current.scripts[1] = { ...current.scripts[1], pendingDiff: { priorText: '', diffBuffer: {} } } as unknown as ScriptData;
         render(current, modify);
         const press = (key: string) => {
-            const event = new KeyboardEvent('keydown', { key, cancelable: true });
-            feedState.keyHandlers.filter(handler => handler.key === key).forEach(handler => handler.callback(event));
+            const event = new KeyboardEvent('keydown', { key, cancelable: true, bubbles: true });
+            act(() => { document.body.dispatchEvent(event); });
             return event.defaultPrevented;
         };
 
@@ -596,20 +575,15 @@ describe('Workbook feed on a runtime', () => {
             return <article data-testid="script-cell" />;
         });
         const rowDependencies: ScriptFeedRowDependencies = {
-            useScriptModel, useSortable, ScriptCard: CountingCard as unknown as ScriptFeedRowDependencies['ScriptCard'],
+            useSortable, ScriptCard: CountingCard as unknown as ScriptFeedRowDependencies['ScriptCard'],
         };
-        const storageReader = { backend: {} } as unknown as ReturnType<WorkbookFeedDependencies['useStorageReader']>;
-        const dependencies: WorkbookFeedDependencies = {
-            useStorageReader: () => storageReader,
-            usePickScriptConnection, useKeyEvents,
-            ScriptFeedRow: props => <ScriptFeedRow {...props} dependencies={rowDependencies} />,
-        };
+        const CountedRow: typeof ScriptFeedRow = props => <ScriptFeedRow {...props} dependencies={rowDependencies} />;
         const modify: ModifyWorkbookScripts = action => rt.dispatch({ workbook: workbook.workbookId }, action);
         act(() => root.render(<RuntimeContextProvider value={rt}>
             <LoggerProvider>
-                <WorkbookOverviewProvider><WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
+                <StorageProvider backend={new WorkbookTestBackend()}><WorkbookOverviewProvider><WorkbookFeed workbookScripts={rt.store.get('workbook', workbook.workbookId)!} modifyWorkbookScripts={modify}
                     conn={rt.connection('database') ?? null} scriptConnections={connectionsOf(rt.connection('database') ?? null)}
-                    active={true} dependencies={dependencies} /></WorkbookOverviewProvider>
+                    active={true} row={CountedRow} /></WorkbookOverviewProvider></StorageProvider>
             </LoggerProvider>
         </RuntimeContextProvider>));
         // The mount may render a card more than once

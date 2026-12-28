@@ -30,28 +30,7 @@ export interface ScriptEditorProps {
     onFocus?: () => void;
     /// A click on a named parameter of the script, `:min` or `from :orders`
     onParameterClick?: (click: DashQLParameterClick, view: EditorView) => void;
-    dependencies?: ScriptEditorDependencies;
 }
-
-export interface ScriptEditorDependencies {
-    CodeMirror: typeof CodeMirror;
-    createCodeMirrorExtensions: typeof createCodeMirrorExtensions;
-    useScript: typeof useScript;
-    useScriptReferences: typeof useScriptReferences;
-    useIsScriptSelected: typeof useIsScriptSelected;
-    useAppConfig: typeof useAppConfig;
-    useLogger: typeof useLogger;
-}
-
-const DEFAULT_DEPENDENCIES: ScriptEditorDependencies = {
-    CodeMirror,
-    createCodeMirrorExtensions,
-    useScript,
-    useScriptReferences,
-    useIsScriptSelected,
-    useAppConfig,
-    useLogger,
-};
 
 const LINE_WRAPPING_EXTENSIONS = [EditorView.lineWrapping];
 /// The editor of every script is read-only while the agent of a session has the workbooks, the user switches the prompt
@@ -59,9 +38,8 @@ const LINE_WRAPPING_EXTENSIONS = [EditorView.lineWrapping];
 const READ_ONLY = new Compartment();
 
 export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
-    const logger = dependencies.useLogger();
-    const config = dependencies.useAppConfig();
+    const logger = useLogger();
+    const config = useAppConfig();
     const runtime = useRuntime();
     const modifyScripts = React.useCallback<ModifyWorkbookScripts>(
         action => runtime.dispatch({ workbook: props.workbookId }, action),
@@ -73,9 +51,9 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
         READ_ONLY.of(EditorState.readOnly.of(readOnly)),
     ], [props.lineWrapping, readOnly]);
 
-    const scriptData = dependencies.useScript(props.scriptKey);
+    const scriptData = useScript(props.scriptKey);
     // Only the editor of the selected script shows a semantic focus, the selection of another script leaves it alone
-    const selected = dependencies.useIsScriptSelected(props.workbookId, props.scriptKey);
+    const selected = useIsScriptSelected(props.workbookId, props.scriptKey);
 
     // The runtime analyzes the outdated scripts that the editors show: the selected one right away, the others once
     // the changes pause (`visible_scripts` of the runtime crate)
@@ -93,7 +71,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     const bindScript = React.useEffectEvent(() => {
         if (config == null || view == null || scriptData == null) return;
         // Binding a script replaces the editor state, which has to keep the extensions of the mount
-        const createExtensions = () => [...dependencies.createCodeMirrorExtensions(), ...extraExtensions];
+        const createExtensions = () => [...createCodeMirrorExtensions(), ...extraExtensions];
         updateEditor(view, runtime, scriptData, selected, modifyScripts, logger, config, createExtensions, props.onParameterClick);
     });
     React.useEffect(() => bindScript(), [
@@ -113,7 +91,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     }, [view, readOnly]);
     // The checked script references of the script, the runtime checks every script of the workbook. The editor renders
     // again when the report of its script changes, not with the reports of the others.
-    const references = dependencies.useScriptReferences(props.workbookId, props.scriptKey);
+    const references = useScriptReferences(props.workbookId, props.scriptKey);
     // After the effect above, which may replace the editor state
     React.useEffect(() => {
         if (view == null || shownScriptReferences(view.state) === references) return;
@@ -138,7 +116,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     return (
         // The results wait with the mark that they are outdated while the user edits a script (`useOnceEdited`)
         <div className={containerClass} onFocusCapture={props.onFocus} data-script-editor={readOnly ? undefined : ''}>
-            <dependencies.CodeMirror
+            <CodeMirror
                 ref={setViewState}
                 initialDoc={initialDoc}
                 extraExtensions={extraExtensions}

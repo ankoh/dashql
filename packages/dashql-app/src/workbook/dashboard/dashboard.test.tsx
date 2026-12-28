@@ -4,9 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
-import { type TestQueryExecutorFunctions, TestRuntime } from '../../tests/test_runtime.js';
-import { StorageProvider } from '../../storage/storage_provider.js';
-import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import type { Runtime } from '@akohn/dashql/runtime';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_execution_state';
 import { waitForRender } from '@akohn/dashql-react/testing/react_act';
@@ -17,8 +15,8 @@ import type { ShownScript } from '../shown_script.js';
 import { DASHBOARD_COLLAPSED_WIDTH, DASHBOARD_GRID_GAP, DASHBOARD_ROW_HEIGHT } from './dashboard_layout.js';
 import { markdownTemplate } from './dashboard_source.js';
 import { WorkbookOverviewProvider } from '../views/workbook_overview.js';
-import { queryModelOf, resultTableOf, WithResultTables } from '../../tests/result_tables.js';
-import { fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
+import { resultTableOf, WithResultTables } from '../../tests/result_tables.js';
+import { fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -36,22 +34,23 @@ const operations = {
     setVisSpec: vi.fn(),
 };
 
-/// The scripts that the board shows, the models read them
-let shownScripts: ScriptDataMap = {};
+/// The workbook that the board shows, the runtime holds it with its scripts and their queries
+let shown: (WorkbookScripts & { scripts: ScriptDataMap }) | null = null;
 
-/// The model of a script of the board with its latest query, its operations record the key of the script
-function useFakeScriptModel(_workbookId: string, scriptKey: number | null | undefined): ScriptModel | null {
-    const script = scriptKey == null ? undefined : shownScripts[scriptKey];
-    return React.useMemo(() => script == null ? null : fakeScriptModel({
-        script,
-        query: script.latestQueryId == null ? null : queryModelOf(state.queries.get(script.latestQueryId) as never),
-        run: async options => operations.run(script.scriptKey, options),
-        cancel: async () => operations.cancel(script.scriptKey),
-        acceptDiff: async () => operations.acceptDiff(script.scriptKey),
-        rejectDiff: async () => operations.rejectDiff(script.scriptKey),
-        setVisSpec: async spec => operations.setVisSpec(script.scriptKey, spec),
-    }), [script]);
-}
+/// The commands of the models of the scripts record the key of the script
+const runtime = fakeRuntime({
+    runScript: (async (_workbookId: string, scriptKey: number, options: object) => { operations.run(scriptKey, options); }) as unknown as Runtime['runScript'],
+    cancelScript: (async (_workbookId: string, scriptKey: number) => { operations.cancel(scriptKey); }) as unknown as Runtime['cancelScript'],
+    dispatch: ((_target: object, { kind, value }: { kind: string; value: { scriptKey: number; spec: string } }) => {
+        if (kind === 'acceptPendingDiff') operations.acceptDiff(value.scriptKey);
+        else if (kind === 'rejectPendingDiff') operations.rejectDiff(value.scriptKey);
+        else if (kind === 'setScriptVisSpec') operations.setVisSpec(value.scriptKey, value.spec);
+        else throw new Error(`the board dispatched ${kind}`);
+        return {};
+    }) as unknown as Runtime['dispatch'],
+}, (kind, id) => kind === 'workbook' ? shown
+    : kind === 'script' ? shown?.scripts[id as number] ?? null
+        : kind === 'query' ? state.queries.get(id as number) ?? null : null);
 
 const cardDependencies = {
     QueryResultPanel: (props: { onShowTable?: () => void }) => <button data-testid="card-table" onClick={props.onShowTable}>table</button>,
@@ -109,7 +108,6 @@ describe('Dashboard', () => {
     let container: HTMLDivElement;
     let root: Root;
     let modify: ReturnType<typeof vi.fn>;
-    let executor: TestQueryExecutorFunctions;
     let dependencies: DashboardDependencies;
 
     beforeEach(() => {
@@ -124,13 +122,10 @@ describe('Dashboard', () => {
             [30, { queryId: 30, status: QueryExecutionStatus.RUNNING }],
         ]);
         modify = vi.fn();
-        executor = { execute: vi.fn(), cancel: vi.fn(), watchProfile: vi.fn() } as unknown as TestQueryExecutorFunctions;
         for (const operation of Object.values(operations)) operation.mockReset();
         dependencies = {
-            useWorkbookScriptMap: () => shownScripts,
-            useScriptModel: useFakeScriptModel,
             ScriptEditorDialog: (props: { scriptKey: number; onClose: () => void }) => (
-                <div data-testid="editor-overlay" data-script={shownScripts[props.scriptKey].fileName}>
+                <div data-testid="editor-overlay" data-script={shown!.scripts[props.scriptKey].fileName}>
                     <button data-testid="overlay-close" onClick={props.onClose} />
                 </div>
             ),
@@ -154,25 +149,20 @@ describe('Dashboard', () => {
         container.remove();
     });
 
-    const backend = new WorkbookTestBackend();
     const online = new Map([['db', { connectionHealth: ConnectionHealth.ONLINE } as ConnectionState]]);
 
     function render(workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }, extra: { scriptConnections?: ReadonlyMap<string, ConnectionState>; shownScript?: ShownScript | null; onShown?: () => void } = {}) {
-        shownScripts = workbookScripts.scripts;
+        shown = workbookScripts;
         act(() => root.render(
             <LoggerProvider>
-                <StorageProvider backend={backend}>
-                    <TestRuntime {...executor}>
-                        <WorkbookOverviewProvider><WithResultTables><Dashboard
-                            workbookScripts={workbookScripts}
-                            modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
-                            scriptConnections={extra.scriptConnections ?? online}
-                            shownScript={extra.shownScript}
-                            onShown={extra.onShown}
-                            dependencies={dependencies}
-                        /></WithResultTables></WorkbookOverviewProvider>
-                    </TestRuntime>
-                </StorageProvider>
+                <WorkbookOverviewProvider><WithResultTables runtime={runtime}><Dashboard
+                    workbookScripts={workbookScripts}
+                    modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
+                    scriptConnections={extra.scriptConnections ?? online}
+                    shownScript={extra.shownScript}
+                    onShown={extra.onShown}
+                    dependencies={dependencies}
+                /></WithResultTables></WorkbookOverviewProvider>
             </LoggerProvider>,
         ));
     }

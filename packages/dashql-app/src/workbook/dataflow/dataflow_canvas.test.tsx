@@ -1,5 +1,7 @@
 import * as React from 'react';
 import type * as core from '@akohn/dashql';
+import type { Runtime } from '@akohn/dashql/runtime';
+import { fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
@@ -22,20 +24,23 @@ beforeAll(async () => {
 let test: TestWorkbook;
 let workbook: WorkbookScripts;
 let scripts: ScriptDataMap;
+/// The runtime of the canvas holds these copies
+let runtime: Runtime;
 
 /// Show a workbook of a test, its scripts are copies that a test may change
 function show(next: TestWorkbook): void {
     test = next;
     workbook = next.workbook;
     scripts = { ...next.scripts };
+    runtime = fakeRuntime({ core: next.runtime.core }, (kind, id) => kind === 'workbook' ? workbook
+        : kind === 'workbookDerived' ? next.derived
+            : kind === 'script' ? scripts[id as number] ?? null : null);
 }
 
 /// The scripts of the tests run on no connection
 const NO_CONNECTIONS: ReadonlyMap<string, ConnectionState> = new Map();
 
 const dependencies: DataflowCanvasDependencies = {
-    useQueryModel: () => null,
-    useScriptModel: () => null,
     VisualizationPanel: () => <div data-testid="chart" />,
     useDataflowModule: () => ({ layout, error: null }),
     // The header of the script card needs the connections and the storage of the app
@@ -45,8 +50,6 @@ const dependencies: DataflowCanvasDependencies = {
             {props.onEdit != null && <button data-testid="script-edit" onClick={props.onEdit} />}
         </div>
     )) as unknown as DataflowCanvasDependencies['StandaloneScriptHeader'],
-    useWorkbookScriptMap: () => scripts,
-    useWorkbookDerived: () => test.derived,
 };
 
 describe('DataflowCanvas', () => {
@@ -78,7 +81,7 @@ describe('DataflowCanvas', () => {
     });
 
     const render = (onInspect?: (scriptKey: number) => void) => act(() => root.render(
-        <RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} onInspect={onInspect} dependencies={dependencies} /></RuntimeContextProvider>,
+        <RuntimeContextProvider value={runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} onInspect={onInspect} dependencies={dependencies} /></RuntimeContextProvider>,
     ));
     const key = (fileName: string) => workbook.scriptRefs[fileName].scriptId;
     const box = (fileName: string) => container.querySelector<SVGGElement>(`[data-dataflow-box="${key(fileName)}"]`)!;
@@ -86,11 +89,11 @@ describe('DataflowCanvas', () => {
 
     it('waits for the layout module and tells when it failed to load', () => {
         const loading = { ...dependencies, useDataflowModule: () => ({ layout: null, error: null }) };
-        act(() => root.render(<RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={loading} /></RuntimeContextProvider>));
+        act(() => root.render(<RuntimeContextProvider value={runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={loading} /></RuntimeContextProvider>));
         expect(container.querySelector('[data-testid="dataflow-loading"]')).not.toBeNull();
         expect(container.querySelector('[data-dataflow-box]')).toBeNull();
         const failed = { ...dependencies, useDataflowModule: () => ({ layout: null, error: new Error('offline') }) };
-        act(() => root.render(<RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={failed} /></RuntimeContextProvider>));
+        act(() => root.render(<RuntimeContextProvider value={runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} dependencies={failed} /></RuntimeContextProvider>));
         expect(container.querySelector('[data-testid="dataflow-loading"]')?.textContent).toContain('offline');
     });
 
@@ -382,7 +385,7 @@ describe('DataflowCanvas', () => {
         const onShown = vi.fn();
         const bottomInset = () => 150;
         act(() => root.render(
-            <RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} shownScript={shownScript} onShown={onShown} bottomInset={bottomInset} dependencies={dependencies} /></RuntimeContextProvider>,
+            <RuntimeContextProvider value={runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} shownScript={shownScript} onShown={onShown} bottomInset={bottomInset} dependencies={dependencies} /></RuntimeContextProvider>,
         ));
         const frame = () => container.querySelector<SVGRectElement>(`rect[data-dataflow-card="${key('far.sql')}"]`)!;
         expect(frame().getAttribute('data-selected')).toBe('false');

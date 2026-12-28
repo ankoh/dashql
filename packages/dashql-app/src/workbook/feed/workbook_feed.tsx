@@ -86,7 +86,8 @@ export interface WorkbookFeedProps {
     promptRef?: React.RefObject<WorkbookPromptHandle | null>;
     /// The parts of the feed that the prompt lines up with
     onInsets?: (insets: WorkbookFeedInsets) => void;
-    dependencies?: WorkbookFeedDependencies;
+    /// The row of a script, a test shows rows of known heights
+    row?: typeof ScriptFeedRow;
 }
 
 /// The parts of the feed that the prompt over it lines up with
@@ -98,20 +99,6 @@ export interface WorkbookFeedInsets {
     /// The width of the scrollbar of the list
     scrollbarGutter: number;
 }
-
-export interface WorkbookFeedDependencies {
-    useStorageReader: typeof useStorageReader;
-    usePickScriptConnection: typeof usePickScriptConnection;
-    useKeyEvents: typeof useKeyEvents;
-    ScriptFeedRow: typeof ScriptFeedRow;
-}
-
-const DEFAULT_DEPENDENCIES: WorkbookFeedDependencies = {
-    useStorageReader,
-    usePickScriptConnection,
-    useKeyEvents,
-    ScriptFeedRow,
-};
 
 const OVERSCAN_ROW_COUNT = 16;
 const FEED_ENTRY_CHROME_HEIGHT = 50;
@@ -146,7 +133,6 @@ function estimateFeedEntryHeight(scriptText: string) {
 }
 
 export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
-    const dependencies = props.dependencies ?? DEFAULT_DEPENDENCIES;
     const { modifyWorkbookScripts, draftRenameRef } = props;
     const config = useAppConfig();
     const scriptDebugMode = config?.settings?.scriptDebugMode ?? false;
@@ -181,14 +167,14 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         setDisplayEntries({ source: canonicalEntries, entries: canonicalEntries });
     }, [canonicalEntries]);
     const scriptConnections = useScriptConnectionViews(props.scriptConnections);
-    const storageReader = dependencies.useStorageReader();
+    const storageReader = useStorageReader();
     const workbookId = props.workbookScripts.workbookId;
 
     // The workbook and the connections change with their views.
     // Callbacks read the latest values through a ref to stay stable for the memoized feed rows.
     const latest = React.useRef({ workbookScripts: props.workbookScripts, scriptConnections });
     latest.current = { workbookScripts: props.workbookScripts, scriptConnections };
-    const pickScriptConnection = dependencies.usePickScriptConnection(modifyWorkbookScripts);
+    const pickScriptConnection = usePickScriptConnection(modifyWorkbookScripts);
 
     const pendingCreatedScriptKeyRef = React.useRef<number | null>(null);
     // What the user did with the folds of the results, see `resultExpanded`
@@ -307,7 +293,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         });
         return [diffKey('Enter', handleAcceptDiff), diffKey('Escape', handleRejectDiff)];
     }, [feedActive, handleAcceptDiff, handleRejectDiff, selection, store]);
-    dependencies.useKeyEvents(keyHandlers);
+    useKeyEvents(keyHandlers);
 
     // The docked prompt floats over the bottom of the feed, the last script scrolls clear of it. An empty feed shows
     // its head above the greeting of the prompt.
@@ -510,7 +496,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
                             overscanCount={OVERSCAN_ROW_COUNT}
                             rowHeight={feedLayout.rowHeights}
                             rowKey={feedRowKey}
-                            rowComponent={dependencies.ScriptFeedRow}
+                            rowComponent={props.row ?? ScriptFeedRow}
                             rowProps={rowProps}
                         >
                             <div className={styles.feed_inputs} ref={inputsRef}>

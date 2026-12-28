@@ -75,24 +75,18 @@ const DENSE_MIN_SCALE = 0.75;
 /// The space around the dense layout when it is fitted
 const DENSE_PADDING = 16;
 
+/// The parts of the canvas that tests replace: the charts need Vega, the headers the connections and the storage of the
+/// app, and the layout module loads asynchronously
 export interface DataflowCanvasDependencies {
-    useQueryModel: typeof useQueryModel;
-    useScriptModel: typeof useScriptModel;
     VisualizationPanel: typeof VisualizationPanel;
     useDataflowModule: typeof useDataflowModule;
     StandaloneScriptHeader: typeof StandaloneScriptHeader;
-    useWorkbookScriptMap: typeof useWorkbookScriptMap;
-    useWorkbookDerived: typeof useWorkbookDerived;
 }
 
 const DEFAULT_DEPENDENCIES: DataflowCanvasDependencies = {
-    useQueryModel,
-    useScriptModel,
     VisualizationPanel,
     useDataflowModule,
     StandaloneScriptHeader,
-    useWorkbookScriptMap,
-    useWorkbookDerived,
 };
 
 const NO_REFERENCES: ReadonlyMap<number, ScriptReferenceReport> = new Map();
@@ -196,8 +190,8 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
     const { apply: applyInput, literalOf, busyInputs } = useApplyWorkbookInput(workbookScripts.workbookId, modifyWorkbookScripts);
 
     // The scripts and the derived view of the runtime, the graph keeps what did not change
-    const scripts = dependencies.useWorkbookScriptMap(workbookScripts.workbookId);
-    const derived = dependencies.useWorkbookDerived(workbookScripts.workbookId);
+    const scripts = useWorkbookScriptMap(workbookScripts.workbookId);
+    const derived = useWorkbookDerived(workbookScripts.workbookId);
     const graphRef = React.useRef<DataflowGraph | null>(null);
     const graph = React.useMemo(() => deriveDataflowGraph(graphRef.current, derived, scripts), [derived, scripts]);
     graphRef.current = graph;
@@ -702,7 +696,6 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
                                     dense={dense}
                                     selected={selection?.node.scriptKey === box.script.scriptKey}
                                     faded={fadedScript(box.script.scriptKey)}
-                                    useQueryModel={dependencies.useQueryModel}
                                     onSelect={() => selectTile({ scriptKey: box.script.scriptKey })}
                                     onInspect={props.onInspect != null ? () => props.onInspect?.(box.script.scriptKey) : undefined}
                                     onPointerDown={dense ? undefined : event => startDrag(event, { scriptKey: box.script.scriptKey }, box)}
@@ -866,7 +859,6 @@ function DataflowCanvasView(props: Props & { dependencies: DataflowCanvasDepende
             {resultOf != null && (
                 <DataflowResult
                     script={scripts[resultOf]}
-                    useQueryModel={dependencies.useQueryModel}
                     onClose={() => setResultOf(null)}
                 />
             )}
@@ -894,9 +886,9 @@ function DataflowSheet(props: {
     onClose: () => void;
 }): React.ReactElement {
     const { node, scene, scripts } = props;
-    const model = props.dependencies.useScriptModel(props.workbookId, node.scriptKey ?? null);
+    const model = useScriptModel(props.workbookId, node.scriptKey ?? null);
     const script = node.scriptKey != null ? scripts[node.scriptKey] : undefined;
-    const query = props.dependencies.useQueryModel(script?.latestQueryId ?? null);
+    const query = useQueryModel(script?.latestQueryId ?? null);
     const { reads, readBy } = React.useMemo(() => dataflowNeighbors(scene, node), [scene, node]);
     const nameOf = (neighbor: DataflowNode) => {
         if (neighbor.input != null) return `:${neighbor.input}`;
@@ -960,8 +952,8 @@ function DataflowSheet(props: {
 }
 
 /// The result of a script in a card over the page, opened from its sheet
-function DataflowResult(props: { script: ScriptData | undefined; useQueryModel: DataflowCanvasDependencies['useQueryModel']; onClose: () => void }): React.ReactElement | null {
-    const model = props.useQueryModel(props.script?.latestQueryId ?? null);
+function DataflowResult(props: { script: ScriptData | undefined; onClose: () => void }): React.ReactElement | null {
+    const model = useQueryModel(props.script?.latestQueryId ?? null);
     if (props.script == null || model == null) return null;
     return <ResultTableOverlay scriptName={scriptDisplayName(props.script.fileName)} model={model} onClose={props.onClose} />;
 }
@@ -1041,7 +1033,7 @@ function onHeaderItself(event: React.SyntheticEvent): boolean {
 function DataflowBox(props: BoxProps): React.ReactElement {
     const { box, script } = props;
     const config = props.config;
-    const model = props.dependencies.useQueryModel(script?.latestQueryId ?? null);
+    const model = useQueryModel(script?.latestQueryId ?? null);
     const query = model?.query ?? null;
     const outdated = useOutdatedResult(props.workbookScripts.workbookId, script?.scriptKey, false);
     const name = scriptDisplayName(box.script.fileName);
@@ -1216,14 +1208,13 @@ function DataflowScriptTile(props: {
     dense: boolean;
     selected: boolean;
     faded: boolean;
-    useQueryModel: DataflowCanvasDependencies['useQueryModel'];
     onSelect: () => void;
     onInspect?: () => void;
     onPointerDown?: (event: React.PointerEvent) => void;
     onHover: (hovered: boolean) => void;
 }): React.ReactElement {
     const { box, script } = props;
-    const model = props.useQueryModel(script?.latestQueryId ?? null);
+    const model = useQueryModel(script?.latestQueryId ?? null);
     const { status, text, summary } = dataflowScriptSummary(model, script);
     const name = scriptDisplayName(box.script.fileName);
     return (

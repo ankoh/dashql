@@ -24,11 +24,17 @@ vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect()
 type Attention = NonNullable<React.ContextType<typeof WorkbookConnectionAttentionContext>>;
 
 describe('Workbook prompt', () => {
-    // The connection of the composer has no catalog, nothing asks the core
-    const runtime = fakeRuntime({ core: {} as Runtime['core'] }, (kind, id) => kind === 'script' ? promptState.scripts[id as number] ?? null
-        : kind === 'query' ? promptState.query : null);
+    const catalog = {} as ReturnType<Runtime['catalog']>;
+    const composerConnection = { connectionId: 'database', catalogId: 1, connectorType: ConnectorType.HYPER };
+    const runtime = fakeRuntime({
+        core: {} as Runtime['core'],
+        catalog: () => catalog,
+        flush: () => { },
+        runScript: ((workbookId: string, scriptKey: number) => promptState.runScript(workbookId, scriptKey)) as unknown as Runtime['runScript'],
+    }, (kind, id) => kind === 'script' ? promptState.next?.scripts[id as number] ?? promptState.scripts[id as number] ?? null
+        : kind === 'query' ? promptState.query
+            : kind === 'connection' && id === 'database' ? composerConnection : null);
     const promptState = {
-        keyHandlers: [] as Parameters<WorkbookPromptDependencies['useKeyEvents']>[0],
         /// The scripts that the runtime holds, and the query of all of them
         scripts: {} as ScriptDataMap,
         query: null as QueryExecutionState | null,
@@ -48,11 +54,6 @@ describe('Workbook prompt', () => {
         view: null as ReturnType<typeof fakeView> | null,
     };
     const promptDependencies: WorkbookPromptDependencies = {
-        usePickPendingConnection: () => vi.fn(),
-        useKeyEvents: handlers => { promptState.keyHandlers = handlers; },
-        useScriptRun: () => promptState.runScript,
-        useLiveScriptReader: () => (key: number) => promptState.next?.scripts[key] ?? null,
-        useComposerCore: () => ({ instance: {}, catalog: {}, tableParameters: { attach: () => false }, connectorType: ConnectorType.HYPER }) as unknown as ReturnType<WorkbookPromptDependencies['useComposerCore']>,
         useAgentSession: (args: AgentSessionArgs) => { promptState.sessionArgs = args; return promptState.session; },
         useAgentControls: () => promptState.agent,
         WorkbookComposer: (props: WorkbookComposerProps) => {
@@ -123,7 +124,6 @@ describe('Workbook prompt', () => {
     let handle: React.RefObject<WorkbookPromptHandle | null>;
     let onEvent: Mock<React.ComponentProps<typeof WorkbookPrompt>['onEvent']>;
     beforeEach(() => {
-        promptState.keyHandlers = [];
         promptState.scripts = {};
         promptState.query = null;
         promptState.composerProps = null;
@@ -158,6 +158,12 @@ describe('Workbook prompt', () => {
             </WorkbookConnectionAttentionContext.Provider>
         </LoggerProvider></FakeRuntime>));
     }
+    const pressCtrlE = () => {
+        const event = new KeyboardEvent('keydown', { key: 'e', ctrlKey: true, bubbles: true, cancelable: true });
+        const stopPropagation = vi.spyOn(event, 'stopPropagation');
+        act(() => { document.body.dispatchEvent(event); });
+        return { stopPropagation };
+    };
     const greeting = () => container.querySelector('[data-testid="feed-landing-question"]');
     const layer = () => container.querySelector<HTMLElement>('[data-testid="workbook-prompt"]')!;
 
@@ -206,8 +212,7 @@ describe('Workbook prompt', () => {
 
         // The composer over another view sends its draft on Ctrl+E like over the feed
         promptState.view.hasFocus = true;
-        const handler = promptState.keyHandlers.find(h => h.key === 'e' && h.ctrlKey && h.capture)!;
-        await act(async () => handler.callback({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as KeyboardEvent));
+        pressCtrlE();
         expect(promptState.submit).toHaveBeenCalledOnce();
 
         // Over the feed it shrinks into the bar, it keeps no focus to give
@@ -219,8 +224,7 @@ describe('Workbook prompt', () => {
         expect(promptState.composerProps?.collapsed).toBe(true);
         expect(promptState.view.focus).toHaveBeenCalledOnce();
         // A shrunk composer sends nothing on Ctrl+E, the key runs the selected script
-        const shrunkHandler = promptState.keyHandlers.find(h => h.key === 'e' && h.ctrlKey && h.capture)!;
-        await act(async () => shrunkHandler.callback({ preventDefault: vi.fn(), stopPropagation: vi.fn() } as unknown as KeyboardEvent));
+        pressCtrlE();
         expect(promptState.submit).toHaveBeenCalledOnce();
 
         // Shrunk to Wobble, the composer is shrunk too and grows out with the focus
@@ -267,18 +271,15 @@ describe('Workbook prompt', () => {
         expect(promptState.runScript).not.toHaveBeenCalled();
     });
 
-    it('sends the draft on Ctrl+E only while the composer has focus', async () => {
+    it('sends the draft on Ctrl+E only while the composer has focus', () => {
         promptState.view = fakeView('select 2', false);
         render(workbook(['1_alpha.sql']));
-        const handler = promptState.keyHandlers.find(h => h.key === 'e' && h.ctrlKey && h.capture)!;
-        const event = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
-        handler.callback(event as unknown as KeyboardEvent);
-        expect(event.stopPropagation).not.toHaveBeenCalled();
+        // The key goes on to the commands of the workbook
+        expect(pressCtrlE().stopPropagation).not.toHaveBeenCalled();
         expect(promptState.submit).not.toHaveBeenCalled();
 
         promptState.view!.hasFocus = true;
-        await act(async () => handler.callback(event as unknown as KeyboardEvent));
-        expect(event.stopPropagation).toHaveBeenCalledOnce();
+        expect(pressCtrlE().stopPropagation).toHaveBeenCalledOnce();
         expect(promptState.submit).toHaveBeenCalledOnce();
     });
 

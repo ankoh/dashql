@@ -97,12 +97,8 @@ export interface WorkbookPromptProps {
     dependencies?: WorkbookPromptDependencies;
 }
 
+/// The parts of the prompt that tests replace: the conversation of the agent, the composer and the bar of Wobble
 export interface WorkbookPromptDependencies {
-    usePickPendingConnection: typeof usePickPendingConnection;
-    useKeyEvents: typeof useKeyEvents;
-    useScriptRun: typeof useScriptRun;
-    useLiveScriptReader: typeof useLiveScriptReader;
-    useComposerCore: typeof useComposerCore;
     useAgentSession: typeof useAgentSession;
     useAgentControls: typeof useAgentControls;
     WorkbookComposer: typeof WorkbookComposer;
@@ -110,11 +106,6 @@ export interface WorkbookPromptDependencies {
 }
 
 const DEFAULT_DEPENDENCIES: WorkbookPromptDependencies = {
-    usePickPendingConnection,
-    useKeyEvents,
-    useScriptRun,
-    useLiveScriptReader,
-    useComposerCore,
     useAgentSession,
     useAgentControls,
     WorkbookComposer,
@@ -126,7 +117,7 @@ const NO_INSETS: WorkbookFeedInsets = { head: 0, scrollbarInset: 0, scrollbarGut
 
 /// What the composer drafts with: the core, the catalog of the connection of the next script, the table parameters of
 /// the workbook and the connector of the connection. Null until the runtime has its core.
-export interface ComposerCore {
+interface ComposerCore {
     instance: dashql.DashQL;
     catalog: dashql.DashQLCatalog;
     tableParameters: WorkbookTableParameters;
@@ -134,7 +125,7 @@ export interface ComposerCore {
 }
 
 /// The core of the composer of a workbook on the connection of its next script
-export function useComposerCore(workbookId: string, connectionId: string | null): ComposerCore | null {
+function useComposerCore(workbookId: string, connectionId: string | null): ComposerCore | null {
     const runtime = useRuntime();
     const instance = runtime.core;
     const catalog = useCatalog(connectionId);
@@ -170,7 +161,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
 
     // The composer drafts the next script, on the connection that the script will run on
     const composerConnectionId = props.workbookScripts.nextScriptConnectionId ?? null;
-    const composerCore = dependencies.useComposerCore(workbookId, composerConnectionId);
+    const composerCore = useComposerCore(workbookId, composerConnectionId);
     const composerConnectionState = composerConnectionId == null ? null : connections.get(composerConnectionId) ?? null;
     const composerConnection = React.useMemo(
         () => composerConnectionState == null ? null : scriptConnectionView(composerConnectionState, labeler(composerConnectionState)),
@@ -178,7 +169,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     );
     const composerConnectorType = composerConnection?.connectorInfo.connectorType ?? composerCore?.connectorType ?? ConnectorType.HYPER;
     // New scripts, and the draft of the composer, use the default connection of the workbook
-    const pickPendingConnection = dependencies.usePickPendingConnection(modifyWorkbookScripts);
+    const pickPendingConnection = usePickPendingConnection(modifyWorkbookScripts);
     const scriptNames = React.useMemo(() => props.workbookScripts.scriptOrder.map(scriptDisplayName), [props.workbookScripts.scriptOrder]);
     const ownDraftRenameRef = React.useRef<RenameDraftReferences | null>(null);
     const renameScriptRef = props.draftRenameRef ?? ownDraftRenameRef;
@@ -206,8 +197,8 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     // The composer keeps a SQL draft while its connection is not connected, a script that the agent writes
     // on a connection that is not connected is only created and the connection asks for attention.
     const selection = useScriptSelection();
-    const readScript = dependencies.useLiveScriptReader();
-    const runScript = dependencies.useScriptRun();
+    const readScript = useLiveScriptReader();
+    const runScript = useScriptRun();
     const connectionAttention = React.useContext(WorkbookConnectionAttentionContext);
     const appendScript = React.useCallback((text: string) => {
         const prev = latest.current.workbookScripts;
@@ -322,7 +313,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
             submitRef.current?.();
         },
     }], [composerShown, composerView]);
-    dependencies.useKeyEvents(keyHandlers);
+    useKeyEvents(keyHandlers);
 
     // While the user writes, Wobble watches the caret of the composer
     const composerCaret = React.useCallback(() => {
