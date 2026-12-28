@@ -9,7 +9,7 @@ use dashql_buffers::formatting::FormattingDialect;
 use dashql_core_runtime::attachments::{renamed_attachment_file_name, DataFile, WorkbookAttachment};
 use dashql_core_runtime::connections::ConnectionParams;
 use dashql_core_runtime::workbook::{
-    new_catalog, text_change, ConnectionCopy, EditorUpdateId, ExternalChanges, PlannedText, ScriptConnection,
+    new_catalog, text_change, AppEdits, ConnectionCopy, EditorUpdateId, PlannedText, ScriptConnection,
     ScriptConnectionProfile, ScriptKey, ScriptList, ScriptListEntry, ScriptStoredResult, StoredScript, TextChange,
     Workbook, WorkbookEffect,
 };
@@ -407,8 +407,8 @@ fn writes_the_value_of_an_input_into_the_scripts_that_use_it() {
     assert_eq!(text(&workbook, a), "/** @param :min = 20 */\nselect :min::int");
     assert_eq!(text(&workbook, b), "/** @param :min = 20 */\nselect :min");
     assert_eq!(
-        workbook.script(b).unwrap().external_changes(),
-        Some(&ExternalChanges {
+        workbook.script(b).unwrap().app_edits(),
+        Some(&AppEdits {
             from_text: "select :min".into(),
             changes: vec![TextChange { from: 0, to: 0, insert: "/** @param :min = 20 */\n".into() }],
         })
@@ -735,7 +735,7 @@ fn renames_the_references_to_a_renamed_script_in_the_other_scripts() {
     let outcome = workbook.rename_script("foo.sql", "foo 2").unwrap();
     let renamed = r#"select 'é', f.a from :"foo 2" f join :"foo 2" g on true"#;
     assert_eq!(text(&workbook, bar), renamed);
-    let changes = workbook.script(bar).unwrap().external_changes().unwrap();
+    let changes = workbook.script(bar).unwrap().app_edits().unwrap();
     assert_eq!(changes.from_text, bar_text);
     // The changes count UTF-16 code units of the text before them, the é is one unit and two bytes
     assert_eq!(changes.changes[0], TextChange { from: 21, to: 25, insert: r#":"foo 2""#.into() });
@@ -758,7 +758,7 @@ fn renames_the_references_to_a_renamed_attachment_in_the_scripts() {
     let outcome = workbook.rename_attachment("sales.parquet", "sales 2024").unwrap();
     let renamed = r#"select * from :"sales 2024" s join :"sales 2024" t on true"#;
     assert_eq!(text(&workbook, foo), renamed);
-    assert_eq!(workbook.script(foo).unwrap().external_changes().unwrap().from_text, foo_text);
+    assert_eq!(workbook.script(foo).unwrap().app_edits().unwrap().from_text, foo_text);
     assert_eq!(text(&workbook, bar), "select * from :foo");
     let attachments: Vec<_> =
         workbook.attachments().unwrap().iter().map(|a| (a.file_name.as_str(), a.name.as_str())).collect();
@@ -1170,8 +1170,8 @@ fn a_rewrite_of_the_text_reaches_a_mounted_editor_as_a_change() {
     let alpha = key(&workbook, "alpha.sql");
     set_text(&mut workbook, alpha, "select 12 as a", false);
     assert_eq!(
-        workbook.script(alpha).unwrap().external_changes(),
-        Some(&ExternalChanges {
+        workbook.script(alpha).unwrap().app_edits(),
+        Some(&AppEdits {
             from_text: "select 1 as a".into(),
             changes: vec![TextChange { from: 8, to: 8, insert: "2".into() }],
         })
@@ -1181,7 +1181,7 @@ fn a_rewrite_of_the_text_reaches_a_mounted_editor_as_a_change() {
     workbook.reject_pending_diff(alpha).unwrap();
     assert_eq!(text(&workbook, alpha), "select 12 as a");
     assert_eq!(
-        workbook.script(alpha).unwrap().external_changes().map(|changes| changes.from_text.as_str()),
+        workbook.script(alpha).unwrap().app_edits().map(|changes| changes.from_text.as_str()),
         Some("select 3 as a")
     );
 }

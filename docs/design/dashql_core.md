@@ -107,7 +107,7 @@ that wants the composition would depend on that rather than copy it.
   registry of connections learns which workbooks use a connection after every action that can change it, and an
   announced catalog outdates the analyses of the scripts on it (`Workbook::catalog_did_update`), the derived view of their workbook
   follows once they analyze again. Every change of a workbook, also
-  one of a run, settles in `Workbooks::settle`: the writes, the marks of the slices (the scripts and, when analyses
+  one of a run, goes through `Workbooks::apply_outcome`: the writes, the marks of the slices (the scripts and, when analyses
   changed, the derived view, after an editor event once the typing paused for 150 ms; the whole workbook only for a
   change of the workbook), the promotion, the references of
   the connections, the check of the stored results and the analyses of the shown scripts.
@@ -134,7 +134,7 @@ that wants the composition would depend on that rather than copy it.
   moves into a new session and keeps its staged rewrite, its unresolved connection, its visualization, its statistics,
   its queries, its stored result and its editor update until it analyzes again. A rewrite of the text by the workbook
   (inputs, formatting, a chart spec, a rejected diff, renamed references) reaches a mounted editor as text changes
-  (`externalChanges`).
+  (`appEdits`).
 - **Profiles.** A change of what the scripts read of a connection (`ScriptConnectionProfile`: dialect, default database
   and schema, params) compiles the visualizations of its scripts again and derives their workbooks again
   (`Workbook::connection_profile_changed`).
@@ -469,7 +469,7 @@ A new host call, e.g. `channel_cancel` of the executor:
 
 1. The member in the TypeScript section of `host.rs` (`RuntimePlatform` and its groups, `RuntimeChannels.cancel`),
    with a doc comment.
-2. A method of `JsPlatform` that calls it through `call`/`settled` and returns `Result<_, HostError>`; a value that
+2. A method of `JsPlatform` that calls it through `call`/`await_js` and returns `Result<_, HostError>`; a value that
    doesn't read is a `HostError` too. Once the platform is fenced, the call fails.
 3. A method of the host trait of the service in `dashql-core-runtime` (`ExecutorHost::channel_cancel` of
    `executor/mod.rs`), with no `Send` bound, and its fake in the tests of the crate (`tests/executor_test.rs`).

@@ -10,7 +10,7 @@ export type {
     WorkbookCardCaption,
     WorkbookDataFile,
     WorkbookDerivedView,
-    WorkbookExternalChanges,
+    WorkbookAppEdits,
     WorkbookFlowPosition,
     WorkbookListEntry,
     WorkbookListView,

@@ -6,7 +6,7 @@
 //! key. A payload crosses only when its key differs from the one that the host holds.
 
 use dashql_core_runtime::attachments::{DataFile, WorkbookAttachment};
-use dashql_core_runtime::workbook::{ExternalChanges, TextChange, WorkbookScript};
+use dashql_core_runtime::workbook::{AppEdits, TextChange, WorkbookScript};
 use dashql_core_storage::workbook_format::data::DriveLink;
 use serde::{Deserialize, Serialize};
 use tsify::Tsify;
@@ -272,16 +272,16 @@ impl From<&TextChange> for WorkbookTextChange {
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
-pub struct WorkbookExternalChanges {
+pub struct WorkbookAppEdits {
     pub from_text: String,
     pub changes: Vec<WorkbookTextChange>,
 }
 
-impl From<&ExternalChanges> for WorkbookExternalChanges {
-    fn from(external: &ExternalChanges) -> Self {
-        WorkbookExternalChanges {
-            from_text: external.from_text.clone(),
-            changes: external.changes.iter().map(WorkbookTextChange::from).collect(),
+impl From<&AppEdits> for WorkbookAppEdits {
+    fn from(edits: &AppEdits) -> Self {
+        WorkbookAppEdits {
+            from_text: edits.from_text.clone(),
+            changes: edits.changes.iter().map(WorkbookTextChange::from).collect(),
         }
     }
 }
@@ -375,7 +375,7 @@ pub struct WorkbookScriptView {
     /// Does the script show its stored result while the result no longer fits the script, e.g. after a change of an
     /// input that its offline connection didn't run? See `WorkbookScript::shows_outdated_result`.
     pub result_outdated: bool,
-    pub external_changes: Option<WorkbookExternalChanges>,
+    pub app_edits: Option<WorkbookAppEdits>,
     /// What the views read of the analysis
     pub annotations: WorkbookScriptAnnotations,
     /// Names the editor update: the generation of the session and a serial that is unique across the scripts of the
@@ -443,7 +443,7 @@ impl WorkbookScriptView {
                 outdated_by: stored.outdated_by.clone(),
             }),
             result_outdated: script.shows_outdated_result(),
-            external_changes: script.external_changes().map(WorkbookExternalChanges::from),
+            app_edits: script.app_edits().map(WorkbookAppEdits::from),
             annotations: WorkbookScriptAnnotations::of(update),
             editor_update_key,
             editor_update,

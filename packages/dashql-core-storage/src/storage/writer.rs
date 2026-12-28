@@ -464,7 +464,7 @@ struct State {
     /// The chains with tasks that wait or run
     chains: HashMap<String, Chain>,
     in_flight: usize,
-    settle_waiters: Vec<Sender<()>>,
+    write_waiters: Vec<Sender<()>>,
     /// The latest generation of every key, every scheduled write advances it. A deleted workbook drops its keys.
     generations: HashMap<String, u64>,
     next_generation: u64,
@@ -817,7 +817,7 @@ impl State {
         self.effects.push(Effect::Done(done));
         self.in_flight = self.in_flight.saturating_sub(1);
         if self.in_flight == 0 {
-            for waiter in std::mem::take(&mut self.settle_waiters) {
+            for waiter in std::mem::take(&mut self.write_waiters) {
                 self.effects.push(Effect::Done(waiter));
             }
         }
@@ -1496,8 +1496,8 @@ impl<H: StorageHost> StorageWriter<H> {
     }
 
     /// Wait for the tasks that run or wait for their chain, without starting pending ones
-    pub fn settle(&self) -> impl Future<Output = ()> + 'static {
-        settle(self.shared.clone())
+    pub fn wait_for_running_writes(&self) -> impl Future<Output = ()> + 'static {
+        wait_for_running_writes(self.shared.clone())
     }
 
     /// Run every pending task right away and wait until all tasks ran. A flush writes past a pause of the writer, which
@@ -1515,7 +1515,7 @@ impl<H: StorageHost> StorageWriter<H> {
                     ran.await;
                 }
             }
-            settle(shared).await;
+            wait_for_running_writes(shared).await;
         }
     }
 
@@ -1616,7 +1616,7 @@ impl<H: StorageHost> StorageWriter<H> {
             if !flushed {
                 return false;
             }
-            settle(shared.clone()).await;
+            wait_for_running_writes(shared.clone()).await;
             // A write that would overwrite an external change holds the workbook and stays pending
             let state = shared.state.borrow();
             !state.is_workbook_held(&workbook_id)
@@ -1634,7 +1634,7 @@ impl<H: StorageHost> StorageWriter<H> {
                 state.deleted_workbooks.insert(workbook_id.clone());
                 state.cancel_workbook(&workbook_id);
             });
-            settle(shared.clone()).await;
+            wait_for_running_writes(shared.clone()).await;
             if let Err(error) = shared.host.delete_workbook(&workbook_id).await {
                 update(&shared, |state| {
                     state.deleted_workbooks.remove(&workbook_id);
@@ -1650,14 +1650,14 @@ impl<H: StorageHost> StorageWriter<H> {
 }
 
 /// Wait until no task runs or waits for its chain
-async fn settle<H: StorageHost>(shared: Rc<Shared<H>>) {
+async fn wait_for_running_writes<H: StorageHost>(shared: Rc<Shared<H>>) {
     loop {
         let waiter = update(&shared, |state| {
             if state.in_flight == 0 {
                 return None;
             }
             let (sender, receiver) = oneshot();
-            state.settle_waiters.push(sender);
+            state.write_waiters.push(sender);
             Some(receiver)
         });
         match waiter {

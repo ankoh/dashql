@@ -122,7 +122,7 @@ export class ScriptProjection implements ViewProjection<'script', ScriptData> {
             annotations,
             statistics: sameStatistics ? before.data.statistics : Immutable.List(statistics),
             pendingDiff,
-            externalChanges: view.externalChanges,
+            appEdits: view.appEdits,
             latestQueryId: view.latestQueryId,
             latestResultQueryId: view.latestResultQueryId,
             storedResult: view.storedResult,

@@ -86,7 +86,7 @@ The host can say that the functions of a connection changed (`ConnectionAction::
 drop temporary functions of its session. The functions are pending like the touched relations
 (`CatalogUpdates.functions_touched`): the loader reads them with an update of the functions alone
 (`CatalogUpdateVariant::FunctionRefresh`, `CatalogUpdateScope::Functions`) after the lookup of the relations, a full
-refresh answers them as well, a failed update leaves them pending, and `settleCatalog` waits for them. A Hyper reads
+refresh answers them as well, a failed update leaves them pending, and `waitForCatalog` waits for them. A Hyper reads
 its functions as a full refresh does, without the relations; Trino and Data 360 have nothing to read.
 
 `pg_proc` has no signatures of these functions, so the action also describes them (`FunctionDescription`): their

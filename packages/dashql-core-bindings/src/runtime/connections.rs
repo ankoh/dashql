@@ -161,7 +161,7 @@ impl Connections {
     /// connection superseded. The change marks the query of the action, or the queries of the history; the connection
     /// moves with the lists of the history. A change that is urgent lets the catalog loader follow the registry, e.g. a
     /// query that started or finished.
-    pub fn settle(
+    pub fn apply_outcome(
         self: &Rc<Self>,
         connection_id: &str,
         outcome: &RegistryOutcome,
@@ -200,12 +200,10 @@ impl Connections {
     }
 
     /// Hand the effects of the computations to the host
-    pub fn settle_computations(&self, outcome: Result<ComputationOutcome>) {
-        if let Ok(outcome) = outcome {
-            self.platform.push_effects(&outcome.effects);
-            if outcome.changed || !outcome.effects.is_empty() {
-                self.platform.changed(Slice::Computations, true);
-            }
+    pub fn apply_computation_outcome(&self, outcome: &ComputationOutcome) {
+        self.platform.push_effects(&outcome.effects);
+        if outcome.changed || !outcome.effects.is_empty() {
+            self.platform.changed(Slice::Computations, true);
         }
     }
 
@@ -337,7 +335,7 @@ impl Connections {
         if outcome.changed || !outcome.effects.is_empty() {
             self.platform.mark(Slice::Connection(connection_id));
         }
-        self.settle(connection_id, &outcome, true, None);
+        self.apply_outcome(connection_id, &outcome, true, None);
         if outcome.changed {
             let changed_profile = connection.as_ref().zip(profile).is_some_and(|(connection, profile)| {
                 connection.state.try_borrow().is_ok_and(|state| *state.script_connection().profile() != profile)
@@ -390,7 +388,7 @@ impl Connections {
     pub fn start_query(self: &Rc<Self>, connection_id: &str, state: QueryExecutionState) -> Result<()> {
         let query_id = state.query_id;
         let outcome = self.registry.borrow_mut().start_query(connection_id, state)?;
-        self.settle(connection_id, &outcome, true, Some(query_id));
+        self.apply_outcome(connection_id, &outcome, true, Some(query_id));
         Ok(())
     }
 
@@ -404,14 +402,16 @@ impl Connections {
         change: impl FnOnce(&mut QueryExecutionHistory) -> QueryExecutionOutcome,
     ) -> Result<()> {
         let outcome = self.registry.borrow_mut().change_query(connection_id, change)?;
-        self.settle(connection_id, &outcome, urgent, Some(query_id));
+        self.apply_outcome(connection_id, &outcome, urgent, Some(query_id));
         Ok(())
     }
 
     /// Delete the computation of a result
     pub fn delete_computation(&self, table_id: TableId) {
         let deleted = self.computations.delete_computation(table_id);
-        self.settle_computations(deleted);
+        if let Ok(outcome) = deleted {
+            self.apply_computation_outcome(&outcome);
+        }
     }
 
     /// Mark a save of a connection and tell the host

@@ -15,9 +15,9 @@ use wasm_bindgen_futures::future_to_promise;
 use super::Runtime;
 
 /// How long a wait for a catalog lasts at most, the catalog loader of a connection that went offline answers nothing
-const SETTLE_TIMEOUT_MS: f64 = 10_000.0;
+const CATALOG_TIMEOUT_MS: f64 = 10_000.0;
 /// How often a wait for a catalog looks at the catalog updates of its connection
-const SETTLE_INTERVAL_MS: f64 = 10.0;
+const CATALOG_INTERVAL_MS: f64 = 10.0;
 
 /// The latest lease of the sessions of the host by connection
 #[derive(Default)]
@@ -64,29 +64,29 @@ impl Runtime {
         }
     }
 
-    /// Resolve once the catalog of a connection settled: no update runs and every relation that statements touched and
+    /// Resolve once the catalog of a connection is up to date: no update runs and every relation that statements touched and
     /// changed functions are answered, e.g. after a statement of the shell. Resolves after the timeout as well (10 s by
     /// default), and at once for an unknown connection: a catalog that doesn't follow never fails a statement.
-    #[wasm_bindgen(js_name = settleCatalog, unchecked_return_type = "Promise<void>")]
-    pub fn settle_catalog(&self, connection_id: String, timeout_ms: Option<f64>) -> Promise {
+    #[wasm_bindgen(js_name = waitForCatalog, unchecked_return_type = "Promise<void>")]
+    pub fn wait_for_catalog(&self, connection_id: String, timeout_ms: Option<f64>) -> Promise {
         let connections = self.connections.clone();
         let platform = self.platform.clone();
-        let timeout = timeout_ms.filter(|ms| ms.is_finite() && *ms >= 0.0).unwrap_or(SETTLE_TIMEOUT_MS);
+        let timeout = timeout_ms.filter(|ms| ms.is_finite() && *ms >= 0.0).unwrap_or(CATALOG_TIMEOUT_MS);
         future_to_promise(async move {
             let started = platform.now();
             loop {
                 // A task that holds the connections or the connection changes its updates
-                let settled =
+                let up_to_date =
                     connections.registry.try_borrow().is_ok_and(|registry| match registry.get(&connection_id) {
                         None => true,
                         Some(connection) => {
-                            connection.state.try_borrow().is_ok_and(|state| state.catalog_updates().is_settled())
+                            connection.state.try_borrow().is_ok_and(|state| state.catalog_updates().is_up_to_date())
                         }
                     });
-                if settled || platform.is_fenced() || platform.now() - started >= timeout {
+                if up_to_date || platform.is_fenced() || platform.now() - started >= timeout {
                     return Ok(JsValue::UNDEFINED);
                 }
-                platform.sleep(SETTLE_INTERVAL_MS).await;
+                platform.sleep(CATALOG_INTERVAL_MS).await;
             }
         })
     }

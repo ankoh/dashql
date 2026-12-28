@@ -96,8 +96,8 @@ export function createRuntimeStorage(backend: StorageBackend, attachments: Attac
 }
 
 /// The commands of the storage writer of the runtime over the module (`StorageWriter` of
-/// `packages/dashql-core-storage/src/storage`). Once the runtime is destroyed the commands do nothing: a flush or a
-/// settle has nothing to wait for, a hold has nothing to hold and the reads are empty.
+/// `packages/dashql-core-storage/src/storage`). Once the runtime is destroyed the commands do nothing: a flush has
+/// nothing to wait for, a hold has nothing to hold and the reads are empty.
 export class StorageCommands {
     constructor(private readonly runtime: { readonly module: core.Runtime; readonly destroyed: boolean }) { }
 

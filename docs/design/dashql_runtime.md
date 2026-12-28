@@ -269,12 +269,11 @@ typing: the events of an editor (`applyEditorEvent`) are no actions, they wait f
 showing a script analyzes (`showScript` changes nothing by itself). A dispatch of a subscriber of the store, within a
 flush, doesn't flush again: its views follow at the end of the task. No component dispatches while it renders, the flush
 would update others meanwhile. The commands of the facade that wait for the module flush the store once they are done
-(`settled` of `runtime.ts`): `analyzeTable`, `saveConnection`, `retrySave`, `replaceConnections`,
-`setupConnection`, `settleCatalog`, `restore`, `restoreWorkbook`, `deleteInvalidWorkbook`, `removeWorkbook`,
+(`thenFlush` of `runtime.ts`): `analyzeTable`, `saveConnection`, `retrySave`, `replaceConnections`,
+`setupConnection`, `waitForCatalog`, `restore`, `restoreWorkbook`, `deleteInvalidWorkbook`, `removeWorkbook`,
 `attachFiles`, `renameAttachment`, `detachFile`, `refreshAttachments`, `runWorkbook`, `runScript`, `commitImport`,
-`duplicateWorkbook` and `relocateWorkbook`.
-`closeSession` flushes as well. The others, e.g. `execute`,
-`cancel`, `authenticateSalesforce`, the exports and `readImport`, leave the views to the next flush.
+`duplicateWorkbook` and `relocateWorkbook`. `closeSession` flushes as well. The others, e.g. `execute`, `cancel`,
+`authenticateSalesforce`, the exports and `readImport`, leave the views to the next flush.
 
 ### The store and its projections
 
@@ -340,7 +339,7 @@ A new action:
    (`scripts_changed`), and returns what changed with the files to write. A change that touches only what the scripts
    show or their analyses goes through `Workbooks::change_part`, which marks less.
 3. Its outcome: `DispatchOutcome::changed(changed)`, `created(id)` or `failed(error)`. The service marks what it
-   changed, a workbook action through `Workbooks::settle`.
+   changed, a workbook action through `Workbooks::apply_outcome`.
 4. A test in the crate (`tests/workbook_test.rs` for a workbook) and a step in the property test of
    `runtime_changes.test.ts`, which checks that every view the action changed is named.
 
@@ -365,7 +364,7 @@ is a typed method with its contract rather than a generated table, the app reads
 | `execute`, `cancel`, `watchProfile` | Run a query on a connection, cancel it, show its profile; `queryCommands` of the options stand in for them |
 | `createConnection`, `catalog`, `channel`, `saveConnection`, `retrySave`, `replaceConnections`, `connectionUsage` | Connections and their saves; `replaceConnections` moves the workbooks of connections to another one, writes their files and names the replaced connections that are dead (`ConnectionReplacement` of the registry), the app deletes those; `connectionUsage` counts the workbooks that use a connection and those that keep it, and says whether the user may delete it (`ConnectionRegistry::usage`): ephemeral workbooks and previews don't count, every workbook keeps the embedded Hyper |
 | `setupConnection`, `cancelSetup`, `authenticateSalesforce`, `refreshCatalog` | Setups, the login of the shell and refreshes of catalogs |
-| `openSession`, `closeSession`, `settleCatalog` | The session of the shell on a connection, see [Catalogs and sessions](#catalogs-and-sessions) |
+| `openSession`, `closeSession`, `waitForCatalog` | The session of the shell on a connection, see [Catalogs and sessions](#catalogs-and-sessions) |
 | `createWorkbook`, `deleteWorkbook`, `removeWorkbook`, `applyEditorEvent`, `attachTableParameters` | Workbooks and editors; `deleteWorkbook` drops a workbook with its run and the computations of the results of its queries, `removeWorkbook` deletes its files first and keeps it when that fails |
 | `restore`, `restoreWorkbook`, `deleteInvalidWorkbook` | The restore |
 | `attachFiles`, `renameAttachment`, `detachFile`, `refreshAttachments` | Attachments |
@@ -460,7 +459,7 @@ through `applyEditorEvent`; a session outside a workbook (the composer, the shel
 The shell runs its statements with `runtime.execute` on its connection to the embedded Hyper
 (`connectEmbeddedSession` of `embedded_session.ts`): the executor analyzes the results after their queries and tells
 the catalog loader about the relations that a statement touched, `previewResult` waits for the analysis of the result
-that it shows, and `settleCatalog` waits for the catalog before the prompt returns. After `\extension install` or `drop`
+that it shows, and `waitForCatalog` waits for the catalog before the prompt returns. After `\extension install` or `drop`
 the shell dispatches `functionsTouched` to its connection and waits for the catalog the same way. The session leases the connection (`openSession`, `closeSession` of the module): a later session takes
 it over, and only the latest lease resets the connection when it closes.
 

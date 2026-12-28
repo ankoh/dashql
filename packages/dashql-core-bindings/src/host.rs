@@ -554,7 +554,7 @@ fn call(object: &JsValue, name: &str, args: &[JsValue]) -> Result<JsValue, HostE
 }
 
 /// Await the promise of a call
-async fn settled(value: Result<JsValue, HostError>) -> Result<JsValue, HostError> {
+async fn await_js(value: Result<JsValue, HostError>) -> Result<JsValue, HostError> {
     JsFuture::from(Promise::resolve(&value?)).await.map_err(host_error)
 }
 
@@ -564,7 +564,7 @@ pub(crate) fn call_method(
     name: &str,
     args: &[JsValue],
 ) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
-    settled(call(object, name, args))
+    await_js(call(object, name, args))
 }
 
 /// A number of the platform as a handle, none for no handle
@@ -929,9 +929,10 @@ impl JsPlatform {
         let close = CloseOnDrop { promise: promise.as_ref().ok().cloned(), platform: self.clone() };
         async move {
             let mut close = close;
-            let settled = JsFuture::from(promise?).await;
+            let connected = JsFuture::from(promise?).await;
             close.disarm();
-            as_handle(&settled.map_err(host_error)?).ok_or_else(|| HostError::new("the platform connected no channel"))
+            as_handle(&connected.map_err(host_error)?)
+                .ok_or_else(|| HostError::new("the platform connected no channel"))
         }
     }
 
@@ -955,7 +956,7 @@ impl JsPlatform {
 
     /// A PKCE challenge of the platform
     pub fn oauth_pkce(&self) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
-        settled(self.oauth().and_then(|oauth| call(&oauth, "pkce", &[])))
+        await_js(self.oauth().and_then(|oauth| call(&oauth, "pkce", &[])))
     }
 
     /// How the platform takes the user of a setup through the redirect page
@@ -1029,7 +1030,7 @@ impl JsPlatform {
         name: &str,
         args: &[JsValue],
     ) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
-        settled(self.storage_call(name, args))
+        await_js(self.storage_call(name, args))
     }
 
     /// Call a member of the archives of the platform and await it
@@ -1040,12 +1041,12 @@ impl JsPlatform {
     ) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
         let archives =
             self.member("archives").map_err(|_| HostError::new("the platform writes and reads no workbook archives"));
-        settled(archives.and_then(|archives| call(&archives, name, args)))
+        await_js(archives.and_then(|archives| call(&archives, name, args)))
     }
 
     /// Call a member of the stored results and await it
     fn results_call(&self, name: &str, args: &[JsValue]) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
-        settled(self.results().and_then(|results| call(&results, name, args)))
+        await_js(self.results().and_then(|results| call(&results, name, args)))
     }
 
     /// Forget the object of a handle
@@ -1076,7 +1077,7 @@ impl JsPlatform {
     ) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
         let telemetry = self.member("telemetry");
         let args = [JsValue::from_f64(f64::from(segment)), Uint8Array::from(bytes).into()];
-        settled(telemetry.and_then(|telemetry| call(&telemetry, "append", &args)))
+        await_js(telemetry.and_then(|telemetry| call(&telemetry, "append", &args)))
     }
 
     /// A random id
@@ -1114,19 +1115,19 @@ impl JsPlatform {
     ) -> impl Future<Output = Result<bool, HostError>> + 'static {
         let call =
             self.channels("open", &[JsValue::from_f64(query_id), query.clone(), JsValue::from_f64(table as f64)]);
-        async move { settled(call).await.map(|value| value.is_truthy()) }
+        async move { await_js(call).await.map(|value| value.is_truthy()) }
     }
 
     /// The next message of the stream of a query on a channel
     pub fn channel_next(&self, query_id: f64) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
         let call = self.channels("next", &[JsValue::from_f64(query_id)]);
-        settled(call)
+        await_js(call)
     }
 
     /// Cancel the query of a channel at the backend
     pub fn channel_cancel(&self, query_id: f64) -> impl Future<Output = Result<(), HostError>> + 'static {
         let call = self.channels("cancel", &[JsValue::from_f64(query_id)]);
-        async move { settled(call).await.map(|_| ()) }
+        async move { await_js(call).await.map(|_| ()) }
     }
 
     /// Does the platform store the results of the scripts?
@@ -1282,7 +1283,7 @@ impl JsPlatform {
         name: &str,
         args: &[JsValue],
     ) -> impl Future<Output = Result<JsValue, HostError>> + 'static {
-        settled(self.mounts().and_then(|mounts| call(&mounts, name, args)))
+        await_js(self.mounts().and_then(|mounts| call(&mounts, name, args)))
     }
 
     /// Send a request with the fetch of the platform, a successful response may keep its body with the host. The fetch
@@ -1311,8 +1312,8 @@ impl JsPlatform {
                 return Err(HostError::cancelled());
             };
             let promise = Promise::resolve(&sent?);
-            let settled = token.run(JsFuture::from(promise)).await;
-            match settled {
+            let fetched = token.run(JsFuture::from(promise)).await;
+            match fetched {
                 None => Err(HostError::cancelled()),
                 Some(Ok(value)) => {
                     abort.disarm();
@@ -1410,7 +1411,7 @@ impl Host for JsPlatform {
             if fenced {
                 std::future::pending::<()>().await;
             }
-            let _ = settled(slept).await;
+            let _ = await_js(slept).await;
         }
     }
 
@@ -1458,7 +1459,7 @@ impl ComputeHost for JsPlatform {
             JsValue::from_str(row_number_field),
             context_js(context)?,
         ];
-        let numbered = settled(call(&compute, "importTable", &args)).await?;
+        let numbered = await_js(call(&compute, "importTable", &args)).await?;
         // The numbered table joins the handle table without an await, a cancelled run leaves nothing behind
         let handle = self.register(&numbered)?;
         match self.describe_table(handle) {
@@ -1473,13 +1474,13 @@ impl ComputeHost for JsPlatform {
     async fn create_table(&self, table_name: &str, sql: &str, context: &ComputeContext) -> Result<(), HostError> {
         let compute = self.compute()?;
         let args = [JsValue::from_str(table_name), JsValue::from_str(sql), context_js(context)?];
-        settled(call(&compute, "createTable", &args)).await?;
+        await_js(call(&compute, "createTable", &args)).await?;
         Ok(())
     }
 
     async fn query(&self, sql: &str, context: &ComputeContext) -> Result<Vec<u8>, HostError> {
         let compute = self.compute()?;
-        let value = settled(call(&compute, "query", &[JsValue::from_str(sql), context_js(context)?])).await?;
+        let value = await_js(call(&compute, "query", &[JsValue::from_str(sql), context_js(context)?])).await?;
         if !value.is_object() {
             return Err(HostError::new("the compute database returned no Arrow IPC stream"));
         }
@@ -1489,7 +1490,7 @@ impl ComputeHost for JsPlatform {
 
     async fn query_table(&self, sql: &str, context: &ComputeContext) -> Result<KeptTable, HostError> {
         let compute = self.compute()?;
-        let table = settled(call(&compute, "queryTable", &[JsValue::from_str(sql), context_js(context)?])).await?;
+        let table = await_js(call(&compute, "queryTable", &[JsValue::from_str(sql), context_js(context)?])).await?;
         // The table joins the handle table without an await, a cancelled run leaves nothing behind
         let handle = self.register(&table)?;
         match self.describe_table(handle) {
@@ -1505,7 +1506,7 @@ impl ComputeHost for JsPlatform {
         let compute = self.compute()?;
         let sql =
             format!("DROP TABLE IF EXISTS {}", dashql_core_runtime::catalog_loader::sql::quote_identifier(table_name));
-        settled(call(&compute, "dropTable", &[JsValue::from_str(&sql)])).await?;
+        await_js(call(&compute, "dropTable", &[JsValue::from_str(&sql)])).await?;
         Ok(())
     }
 

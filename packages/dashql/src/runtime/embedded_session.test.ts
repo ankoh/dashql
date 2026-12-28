@@ -30,7 +30,7 @@ describe('a session on a connection to the embedded Hyper', () => {
         const metadata = { queryType: QueryType.USER_PROVIDED, title: 'Shell Query', description: null, issuer: 'DashQL Shell', userProvided: true };
         const [, execution] = runtime.execute(session.connectionId, { query: statement, metadata });
         await execution;
-        await runtime.settleCatalog(session.connectionId);
+        await runtime.waitForCatalog(session.connectionId);
     };
     /// The tables of the catalog as `table(a, b)`, like completion sees them
     const tables = () => {

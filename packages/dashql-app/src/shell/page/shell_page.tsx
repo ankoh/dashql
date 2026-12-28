@@ -234,7 +234,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                     const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.store.get('connection', nextSession.connectionId));
                     const functions = channel?.extensions().flatMap(extension => extension.declarations) ?? [];
                     runtime.dispatch({ connection: nextSession.connectionId }, { kind: 'functionsTouched', value: { functions } });
-                    await runtime.settleCatalog(nextSession.connectionId);
+                    await runtime.waitForCatalog(nextSession.connectionId);
                 }
             };
             const shellChannel = () => {
@@ -289,7 +289,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                     // The prompt returns once the catalog followed the statement, waiting must not fail it
                     afterStatement: async () => {
                         try {
-                            await runtime.settleCatalog(nextSession.connectionId);
+                            await runtime.waitForCatalog(nextSession.connectionId);
                         } catch (error) {
                             logger.warn('Failed to update the catalog of the shell', { error: stringifyError(error) }, LOG_CTX);
                         }

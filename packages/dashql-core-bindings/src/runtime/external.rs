@@ -5,7 +5,7 @@
 //! A check holds the writes of the workbook (`HoldReason::Reload`), compares the stamps of the scripts and of the
 //! workbook file (size and modification time) with what the app wrote or acknowledged (`FolderStamps`, the restore
 //! acknowledged what it read), reads the files only when a stamp differs and resolves the scripts of the folder against
-//! the connections of the runtime. A check that settled the disk releases the hold of a write that found a changed file
+//! the connections of the runtime. A check that brought the disk and the app in sync releases the hold of a write that found a changed file
 //! (`HoldReason::ExternalChange`).
 //! A workbook file that changed outside the app is asked about like a script when its scripts or its name differ from
 //! what the app shows; the app never overwrites it unasked. A connection that only the workbook file names joins the
@@ -119,7 +119,7 @@ impl ConnectionResolver for RuntimeResolver<'_> {
 /// How a check of a folder ended
 enum Checked {
     /// The disk and the app agree, or the user decided between them
-    Settled,
+    InSync,
     /// Nothing is decided yet, e.g. the scripts changed while the question was open or the scripts folder is gone for
     /// the moment; a later check decides
     Pending,
@@ -281,7 +281,7 @@ impl ExternalChanges {
         let checked = self.check_folder(&workbook_id, &folder, &mut created, &mut registered).await;
         match &checked {
             // The disk and the app agree again, a write that found a changed file may run
-            Ok(Checked::Settled) => writer.release_all(Some(&workbook_id), HoldReason::ExternalChange),
+            Ok(Checked::InSync) => writer.release_all(Some(&workbook_id), HoldReason::ExternalChange),
             Ok(Checked::Busy) => {
                 // Another task holds the workbook, the check runs again in a moment instead of asking
                 let sync = self.clone();
@@ -319,10 +319,10 @@ impl ExternalChanges {
         created: &mut Vec<String>,
         registered: &mut bool,
     ) -> std::result::Result<Checked, HostError> {
-        let Some(writer) = self.workbooks.persistence.writer().cloned() else { return Ok(Checked::Settled) };
+        let Some(writer) = self.workbooks.persistence.writer().cloned() else { return Ok(Checked::InSync) };
         let stamps = writer.stamps().clone();
         // A write that started before the check must finish before the stable disk read
-        writer.settle().await;
+        writer.wait_for_running_writes().await;
         let listing = listing_of(&call_method(folder, "stampFolder", &[]).await?);
 
         // Loading the workbook file mirrors the attachments of the folder for the embedded Hyper. The restore loaded it
@@ -341,7 +341,7 @@ impl ExternalChanges {
         // The restore acknowledged the folder as it read it, the stamps of the app's own writes are recorded since. A
         // folder that was never acknowledged differs in every file and is compared with what the app shows.
         if stamps.changes(workbook_id, &listing).is_empty() {
-            return Ok(Checked::Settled);
+            return Ok(Checked::InSync);
         }
 
         // A stamp differs, the scripts are read. A file that changes after its stamp was taken has a newer stamp than
@@ -367,10 +367,10 @@ impl ExternalChanges {
             return Ok(Checked::Pending);
         }
         let Some(stored) = self.resolve(&stored_file, &scripts, created)? else {
-            return Ok(Checked::Settled);
+            return Ok(Checked::InSync);
         };
         let Some(workbook) = self.workbooks.get(workbook_id) else {
-            return Ok(Checked::Settled);
+            return Ok(Checked::InSync);
         };
         let stored_name = stored_file.display_name().map(str::to_string);
         let stored_view = stored_file.default_view.clone();
@@ -390,7 +390,7 @@ impl ExternalChanges {
         if matches {
             // Only the stamps changed, or the disk changed to what the app shows
             stamps.acknowledge(workbook_id, &listing);
-            return Ok(Checked::Settled);
+            return Ok(Checked::InSync);
         }
 
         let generation = self.reloaded_generation(workbook_id);
@@ -412,7 +412,7 @@ impl ExternalChanges {
             // The version of the app wins, it replaces the version on disk
             stamps.acknowledge(workbook_id, &listing);
             self.write_kept_scripts(workbook_id, &scripts);
-            return Ok(Checked::Settled);
+            return Ok(Checked::InSync);
         }
         if self.reloaded_generation(workbook_id) != generation {
             // The scripts changed while the question was open, the check starts over with a fresh read of the disk
@@ -465,7 +465,7 @@ impl ExternalChanges {
             self.runs.describe_attachments();
         }
         self.log(LogLevel::Info, "reloaded externally changed workbook", &[("workbookId", workbook_id)]);
-        Ok(Checked::Settled)
+        Ok(Checked::InSync)
     }
 
     /// The workbook file of a workbook, migrated like every read of the runtime

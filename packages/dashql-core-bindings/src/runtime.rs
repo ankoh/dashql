@@ -266,14 +266,11 @@ fn error_text(error: Error) -> String {
 }
 
 impl Runtime {
-    /// Take the effects of an outcome and tell the host
-    fn settle(&self, outcome: dashql_core::error::Result<ComputationOutcome>) -> DispatchOutcome {
+    /// Apply the outcome of an action of the computations
+    fn computation_outcome(&self, outcome: dashql_core::error::Result<ComputationOutcome>) -> DispatchOutcome {
         match outcome {
             Ok(outcome) => {
-                self.platform.push_effects(&outcome.effects);
-                if outcome.changed || !outcome.effects.is_empty() {
-                    self.platform.changed(Slice::Computations, true);
-                }
+                self.connections.apply_computation_outcome(&outcome);
                 DispatchOutcome::changed(outcome.changed)
             }
             Err(error) => DispatchOutcome::failed(error.message),
@@ -329,25 +326,25 @@ impl Runtime {
         use actions::ComputationAction as A;
         let service = &self.computations;
         match action {
-            A::DeleteComputation => self.settle(service.delete_computation(table_id)),
-            A::OrderBy { constraints } => {
-                self.settle(service.order_by(table_id, constraints.into_iter().map(OrderByConstraint::from).collect()))
-            }
+            A::DeleteComputation => self.computation_outcome(service.delete_computation(table_id)),
+            A::OrderBy { constraints } => self.computation_outcome(
+                service.order_by(table_id, constraints.into_iter().map(OrderByConstraint::from).collect()),
+            ),
             A::HistogramFilter { column_group, selection } => {
-                self.settle(service.histogram_filter(table_id, column_group, selection))
+                self.computation_outcome(service.histogram_filter(table_id, column_group, selection))
             }
             A::MostFrequentValueFilter { column_group, value_id } => {
-                self.settle(service.most_frequent_value_filter(table_id, column_group, value_id))
+                self.computation_outcome(service.most_frequent_value_filter(table_id, column_group, value_id))
             }
-            A::ClearCrossFilters => self.settle(service.clear_cross_filters(table_id)),
+            A::ClearCrossFilters => self.computation_outcome(service.clear_cross_filters(table_id)),
             A::SetResultSearchPattern { search, pattern } => {
-                self.settle(service.set_search_pattern(table_id, search.into(), pattern))
+                self.computation_outcome(service.set_search_pattern(table_id, search.into(), pattern))
             }
             A::RequestFilteredColumnAggregation { column_group } => {
                 let requested = service
                     .request_filtered_column_aggregation(table_id, column_group)
                     .map(|_| ComputationOutcome::default());
-                self.settle(requested)
+                self.computation_outcome(requested)
             }
         }
     }
@@ -1199,12 +1196,12 @@ impl Runtime {
                     unwritten.push(workbook_id);
                 }
             }
-            let settled = match connections.registry.try_borrow() {
-                Ok(registry) => replacement.settle(&registry, &unwritten),
+            let replaced = match connections.registry.try_borrow() {
+                Ok(registry) => replacement.replaced_connections(&registry, &unwritten),
                 Err(_) => return Err(JsError::new("the connections are in use").into()),
             };
             let dead = Array::new();
-            for (connection_id, fate) in settled {
+            for (connection_id, fate) in replaced {
                 match fate {
                     ReplacedConnection::Dead => {
                         let details =

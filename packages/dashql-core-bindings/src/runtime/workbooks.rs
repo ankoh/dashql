@@ -288,7 +288,7 @@ impl Workbooks {
         })
     }
 
-    /// Change a part of a workbook, e.g. only what its scripts show, and settle only that part
+    /// Change a part of a workbook, e.g. only what its scripts show, and apply its outcome only to that part
     pub fn change_part(
         &self,
         workbook_id: &str,
@@ -303,7 +303,7 @@ impl Workbooks {
         match outcome {
             Ok(outcome) => {
                 let created = outcome.created;
-                Ok(Applied { changed: self.settle(workbook_id, &workbook, outcome, changed), created })
+                Ok(Applied { changed: self.apply_outcome(workbook_id, &workbook, outcome, changed), created })
             }
             Err(error) => {
                 self.platform.mark(Slice::Scripts(workbook_id));
@@ -348,7 +348,7 @@ impl Workbooks {
             let derives = before.is_none() || before != analysis_key(&held, key);
             (outcome, update, update_key, derives)
         };
-        self.settle(workbook_id, &workbook, outcome, Changed::Editor { derives });
+        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Editor { derives });
         Ok(Some((update, update_key)))
     }
 
@@ -357,7 +357,7 @@ impl Workbooks {
     pub fn publish_run_changes(&self, workbook_id: &str, effects: Vec<WorkbookEffect>, analyzed: bool) {
         let Some(workbook) = self.get(workbook_id) else { return };
         let outcome = WorkbookOutcome { changed: true, effects, editor_update: None, created: None };
-        self.settle(workbook_id, &workbook, outcome, Changed::Scripts { derives: analyzed });
+        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Scripts { derives: analyzed });
     }
 
     /// Write the effects of an outcome, mark what changed and tell the host. A change of scripts marks them and what the
@@ -365,7 +365,7 @@ impl Workbooks {
     /// change of the workbook marks it as a whole, promotes it and tells the connections which workbooks use them. The scripts of the other workbooks on a catalog that the scripts changed
     /// are outdated, the runs look up the stored results of the workbook again, and the outdated scripts that the
     /// editors show analyze.
-    fn settle(
+    fn apply_outcome(
         &self,
         workbook_id: &str,
         workbook: &Rc<RefCell<Workbook>>,
@@ -528,7 +528,7 @@ impl Workbooks {
             }
             _ => None,
         };
-        self.settle(workbook_id, &workbook, outcome, Changed::Workbook);
+        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Workbook);
         Ok(write)
     }
 
@@ -562,7 +562,7 @@ impl Workbooks {
             }
             _ => None,
         };
-        self.settle(workbook_id, &workbook, outcome, Changed::Workbook);
+        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Workbook);
         Ok(write)
     }
 
@@ -754,7 +754,7 @@ impl Workbooks {
         // A failure is reported once the workbook is whole again, it may have changed the workbook. Nothing is written
         // back.
         if replaced.as_ref().map_or(true, |changed| *changed) {
-            self.settle(
+            self.apply_outcome(
                 workbook_id,
                 &workbook,
                 WorkbookOutcome { changed: true, effects: Vec::new(), editor_update: None, created: None },

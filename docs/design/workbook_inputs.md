@@ -102,7 +102,7 @@ regenerates them.
 `setWorkbookInput` writes the value into the scripts that use the input, all of them or none: a script whose comments
 can't be written again, e.g. a line comment with `/*`, refuses the value, only a script that doesn't parse is left out.
 A refused value runs nothing, the runtime logs why. A mounted editor applies the rewrite as a change
-(`ScriptData.externalChanges`), it keeps its cursor and undoes it as one step. `useApplyWorkbookInput` then starts a run
+(`ScriptData.appEdits`), it keeps its cursor and undoes it as one step. `useApplyWorkbookInput` then starts a run
 of the workbook with `inputs` (`runWorkbook` of the runtime): the run analyzes the scripts, derives the dataflow and
 plans the scripts that the change affects as targets (`affected_scripts` in `workbook_run/plan.rs` of the core runtime),
 the scripts that use one of the inputs and every script downstream of them by an inline, scan or table edge, except the

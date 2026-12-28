@@ -50,7 +50,7 @@ export interface ScriptData {
     pendingDiff: DashQLPendingDiff | null;
     /// The last text change that the app made to the script, e.g. the rename of a script it references. An editor
     /// that shows `fromText` applies the changes instead of replacing its text, it keeps its cursor and history.
-    externalChanges: { fromText: string; changes: ScriptTextChange[] } | null;
+    appEdits: { fromText: string; changes: ScriptTextChange[] } | null;
     /// The latest query id
     latestQueryId: number | null;
     /// The retained result/computation id, independent of later commands or failures

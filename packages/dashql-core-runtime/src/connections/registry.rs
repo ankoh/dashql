@@ -72,7 +72,7 @@ pub struct ListedConnection {
 ///     target (the workbook action `ReplaceConnection`).
 ///  2. The host writes the workbook files right away (`workbooks_to_write`), they name the target then. A write that
 ///     fails stays pending and is written again by the next replacement.
-///  3. A replaced connection is removed once it is dead (`settle`): no workbook uses it and every workbook file was
+///  3. A replaced connection is removed once it is dead (`replaced_connections`): no workbook uses it and every workbook file was
 ///     written. A connection that stays is kept in the runtime and in the manifest, a workbook that still names it
 ///     after a restart moves with the next replacement.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -109,7 +109,11 @@ impl ConnectionReplacement {
 
     /// What became of each replaced connection once the workbook files were written, `unwritten` names the workbooks
     /// whose files were not written. A connection is dead when no workbook uses it and every workbook file was written.
-    pub fn settle(&self, registry: &ConnectionRegistry, unwritten: &[String]) -> Vec<(String, ReplacedConnection)> {
+    pub fn replaced_connections(
+        &self,
+        registry: &ConnectionRegistry,
+        unwritten: &[String],
+    ) -> Vec<(String, ReplacedConnection)> {
         self.sources
             .iter()
             .map(|(source, _)| {
@@ -605,7 +609,7 @@ mod tests {
         registry.set_references(references(&[("b", &["w2"]), ("t", &["w1", "w3"])]));
         assert_eq!(replacement.workbooks_to_write(&registry), ids(&["w1", "w2", "w3"]));
         assert_eq!(
-            replacement.settle(&registry, &[]),
+            replacement.replaced_connections(&registry, &[]),
             [
                 ("a".to_string(), ReplacedConnection::Dead),
                 ("b".to_string(), ReplacedConnection::Kept { remaining: ids(&["w2"]), unwritten: Vec::new() }),
@@ -614,14 +618,18 @@ mod tests {
         // A file that was not written keeps every replaced connection, the next replacement writes it again
         registry.set_references(references(&[("t", &["w1", "w2", "w3"])]));
         assert_eq!(
-            replacement.settle(&registry, &ids(&["w3"])),
+            replacement.replaced_connections(&registry, &ids(&["w3"])),
             [
                 ("a".to_string(), ReplacedConnection::Kept { remaining: Vec::new(), unwritten: ids(&["w3"]) }),
                 ("b".to_string(), ReplacedConnection::Kept { remaining: Vec::new(), unwritten: ids(&["w3"]) }),
             ]
         );
         assert_eq!(
-            replacement.settle(&registry, &[]).iter().filter(|(_, fate)| *fate == ReplacedConnection::Dead).count(),
+            replacement
+                .replaced_connections(&registry, &[])
+                .iter()
+                .filter(|(_, fate)| *fate == ReplacedConnection::Dead)
+                .count(),
             2
         );
     }
@@ -637,7 +645,7 @@ mod tests {
         let replacement = registry.replacement(&ids(&["a"]), "t").unwrap();
         assert_eq!(replacement.sources, [("a".to_string(), Vec::new())]);
         assert_eq!(replacement.workbooks_to_write(&registry), ids(&["w1"]));
-        assert_eq!(replacement.settle(&registry, &[]), [("a".to_string(), ReplacedConnection::Dead)]);
+        assert_eq!(replacement.replaced_connections(&registry, &[]), [("a".to_string(), ReplacedConnection::Dead)]);
     }
 
     #[test]

@@ -219,7 +219,7 @@ impl CatalogUpdates {
     }
 
     /// Is there nothing that an update still has to answer: no update runs, no relation and no function is pending?
-    pub fn is_settled(&self) -> bool {
+    pub fn is_up_to_date(&self) -> bool {
         self.touched_relations.is_empty() && !self.functions_touched && self.tasks_running.is_empty()
     }
 

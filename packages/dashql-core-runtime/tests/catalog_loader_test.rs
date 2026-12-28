@@ -1923,7 +1923,7 @@ fn changed_functions_are_read_after_the_relations_of_statements() {
     registry.online();
     registry.touch();
     registry.apply(ConnectionAction::FunctionsTouched(Vec::new()));
-    assert!(!registry.connection.catalog_updates().is_settled());
+    assert!(!registry.connection.catalog_updates().is_up_to_date());
     registry.schedule();
     // One update at a time, the relations first
     assert_eq!(registry.started, [orders_lookup()]);
@@ -1931,10 +1931,10 @@ fn changed_functions_are_read_after_the_relations_of_statements() {
     assert_eq!(registry.started, [orders_lookup(), CatalogUpdateScope::Functions]);
     // The running update took them, the catalog settles once it finished
     assert!(!registry.connection.catalog_updates().functions_touched);
-    assert!(!registry.connection.catalog_updates().is_settled());
+    assert!(!registry.connection.catalog_updates().is_up_to_date());
     registry.settle(true);
     let updates = registry.connection.catalog_updates();
-    assert!(updates.is_settled());
+    assert!(updates.is_up_to_date());
     assert_eq!(updates.last_finished.as_ref().unwrap().variant, CatalogUpdateVariant::FunctionRefresh);
     registry.schedule();
     assert_eq!(registry.started.len(), 2);
@@ -1957,7 +1957,7 @@ fn changed_functions_stay_pending_after_a_failure_and_a_refresh_answers_them() {
     assert_eq!(registry.started, [CatalogUpdateScope::Functions, FULL]);
     assert!(!registry.connection.catalog_updates().functions_touched);
     registry.settle(true);
-    assert!(registry.connection.catalog_updates().is_settled());
+    assert!(registry.connection.catalog_updates().is_up_to_date());
     assert_eq!(registry.connection.catalog_updates().touched_failures, 0);
 
     // A failed refresh leaves no functions pending that weren't before it

@@ -16,7 +16,7 @@ export interface EmbeddedSession {
 
 /// Set up a connection to the embedded Hyper by its id, the platform connects its channel. The connection is created
 /// unless the runtime holds it, e.g. from a session that was closed. The session leases the connection, a later session
-/// takes it over (`openSession` of the runtime). Resolves once its catalog settled.
+/// takes it over (`openSession` of the runtime). Resolves once its catalog is up to date.
 export async function connectEmbeddedSession(runtime: Runtime, connectionId: string): Promise<EmbeddedSession> {
     const lease = runtime.openSession(connectionId);
     if (runtime.store.get('connection', connectionId) == null) runtime.createConnection(newDefaultHyperWasmConnection(), connectionId);
@@ -26,7 +26,7 @@ export async function connectEmbeddedSession(runtime: Runtime, connectionId: str
         if (outcome.status !== 'succeeded') throw new Error(outcome.message ?? `the setup of the connection ${outcome.status}`);
         const catalog = runtime.catalog(connectionId);
         if (catalog == null) throw new Error('the connection to the embedded Hyper has no catalog');
-        await runtime.settleCatalog(connectionId);
+        await runtime.waitForCatalog(connectionId);
         return { connectionId, catalog, close };
     } catch (error) {
         close();

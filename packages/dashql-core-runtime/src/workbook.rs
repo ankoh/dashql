@@ -167,7 +167,7 @@ pub struct TextChange {
 /// The last change of a script that the workbook made, e.g. the value of an input. An editor that shows `from_text`
 /// applies the changes instead of replacing its text, it keeps its cursor and history.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ExternalChanges {
+pub struct AppEdits {
     /// The text that the changes apply to
     pub from_text: String,
     /// The changes
@@ -320,7 +320,7 @@ pub struct WorkbookScript {
     /// A staged rewrite to accept or reject
     pending_diff: Option<PendingDiff>,
     /// The last change of the text that the workbook made
-    external_changes: Option<ExternalChanges>,
+    app_edits: Option<AppEdits>,
     /// The visualization of the script, compiled with its analysis or captured by its last run
     visualization: Option<ScriptVisualization>,
     /// Names the visualization, it moves when the visualization changes
@@ -374,8 +374,8 @@ impl WorkbookScript {
     pub fn pending_diff(&self) -> Option<&PendingDiff> {
         self.pending_diff.as_ref()
     }
-    pub fn external_changes(&self) -> Option<&ExternalChanges> {
-        self.external_changes.as_ref()
+    pub fn app_edits(&self) -> Option<&AppEdits> {
+        self.app_edits.as_ref()
     }
     pub fn visualization(&self) -> Option<&ScriptVisualization> {
         self.visualization.as_ref()
@@ -1226,7 +1226,7 @@ impl Workbook {
         let reference = format!(":{}", quote_identifier(name));
         let unit = self.offset_unit;
         // The new texts of all scripts first, a reference outside of its text fails the change before a script changed
-        let mut rewrites: Vec<(usize, String, ExternalChanges)> = Vec::new();
+        let mut rewrites: Vec<(usize, String, AppEdits)> = Vec::new();
         for (index, (script, spans)) in self.scripts.iter().zip(spans).enumerate() {
             if spans.is_empty() || Some(script.key) == keep {
                 continue;
@@ -1248,14 +1248,14 @@ impl Workbook {
                 let from = text_length(head, unit);
                 changes.push(TextChange { from, to: from + text_length(span, unit), insert: reference.clone() });
             }
-            rewrites.push((index, text, ExternalChanges { from_text, changes }));
+            rewrites.push((index, text, AppEdits { from_text, changes }));
         }
         self.commit_rewrites(rewrites)
     }
 
     /// Replace the texts of scripts by their indexes and analyze them, all scripts change or none. A mounted editor
     /// applies the changes and keeps its cursor. Returns the keys of the scripts.
-    fn commit_rewrites(&mut self, rewrites: Vec<(usize, String, ExternalChanges)>) -> Result<Vec<ScriptKey>> {
+    fn commit_rewrites(&mut self, rewrites: Vec<(usize, String, AppEdits)>) -> Result<Vec<ScriptKey>> {
         self.commit_texts(
             rewrites.iter().map(|(index, text, external)| (*index, text.as_str(), external.from_text.as_str())),
         )?;
@@ -1264,7 +1264,7 @@ impl Workbook {
             let Some(script) = self.scripts.get_mut(index) else { continue };
             script.analyze();
             script.pending_diff = None;
-            script.external_changes = Some(external);
+            script.app_edits = Some(external);
             script.revision = next_revision();
             rewritten.push(script.key);
         }
@@ -1687,7 +1687,7 @@ impl Workbook {
             published_version: None,
             analysis_outdated: true,
             pending_diff: None,
-            external_changes: None,
+            app_edits: None,
             visualization: None,
             visualization_revision: next_revision(),
             statistics: Default::default(),
@@ -1915,8 +1915,7 @@ impl Workbook {
         script.analyze();
         script.pending_diff = pending_diff;
         // A mounted editor applies the change and keeps its cursor and its history
-        script.external_changes =
-            Some(ExternalChanges { changes: vec![text_change(&current, text, unit)], from_text: current });
+        script.app_edits = Some(AppEdits { changes: vec![text_change(&current, text, unit)], from_text: current });
         script.revision = next_revision();
         let (connection, effect) = (script.connection.clone(), Self::write_script(script));
         // The text was published into the catalog, the other scripts resolve against it again
@@ -1959,7 +1958,7 @@ impl Workbook {
         let mut outcome = WorkbookOutcome::default();
         let unit = self.offset_unit;
         // The new texts of all scripts first, then the scripts: all of them change or none
-        let mut rewrites: Vec<(usize, String, ExternalChanges)> = Vec::new();
+        let mut rewrites: Vec<(usize, String, AppEdits)> = Vec::new();
         for key in keys {
             let Some((index, script)) = self.scripts.iter().enumerate().find(|(_, script)| script.key == *key) else {
                 continue;
@@ -1980,7 +1979,7 @@ impl Workbook {
             };
             if text != from_text {
                 let changes = vec![text_change(&from_text, &text, unit)];
-                rewrites.push((index, text, ExternalChanges { from_text, changes }));
+                rewrites.push((index, text, AppEdits { from_text, changes }));
             }
         }
         let rewritten = self.commit_rewrites(rewrites)?;

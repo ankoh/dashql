@@ -186,7 +186,7 @@ function updateEditor(view: EditorView, runtime: Runtime, scriptData: ScriptData
         const scriptText = scriptData.scriptSession.getText();
         const editorText = view.state.doc.toString();
         textVersion = scriptData.scriptSession.getTextVersion();
-        const external = scriptData.externalChanges;
+        const external = scriptData.appEdits;
         // The changes apply only to the text they were made for and only if they yield the text of the workbook
         if (scriptText !== editorText && external != null && external.fromText === editorText
             && applyScriptTextChanges(editorText, external.changes) === scriptText) {

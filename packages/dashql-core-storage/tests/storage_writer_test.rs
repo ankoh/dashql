@@ -1418,7 +1418,7 @@ fn holds_a_write_that_would_overwrite_an_external_change_until_the_workbook_resu
     let key = script_key(WORKBOOK, "a.sql");
     let pending = h.start(h.writer.write(write_script(WORKBOOK, "a.sql", "select 1"), 0.0));
     h.advance(10);
-    h.block_on(h.writer.settle());
+    h.block_on(h.writer.wait_for_running_writes());
     assert_eq!(h.store.borrow().status.externally_changed().collect::<Vec<_>>(), [WORKBOOK]);
     assert!(!pending.done());
     assert_eq!(h.writer.pending_keys_for_workbook(WORKBOOK), [key]);

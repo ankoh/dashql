@@ -75,7 +75,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
 
     // The outcomes of the scripts in the order of their events, the core sums them up
     const outcomes: core.ReportedScript[] = [];
-    const settle = (script: string, outcome: core.ReportedScriptOutcome) => outcomes.push({ script, outcome });
+    const record = (script: string, outcome: core.ReportedScriptOutcome) => outcomes.push({ script, outcome });
     const startedAt = new Map<string, number>();
     const elapsed = (script: string) => performance.now() - (startedAt.get(script) ?? runStarted);
     let reports = Promise.resolve();
@@ -113,13 +113,13 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
                 break;
             case 'cached':
             case 'done': {
-                settle(script, 'ok');
+                record(script, 'ok');
                 const cached = event.type === 'cached';
                 report(() => resultOf(script, event.queryId, cached));
                 break;
             }
             case 'failed': {
-                settle(script, 'failed');
+                record(script, 'failed');
                 const ms = elapsed(script);
                 // The statement that failed, the error points into it
                 const statement = event.queryId == null ? null : queryOf(event.queryId)?.queryText ?? null;
@@ -127,18 +127,18 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
                 break;
             }
             case 'cancelled': {
-                settle(script, 'cancelled');
+                record(script, 'cancelled');
                 const ms = elapsed(script);
                 report(async () => ({ type: 'script_cancelled', script, ms }));
                 break;
             }
             case 'skipped':
                 if (event.needsConnection) reportConnectionOf(script);
-                settle(script, 'notRun');
+                record(script, 'notRun');
                 report(async () => ({ type: 'script_not_run', script, reason: event.reason }));
                 break;
             case 'blocked':
-                settle(script, 'notRun');
+                record(script, 'notRun');
                 report(async () => ({ type: 'script_not_run', script, reason: `${event.by} failed` }));
                 break;
             default:

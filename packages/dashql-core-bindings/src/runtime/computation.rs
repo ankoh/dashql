@@ -718,7 +718,7 @@ pub struct AnalyzeTableOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub column_aggregates: Option<bool>,
-    /// Order the rows before the analysis settles, e.g. like a result that the result replaces. An ordering of fields
+    /// Order the rows before the analysis ends, e.g. like a result that the result replaces. An ordering of fields
     /// that the result doesn't have is skipped.
     #[serde(default)]
     #[tsify(optional)]

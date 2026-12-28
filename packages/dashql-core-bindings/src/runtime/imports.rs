@@ -1172,7 +1172,7 @@ async fn held_replacement(
         )));
     }
     storage.hold(Some(workbook_id), HoldReason::Import);
-    storage.settle().await;
+    storage.wait_for_running_writes().await;
     let replaced = replace.await;
     match replaced {
         Ok(()) => storage.cancel_pending_writes_for_workbook(workbook_id),

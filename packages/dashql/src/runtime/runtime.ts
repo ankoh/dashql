@@ -131,7 +131,7 @@ export interface AnalyzeTableOptions {
     clientContext?: EmbeddedClientContext | null;
     /// Compute the summaries of the columns, false for a table that shows no column plots
     columnAggregates?: boolean;
-    /// Order the rows before the analysis settles, e.g. like the result that the result replaces
+    /// Order the rows before the analysis ends, e.g. like the result that the result replaces
     ordering?: core.ComputationOrderBy[];
 }
 
@@ -297,8 +297,8 @@ export class Runtime {
         };
     }
 
-    /// Wait for a command of the module and take its changes, the views are in the store once it settled
-    private async settled<T>(command: Promise<T>): Promise<T> {
+    /// Wait for a command of the module and take its changes, the views are in the store once it is done
+    private async thenFlush<T>(command: Promise<T>): Promise<T> {
         try {
             return await command;
         } finally {
@@ -327,7 +327,7 @@ export class Runtime {
     // The computations
 
     /// Analyze a result as the computation of a table: its statistics, the system columns that the filters use, the
-    /// summaries of its columns and the ordering of the options. Settles once the analysis is done and its views are
+    /// summaries of its columns and the ordering of the options. Resolves once the analysis is done and its views are
     /// in the store, fails with the error of a failed task. A result without columns has nothing to analyze.
     async analyzeTable(tableId: number, table: arrow.Table, options: AnalyzeTableOptions = {}): Promise<void> {
         const module = this.live();
@@ -339,7 +339,7 @@ export class Runtime {
             columnAggregates: options.columnAggregates,
             ordering: options.ordering,
         });
-        await this.settled(analysis);
+        await this.thenFlush(analysis);
     }
 
     /// Rows of an analyzed result from `offset`, at most `limit`, in the order of the result and without the columns of
@@ -439,13 +439,13 @@ export class Runtime {
     /// Save a connection: the given params, else its draft, else its params. The app manifest first, the copies of
     /// the workbooks that use the connection after; the view of the connection shows the save while it runs.
     async saveConnection(connectionId: string, params?: ConnectionParams): Promise<core.ConnectionSaveOutcome> {
-        return await this.settled(this.live().saveConnection(connectionId, params as core.JsonParams | undefined));
+        return await this.thenFlush(this.live().saveConnection(connectionId, params as core.JsonParams | undefined));
     }
 
     /// Write the copies of the last save of a connection into workbooks again, null without a save that wrote the app
     /// manifest
     async retrySave(connectionId: string, workbookIds: string[]): Promise<core.ConnectionSaveOutcome | null> {
-        return await this.settled(this.live().retrySave(connectionId, workbookIds));
+        return await this.thenFlush(this.live().retrySave(connectionId, workbookIds));
     }
 
     /// Replace connections with a target connection in every workbook: the workbooks move to the target and their files
@@ -453,7 +453,7 @@ export class Runtime {
     /// was written; the caller deletes them. The others stay, a later replacement continues with them. Rejects without
     /// the target.
     async replaceConnections(sourceIds: readonly string[], targetId: string): Promise<string[]> {
-        return await this.settled(this.live().replaceConnections([...sourceIds], targetId));
+        return await this.thenFlush(this.live().replaceConnections([...sourceIds], targetId));
     }
 
     /// How the workbooks use a connection and whether the user may delete it: ephemeral workbooks don't
@@ -478,7 +478,7 @@ export class Runtime {
     /// health check unless the connection is online with its channel. A setup of the connection that runs is cancelled.
     /// Resolves with the outcome once its view is in the store, a failure is in the view of the connection as well.
     async setupConnection(connectionId: string, options: core.SetupOptions = {}): Promise<core.SetupOutcome> {
-        return await this.settled(this.live().setupConnection(connectionId, options));
+        return await this.thenFlush(this.live().setupConnection(connectionId, options));
     }
 
     /// Cancel a setup or a login by its id
@@ -509,10 +509,10 @@ export class Runtime {
         this.store.flush();
     }
 
-    /// Resolve once the catalog of a connection settled: no update runs and every relation that statements touched is
+    /// Resolve once the catalog of a connection is up to date: no update runs and every relation that statements touched is
     /// answered, or after the timeout (10 s by default). The views are in the store then.
-    async settleCatalog(connectionId: string, timeoutMs?: number): Promise<void> {
-        await this.settled(this.live().settleCatalog(connectionId, timeoutMs));
+    async waitForCatalog(connectionId: string, timeoutMs?: number): Promise<void> {
+        await this.thenFlush(this.live().waitForCatalog(connectionId, timeoutMs));
     }
 
     /// Log in to Salesforce with the params of the connector, without a connection, e.g. the login of the shell.
@@ -627,24 +627,24 @@ export class Runtime {
     /// Restore the connections and the workbooks of the storage, the runtime takes them. Resolves once their views are
     /// in the store.
     async restore(progress?: (progress: core.RestoreProgress) => void): Promise<core.RestoreOutcome> {
-        return await this.settled(this.live().restore(progress ?? null));
+        return await this.thenFlush(this.live().restore(progress ?? null));
     }
 
     /// Restore a single workbook of the storage against the connections of the runtime, e.g. an imported one. Rejects
     /// if it can't be restored.
     async restoreWorkbook(workbookId: string): Promise<core.RestoreOutcome> {
-        return await this.settled(this.live().restoreWorkbook(workbookId));
+        return await this.thenFlush(this.live().restoreWorkbook(workbookId));
     }
 
     /// Delete the files of a workbook that was refused a load and drop it from the list
     async deleteInvalidWorkbook(workbookId: string): Promise<void> {
-        await this.settled(this.live().deleteInvalidWorkbook(workbookId));
+        await this.thenFlush(this.live().deleteInvalidWorkbook(workbookId));
     }
 
     /// Delete a workbook with its files: the storage deletes the files, then the workbook leaves the runtime like with
     /// `deleteWorkbook`. Rejects with what the storage failed with, the workbook stays then.
     async removeWorkbook(workbookId: string): Promise<void> {
-        await this.settled(this.live().removeWorkbook(workbookId));
+        await this.thenFlush(this.live().removeWorkbook(workbookId));
     }
 
     // The attachments of workbooks
@@ -654,7 +654,7 @@ export class Runtime {
     /// Resolves with the names the files got and the refused files once the view is in the store, rejects with what the
     /// storage failed with.
     async attachFiles(workbookId: string, files: readonly core.AttachedFile[]): Promise<core.AttachFilesOutcome> {
-        return await this.settled(this.live().attachFiles(workbookId, [...files]));
+        return await this.thenFlush(this.live().attachFiles(workbookId, [...files]));
     }
 
     /// Rename an attachment of a workbook like a script: the scripts that read it read the new name, the runtime renames
@@ -662,7 +662,7 @@ export class Runtime {
     /// Resolves with the new file name once the view is in the store, null for a name that is unchanged or no plain file
     /// name. Rejects before anything changed if the runtime refuses the rename.
     async renameAttachment(workbookId: string, fileName: string, name: string): Promise<string | null> {
-        return await this.settled(this.live().renameAttachment(workbookId, fileName, name));
+        return await this.thenFlush(this.live().renameAttachment(workbookId, fileName, name));
     }
 
     /// Detach an attachment of a workbook: the view of the workbook no longer lists it and the runtime deletes its file
@@ -670,13 +670,13 @@ export class Runtime {
     /// rejects with what the storage failed with, or before anything changed if the runtime refuses, e.g. a read-only
     /// workbook.
     async detachFile(workbookId: string, fileName: string): Promise<void> {
-        await this.settled(this.live().detachFile(workbookId, fileName));
+        await this.thenFlush(this.live().detachFile(workbookId, fileName));
     }
 
     /// List the attachments of a workbook again, e.g. after one was removed or renamed in the storage. Resolves once the
     /// view of the workbook is in the store.
     async refreshAttachments(workbookId: string): Promise<void> {
-        await this.settled(this.live().refreshAttachments(workbookId));
+        await this.thenFlush(this.live().refreshAttachments(workbookId));
     }
 
     // The runs of workbooks
@@ -687,7 +687,7 @@ export class Runtime {
     /// Resolves once the run ended and its view is in the store, `outcome.refused` tells why a run didn't start.
     async runWorkbook(workbookId: string, options: core.RunWorkbookOptions = {}, listener: RunWorkbookListener = {}): Promise<RunResult> {
         const script = listener.onScript;
-        const result = await this.settled(this.live().runWorkbook(workbookId, options, {
+        const result = await this.thenFlush(this.live().runWorkbook(workbookId, options, {
             script: script == null ? undefined : (file, event, value) => script(file, scriptRunEvent(event, value)),
         }));
         return { outcome: result.outcome, error: runError(result.outcome, result.error) };
@@ -697,7 +697,7 @@ export class Runtime {
     /// and a run that fails before its statements show their error on the script. Resolves once the run ended and its
     /// view is in the store.
     async runScript(workbookId: string, scriptKey: number, options: core.RunScriptOptions = {}): Promise<RunResult> {
-        const result = await this.settled(this.live().runScript(workbookId, scriptKey, options));
+        const result = await this.thenFlush(this.live().runScript(workbookId, scriptKey, options));
         return { outcome: result.outcome, error: runError(result.outcome, result.error) };
     }
 
@@ -769,7 +769,7 @@ export class Runtime {
     /// Import a workbook that was read, with the answers to its questions. Resolves once the workbook was written and,
     /// unless it replaced a workbook or registered a native folder, restored and in the store.
     async commitImport(importId: number, answers: core.ImportAnswers, onStep?: (step: core.ImportStep, results: core.ImportedResults | null) => void): Promise<core.ImportOutcome> {
-        return await this.settled(this.live().commitImport(importId, answers, onStep ?? null));
+        return await this.thenFlush(this.live().commitImport(importId, answers, onStep ?? null));
     }
 
     /// Let go of a workbook that was read to import and is not imported
@@ -780,14 +780,14 @@ export class Runtime {
     /// Duplicate a stored workbook: the copy gets a new id and " (copy)" after its name, shares the connections of the
     /// workbook and is restored. Resolves with the id of the copy once it is in the store.
     async duplicateWorkbook(workbookId: string): Promise<string> {
-        return await this.settled(this.live().duplicateWorkbook(workbookId));
+        return await this.thenFlush(this.live().duplicateWorkbook(workbookId));
     }
 
     /// Move a workbook of the origin private file system into a native folder of the desktop app, its files there are
     /// verified before its files in the origin private file system go. The caller writes the pending writes of the
     /// workbook first and pauses the storage writer meanwhile, the app reloads afterwards.
     async relocateWorkbook(workbookId: string, dir: string): Promise<void> {
-        await this.settled(this.live().relocateWorkbook(workbookId, dir));
+        await this.thenFlush(this.live().relocateWorkbook(workbookId, dir));
     }
 
     /// Was the runtime destroyed, or is it being destroyed? The commands refuse then, the store keeps its last
