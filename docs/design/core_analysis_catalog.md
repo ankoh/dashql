@@ -241,8 +241,8 @@ first (`AnalysisState::resolve_function`).
 
 ## Analysis
 
-`analyze(parsed, catalog)` (`analyzer/mod.rs`) runs three passes over the post-order AST, interleaved
-in morsels of 1024 nodes so that expression ids come out in a fixed order. The visualizations are
+`analyze(parsed, catalog)` (`analyzer/mod.rs`) runs three passes over the post-order AST, one after
+another, so the column refs come before the function calls among the expressions. The visualizations are
 built after the scan:
 
 | # | Pass | Output |

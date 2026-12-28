@@ -1,9 +1,8 @@
 //! The analyzer.
 //!
-//! The analysis runs three left-to-right passes over the post-order AST, interleaved per morsel of
-//! 1024 nodes: name resolution, function calls and parameters. The interleaving determines the expression ids. The
-//! visualizations of the `@vis` comment tags are built at the end. The extensions of SQL that the catalog doesn't
-//! offer are flagged and skipped (`capabilities`).
+//! The analysis runs three passes over the post-order AST, one after another: name resolution, function calls and
+//! parameters. The visualizations of the `@vis` comment tags are built at the end. The extensions of SQL that the
+//! catalog doesn't offer are flagged and skipped (`capabilities`).
 //!
 //! The scanned script is not modified. The analyzed script owns a copy of the names with the
 //! analyzer tags and the objects they resolve to.
@@ -207,17 +206,9 @@ pub fn analyze_with(
     state.out.table_parameters = table_parameters.cloned();
     let mut name_resolution = name_resolution::NameResolutionPass::new(&state);
 
-    // Scan all nodes in morsels, interleaving the passes
-    const MORSEL_SIZE: usize = 1024;
-    let node_count = state.ast.len();
-    let mut begin = 0;
-    while begin != node_count {
-        let end = (begin + MORSEL_SIZE).min(node_count);
-        name_resolution.visit(&mut state, begin..end);
-        function_calls::visit(&mut state, begin..end)?;
-        parameters::visit(&mut state, begin..end);
-        begin = end;
-    }
+    name_resolution.visit(&mut state);
+    function_calls::analyze(&mut state)?;
+    parameters::analyze(&mut state);
     name_resolution.finish(&mut state);
     // The AST is in post-order with sorted attributes, sort the parameters by their position in the text
     state.out.parameters.sort_by_key(|p| p.location.offset());

@@ -21,7 +21,6 @@ use dashql_buffers::parser::{
     AttributeKey as K, CopyDirection, JoinType, KnownFunction, MergeMatch, Node, NodeType, StatementType, SymbolSpan,
 };
 use dashql_parser::attrs;
-use std::ops::Range;
 use std::sync::Arc;
 
 /// The maximum number of tables a reference may resolve to
@@ -2153,10 +2152,10 @@ impl NameResolutionPass {
         false
     }
 
-    pub fn visit(&mut self, state: &mut AnalysisState, morsel: Range<usize>) {
-        for node_id in morsel {
+    pub fn visit(&mut self, state: &mut AnalysisState) {
+        for (node_id, node) in state.ast.iter().enumerate() {
             // The node states have one entry per node of the AST
-            let (Some(node), Some(slot)) = (state.ast.get(node_id), self.node_states.get_mut(node_id)) else { break };
+            let Some(slot) = self.node_states.get_mut(node_id) else { break };
             let mut node_state = std::mem::take(slot);
             self.visit_node(state, node, node_id as u32, &mut node_state);
             if let Some(slot) = self.node_states.get_mut(node_id) {
@@ -2976,8 +2975,8 @@ impl NameResolutionPass {
         self.resolve_names(state);
         self.publish_join_columns(state);
 
-        // Assign statement ids. The objects are not ordered by their AST nodes: every morsel of the scan adds the
-        // column refs, then the function calls, so every node looks up its statement
+        // Assign statement ids. The objects are not ordered by their AST nodes: the function calls are added
+        // after the column refs, so every node looks up its statement
         if !state.parsed.statements.is_empty() {
             let statements = &state.parsed.statements;
             let assign = |nodes: &mut dyn Iterator<Item = (u32, &mut Option<u32>)>| {

@@ -6,11 +6,9 @@ use crate::error::{Error, Result};
 use dashql_buffers::algebra::FunctionCallModifier;
 use dashql_buffers::parser::{AttributeKey as K, KnownFunction, NodeType};
 use dashql_parser::attrs;
-use std::ops::Range;
 
-pub(super) fn visit(state: &mut AnalysisState, morsel: Range<usize>) -> Result<()> {
-    for node_id in morsel {
-        let Some(node) = state.ast.get(node_id) else { break };
+pub(super) fn analyze(state: &mut AnalysisState) -> Result<()> {
+    for (node_id, node) in state.ast.iter().enumerate() {
         if node.node_type() != NodeType::OBJECT_SQL_FUNCTION_EXPRESSION {
             continue;
         }

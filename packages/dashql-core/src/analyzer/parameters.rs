@@ -9,12 +9,10 @@ use super::state::AnalysisState;
 use super::types::*;
 use dashql_buffers::parser::{AttributeKey as K, Node, NodeType};
 use dashql_parser::attrs;
-use std::ops::Range;
 use std::sync::Arc;
 
-pub(super) fn visit(state: &mut AnalysisState, morsel: Range<usize>) {
-    for node_id in morsel {
-        let Some(node) = state.ast.get(node_id) else { break };
+pub(super) fn analyze(state: &mut AnalysisState) {
+    for (node_id, node) in state.ast.iter().enumerate() {
         if node.node_type() != NodeType::OBJECT_SQL_PARAMETER_REF {
             continue;
         }
