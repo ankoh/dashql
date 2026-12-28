@@ -1,6 +1,6 @@
 import type * as connection from '@akohn/dashql-jsonschema/connection.js';
 
-import type { DashQLShellCommand, DashQLShellCommandContext } from '../../terminal/api.js';
+import type { DashQLShellCommand } from '../../terminal/api.js';
 import type { SalesforceLoginFormValues } from '../salesforce_login_dialog.js';
 
 export type SalesforceLoginForm = SalesforceLoginFormValues;
@@ -21,8 +21,6 @@ export interface SalesforceLoginCommandDependencies {
     onSuccess?(form: SalesforceLoginForm, authentication: SalesforceLoginAuthentication): void | Promise<void>;
     onError?(error: unknown): 'retry' | void;
 }
-
-export type SalesforceLoginCommandContext = DashQLShellCommandContext;
 
 function isAbortError(error: unknown, signal?: AbortSignal): boolean {
     return signal?.aborted === true || (error instanceof Error && error.name === 'AbortError');

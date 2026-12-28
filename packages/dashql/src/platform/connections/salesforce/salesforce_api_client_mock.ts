@@ -1,4 +1,3 @@
-import * as auth from '@akohn/dashql-jsonschema/auth.js';
 import * as connection from '@akohn/dashql-jsonschema/connection.js';
 
 import * as arrow from 'apache-arrow';
@@ -14,7 +13,6 @@ import { BASE64URL_CODEC } from '../../utils/base64.js';
 
 export interface SalesforceConnectorMockConfig {
     enabled: boolean;
-    pkceChallenge?: auth.OAuthPKCEChallenge;
     coreAccess: connection.SalesforceCoreAccessToken;
     coreUserInfo: connection.SalesforceCoreUserInfo;
     dataCloudAccess: connection.SalesforceDataCloudAccessToken;

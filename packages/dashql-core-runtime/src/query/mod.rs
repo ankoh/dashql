@@ -51,13 +51,6 @@ pub enum QueryExecutionStatus {
     Cancelled = 11,
 }
 
-impl QueryExecutionStatus {
-    /// Is the query done: succeeded, failed or cancelled?
-    pub fn is_done(self) -> bool {
-        matches!(self, Self::Succeeded | Self::Failed | Self::Cancelled)
-    }
-}
-
 /// The metrics of the response stream of a query, as the connector counts them
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct QueryExecutionMetrics {

@@ -19,7 +19,6 @@ export interface VerticalTabProps {
     icon: string;
     iconActive?: string;
     labelShort: string;
-    labelLong?: string;
     disabled?: boolean;
     ariaLabel?: string;
     description?: string;

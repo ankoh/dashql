@@ -3,9 +3,9 @@ import {
     createLoginCommand,
     type SalesforceLoginAuthentication,
     type SalesforceLoginCommandDependencies,
-    type SalesforceLoginCommandContext,
 } from './login.js';
 import type * as connection from '@akohn/dashql-jsonschema/connection.js';
+import type { DashQLShellCommandContext } from '../../terminal/api.js';
 
 function createDependencies(overrides: Partial<SalesforceLoginCommandDependencies> = {}) {
     const authentication: SalesforceLoginAuthentication = {
@@ -32,7 +32,7 @@ function createDependencies(overrides: Partial<SalesforceLoginCommandDependencie
     return { dependencies, authentication };
 }
 
-function execute(dependencies: SalesforceLoginCommandDependencies, context: SalesforceLoginCommandContext = {}) {
+function execute(dependencies: SalesforceLoginCommandDependencies, context: DashQLShellCommandContext = {}) {
     return createLoginCommand(dependencies)[2]([], context);
 }
 
