@@ -88,24 +88,31 @@ describe('the workbooks of the runtime', () => {
         expect(storage.workbooks.get(workbookId)).toMatchObject({ scripts: [] });
     });
 
-    it('lists a file that is attached while its workbook is held, the file follows with the release', async () => {
+    it('lists a file that is attached while its workbook is blocked, the file follows once the block ends', async () => {
         const storage = new WorkbookTestBackend();
         const rt = runtime = await createTestRuntime({ storage });
         await rt.addConnection({ connectionId: TEST_CONNECTION_ID, params: HYPER });
         const { workbookId } = rt.addWorkbook(TEST_CONNECTION_ID, [['sales.sql', 'select 1;']], { name: 'Held' });
         await rt.storage.flush();
 
-        rt.storage.hold('externalChange', workbookId);
+        // The workbook is blocked while its files move into a native folder, the move fails later
+        let failMove!: (error: Error) => void;
+        const moving = new Promise<void>((_, reject) => { failMove = reject; });
+        Object.assign(storage, { folderStorage: () => ({ saveWorkbook: () => moving }) });
+        const moved = expect(rt.relocateWorkbook(workbookId, '/Users/me/held')).rejects.toThrow('the folder is full');
+        await vi.waitFor(() => expect(rt.storage.isWorkbookHeld(workbookId)).toBe(true));
         const outcome = await rt.attachFiles(workbookId, [{ name: 'orders.parquet', file: new TextEncoder().encode('abc') }]);
         expect(outcome.attached).toEqual([{ name: 'orders.parquet', fileName: 'orders.parquet' }]);
         expect(await storage.listDataFiles(workbookId)).toEqual([]);
-        // The write waits for the hold, the view lists the file all the same
+        // The write waits, the view lists the file all the same
         expect(rt.store.get('workbook', workbookId)!.attachments?.map(attachment => [attachment.fileName, attachment.sizeBytes])).toEqual([['orders.parquet', 3]]);
-        // A refresh during the hold keeps it
+        // A refresh meanwhile keeps it
         await rt.refreshAttachments(workbookId);
         expect(rt.store.get('workbook', workbookId)!.attachments?.map(attachment => attachment.fileName)).toEqual(['orders.parquet']);
 
-        rt.storage.release('externalChange', workbookId);
+        failMove(new Error('the folder is full'));
+        await moved;
+        expect(rt.storage.isWorkbookHeld(workbookId)).toBe(false);
         await rt.storage.flush();
         expect((await storage.listDataFiles(workbookId)).map(file => file.name)).toEqual(['orders.parquet']);
         await rt.refreshAttachments(workbookId);

@@ -481,6 +481,74 @@ describe('The copies of stored workbooks', () => {
         runtime.free();
     });
 
+    /// Move the restored workbook into a folder and edit its script while the folder takes the copy
+    async function editDuringMove(copy: (folder: MemoryStorage) => Promise<void>) {
+        const test = relocatingRuntime();
+        const { runtime, storage, folderStorage } = test;
+        await runtime.restore(null);
+        const [workbook] = runtime.views('workbook', [WB]) as { scriptKeys: number[] }[];
+        const edit = (text: string) => runtime.dispatch({ workbook: WB }, { kind: 'setScriptText', value: { scriptKey: workbook.scriptKeys[0], text } });
+        // The edits before the move reach the copy
+        edit('select 2');
+        const folder = folderStorage('/Users/me/sales');
+        const saveWorkbook = folder.saveWorkbook;
+        folder.saveWorkbook = async (workbookId, data) => {
+            folder.saveWorkbook = saveWorkbook;
+            await saveWorkbook(workbookId, data);
+            expect(storage.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 2']]));
+            edit('select 3');
+            // The page hides meanwhile, the files that are copied stay as they are
+            await runtime.storage({ kind: 'flush' });
+            expect(storage.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 2']]));
+            await copy(folder);
+        };
+        return { ...test, folder, move: runtime.relocateWorkbook(WB, '/Users/me/sales') };
+    }
+
+    it('write an edit of the time of a move into the native folder', async () => {
+        const { runtime, storage, folder, move } = await editDuringMove(async () => { });
+        // The storage routes the writes of a registered workbook to its folder
+        const saveScript = storage.saveScript;
+        storage.saveScript = (workbookId, fileName, text) => (storage.workbooks.has(workbookId) ? saveScript : folder.saveScript)(workbookId, fileName, text);
+        await move;
+        expect(folder.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 3']]));
+        expect(runtime.isWorkbookHeld(WB)).toBe(false);
+        runtime.free();
+    });
+
+    it('write an edit of the time of a move that failed into the old files', async () => {
+        const { runtime, storage, registered, move } = await editDuringMove(async () => { throw new Error('the folder is full'); });
+        await expect(move).rejects.toThrow('the folder is full');
+        expect(registered).toEqual([]);
+        expect(runtime.isWorkbookHeld(WB)).toBe(false);
+        expect(await runtime.storage({ kind: 'flushWorkbook', workbookId: WB })).toBe(true);
+        expect(storage.scripts.get(WB)).toEqual(new Map([['a.sql', 'select 3']]));
+        runtime.free();
+    });
+
+    it('keep an edit of the time of a move as a recovery copy when the window closes', async () => {
+        const { runtime, storage, move } = await editDuringMove(async () => {
+            await runtime.storage({ kind: 'flush', closing: true });
+            throw new Error('the window closed');
+        });
+        await expect(move).rejects.toThrow('the window closed');
+        expect(storage.scripts.get(WB)?.get('a (recovered).sql')).toBe('select 3');
+        runtime.free();
+    });
+
+    it('move no workbook whose changes are not saved', async () => {
+        const { runtime, storage, folderStorage, registered } = relocatingRuntime();
+        await runtime.restore(null);
+        const [workbook] = runtime.views('workbook', [WB]) as { scriptKeys: number[] }[];
+        storage.saveScript = async () => { throw new Error('disk full'); };
+        runtime.dispatch({ workbook: WB }, { kind: 'setScriptText', value: { scriptKey: workbook.scriptKeys[0], text: 'select 2' } });
+        await expect(runtime.relocateWorkbook(WB, '/Users/me/sales')).rejects.toThrow('not saved yet, it is not moved');
+        expect(folderStorage('/Users/me/sales').workbooks.size).toBe(0);
+        expect(registered).toEqual([]);
+        expect(runtime.isWorkbookHeld(WB)).toBe(false);
+        runtime.free();
+    });
+
     it('keep a workbook whose copy in the folder does not verify', async () => {
         const { runtime, storage, folderStorage, registered } = relocatingRuntime();
         // The folder holds another text of the script than was written

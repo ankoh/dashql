@@ -24,7 +24,7 @@ use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::natural::natural_compare;
 use dashql_core_runtime::workbook_run::result_key::UNMATCHED_RESULT_KEY;
 use dashql_core_runtime::workbook_run::ResultKey;
-use dashql_core_storage::storage::{HoldReason, WriteError, WriteOutcome, WriteTask};
+use dashql_core_storage::storage::{Blocked, WriteError, WriteTask};
 use dashql_core_storage::workbook_format::bundle::{
     assemble_workbook_bundle, catalog_seed_files, check_workbook_bundle, describe_workbook_bundle_difference,
     filter_invalid_workbook_catalogs, prepare_workbook_bundle_write, read_workbook_bundle, read_workbook_bundle_head,
@@ -737,8 +737,9 @@ impl Imports {
     /// Move a workbook of the origin private file system into a native folder: its files are written into the folder
     /// and verified there, then the workbook tree routes the workbook to the folder and its files in the origin private
     /// file system go, the stored results of its scripts stay (`workbook_results.md`). A failure before the workbook
-    /// tree routes it leaves the workbook as it was, the files of a failed copy stay in the folder of the user. The
-    /// caller writes the pending writes of the workbook first and holds the writer meanwhile.
+    /// tree routes it leaves the workbook as it was, the files of a failed copy stay in the folder of the user. A
+    /// workbook whose changes are not saved is not moved. Its writes wait during the move, an edit that was typed
+    /// meanwhile goes into the folder afterwards, or into the old files when the move failed.
     pub async fn relocate(
         self: Rc<Self>,
         workbook_id: String,
@@ -757,14 +758,34 @@ impl Imports {
             storage: stored(&restorer)?,
             folder: Some(folder),
         };
-        let files = HostFiles::new(self.platform.clone());
-        let bundle = read_stored_bundle(&self.platform, writer.storage.stamps(), &files, &workbook_id, false).await?;
-        writer.write_bundle(&bundle, &workbook_id, false).await?;
-        if let Err(error) = writer.verify(&bundle, &workbook_id).await {
-            return Err(HostError::new(format!("{}, the workbook keeps its files in OPFS", error.message())));
+        let storage = writer.storage.clone();
+        if !storage.flush_workbook(&workbook_id).await {
+            return Err(HostError::new("The changes of the workbook are not saved yet, it is not moved"));
         }
-        // The entry keeps the place of the workbook in the tree, the files in OPFS go and the stored results stay
-        self.platform.storage_await("registerNativeWorkbook", &[text(&dir), text(&workbook_id)]).await?;
+        storage.block(&workbook_id, Blocked::Moving);
+        storage.wait_for_running_writes().await;
+        let moved = async {
+            let files = HostFiles::new(self.platform.clone());
+            let bundle =
+                read_stored_bundle(&self.platform, writer.storage.stamps(), &files, &workbook_id, false).await?;
+            writer.write_bundle(&bundle, &workbook_id, false).await?;
+            if let Err(error) = writer.verify(&bundle, &workbook_id).await {
+                return Err(HostError::new(format!("{}, the workbook keeps its files in OPFS", error.message())));
+            }
+            // The entry keeps the place of the workbook in the tree, the files in OPFS go and the stored results stay
+            self.platform.storage_await("registerNativeWorkbook", &[text(&dir), text(&workbook_id)]).await.map(|_| ())
+        }
+        .await;
+        storage.unblock(&workbook_id, Blocked::Moving);
+        moved?;
+        // The edits of the time of the move, the caller reloads the app
+        if !storage.flush_workbook(&workbook_id).await {
+            self.log(
+                LogLevel::Warn,
+                "The changes that were made while a workbook moved are not saved yet",
+                &[("workbookId", &workbook_id), ("dir", &dir)],
+            );
+        }
         self.log(LogLevel::Info, "Moved a workbook to a native folder", &[("workbookId", &workbook_id), ("dir", &dir)]);
         Ok(())
     }
@@ -890,7 +911,7 @@ impl Imports {
                             }
                             Ok(())
                         };
-                        held_replacement(storage, &conflict.workbook_id, replace).await?;
+                        blocked_replacement(storage, &conflict.workbook_id, replace).await?;
                         outcome.results = self.import_results(&conflict.workbook_id, &results, &steps, None).await;
                         conflict.workbook_id
                     }
@@ -919,7 +940,7 @@ impl Imports {
                         let storage = &writer.storage;
                         let staging = self.new_uuid()?;
                         let backup = self.new_uuid()?;
-                        held_replacement(
+                        blocked_replacement(
                             storage,
                             &conflict.workbook_id,
                             writer.replace_with_bundle(&bundle, &conflict, staging, backup),
@@ -1157,11 +1178,11 @@ fn with_fresh_identity(bundle: &WorkbookBundle<HostFile>, workbook_id: &str) -> 
     copy
 }
 
-/// Replace a registered workbook while an import holds its writes (`HoldReason::Import`): the pending writes of the
-/// workbook reach the storage first, a rollback keeps them; the hold keeps later writes off the files that the
-/// replacement writes. A replacement that succeeded discards them and keeps the hold: the workbook of the runtime is the
-/// replaced version until the app reloads, nothing of it is written any more, not even by a flush when the page hides.
-async fn held_replacement(
+/// Replace a registered workbook while its writes are blocked (`Blocked::Replacing`): the pending writes of the workbook
+/// reach the storage first, a rollback keeps them; the block keeps later writes off the files that the replacement
+/// writes. A replacement that succeeded discards them and keeps the block: the workbook of the runtime is the replaced
+/// version until the app reloads, nothing of it is written any more, not even by a flush when the page hides.
+async fn blocked_replacement(
     storage: &RuntimeWriter,
     workbook_id: &str,
     replace: impl std::future::Future<Output = Result<(), HostError>>,
@@ -1171,12 +1192,12 @@ async fn held_replacement(
             "the changes of workbook {workbook_id} can't be saved, it is not replaced"
         )));
     }
-    storage.hold(Some(workbook_id), HoldReason::Import);
+    storage.block(workbook_id, Blocked::Replacing);
     storage.wait_for_running_writes().await;
     let replaced = replace.await;
     match replaced {
         Ok(()) => storage.cancel_pending_writes_for_workbook(workbook_id),
-        Err(_) => storage.release(Some(workbook_id), HoldReason::Import),
+        Err(_) => storage.unblock(workbook_id, Blocked::Replacing),
     }
     replaced
 }
@@ -1191,19 +1212,8 @@ fn stored(restorer: &Restorer) -> Result<RuntimeWriter, HostError> {
         .ok_or_else(|| HostError::new("the runtime keeps no files, its platform has no storage"))
 }
 
-/// The outcome of a write of an import, which waits for it
-fn write_result(outcome: WriteOutcome, what: &str) -> Result<(), HostError> {
-    match outcome {
-        WriteOutcome::Written => Ok(()),
-        WriteOutcome::Failed(WriteError::Host(error) | WriteError::WorkbookUnavailable { cause: error, .. }) => {
-            Err(error)
-        }
-        _ => Err(HostError::new(format!("the write of {what} did not run"))),
-    }
-}
-
-/// The writes of an import through the storage of the platform. The writes of a registered workbook file go through the
-/// storage writer, they keep their order with the other writes of the workbook.
+/// The writes of an import through the storage of the platform. The writer patches the
+/// file of a registered workbook, it knows the stamps.
 struct Writer<'a> {
     platform: JsPlatform,
     steps: &'a Steps,
@@ -1231,9 +1241,12 @@ impl Writer<'_> {
         Ok(WorkbookData::from_json(&workbook))
     }
 
-    /// Patch a registered workbook file through the writer, past the hold of an import that replaces the workbook
-    async fn patch(&self, task: WriteTask, what: &str) -> Result<(), HostError> {
-        write_result(self.storage.write_past(task, HoldReason::Import).await, what)
+    /// Patch a registered workbook file. No other write of the workbook runs: the runtime doesn't hold the workbook yet,
+    /// or its writes are blocked while the import replaces it.
+    async fn patch(&self, task: WriteTask) -> Result<(), HostError> {
+        self.storage.write_as_owner(task).await.map_err(|error| match error {
+            WriteError::Host(error) | WriteError::WorkbookUnavailable { cause: error, .. } => error,
+        })
     }
 
     /// Copy the files of a workbook of the storage as they are: the workbook file, of any format, the scripts and the
@@ -1499,12 +1512,8 @@ impl Writer<'_> {
                 scripts: workbook.scripts,
                 connections: workbook.connections,
             };
-            self.patch(task, "the script list").await?;
-            self.patch(
-                WriteTask::RefreshWorkbookAttachments { workbook_id: workbook_id.to_string() },
-                "the attachment list",
-            )
-            .await?;
+            self.patch(task).await?;
+            self.patch(WriteTask::RefreshWorkbookAttachments { workbook_id: workbook_id.to_string() }).await?;
         }
         Ok(())
     }
@@ -1541,7 +1550,7 @@ impl Writer<'_> {
             scripts: resolved.scripts.clone(),
             connections: resolved.connections.clone(),
         };
-        self.patch(task, "the connection references").await
+        self.patch(task).await
     }
 }
 

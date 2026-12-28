@@ -1,11 +1,11 @@
-//! The views of the storage writer: the outcomes of the writes, the statistics of a key, the holds and the failed
-//! writes, as JS objects (`serde-wasm-bindgen`) with TypeScript declarations in the generated `.d.ts` (`tsify`). See
+//! The views of the storage writer: the outcomes of the writes, the statistics of a key, the blocked workbooks and the
+//! failed writes, as JS objects (`serde-wasm-bindgen`) with TypeScript declarations in the generated `.d.ts` (`tsify`). See
 //! docs/design/dashql_core.md.
 //!
 //! A failed write hands back the value that the host failed with.
 
-use dashql_core_storage::storage::{FailedWrite, HoldReason, WriteError, WriteHold, WriteOutcome, WriteStatistics};
-use serde::{Deserialize, Serialize};
+use dashql_core_storage::storage::{Blocked, FailedWrite, WriteError, WriteOutcome, WriteStatistics};
+use serde::Serialize;
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
 
@@ -84,59 +84,37 @@ pub struct StorageKeyStatistics {
     pub statistics: StorageWriteStatistics,
 }
 
-/// Why the writes of the writer or of a workbook are held
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, Tsify)]
+/// Why the writes of a workbook wait
+#[derive(Clone, Copy, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-pub enum StorageHoldReason {
+pub enum StorageBlockReason {
     /// A file changed outside the app, the app asks the user
-    ExternalChange,
-    /// A check of a folder or a reload from disk
-    Reload,
-    /// An import replaces the workbook
-    Import,
-    /// Another tab took over the app
-    Handover,
-    /// The app paused the writes, e.g. while it moves a workbook
-    Pause,
+    ChangedOnDisk,
+    /// The folder of the workbook is compared with what the app shows
+    Checking,
+    /// An import replaces the workbook, or replaced it and the app didn't reload yet
+    Replacing,
+    /// The files of the workbook move to another folder
+    Moving,
 }
 
-impl From<StorageHoldReason> for HoldReason {
-    fn from(reason: StorageHoldReason) -> Self {
-        match reason {
-            StorageHoldReason::ExternalChange => HoldReason::ExternalChange,
-            StorageHoldReason::Reload => HoldReason::Reload,
-            StorageHoldReason::Import => HoldReason::Import,
-            StorageHoldReason::Handover => HoldReason::Handover,
-            StorageHoldReason::Pause => HoldReason::Pause,
-        }
-    }
-}
-
-impl From<HoldReason> for StorageHoldReason {
-    fn from(reason: HoldReason) -> Self {
-        match reason {
-            HoldReason::ExternalChange => StorageHoldReason::ExternalChange,
-            HoldReason::Reload => StorageHoldReason::Reload,
-            HoldReason::Import => StorageHoldReason::Import,
-            HoldReason::Handover => StorageHoldReason::Handover,
-            HoldReason::Pause => StorageHoldReason::Pause,
-        }
-    }
-}
-
-/// A hold of the writer (no workbook) or of a workbook
+/// A workbook whose writes wait, once for every reason
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null)]
-pub struct StorageHoldView {
-    pub workbook_id: Option<String>,
-    pub reason: StorageHoldReason,
-    pub count: u32,
+pub struct BlockedWorkbookView {
+    pub workbook_id: String,
+    pub reason: StorageBlockReason,
 }
 
-impl From<&WriteHold> for StorageHoldView {
-    fn from(hold: &WriteHold) -> Self {
-        StorageHoldView { workbook_id: hold.workbook_id.clone(), reason: hold.reason.into(), count: hold.count }
+impl From<&(String, Blocked)> for BlockedWorkbookView {
+    fn from((workbook_id, why): &(String, Blocked)) -> Self {
+        let reason = match why {
+            Blocked::ChangedOnDisk => StorageBlockReason::ChangedOnDisk,
+            Blocked::Checking => StorageBlockReason::Checking,
+            Blocked::Replacing => StorageBlockReason::Replacing,
+            Blocked::Moving => StorageBlockReason::Moving,
+        };
+        BlockedWorkbookView { workbook_id: workbook_id.clone(), reason }
     }
 }
 

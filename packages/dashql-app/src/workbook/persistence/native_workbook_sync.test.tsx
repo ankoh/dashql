@@ -514,14 +514,18 @@ describe('NativeWorkbookSync', () => {
     });
 
     describe('what it leaves alone', () => {
-        it('does not hold the writes of a workbook in the app', async () => {
+        it('does not block the writes of a workbook in the app', async () => {
             await backend.saveWorkbook(WORKBOOK_ID, workbookFile());
             await backend.saveScript(WORKBOOK_ID, 'query.sql', 'select app');
             await renderApp();
             await vi.waitFor(() => expect(api.workbooks.has(WORKBOOK_ID)).toBe(true));
-            const hold = vi.spyOn(api.writer, 'hold');
+            const blocked = new Set<string>();
+            const unsubscribe = api.runtime.store.subscribe('storage', 'root', () => {
+                for (const { workbookId } of api.runtime.store.get('storage', 'root')?.blocked ?? []) blocked.add(workbookId);
+            });
             await focusWindow();
-            expect(hold).not.toHaveBeenCalled();
+            unsubscribe();
+            expect([...blocked]).toEqual([]);
             expect(api.writer.isWorkbookHeld(WORKBOOK_ID)).toBe(false);
             expect(confirm).not.toHaveBeenCalled();
         });

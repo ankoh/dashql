@@ -81,7 +81,7 @@ use runs::view::{RunScriptOptions, RunWorkbookOptions, WorkbookRunView};
 use runs::Runs;
 use setups::{listener, SetupOptions, SetupOutcome};
 use storage::restore_view::{RestoreOutcome, RestoreProgress as RestoreProgressView, RestoredInvalidWorkbook};
-use storage::view::{StorageHoldReason, StorageKeyStatistics, StorageWriteStatistics};
+use storage::view::{StorageKeyStatistics, StorageWriteStatistics};
 use storage::{error_value, JsStorage, StorageCommand, StorageState};
 use workbooks::view::{
     DriveFileState, EditorEventOutcome, WorkbookDerivedView, WorkbookDriveLink, WorkbookScriptKeys, WorkbookScriptView,
@@ -2057,8 +2057,9 @@ impl Runtime {
 
     /// Move a workbook of the origin private file system into a native folder of the platform: its files are written
     /// into the folder and verified, then the workbook tree routes the workbook there and its files in the origin
-    /// private file system go, the stored results stay. A failure leaves the workbook as it was. The caller writes the
-    /// pending writes of the workbook first and holds the writer meanwhile, the app reloads afterwards.
+    /// private file system go, the stored results stay. A failure leaves the workbook as it was. A
+    /// workbook whose changes are not saved is not moved, an edit that is typed during the move is written afterwards. The
+    /// app reloads then.
     #[wasm_bindgen(js_name = relocateWorkbook, unchecked_return_type = "Promise<void>")]
     pub fn relocate_workbook(&self, workbook_id: String, dir: String) -> Promise {
         let relocate = self.imports.clone().relocate(workbook_id, dir, self.restorer());
@@ -2102,24 +2103,6 @@ impl Runtime {
         })
     }
 
-    /// Hold the writes of the writer (no workbook) or of a workbook for a reason, e.g. `pause` while the app moves a
-    /// workbook or `handover` when another tab takes over. Holds are counted, each is released on its own. A flush
-    /// writes past a pause of the writer, never past another hold.
-    #[wasm_bindgen(js_name = storageHold)]
-    pub fn storage_hold(&self, reason: Ts<StorageHoldReason>, workbook_id: Option<String>) -> Result<(), JsError> {
-        let reason: StorageHoldReason = from_js(&reason)?;
-        self.workbooks.persistence.hold(workbook_id.as_deref(), reason.into());
-        Ok(())
-    }
-
-    /// Release one hold of a reason. Once nothing holds them, the pending writes wait for their debounce again.
-    #[wasm_bindgen(js_name = storageRelease)]
-    pub fn storage_release(&self, reason: Ts<StorageHoldReason>, workbook_id: Option<String>) -> Result<(), JsError> {
-        let reason: StorageHoldReason = from_js(&reason)?;
-        self.workbooks.persistence.release(workbook_id.as_deref(), reason.into());
-        Ok(())
-    }
-
     /// Discard the writes of keys and their failures, e.g. a write that failed because its workbook folder is gone. The
     /// writes that waited for them run.
     #[wasm_bindgen(js_name = storageDiscardWrites)]
@@ -2149,8 +2132,8 @@ impl Runtime {
         views_to_js(&statistics)
     }
 
-    /// Are the writes of a workbook held, by a hold of the writer or of the workbook, e.g. after one of its files
-    /// changed outside the app?
+    /// Do the writes of a workbook wait, since the writer is stopped or the workbook is blocked, e.g. after one of its
+    /// files changed outside the app?
     #[wasm_bindgen(js_name = isWorkbookHeld)]
     pub fn is_workbook_held(&self, workbook_id: &str) -> bool {
         self.workbooks.persistence.is_workbook_held(workbook_id)

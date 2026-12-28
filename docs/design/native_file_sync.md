@@ -111,10 +111,10 @@ name moves the file onto itself and checks its source only. When the stamp diffe
 runtime:
 
 - keeps the task at its place (a newer task with the same key supersedes it),
-- holds the workbook for the change (`HoldReason::ExternalChange`), so no further write of the workbook runs,
-- lists the hold in `holds` of the `storage` view.
+- blocks the workbook for the change (`Blocked::ChangedOnDisk`), so no further write of the workbook runs,
+- lists the workbook in `blocked` of the `storage` view.
 
-The task is executed once the hold is released, after the coordinator decided between the disk and the app. Files that
+The task is executed once the block ends, after the coordinator decided between the disk and the app. Files that
 were never acknowledged are not checked; OPFS workbooks never are. A script write never creates a missing workbook
 folder, e.g. one that was moved: it fails with `WorkbookFolderMissingError`, the writer stops retrying it and the
 storage writer view of the app offers to discard it.
@@ -160,7 +160,7 @@ The reconciliation is Rust: `Workbook::matches_stored_scripts` and `Workbook::re
 
 ```mermaid
 flowchart TD
-    E[Check requested] --> P[Hold writes for this workbook]
+    E[Check requested] --> P[Block the writes of this workbook]
     P --> S[Await in-flight writes]
     S --> T[List stamps of scripts, attachments and workbook file]
     T --> A{Attachment stamps changed?}
@@ -184,7 +184,7 @@ flowchart TD
 
 A check of the runtime follows these steps for one workbook at a time:
 
-1. Hold that workbook's debounced writes (`HoldReason::Reload`). Other workbooks continue normally.
+1. Block that workbook's debounced writes (`Blocked::Checking`). Other workbooks continue normally.
 2. Await writes that already started.
 3. List the stamps of `scripts/` and `attachments/` and take the stamp of `dashql-workbook.json`, three round trips
    without reading a file.
@@ -211,9 +211,9 @@ A check of the runtime follows these steps for one workbook at a time:
    the disk and asks again.
 9. Cancel only the conflicting pending workbook writes, acknowledge the stamps, and reconcile the workbook, its name
    included.
-10. Release the hold of the check at the end of every check, also a failed one. A check that settled the disk also
-    releases the hold of a write that found a changed file. A held write runs now: after Cancel it overwrites
-    the acknowledged disk version, after OK it was cancelled.
+10. End the block of the check at the end of every check, also a failed one. A check that brought the disk and the app
+    in sync also ends the block of a write that found a changed file. A write that waited runs now: after Cancel it
+    overwrites the acknowledged disk version, after OK it was cancelled.
 
 The question may stay open while the window closes. The flush then keeps every held edit of a script as a recovery
 copy next to it (`<name> (recovered).sql`, see [storage_layout.md](storage_layout.md)), it never overwrites the disk
@@ -224,16 +224,16 @@ version.
 The storage writer of the runtime makes every outbound write. Native synchronization adds these narrowly
 scoped capabilities:
 
-- **Holds with reasons:** a hold of the writer or of one workbook carries a reason (external change, reload, import,
-  handover, pause) and is counted, each is released on its own. A check releases the hold it took, not the one of an
-  open question.
+- **Blocked workbooks:** a workbook is blocked with a reason (changed on disk, a check, an import that replaces it, a
+  move of its files). Blocks may overlap, each ends on its own: a check ends its own block, not the one of an open
+  question.
 - **Scoped pending writes:** the checks read and cancel the pending keys that a reload replaces.
-- **Held writes:** a write that fails with `ExternalScriptChangeError` stays pending at its place in a held
+- **Held writes:** a write that fails with `ExternalScriptChangeError` stays pending at its place in a blocked
   workbook, see above.
 
-Global `flush()` (when the page hides, before a window closes) writes past a pause of the writer and past no other
-hold: a write that a change outside the app, a reload, an import or the handover to another tab holds stays pending. A
-failed write stays pending as well and runs again after a backoff, one whose workbook folder is gone stops; the
+Global `flush()` (when the page hides, before a window closes) writes past no block, the writes of a blocked
+workbook stay pending. Once another tab took over the app, the writer is stopped and writes nothing more. A failed
+write stays pending as well and runs again after a backoff, one whose workbook folder is gone stops; the
 `storage` view lists it with its last error (`failedWrites`).
 
 Storage write keys are workbook-rooted logical paths, so conflict cancellation cannot affect
@@ -315,7 +315,7 @@ bazel build //packages/dashql-native:compile
 
 - Checks: `packages/dashql-core-bindings/src/runtime/external.rs`, the dialogs: `packages/dashql-app/src/workbook/persistence/native_workbook_sync_react.tsx`
 - Stamps: `packages/dashql-core-storage/src/storage/stamps.rs`, refused writes: `packages/dashql/src/platform/storage/native_workbook_folder.ts`
-- Holds, held and failed writes: `packages/dashql-core-storage/src/storage/writer.rs`
+- Blocked workbooks, held and failed writes: `packages/dashql-core-storage/src/storage/writer.rs`
 - Workbook scripts reconciliation: `resolve_workbook_scripts` of `packages/dashql-core-storage/src/workbook_format/script_connections.rs`, `Workbook::replace_from_storage` of `packages/dashql-core-runtime/src/workbook.rs`
 - Electron filesystem bridge: `packages/dashql-native/src/main.ts` and `src/preload.cjs`
 - Stamp tests: `packages/dashql-core-storage/tests/storage_writer_test.rs` and `restore_test.rs`, refused writes: `packages/dashql/src/platform/storage/native_storage_backend.test.ts`

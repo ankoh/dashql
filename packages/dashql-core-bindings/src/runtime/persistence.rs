@@ -17,7 +17,7 @@ use dashql_core_runtime::connections::ConnectionParams;
 use dashql_core_runtime::handles::Handle;
 use dashql_core_runtime::host::HostError;
 use dashql_core_runtime::workbook::WorkbookEffect;
-use dashql_core_storage::storage::{FailedWrite, HoldReason, WriteResult, WriteTask};
+use dashql_core_storage::storage::{FailedWrite, WriteResult, WriteTask};
 use dashql_core_storage::workbook_format::data::{WorkbookConnection, WorkbookScript};
 use js_sys::{Array, Object, Reflect};
 use serde_json::Value;
@@ -314,20 +314,6 @@ impl Persistence {
                 }
             };
             self.write(task, DEBOUNCE_MS);
-        }
-    }
-
-    /// Hold the writes of the writer or of a workbook for a reason
-    pub fn hold(&self, workbook_id: Option<&str>, reason: HoldReason) {
-        if let Some(writer) = self.writer() {
-            writer.hold(workbook_id, reason);
-        }
-    }
-
-    /// Release one hold of a reason
-    pub fn release(&self, workbook_id: Option<&str>, reason: HoldReason) {
-        if let Some(writer) = self.writer() {
-            writer.release(workbook_id, reason);
         }
     }
 

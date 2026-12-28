@@ -183,8 +183,7 @@ describe('the runtime', () => {
             runtime.setUpOpenedWorkbook(workbook.workbookId);
             runtime.cancelSetup(connection.connectionId);
             runtime.refreshCatalog(connection.connectionId, true);
-            runtime.storage.hold('pause');
-            runtime.storage.release('pause');
+            runtime.storage.discardWrites([]);
         }).not.toThrow();
         expect(runtime.storage.getStatistics(workbook.workbookId)).toEqual([]);
         expect(runtime.catalog(connection.connectionId)).toBeNull();

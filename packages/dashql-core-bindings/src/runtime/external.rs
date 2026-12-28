@@ -2,11 +2,11 @@
 //! checked when the app asks (`checkWorkbookFolders`, e.g. when the window gets the focus) and when the storage writer
 //! holds a write because a script changed on disk.
 //!
-//! A check holds the writes of the workbook (`HoldReason::Reload`), compares the stamps of the scripts and of the
+//! A check blocks the writes of the workbook (`Blocked::Checking`), compares the stamps of the scripts and of the
 //! workbook file (size and modification time) with what the app wrote or acknowledged (`FolderStamps`, the restore
 //! acknowledged what it read), reads the files only when a stamp differs and resolves the scripts of the folder against
-//! the connections of the runtime. A check that brought the disk and the app in sync releases the hold of a write that
-//! found a changed file (`HoldReason::ExternalChange`).
+//! the connections of the runtime. A check that brought the disk and the app in sync ends the block of a write that
+//! found a changed file (`Blocked::ChangedOnDisk`).
 //! A workbook file that changed outside the app is asked about like a script when its scripts or its name differ from
 //! what the app shows; the app never overwrites it unasked. A connection that only the workbook file names joins the
 //! runtime from its copy and leaves it again unless the reload is applied. When the scripts differ from what the app
@@ -26,7 +26,7 @@ use dashql_core_runtime::host::signal::{oneshot, Sender};
 use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_storage::restore::connection_state;
 use dashql_core_storage::storage::keys::{is_reloaded_key, workbook_file_key};
-use dashql_core_storage::storage::{FolderListing, HoldReason, WriteTask};
+use dashql_core_storage::storage::{Blocked, FolderListing, WriteTask};
 use dashql_core_storage::workbook_format::data::{WorkbookConnection, WorkbookData};
 use dashql_core_storage::workbook_format::files::nfc;
 use dashql_core_storage::workbook_format::restore::RestoreConnection;
@@ -299,19 +299,19 @@ impl ExternalChanges {
         }))
     }
 
-    /// Check the folder of a workbook, its writes are held meanwhile. A workbook of the storage root is left alone.
+    /// Check the folder of a workbook, its writes wait meanwhile. A workbook of the storage root is left alone.
     async fn check_workbook(self: &Rc<Self>, workbook_id: String) {
         let Some(folder) = self.platform.workbook_folder(&workbook_id) else {
             return;
         };
         let Some(writer) = self.workbooks.persistence.writer().cloned() else { return };
-        writer.hold(Some(&workbook_id), HoldReason::Reload);
+        writer.block(&workbook_id, Blocked::Checking);
         let mut created = Vec::new();
         let mut registered = false;
         let checked = self.check_folder(&workbook_id, &folder, &mut created, &mut registered).await;
         match &checked {
             // The disk and the app agree again, a write that found a changed file may run
-            Ok(Checked::InSync) => writer.release_all(Some(&workbook_id), HoldReason::ExternalChange),
+            Ok(Checked::InSync) => writer.unblock(&workbook_id, Blocked::ChangedOnDisk),
             Ok(Checked::Busy) => {
                 // Another task holds the workbook, the check runs again in a moment instead of asking
                 let sync = self.clone();
@@ -322,7 +322,7 @@ impl ExternalChanges {
                     sync.check(vec![retried]);
                 }));
             }
-            // A later check decides, it releases the hold then
+            // A later check decides, it ends the block then
             Ok(Checked::Pending) => {}
             Err(error) => {
                 self.log(
@@ -338,7 +338,7 @@ impl ExternalChanges {
                 let _ = self.connections.apply(&connection_id, ConnectionAction::Delete, None);
             }
         }
-        writer.release(Some(&workbook_id), HoldReason::Reload);
+        writer.unblock(&workbook_id, Blocked::Checking);
         self.platform.changed(Slice::Storage, true);
     }
 

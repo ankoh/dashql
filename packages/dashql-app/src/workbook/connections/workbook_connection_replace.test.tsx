@@ -15,7 +15,6 @@ import { useComputeReady, useConnections, useRuntime, useWorkbooks } from '@akoh
 import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { StorageProvider } from '../../storage/storage_provider.js';
-import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import * as core from '@akohn/dashql';
 import { newConnectionFromParams, type ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
@@ -47,7 +46,7 @@ function workbook(runtime: Runtime, on: ConnectionState): WorkbookScripts {
 
 interface Api {
     replace: ReturnType<typeof useReplaceConnections>;
-    writer: StorageCommands;
+    runtime: Runtime;
     connections: ReadonlyMap<string, ConnectionState>;
     workbooks: ReadonlyMap<string, WorkbookScripts>;
 }
@@ -57,7 +56,6 @@ function Capture(props: { capture: (api: Api) => void }) {
     const runtime = useRuntime();
     const workbooks = useWorkbooks();
     const replace = useReplaceConnections();
-    const writer = runtime.storage;
     const compute = useComputeReady();
     React.useEffect(() => {
         const source = connection(runtime, 'source', SOURCE_PARAMS);
@@ -65,7 +63,7 @@ function Capture(props: { capture: (api: Api) => void }) {
         workbook(runtime, source);
     }, [runtime]);
     React.useLayoutEffect(() => {
-        if (compute) props.capture({ replace, writer, connections, workbooks });
+        if (compute) props.capture({ replace, runtime, connections, workbooks });
     });
     return null;
 }
@@ -118,7 +116,13 @@ describe('useReplaceConnections', () => {
     });
 
     it('keeps the replaced connection until the workbook files are written, a repeated replacement removes it', async () => {
-        api!.writer.hold('pause', WORKBOOK_ID);
+        // The workbook is blocked while its files move into a native folder, the move fails later
+        let failMove!: (error: Error) => void;
+        const moving = new Promise<never>((_, reject) => { failMove = reject; });
+        vi.spyOn(backend, 'folderStorage').mockReturnValue({} as never);
+        vi.spyOn(backend, 'loadScripts').mockReturnValueOnce(moving);
+        const moved = expect(api!.runtime.relocateWorkbook(WORKBOOK_ID, '/Users/me/workbook')).rejects.toThrow('the disk is gone');
+        await vi.waitFor(() => expect(api!.runtime.storage.isWorkbookHeld(WORKBOOK_ID)).toBe(true));
         let result!: Awaited<ReturnType<Api['replace']>>;
         await act(async () => { result = await api!.replace(['source'], 'target'); });
         // The workbook moved, its file still names the replaced connection
@@ -128,7 +132,8 @@ describe('useReplaceConnections', () => {
         expect((await backend.loadWorkbook(WORKBOOK_ID)).connections.map(copy => copy.connectionId)).toEqual(['source']);
 
         // Once the workbook writes again, the replacement continues
-        api!.writer.release('pause', WORKBOOK_ID);
+        failMove(new Error('the disk is gone'));
+        await moved;
         await act(async () => { result = await api!.replace(['source'], 'target'); });
         expect(result).toEqual(['source']);
         await vi.waitFor(() => expect(api!.connections.has('source')).toBe(false));

@@ -219,8 +219,8 @@ and `nativePath`. The directory has the layout of an OPFS workbook folder (`dash
 
 ### Recovery copies
 
-The writes of a native workbook wait while the app asks whether to reload a folder that changed outside the app, or
-while a check reads it. When the window closes meanwhile (`pagehide` of a page that goes away, the flush of Electron
+The writes of a workbook wait while the app asks whether to reload a native folder that changed outside the app,
+while a check reads the folder, or while the files of the workbook move into a native folder. When the window closes meanwhile (`pagehide` of a page that goes away, the flush of Electron
 before a window closes), the pending edits of its scripts would be lost. The flush keeps each of them as a recovery
 copy next to its script, `scripts/<name> (recovered).sql` (`(recovered 2)` and on when the name is taken). A copy never
 replaces a file, the disk version of the script stays. The next launch restores the copy as a script of its own, the

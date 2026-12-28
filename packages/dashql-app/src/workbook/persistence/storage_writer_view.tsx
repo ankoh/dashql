@@ -108,13 +108,14 @@ export function StorageWriterView(props: { workbookId: string | null; onClose: (
         return () => clearInterval(poll);
     }, [read]);
 
-    // The writes of the workbook that failed and what holds them, the writer retries the failed ones
+    // The writes of the workbook that failed and why they wait, the writer retries the failed ones
     const storage = useStorage();
     const failed = (storage?.failedWrites ?? []).filter(write => write.workbookId === workbookId);
     // The writes whose target is gone, e.g. a moved workbook folder: the writer stopped retrying them, the user drops them
-    const stopped = failed.filter(write => write.permanent);
-    const discardStopped = React.useCallback(() => storageWriter.discardWrites(stopped.map(write => write.key)), [storageWriter, stopped]);
-    const holds = [...new Set((storage?.holds ?? []).filter(hold => hold.workbookId == null || hold.workbookId === workbookId).map(hold => hold.reason))];
+    const gone = failed.filter(write => write.permanent);
+    const discardGone = React.useCallback(() => storageWriter.discardWrites(gone.map(write => write.key)), [storageWriter, gone]);
+    const held = [...new Set((storage?.blocked ?? []).filter(blocked => blocked.workbookId === workbookId).map(blocked => blocked.reason as string))];
+    if (storage?.stopped) held.unshift('stopped');
 
     // Build sorted entries from the statistics of the active workbook
     const entries = React.useMemo<StorageWriterEntry[]>(() => buildEntries(statistics), [statistics]);
@@ -204,18 +205,18 @@ export function StorageWriterView(props: { workbookId: string | null; onClose: (
                 title="Storage Writer"
                 status={(
                     <>
-                        {holds.length > 0 && <div className={styles.status_held}>Held: {holds.join(', ')}</div>}
+                        {held.length > 0 && <div className={styles.status_held}>Held: {held.join(', ')}</div>}
                         {failed.length > 0 && (
                             <div className={styles.status_failed}>
                                 {failed.length === 1 ? '1 write failed' : `${failed.length} writes failed`}: {failed[0].error}
                             </div>
                         )}
-                        {stopped.length > 0 && (
+                        {gone.length > 0 && (
                             <Button
                                 size={ButtonSize.Small}
                                 variant={ButtonVariant.Danger}
                                 aria-label="Discard the failed writes"
-                                onClick={discardStopped}
+                                onClick={discardGone}
                             >
                                 Discard
                             </Button>

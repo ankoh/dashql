@@ -792,8 +792,8 @@ export class Runtime {
     }
 
     /// Move a workbook of the origin private file system into a native folder of the desktop app, its files there are
-    /// verified before its files in the origin private file system go. The caller writes the pending writes of the
-    /// workbook first and pauses the storage writer meanwhile, the app reloads afterwards.
+    /// verified before its files in the origin private file system go. A workbook whose changes are not saved is not
+    /// moved, an edit that is typed during the move is written afterwards. The app reloads then.
     async relocateWorkbook(workbookId: string, dir: string): Promise<void> {
         await this.thenFlush(this.live().relocateWorkbook(workbookId, dir));
     }

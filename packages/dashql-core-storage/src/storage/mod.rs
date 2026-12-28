@@ -14,8 +14,8 @@ use dashql_core_runtime::host::{Host, HostError};
 use dashql_core_runtime::http::HostBytes;
 pub use stamps::{Expect, FileStamp, FolderListing, FolderStamps, NamedStamp};
 pub use writer::{
-    FailedWrite, HoldReason, StorageWriter, TextSource, WriteError, WriteHold, WriteOutcome, WriteResult,
-    WriteStatistics, WriteTask, WriterStatus,
+    Blocked, FailedWrite, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult, WriteStatistics, WriteTask,
+    WriterStatus,
 };
 
 /// Rewrites the connection entries of the app manifest: gets the entries, none before the connections were
@@ -90,7 +90,7 @@ pub trait StorageHost: Host {
     /// Delete a workbook with its files
     async fn delete_workbook(&self, workbook_id: &str) -> Result<(), HostError>;
 
-    /// The holds or the failed writes changed, e.g. a write that would overwrite a change outside the app holds its
+    /// The blocks or the failed writes changed, e.g. a write that would overwrite a change outside the app blocks its
     /// workbook
     fn status_changed(&self, _status: &WriterStatus) {}
 }

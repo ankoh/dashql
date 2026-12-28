@@ -9,16 +9,15 @@
 //! task replaces a pending one of its key only when no task of the same files was scheduled after it, else it queues
 //! behind. A task that failed keeps its place, the later tasks of its files wait for it.
 //!
-//! Holds keep tasks pending. A hold has a reason (`HoldReason`) and is counted: every hold is released on its own, a
-//! check of a folder releases the hold it took and not the one of an open question. A pause of the writer keeps every
-//! task pending, a forced flush (`flush`, e.g. when the page hides) writes past it. Every other hold is never forced: a
-//! handover keeps the writes of a tab that another tab took over, a write that would overwrite a script or a workbook
-//! file that changed outside the app holds its workbook (`HoldReason::ExternalChange`) until the host decides between
-//! the disk and the app, a reload or an import holds the workbook it replaces. A task may pass the hold of its caller
-//! (`write_past`), e.g. the writes of an import that holds the workbook it replaces.
+//! A stopped writer writes nothing more: another tab took over the app (`hand_over`), or the app restarts. A blocked
+//! workbook keeps its tasks pending while something else owns its files (`Blocked`): a write that would overwrite a file
+//! that changed outside the app blocks its workbook until the host decided between the disk and the app, a check of a
+//! folder, an import that replaces the workbook and a move of its files block it as well. Blocks of a workbook may
+//! overlap, each ends on its own and the tasks run once none is left. Nothing passes a stopped writer or a block, also
+//! not a flush when the page hides.
 //!
 //! A task that failed for a moment (`WriteError::is_permanent`) runs again after a backoff, one whose target is gone
-//! stops until a newer task of its key replaces it or the host discards it. Its key and its last error are part of the
+//! waits until a newer task of its key replaces it or the host discards it. Its key and its last error are part of the
 //! status of the writer (`WriterStatus`) until a write of the key succeeds or the task is cancelled.
 //!
 //! The writer records the stamps of the scripts and workbook files it writes (`stamps`), a write expects what the app
@@ -230,28 +229,18 @@ impl WriteTask {
     }
 }
 
-/// Why writes are held. Holds are counted per reason, each is released on its own.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub enum HoldReason {
-    /// A write would overwrite a file that changed outside the app, the host asks the user. Taken by the writer, held
-    /// once per workbook, one release ends it.
-    ExternalChange,
-    /// A check of a folder that changed outside the app, or a reload of a workbook from disk
-    Reload,
-    /// An import replaces the workbook
-    Import,
-    /// Another tab took over the app, nothing is written any more
-    Handover,
-    /// The host paused the writes, e.g. while it moves a workbook. The only hold that a forced flush passes.
-    Pause,
-}
-
-/// A hold of the writer (no workbook) or of a workbook
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct WriteHold {
-    pub workbook_id: Option<String>,
-    pub reason: HoldReason,
-    pub count: u32,
+/// Why the writes of a workbook wait
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Blocked {
+    /// A write would overwrite a file that changed outside the app, the host asks the user. The writer blocks the
+    /// workbook itself, once until the host unblocks it.
+    ChangedOnDisk,
+    /// The folder of the workbook is compared with what the app shows
+    Checking,
+    /// An import replaces the workbook. The block stays after the import, the runtime holds the replaced version then.
+    Replacing,
+    /// The files of the workbook move to another folder
+    Moving,
 }
 
 /// A task that failed and waits for its next attempt
@@ -268,23 +257,15 @@ pub struct FailedWrite {
     pub permanent: bool,
 }
 
-/// What the writer holds and what failed, the host shows it
+/// What keeps the writer from writing and what failed, the host shows it
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct WriterStatus {
-    /// The holds of the writer, then those of the workbooks by id
-    pub holds: Vec<WriteHold>,
+    /// Another tab took over the app, nothing is written any more
+    pub stopped: bool,
+    /// The blocked workbooks by id, once for every block
+    pub blocked: Vec<(String, Blocked)>,
     /// The failed keys in the order they were scheduled
     pub failed: Vec<FailedWrite>,
-}
-
-impl WriterStatus {
-    /// The workbooks that a change outside the app holds
-    pub fn externally_changed(&self) -> impl Iterator<Item = &str> {
-        self.holds
-            .iter()
-            .filter(|hold| hold.reason == HoldReason::ExternalChange)
-            .filter_map(|hold| hold.workbook_id.as_deref())
-    }
 }
 
 /// The delay before the next attempt of a failed task: one second, doubled with every failure, at most a minute
@@ -356,7 +337,7 @@ pub enum WriteOutcome {
     Superseded,
     /// The task was discarded before it ran
     Cancelled,
-    /// The writer or the workbook is paused, the task stays pending and runs on resume
+    /// The writer is stopped or the workbook is blocked, the task stays pending and runs once the block ends
     Deferred,
     /// The task failed
     Failed(WriteError),
@@ -399,8 +380,6 @@ struct PendingTask {
     due: bool,
     /// The target of the task is gone, it runs again once a newer task replaces it
     stopped: bool,
-    /// The hold that the task passes
-    passes: Option<HoldReason>,
 }
 
 impl PendingTask {
@@ -448,13 +427,13 @@ struct State {
     /// the same files was scheduled in between.
     pending: BTreeMap<u64, PendingTask>,
     next_seq: u64,
-    /// The holds of the writer by reason, with their counts
-    holds: BTreeMap<HoldReason, u32>,
-    /// The holds of workbooks by reason, with their counts
-    workbook_holds: HashMap<String, BTreeMap<HoldReason, u32>>,
+    /// Nothing is written any more
+    stopped: bool,
+    /// The blocks of the workbooks that are blocked, a reason stands there once for every block that didn't end yet
+    blocks: BTreeMap<String, Vec<Blocked>>,
     /// The failures of the keys whose tasks failed last
     failures: HashMap<String, Failure>,
-    /// Did the holds or the failures change since the host was told?
+    /// Did the blocks or the failures change since the host was told?
     status_changed: bool,
     /// Writes of deleted workbooks are discarded until a workbook with the id is registered again
     deleted_workbooks: HashSet<String>,
@@ -470,91 +449,55 @@ struct State {
 }
 
 impl State {
-    /// Does a hold keep a task of a key pending? A forced write passes a pause of the writer, a task passes the hold
-    /// of its caller.
-    fn is_held(&self, key: &str, force: bool, passes: Option<HoldReason>) -> bool {
-        let blocks = |reason: &HoldReason| Some(*reason) != passes;
-        let writer = self.holds.keys().any(|reason| blocks(reason) && !(force && *reason == HoldReason::Pause));
-        let workbook = workbook_of_key(key)
-            .and_then(|id| self.workbook_holds.get(id))
-            .is_some_and(|holds| holds.keys().any(blocks));
-        writer || workbook
+    /// Do the writes of a key wait, since the writer is stopped or their workbook is blocked?
+    fn is_held(&self, key: &str) -> bool {
+        self.stopped || workbook_of_key(key).is_some_and(|id| self.blocks.contains_key(id))
     }
 
     fn is_workbook_held(&self, workbook_id: &str) -> bool {
-        !self.holds.is_empty() || self.workbook_holds.contains_key(workbook_id)
+        self.stopped || self.blocks.contains_key(workbook_id)
     }
 
     fn is_deleted(&self, key: &str) -> bool {
         self.deleted_workbooks.iter().any(|id| belongs_to_workbook(key, id))
     }
 
-    /// Take a hold of the writer or of a workbook. A change outside the app holds a workbook once.
-    fn hold(&mut self, workbook_id: Option<&str>, reason: HoldReason) {
-        let holds = match workbook_id {
-            Some(id) => self.workbook_holds.entry(id.to_string()).or_default(),
-            None => &mut self.holds,
-        };
-        let count = holds.entry(reason).or_insert(0);
-        if reason == HoldReason::ExternalChange && *count > 0 {
-            return;
-        }
-        *count += 1;
-        match workbook_id {
-            Some(id) => self.clear_timers_where(|key| belongs_to_workbook(key, id)),
-            None => self.clear_timers_where(|_| true),
-        }
+    /// Write nothing more
+    fn stop(&mut self) {
+        self.stopped = true;
+        self.clear_timers_where(|_| true);
         self.status_changed = true;
     }
 
-    /// Release a hold, or all holds of the reason. The tasks that no hold keeps any more wait for their debounce
-    /// duration again.
-    fn release(&mut self, workbook_id: Option<&str>, reason: HoldReason, all: bool) {
-        let holds = match workbook_id {
-            Some(id) => match self.workbook_holds.get_mut(id) {
-                Some(holds) => holds,
-                None => return,
-            },
-            None => &mut self.holds,
-        };
-        let Some(count) = holds.get_mut(&reason) else { return };
-        *count = if all { 0 } else { count.saturating_sub(1) };
-        if *count == 0 {
-            holds.remove(&reason);
-        }
-        let released = holds.is_empty();
-        if let Some(id) = workbook_id.filter(|_| released) {
-            self.workbook_holds.remove(id);
-        }
-        self.status_changed = true;
-        if !released || !self.holds.is_empty() {
+    /// Block a workbook. A change outside the app blocks it once.
+    fn block(&mut self, workbook_id: &str, why: Blocked) {
+        let blocks = self.blocks.entry(workbook_id.to_string()).or_default();
+        if why == Blocked::ChangedOnDisk && blocks.contains(&why) {
             return;
         }
-        match workbook_id {
-            Some(id) => self.rearm_timers_where(|key| belongs_to_workbook(key, id)),
-            None => {
-                let held: HashSet<String> = self.workbook_holds.keys().cloned().collect();
-                self.rearm_timers_where(|key| !workbook_of_key(key).is_some_and(|id| held.contains(id)))
+        blocks.push(why);
+        self.clear_timers_where(|key| belongs_to_workbook(key, workbook_id));
+        self.status_changed = true;
+    }
+
+    /// End one block of a workbook. Once none is left, its pending tasks wait for their debounce duration again.
+    fn unblock(&mut self, workbook_id: &str, why: Blocked) {
+        let Some(blocks) = self.blocks.get_mut(workbook_id) else { return };
+        let Some(position) = blocks.iter().position(|block| *block == why) else { return };
+        blocks.remove(position);
+        let ended = blocks.is_empty();
+        self.status_changed = true;
+        if ended {
+            self.blocks.remove(workbook_id);
+            if !self.stopped {
+                self.rearm_timers_where(|key| belongs_to_workbook(key, workbook_id));
             }
         }
     }
 
-    /// What the writer holds and what failed
+    /// What keeps the writer from writing and what failed
     fn status(&self) -> WriterStatus {
-        let mut holds: Vec<WriteHold> = self
-            .holds
-            .iter()
-            .map(|(reason, count)| WriteHold { workbook_id: None, reason: *reason, count: *count })
-            .collect();
-        let mut workbooks: Vec<(&String, &BTreeMap<HoldReason, u32>)> = self.workbook_holds.iter().collect();
-        workbooks.sort_by(|a, b| a.0.cmp(b.0));
-        for (id, reasons) in workbooks {
-            holds.extend(reasons.iter().map(|(reason, count)| WriteHold {
-                workbook_id: Some(id.clone()),
-                reason: *reason,
-                count: *count,
-            }));
-        }
+        let blocked = self.blocks.iter().flat_map(|(id, blocks)| blocks.iter().map(|why| (id.clone(), *why))).collect();
         let mut failed: Vec<(u64, FailedWrite)> = self
             .failures
             .iter()
@@ -572,7 +515,7 @@ impl State {
             })
             .collect();
         failed.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.key.cmp(&b.1.key)));
-        WriterStatus { holds, failed: failed.into_iter().map(|(_, write)| write).collect() }
+        WriterStatus { stopped: self.stopped, blocked, failed: failed.into_iter().map(|(_, write)| write).collect() }
     }
 
     /// A key no longer fails, e.g. its task ran or was cancelled
@@ -608,12 +551,9 @@ impl State {
         self.pending.iter().filter(|(_, pending)| pending.key == key).map(|(seq, _)| *seq).collect()
     }
 
-    /// Does an earlier pending task share a file with the task at a place? A task that passes a hold doesn't wait for
-    /// the tasks that the hold keeps, e.g. the writes of an import for the edits of the version it replaces.
-    fn is_blocked(&self, seq: u64, files: &[String], passes: Option<HoldReason>) -> bool {
-        self.pending.range(..seq).any(|(_, earlier)| {
-            earlier.shares_file(files) && !(passes.is_some() && self.is_held(&earlier.key, false, earlier.passes))
-        })
+    /// Does an earlier pending task share a file with the task at a place?
+    fn waits_for_earlier(&self, seq: u64, files: &[String]) -> bool {
+        self.pending.range(..seq).any(|(_, earlier)| earlier.shares_file(files))
     }
 
     /// Is the first later pending task of the files of a task one of its key? Then that task replaces it.
@@ -682,13 +622,7 @@ impl State {
     }
 
     /// Schedule a task, returns its place
-    fn schedule(
-        &mut self,
-        key: &str,
-        task: WriteTask,
-        debounce_ms: f64,
-        passes: Option<HoldReason>,
-    ) -> (WriteResult, Option<u64>) {
+    fn schedule(&mut self, key: &str, task: WriteTask, debounce_ms: f64) -> (WriteResult, Option<u64>) {
         let (sender, receiver) = oneshot();
         // Writes that were queued while a workbook was deleted must not recreate its files
         if self.is_deleted(key) {
@@ -709,7 +643,6 @@ impl State {
                 let previous = pending.resolver.replace(sender);
                 pending.task = task;
                 pending.files = files;
-                pending.passes = passes;
                 // A stopped task gets another attempt after the debounce duration of the newer one
                 let restart = std::mem::replace(&mut pending.stopped, false);
                 if restart {
@@ -733,7 +666,6 @@ impl State {
                     timer: None,
                     due: false,
                     stopped: false,
-                    passes,
                 };
                 self.pending.insert(seq, pending);
                 self.arm_timer(seq);
@@ -745,14 +677,13 @@ impl State {
     }
 
     /// Start a pending task: it leaves the pending tasks and waits for the tasks of its chain. A held task stays
-    /// pending, a forced one passes a pause of the writer. A task that waits for an earlier task of its files becomes
-    /// due and starts once that one is done. Returns what completes once the task ran.
-    fn process(&mut self, seq: u64, force: bool) -> Option<Receiver<()>> {
+    /// pending. A task that waits for an earlier task of its files becomes due and starts once that one is done. Returns what completes once the task ran.
+    fn process(&mut self, seq: u64) -> Option<Receiver<()>> {
         let pending = self.pending.get(&seq)?;
-        if self.is_held(&pending.key, force, pending.passes) {
+        if self.is_held(&pending.key) {
             return None;
         }
-        if self.is_blocked(seq, &pending.files, pending.passes) {
+        if self.waits_for_earlier(seq, &pending.files) {
             if let Some(pending) = self.pending.get_mut(&seq) {
                 pending.due = true;
             }
@@ -773,7 +704,7 @@ impl State {
     }
 
     /// Start a task with the earlier pending tasks of its files first, e.g. a write that runs right away
-    fn process_with_predecessors(&mut self, seq: u64, force: bool) {
+    fn process_with_predecessors(&mut self, seq: u64) {
         let files = match self.pending.get(&seq) {
             Some(pending) => pending.files.clone(),
             None => return,
@@ -785,9 +716,9 @@ impl State {
             .map(|(seq, _)| *seq)
             .collect();
         for earlier in earlier {
-            self.process(earlier, force);
+            self.process(earlier);
         }
-        self.process(seq, force);
+        self.process(seq);
     }
 
     /// Start the due tasks that nothing keeps waiting any more
@@ -799,7 +730,7 @@ impl State {
                 .filter(|(_, pending)| pending.due && !pending.stopped)
                 .map(|(seq, _)| *seq)
                 .collect();
-            let started = due.into_iter().filter(|seq| self.process(*seq, false).is_some()).count();
+            let started = due.into_iter().filter(|seq| self.process(*seq).is_some()).count();
             if started == 0 {
                 return;
             }
@@ -849,13 +780,13 @@ impl State {
                     "file changed outside the app, holding the write",
                     &[("key", &key), ("workbookId", &workbook_id), ("file", &file)],
                 );
-                self.hold(Some(&workbook_id), HoldReason::ExternalChange);
+                self.block(&workbook_id, Blocked::ChangedOnDisk);
                 if self.is_subsumed(seq, &key, &pending.files) {
                     // A newer task with the same key was scheduled while this one ran
                     let resolver = pending.resolver.take();
                     self.resolve(resolver, WriteOutcome::Superseded);
                 } else {
-                    // The task keeps its place, it runs once the hold is released
+                    // The task keeps its place, it runs once the block ends
                     self.pending.insert(seq, pending);
                 }
             }
@@ -877,7 +808,7 @@ impl State {
                     pending.stopped = permanent;
                     pending.debounce_ms = retry_delay_ms(attempts);
                     self.pending.insert(seq, pending);
-                    if !permanent && !self.is_held(&key, false, None) {
+                    if !permanent && !self.is_held(&key) {
                         self.arm_timer(seq);
                     }
                 }
@@ -912,10 +843,10 @@ impl State {
         }
     }
 
-    /// Forget a deleted workbook: its pending tasks, holds, statistics and failures
+    /// Forget a deleted workbook: its pending tasks, blocks, statistics and failures
     fn forget_workbook(&mut self, workbook_id: &str) {
         self.cancel_workbook(workbook_id);
-        if self.workbook_holds.remove(workbook_id).is_some() {
+        if self.blocks.remove(workbook_id).is_some() {
             self.status_changed = true;
         }
         self.statistics.retain(|key, _| !belongs_to_workbook(key, workbook_id));
@@ -1007,7 +938,7 @@ fn arm<H: StorageHost>(shared: &Rc<Shared<H>>, seq: u64, timer: u64, ms: f64) {
                 Some(pending) if pending.timer == Some(timer) => pending.timer = None,
                 _ => return,
             }
-            state.process(seq, false);
+            state.process(seq);
             state.run_due();
         });
     }));
@@ -1024,7 +955,7 @@ async fn run_chain<H: StorageHost>(shared: Rc<Shared<H>>, chain: String) {
                 return None;
             };
             // An earlier task of its files failed after the task joined the chain
-            if state.is_blocked(execution.seq, &execution.pending.files, execution.pending.passes) {
+            if state.waits_for_earlier(execution.seq, &execution.pending.files) {
                 state.defer(execution);
                 continue;
             }
@@ -1341,27 +1272,18 @@ impl<H: StorageHost> StorageWriter<H> {
     /// replaces a pending task and supersedes its caller.
     pub fn write(&self, task: WriteTask, debounce_ms: f64) -> WriteResult {
         let key = task.key();
-        update(&self.shared, |state| state.schedule(&key, task, debounce_ms, None).0)
+        update(&self.shared, |state| state.schedule(&key, task, debounce_ms).0)
     }
 
     /// Write without debouncing. The task replaces a pending task with the same key and runs right away, after the
-    /// earlier tasks of its files and the running tasks of its chain. A paused writer or workbook defers it, it stays
-    /// pending and runs on resume.
+    /// earlier tasks of its files and the running tasks of its chain. A stopped writer or a blocked workbook defers it,
+    /// it stays pending and runs once the block ends.
     pub fn write_durable(&self, task: WriteTask) -> WriteResult {
-        self.write_now(task, None)
-    }
-
-    /// Write right away past a hold of a reason, e.g. the writes of an import that holds the workbook it replaces
-    pub fn write_past(&self, task: WriteTask, reason: HoldReason) -> WriteResult {
-        self.write_now(task, Some(reason))
-    }
-
-    fn write_now(&self, task: WriteTask, passes: Option<HoldReason>) -> WriteResult {
         let key = task.key();
         update(&self.shared, |state| {
-            let (result, seq) = state.schedule(&key, task, 0.0, passes);
+            let (result, seq) = state.schedule(&key, task, 0.0);
             let Some(seq) = seq else { return result };
-            if state.is_held(&key, false, passes) {
+            if state.is_held(&key) {
                 if let Some((timer, resolver)) =
                     state.pending.get_mut(&seq).map(|p| (p.timer.take(), p.resolver.take()))
                 {
@@ -1371,56 +1293,37 @@ impl<H: StorageHost> StorageWriter<H> {
                     state.resolve(resolver, WriteOutcome::Deferred);
                 }
             } else {
-                state.process_with_predecessors(seq, false);
+                state.process_with_predecessors(seq);
             }
             result
         })
     }
 
-    /// Hold the writes of the writer (no workbook) or of a workbook for a reason. Nothing of it is written until the
-    /// hold is released, writes scheduled meanwhile stay pending. A forced flush writes past a pause of the writer,
-    /// never past another hold.
-    pub fn hold(&self, workbook_id: Option<&str>, reason: HoldReason) {
-        update(&self.shared, |state| state.hold(workbook_id, reason));
+    /// Block a workbook: its writes stay pending, also those scheduled meanwhile, until every block of it ended. A task
+    /// that runs already finishes, see `wait_for_running_writes`.
+    pub fn block(&self, workbook_id: &str, why: Blocked) {
+        update(&self.shared, |state| state.block(workbook_id, why));
     }
 
-    /// Release one hold of a reason. Once nothing holds them, the pending tasks wait for their debounce duration again.
-    pub fn release(&self, workbook_id: Option<&str>, reason: HoldReason) {
-        update(&self.shared, |state| state.release(workbook_id, reason, false));
+    /// End one block of a workbook. Once none is left, its pending tasks wait for their debounce duration again.
+    pub fn unblock(&self, workbook_id: &str, why: Blocked) {
+        update(&self.shared, |state| state.unblock(workbook_id, why));
     }
 
-    /// Release every hold of a reason, e.g. the hold of a change outside the app once the host decided
-    pub fn release_all(&self, workbook_id: Option<&str>, reason: HoldReason) {
-        update(&self.shared, |state| state.release(workbook_id, reason, true));
-    }
-
-    /// Pause the writer, a hold of the writer (`HoldReason::Pause`)
-    pub fn pause(&self) {
-        self.hold(None, HoldReason::Pause);
-    }
-
-    /// Release a pause of the writer
-    pub fn resume(&self) {
-        self.release(None, HoldReason::Pause);
-    }
-
-    /// Is a workbook held, by a hold of the writer or of the workbook?
+    /// Do the writes of a workbook wait, since the writer is stopped or the workbook is blocked?
     pub fn is_workbook_held(&self, workbook_id: &str) -> bool {
         self.shared.state.borrow().is_workbook_held(workbook_id)
     }
 
-    /// The reasons that hold a workbook itself, without the holds of the writer
-    pub fn workbook_holds(&self, workbook_id: &str) -> Vec<HoldReason> {
-        self.shared
-            .state
-            .borrow()
-            .workbook_holds
-            .get(workbook_id)
-            .map(|holds| holds.keys().copied().collect())
-            .unwrap_or_default()
+    /// Run a task at once, past its key, the other tasks and the blocks: for a caller that owns the files of a workbook,
+    /// e.g. an import that blocked the workbook that it replaces. No task of the workbook may run meanwhile, a failure
+    /// is not tried again.
+    pub fn write_as_owner(&self, task: WriteTask) -> impl Future<Output = Result<(), WriteError>> + 'static {
+        let shared = self.shared.clone();
+        async move { execute(&shared, &task.key(), &task).await }
     }
 
-    /// What the writer holds and what failed
+    /// What keeps the writer from writing and what failed
     pub fn status(&self) -> WriterStatus {
         self.shared.state.borrow().status()
     }
@@ -1480,9 +1383,8 @@ impl<H: StorageHost> StorageWriter<H> {
         wait_for_running_writes(self.shared.clone())
     }
 
-    /// Run every pending task right away and wait until all tasks ran. A flush writes past a pause of the writer, which
-    /// stays; the tasks that another hold keeps stay pending, e.g. of a held workbook or of a tab that handed over. A
-    /// stopped task stays pending.
+    /// Run every pending task right away and wait until all tasks ran, e.g. when the page hides. The tasks of a stopped
+    /// writer or of a blocked workbook stay pending, and so do those whose target is gone.
     pub fn flush(&self) -> impl Future<Output = ()> + 'static {
         let shared = self.shared.clone();
         async move {
@@ -1490,7 +1392,7 @@ impl<H: StorageHost> StorageWriter<H> {
                 state.pending.iter().filter(|(_, pending)| !pending.stopped).map(|(seq, _)| *seq).collect()
             });
             for seq in seqs {
-                let ran = update(&shared, |state| state.process(seq, true));
+                let ran = update(&shared, |state| state.process(seq));
                 if let Some(ran) = ran {
                     ran.await;
                 }
@@ -1500,36 +1402,34 @@ impl<H: StorageHost> StorageWriter<H> {
     }
 
     /// Another tab takes over the app: the pending writes are written, then nothing is written any more, not even by a
-    /// flush (`HoldReason::Handover`). The writer is paused while it flushes, a write scheduled meanwhile stays pending.
+    /// flush.
     pub fn hand_over(&self) -> impl Future<Output = ()> + 'static {
-        self.pause();
+        let shared = self.shared.clone();
         let flush = self.flush();
-        let writer = self.clone();
         async move {
             flush.await;
-            writer.hold(None, HoldReason::Handover);
-            writer.resume();
+            update(&shared, |state| state.stop());
+            // A write that was scheduled during the flush may run already, the other tab waits for it as well
+            wait_for_running_writes(shared).await;
         }
     }
 
-    /// Write a recovery copy of every script whose pending write a change outside the app or a reload holds, next to
-    /// it in the folder of its workbook (`<name> (recovered).sql`), e.g. before the window closes while the question
-    /// about the change is open. A copy never replaces a file, the writes stay pending.
+    /// Write a recovery copy of every script whose pending write a block keeps, next to it in the folder of its workbook
+    /// (`<name> (recovered).sql`), e.g. before the window closes while the question about a change outside the app is
+    /// open. A workbook that an import replaces gets none. A copy never replaces a file, the writes stay pending.
     pub fn recover_held_scripts(&self) -> impl Future<Output = ()> + 'static {
         let shared = self.shared.clone();
         async move {
             let held: Vec<(String, String, String)> = {
                 let state = shared.state.borrow();
-                let is_held = |workbook_id: &str| {
-                    state.workbook_holds.get(workbook_id).is_some_and(|holds| {
-                        holds.contains_key(&HoldReason::ExternalChange) || holds.contains_key(&HoldReason::Reload)
-                    })
+                let is_kept = |workbook_id: &str| {
+                    state.blocks.get(workbook_id).is_some_and(|blocks| blocks.iter().any(|b| *b != Blocked::Replacing))
                 };
                 state
                     .pending
                     .values()
                     .filter_map(|pending| match &pending.task {
-                        WriteTask::WriteScript { workbook_id, file_name, text } if is_held(workbook_id) => {
+                        WriteTask::WriteScript { workbook_id, file_name, text } if is_kept(workbook_id) => {
                             Some((workbook_id.clone(), file_name.clone(), text.clone()))
                         }
                         _ => None,
@@ -1571,9 +1471,8 @@ impl<H: StorageHost> StorageWriter<H> {
 
     /// Write the pending tasks of a workbook right away and wait until they ran.
     ///
-    /// True when every pending write of the workbook reached the storage. A held writer or workbook keeps its writes
-    /// pending and gives false: unlike a flush, it never forces them, they would overwrite an external change. A
-    /// failed write stays pending and gives false.
+    /// True when every pending write of the workbook reached the storage. A stopped writer or a blocked workbook keeps
+    /// its writes pending and gives false. A failed write stays pending and gives false.
     pub fn flush_workbook(&self, workbook_id: &str) -> impl Future<Output = bool> + 'static {
         let shared = self.shared.clone();
         let workbook_id = workbook_id.to_string();
@@ -1589,7 +1488,7 @@ impl<H: StorageHost> StorageWriter<H> {
                     .map(|(seq, _)| *seq)
                     .collect();
                 for seq in seqs {
-                    state.process(seq, false);
+                    state.process(seq);
                 }
                 true
             });
@@ -1597,7 +1496,7 @@ impl<H: StorageHost> StorageWriter<H> {
                 return false;
             }
             wait_for_running_writes(shared.clone()).await;
-            // A write that would overwrite an external change holds the workbook and stays pending
+            // A write that would overwrite an external change blocks the workbook and stays pending
             let state = shared.state.borrow();
             !state.is_workbook_held(&workbook_id)
                 && !state.failures.keys().any(|key| belongs_to_workbook(key, &workbook_id))

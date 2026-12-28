@@ -20,9 +20,9 @@ export const NativeWorkbookSync: React.FC = () => {
     const workbooks = useWorkbooks();
     const storage = useStorage();
     // The workbooks whose writes a change outside the app holds, as a stable key of their ids
-    const heldKey = (storage?.holds ?? [])
-        .filter(hold => hold.reason === 'externalChange' && hold.workbookId != null)
-        .map(hold => hold.workbookId!)
+    const heldKey = (storage?.blocked ?? [])
+        .filter(blocked => blocked.reason === 'changedOnDisk')
+        .map(blocked => blocked.workbookId)
         .join('\n');
     const externalChanges = storage?.externalChanges;
     /// The workbooks whose first check was requested

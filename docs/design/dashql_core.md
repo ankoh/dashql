@@ -377,7 +377,7 @@ See [workbook_graph_execution.md](workbook_graph_execution.md).
 - **Persistence.** The workbooks hand their effects to the persistence of the runtime (`runtime/persistence.rs` of the
   bindings): the storage writer over the storage of the platform, or memory on a platform without storage, e.g. the
   shell or an embed in a frame without the origin private file system. In memory the effects are dropped, the commands
-  of the storage resolve at once, a hold holds nothing, and what is about the storage itself is refused with `the
+  of the storage resolve at once, and what is about the storage itself is refused with `the
   runtime keeps no files`: attaching new files, exports, the restore. A workbook enters such a runtime by an import into
   memory: the restore reads the bundle of the archive (`BundleHost` of `dashql_core_storage::restore::bundle`, `AppRestore::in_memory`)
   and writes nothing. Memory keeps the files of the attachments of the workbook (`MemoryFiles`), each by a handle of its
@@ -395,16 +395,18 @@ See [workbook_graph_execution.md](workbook_graph_execution.md).
   patches of a workbook file share it. A task waits for the earlier pending tasks of its files, a newer task takes the
   place of a pending one of its key only when no task of the same files came in between, and a task that failed keeps
   its place, the later tasks of its files wait behind it. A new task kind adds its files there.
-- **Holds with reasons.** A hold of the writer or of a workbook has a `HoldReason` (external change, reload, import,
-  handover, pause) and is counted. A flush writes past a pause of the writer and past no other hold: a handover keeps
-  the writes of a tab that another tab took over (`StorageWriter::hand_over`, `storage({ kind: 'handOver' })`: it
-  pauses the writer, flushes, holds it for the handover and releases the pause). A task may pass the hold of its caller (`write_past`), e.g. the
-  writes of an import into the workbook it replaces. A replaced workbook stays held until the app reloads.
+- **Blocked workbooks.** A workbook is blocked while something else owns its files (`Blocked`): a file changed outside
+  the app, a check of its folder, an import that replaces it, a move of its files. Blocks may overlap, each ends on its
+  own, and the pending writes run once none is left. A flush writes past no block. The code that blocked the workbook
+  may run a task itself (`write_as_owner`), e.g. an import that patches the file of the workbook it replaces. A replaced
+  workbook stays blocked until the app reloads.
+- **The writer stops once.** A handover to another tab writes the pending writes, then stops the writer
+  (`StorageWriter::hand_over`, `storage({ kind: 'handOver' })`). Nothing starts it again, the tab reloads.
 - **Failed writes are state.** A task that failed for a moment stays pending and runs again after a backoff (one
   second, doubled, at most a minute). A task whose target is gone (`WriteError::is_permanent`: a workbook file or a
   workbook folder that is not available) stops, a newer task of its key tries again and the app may discard it
-  (`storageDiscardWrites`). The `storage` view lists the holds and the failed writes (`permanent` for the stopped ones);
-  an export refuses a workbook whose writes failed or are held. A deleted workbook takes its pending tasks, holds,
+  (`storageDiscardWrites`). The `storage` view lists the blocked workbooks and the failed writes (`permanent` for the stopped ones);
+  an export refuses a workbook whose writes failed or are held. A deleted workbook takes its pending tasks, blocks,
   failures and stamps along, a task that ran meanwhile is dropped whatever it failed with.
 - **Stamps.** The writer records the stamps (size and modification time) of the scripts and workbook files it writes
   (`storage/stamps.rs`), the restore acknowledges what it reads of a folder that may change outside the app before it

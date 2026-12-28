@@ -3,7 +3,7 @@
 //!
 //! `JsStorage` is the host of the writer and of the restore over the platform object: every storage operation is a call
 //! of `storage` of the platform, the clock, the timers and the log are the ones of the platform. What the writer tells
-//! its host is state of the runtime: the holds and the failed writes are the `storage` view, the statistics of the keys
+//! its host is state of the runtime: the blocked workbooks and the failed writes are the `storage` view, the statistics of the keys
 //! are read from the writer when the app shows them (`storageStatistics`), they change with every write. A rejected
 //! call fails the write with the value the platform rejected with, the outcome of a write hands it back.
 //!
@@ -42,7 +42,7 @@ use crate::runtime::migrations::migrate_workbook_folder;
 use crate::runtime::workbooks::view::WorkbookDataFile;
 use crate::views::{to_js, JsonValue};
 use restore_view::{RestoreProgress as ProgressView, RestoreScriptFile};
-use view::{FailedStorageWriteView, StorageHoldView};
+use view::{BlockedWorkbookView, FailedStorageWriteView};
 
 /// The storage writer of the runtime
 pub(crate) type RuntimeWriter = StorageWriter<JsStorage>;
@@ -149,7 +149,7 @@ async fn load_workbook_file(platform: &JsPlatform, workbook_id: &str) -> Result<
 /// What the writer told its host, the `storage` view
 #[derive(Default)]
 pub(crate) struct StorageState {
-    /// The holds and the failed writes, as the writer told them last
+    /// The blocked workbooks and the failed writes, as the writer told them last
     status: RefCell<WriterStatus>,
     /// Changes with every change of the view
     revision: Cell<u64>,
@@ -171,7 +171,8 @@ impl StorageState {
     pub fn view(&self) -> Result<StorageView, BorrowError> {
         let (status, questions) = (self.status.try_borrow()?, self.questions.try_borrow()?);
         Ok(StorageView {
-            holds: status.holds.iter().map(StorageHoldView::from).collect(),
+            stopped: status.stopped,
+            blocked: status.blocked.iter().map(BlockedWorkbookView::from).collect(),
             failed_writes: status.failed.iter().map(FailedStorageWriteView::from).collect(),
             external_changes: questions.clone(),
         })
@@ -201,15 +202,16 @@ impl StorageState {
     }
 }
 
-/// The storage of the runtime: what holds the writes, the writes that failed, and the questions about workbook folders
-/// that changed outside the app. The workbooks whose writes a change outside the app holds are the holds with the
-/// reason `externalChange`.
+/// The storage of the runtime: what keeps the writes pending, the writes that failed, and the questions about workbook
+/// folders that changed outside the app
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
 pub struct StorageView {
-    /// The holds of the writer (no workbook) and of the workbooks, with their reasons
-    pub holds: Vec<StorageHoldView>,
+    /// Another tab took over the app, nothing is written any more
+    pub stopped: bool,
+    /// The workbooks whose writes wait, with the reasons
+    pub blocked: Vec<BlockedWorkbookView>,
     /// The writes that failed, with their last errors
     pub failed_writes: Vec<FailedStorageWriteView>,
     /// The workbooks whose scripts changed on disk, the app asks the user whether to reload them
@@ -230,14 +232,13 @@ pub struct ExternalChangeView {
 }
 
 /// A command of the storage writer that waits for writes. The commands that change the writer right away are methods
-/// of the runtime (`storageHold`, `storageRelease`, `storageDiscardWrites`).
+/// of the runtime (`storageDiscardWrites`).
 #[derive(Clone, Debug, Deserialize, Tsify)]
 #[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 #[tsify(missing_as_null)]
 pub enum StorageCommand {
-    /// Run every pending write right away and wait until all writes ended. Writes past a pause of the writer, never
-    /// past another hold. A flush while the window closes also keeps the scripts that a change outside the app holds as
-    /// recovery copies next to them.
+    /// Run every pending write right away and wait until all writes ended. The writes of a blocked workbook stay pending,
+    /// a flush while the window closes also keeps its scripts as recovery copies next to them.
     Flush {
         #[serde(default)]
         #[tsify(optional)]
