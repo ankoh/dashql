@@ -920,6 +920,8 @@ fn catalog_structures<B>(tables: &WorkbookTables<B>) -> Vec<(String, CatalogStru
                     name: column.column_name.clone(),
                     ordinal_position: ordinal_position as i64,
                     data_type: column.column_type.clone(),
+                    // The file doesn't hold it, a refresh of the catalog brings it back
+                    nullable: None,
                 })
                 .collect(),
         };

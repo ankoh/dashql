@@ -18,7 +18,8 @@ use crate::hash::{HashMap, HashSet};
 use crate::table_parameters::{TableParameterLookup, TABLE_PARAMETERS_ENTRY_ID};
 use dashql_buffers::analyzer::{AnalyzerErrorSeverity, AnalyzerErrorType, NameTag};
 use dashql_buffers::parser::{
-    AttributeKey as K, CopyDirection, JoinType, KnownFunction, MergeMatch, Node, NodeType, StatementType, SymbolSpan,
+    AttributeKey as K, ColumnConstraint, CopyDirection, JoinType, KnownFunction, MergeMatch, Node, NodeType,
+    StatementType, SymbolSpan,
 };
 use dashql_parser::attrs;
 use std::sync::Arc;
@@ -35,6 +36,22 @@ struct PendingColumn {
     column_name: Name,
     /// The text of the declared type
     column_type: Option<Arc<str>>,
+    /// Do the constraints say if it can be null?
+    nullable: Option<bool>,
+}
+
+/// Can a column of a definition be null? None if no constraint tells it.
+fn read_nullable(state: &AnalysisState, column_def: &Node) -> Option<bool> {
+    let [constraints] = attrs!(state.children(column_def), [K::SQL_COLUMN_DEF_CONSTRAINTS]);
+    state.children(constraints?).iter().find_map(|constraint| {
+        let [constraint_type] = attrs!(state.children(constraint), [K::SQL_COLUMN_CONSTRAINT_TYPE]);
+        let constraint_type = constraint_type.filter(|t| t.node_type() == NodeType::ENUM_SQL_COLUMN_CONSTRAINT)?;
+        match ColumnConstraint(constraint_type.children_begin_or_value() as u8) {
+            ColumnConstraint::NOT_NULL | ColumnConstraint::PRIMARY_KEY => Some(false),
+            ColumnConstraint::NULL_ => Some(true),
+            _ => None,
+        }
+    })
 }
 
 /// The state of a node during name resolution
@@ -504,6 +521,7 @@ impl NameResolutionPass {
                 };
                 let column_type =
                     declared_type.and_then(|t| read_sql_type(state.parsed, t)).map(|t| Arc::from(t.to_string()));
+                let nullable = read_nullable(state, column);
                 let ast_node_id = state.node_id(column);
                 let location = state.text_span(*column.symbol_span());
                 let Some(table_declaration) = state.entry_mut().table_declarations.get_mut(table as usize) else {
@@ -516,6 +534,7 @@ impl NameResolutionPass {
                     ast_node_id: Some(ast_node_id),
                     column_name: name.clone(),
                     column_type,
+                    nullable,
                     location: Some(location),
                 });
                 let object = CatalogObjectRef::Column(loc(column_index as u32));
@@ -697,6 +716,7 @@ impl NameResolutionPass {
                 ast_node_id: None,
                 column_name: column_name.clone(),
                 column_type,
+                nullable: None,
                 location: None,
             });
             let loc = ColumnLoc {
@@ -2177,6 +2197,7 @@ impl NameResolutionPass {
                         column_type: column_type
                             .and_then(|t| read_sql_type(state.parsed, t))
                             .map(|t| Arc::from(t.to_string())),
+                        nullable: read_nullable(state, node),
                     });
                 }
             }
@@ -2518,6 +2539,7 @@ impl NameResolutionPass {
                         ast_node_id: Some(column.ast_node_id),
                         column_name: column.column_name.clone(),
                         column_type: column.column_type.clone(),
+                        nullable: column.nullable,
                         location: state.node(column.ast_node_id).map(|n| state.text_span(*n.symbol_span())),
                     });
                 }

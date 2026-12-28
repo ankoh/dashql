@@ -39,11 +39,11 @@ pub fn pg_attribute_query_sql(scope: &PgAttributeScope) -> String {
             c.relname AS table_name,
             a.attname AS column_name,
             a.attnum AS ordinal_position,
-            t.typname AS data_type
+            pg_catalog.format_type(a.atttypid, a.atttypmod) AS data_type,
+            a.attnotnull AS not_null
         FROM {pg_catalog}.pg_class c
         JOIN {pg_catalog}.pg_namespace n ON n.oid = c.relnamespace
         JOIN {pg_catalog}.pg_attribute a ON a.attrelid = c.oid
-        JOIN {pg_catalog}.pg_type t ON t.oid = a.atttypid
         WHERE c.relkind IN ('r', 'v', 'm', 'f', 'p')
           AND a.attnum > 0
           AND NOT a.attisdropped

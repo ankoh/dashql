@@ -119,6 +119,8 @@ pub struct TableColumn {
     /// The text of the declared type, None if a column has no declaration or nothing tells the type.
     /// It's text because nothing reads more than that, and a packed catalog would have to parse every column again.
     pub column_type: Option<Arc<str>>,
+    /// Can the column be null? None if nothing tells it.
+    pub nullable: Option<bool>,
     /// The text of the column definition in the declaring script, None for derived columns
     pub location: Option<TextSpan>,
 }

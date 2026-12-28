@@ -93,7 +93,7 @@ fn a_relation_is_described_with_its_columns_and_the_query_of_its_preview() {
     publish_descriptor(
         &hyper,
         hyper.relation_entry_id(),
-        r#"create table hyper.public.orders(id integer, "Total" "numeric(10,2)");
+        r#"create table hyper.public.orders(id integer not null, "Total" "numeric(10,2)" null, note text);
            create table other."Sales".orders(id bigint);"#,
     );
     let describe = |connection: &ConnectionState, database: &str, schema: &str, table: &str| {
@@ -103,12 +103,19 @@ fn a_relation_is_described_with_its_columns_and_the_query_of_its_preview() {
     assert_eq!(orders.qualified_name, "hyper.public.orders");
     assert_eq!(
         orders.columns,
-        [("id".to_string(), Some("integer".to_string())), ("Total".to_string(), Some("numeric(10,2)".to_string()))]
+        [("id", "integer", Some(false)), ("Total", "numeric(10,2)", Some(true)), ("note", "text", None)].map(
+            |(name, column_type, nullable)| relation::RelationColumn {
+                name: name.to_string(),
+                column_type: column_type.to_string(),
+                nullable,
+            }
+        )
     );
     // The database of the unqualified names is left out, another one is named
     assert_eq!(orders.preview_query, r#"select * from "public"."orders" limit 100"#);
     let sales = describe(&hyper, "other", "Sales", "orders").unwrap();
     assert_eq!(sales.qualified_name, r#"other."Sales".orders"#);
+    assert_eq!(sales.name_parts, ["other", r#""Sales""#, "orders"]);
     assert_eq!(sales.preview_query, r#"select * from "other"."Sales"."orders" limit 100"#);
     assert_eq!(describe(&hyper, "hyper", "public", "gone"), None);
 

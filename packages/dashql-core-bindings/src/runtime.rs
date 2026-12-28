@@ -196,6 +196,8 @@ pub struct ConnectionUsageView {
 pub struct RelationDescriptionView {
     /// The qualified name as SQL
     pub qualified_name: String,
+    /// The parts of the qualified name between its dots
+    pub name_parts: Vec<String>,
     /// The query that reads the first `previewRowLimit` rows
     pub preview_query: String,
     pub preview_row_limit: u32,
@@ -208,9 +210,11 @@ pub struct RelationDescriptionView {
 #[tsify(missing_as_null)]
 pub struct RelationColumnView {
     pub name: String,
-    /// The text of the type, null if nothing tells it
+    /// The text of the type, `any` if nothing tells it
     #[serde(rename = "type")]
-    pub column_type: Option<String>,
+    pub column_type: String,
+    /// Can it be null? Null if nothing tells it
+    pub nullable: Option<bool>,
 }
 
 /// A slice that changed since the host took the changes, its revision is null if it went
@@ -1386,9 +1390,16 @@ impl Runtime {
         let columns = relation.columns.into_iter();
         Ok(Some(to_js(&RelationDescriptionView {
             qualified_name: relation.qualified_name,
+            name_parts: relation.name_parts,
             preview_query: relation.preview_query,
             preview_row_limit: relation::PREVIEW_ROW_LIMIT as u32,
-            columns: columns.map(|(name, column_type)| RelationColumnView { name, column_type }).collect(),
+            columns: columns
+                .map(|column| RelationColumnView {
+                    name: column.name,
+                    column_type: column.column_type,
+                    nullable: column.nullable,
+                })
+                .collect(),
         })?))
     }
 

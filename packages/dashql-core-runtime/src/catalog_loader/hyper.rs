@@ -10,13 +10,15 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use arrow_array::RecordBatch;
+use dashql_buffers::catalog::CatalogDescriptorT;
 use futures_util::future::join_all;
+use serde_json::Value;
 
 use super::columns::{batches_with_rows, row_count, Integers, Strings};
 use super::pg_attribute::{catalog_tables_from_pg_attribute, pg_attribute_query, PgAttributeScope};
 use super::pg_proc::{catalog_sql_from_pg_proc, pg_proc_query};
 use super::prefetched_hyper_functions::bundled_hyper_functions;
-use super::sql::{function_script_header, quote_identifier, relation_filter, HYPER_PG_PROC_SOURCE};
+use super::sql::{function_script_header, quote_identifier, relation_filter, ANY_TYPE, HYPER_PG_PROC_SOURCE};
 use super::tables::{catalog_tables_of_schema, CatalogTable, ColumnMetadata, SchemaTables};
 use super::{CatalogChange, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogSql, CatalogUpdateHost};
 use crate::connections::{CatalogUpdateScope, JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME};
@@ -79,6 +81,64 @@ pub fn hyper_cloud_catalog_query(database_alias: &str, relations: Option<&[Relat
     }
 }
 
+/// The SQL type of a type descriptor of Hyper and if it can be null, `["Numeric",16,6,"nullable"]` is a nullable
+/// `numeric(16,6)`. The types are spelled like `format_type` of Hyper does. None for a text that is no descriptor.
+pub fn sql_type_of_descriptor(descriptor: &str) -> Option<(String, bool)> {
+    sql_type_of_parts(serde_json::from_str::<Value>(descriptor).ok()?.as_array()?)
+}
+
+/// The type of a column and if it can be null, from a type descriptor of Hyper or the name of a type. JSON that is no
+/// known descriptor is `any`, it never becomes the text of a type.
+pub fn read_column_type(text: &str) -> (Option<String>, Option<bool>) {
+    match sql_type_of_descriptor(text) {
+        Some((data_type, nullable)) => (Some(data_type), Some(nullable)),
+        None if text.trim_start().starts_with(['[', '{']) => (Some(ANY_TYPE.to_string()), None),
+        None => (Some(text.to_string()), None),
+    }
+}
+
+/// Read the type descriptors in the tables of a saved catalog, older versions of the app wrote them as types
+pub(crate) fn read_saved_type_descriptors(catalog: &mut CatalogDescriptorT) {
+    let columns = catalog.tables.iter_mut().flatten().flat_map(|table| table.table_columns.iter_mut().flatten());
+    for column in columns {
+        let Some(text) = column.column_type.as_deref().filter(|text| text.starts_with(['[', '{'])) else { continue };
+        let (column_type, nullable) = read_column_type(text);
+        column.column_type = column_type;
+        column.nullable = column.nullable.or(nullable);
+    }
+}
+
+fn sql_type_of_parts(parts: &[Value]) -> Option<(String, bool)> {
+    let (parts, nullable) = match parts.split_last() {
+        Some((last, parts)) if last == "nullable" => (parts, true),
+        _ => (parts, false),
+    };
+    let (name, args) = parts.split_first()?;
+    let args = args
+        .iter()
+        .map(|arg| match arg {
+            Value::Number(modifier) => Some(modifier.to_string()),
+            Value::String(name) => Some(name.to_lowercase()),
+            Value::Array(element) => sql_type_of_parts(element).map(|(element, _)| element),
+            _ => None,
+        })
+        .collect::<Option<Vec<_>>>()?;
+    let name = name.as_str()?.to_lowercase();
+    let name = match name.as_str() {
+        "bool" => "boolean",
+        "double" => "double precision",
+        "bignumeric" => "numeric",
+        "bytes" => "bytea",
+        "char1" => "character(1)",
+        "char" => "character",
+        "varchar" if args.is_empty() => "text",
+        "varchar" => "character varying",
+        name => name,
+    };
+    let sql_type = if args.is_empty() { name.to_string() } else { format!("{name}({})", args.join(",")) };
+    Some((sql_type, nullable))
+}
+
 /// The tables of the rows of the `_hyper_catalog` of a database, named after the database. The catalog can list a
 /// column more than once, a table declares it once: the duplicates are dropped with a warning.
 pub fn catalog_tables_from_hyper_cloud(
@@ -116,10 +176,12 @@ pub fn catalog_tables_from_hyper_cloud(
                 }
                 continue;
             }
+            let (data_type, nullable) = data_types.get(row).map_or((None, None), read_column_type);
             columns.push(ColumnMetadata {
                 name: column.to_string(),
                 ordinal_position: ordinal_positions.get(row).unwrap_or(columns.len() as i64),
-                data_type: data_types.get(row).map(str::to_string),
+                data_type,
+                nullable,
             });
         }
     }

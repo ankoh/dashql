@@ -62,6 +62,8 @@ table TableColumn {
     location: dashql.buffers.parser.TextSpan;
     // The text of the declared type, absent if a column has no declaration or nothing tells the type
     column_type: string;
+    // Can the column be null? Absent if nothing tells it
+    nullable: bool = null;
 }
 
 table Table {

@@ -9,7 +9,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::task::{Context, Poll, Waker};
 
-use arrow_array::{ArrayRef, Int32Array, RecordBatch, StringArray};
+use arrow_array::{ArrayRef, BooleanArray, Int32Array, RecordBatch, StringArray};
 use serde_json::{json, Value};
 
 use dashql_core_runtime::catalog_loader::next_update::TOUCHED_RETRY_DELAY_MS;
@@ -397,7 +397,8 @@ fn pg_rows(table: &str) -> Vec<RecordBatch> {
         ("table_name", strings(&[table])),
         ("column_name", strings(&["id"])),
         ("ordinal_position", Arc::new(Int32Array::from(vec![1])) as ArrayRef),
-        ("data_type", strings(&["int8"])),
+        ("data_type", strings(&["bigint"])),
+        ("not_null", Arc::new(BooleanArray::from(vec![false])) as ArrayRef),
     ])
     .unwrap()]
 }

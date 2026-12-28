@@ -995,7 +995,7 @@ fn plans_a_picked_folder_like_an_archive_of_a_folder() {
 // ---- workbook_tables.test.ts --------------------------------------------------------------------
 
 fn column(name: &str, position: i64, data_type: &str) -> ColumnMetadata {
-    ColumnMetadata { name: name.into(), ordinal_position: position, data_type: Some(data_type.into()) }
+    ColumnMetadata { name: name.into(), ordinal_position: position, data_type: Some(data_type.into()), nullable: None }
 }
 
 fn table(db: &str, name: &str, columns: Vec<ColumnMetadata>) -> CatalogTable {

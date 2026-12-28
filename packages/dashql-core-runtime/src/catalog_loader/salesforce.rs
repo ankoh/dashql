@@ -18,6 +18,21 @@ use crate::salesforce::api::{
 };
 use crate::salesforce::{SalesforceTokens, SharedSalesforceChannel};
 
+/// The SQL type of a field of the metadata, which names types of Data Cloud like `Text`, `STRING` or `DATE_TIME`. The
+/// metadata tells no precision. A type without a counterpart keeps its name.
+fn sql_type_of_field(field_type: &str) -> String {
+    let name: String = field_type.chars().filter(|c| c.is_alphanumeric()).collect::<String>().to_lowercase();
+    let sql_type = match name.as_str() {
+        "text" | "string" | "email" | "phone" | "url" => "text",
+        "number" | "percent" => "numeric",
+        "datetime" => "timestamptz",
+        "date" => "date",
+        "boolean" => "boolean",
+        _ => return field_type.to_string(),
+    };
+    sql_type.to_string()
+}
+
 /// The relations of the entities of the Data Cloud metadata, `[{"name": ..., "fields": [{"name": ..., "type": ...}]}]`,
 /// in `lakehouse.public`. A later entity of a name replaces an earlier one. Fails if the metadata names no column.
 pub fn catalog_tables_from_salesforce_metadata(entities: &[Value]) -> Result<Vec<CatalogTable>, CatalogLoadError> {
@@ -38,7 +53,8 @@ pub fn catalog_tables_from_salesforce_metadata(entities: &[Value]) -> Result<Vec
             .map(|(position, (name, data_type))| ColumnMetadata {
                 name: name.to_string(),
                 ordinal_position: position as i64,
-                data_type: data_type.map(str::to_string),
+                data_type: data_type.map(sql_type_of_field),
+                nullable: None,
             })
             .collect();
         *tables.entry(&name.to_string()) = columns;

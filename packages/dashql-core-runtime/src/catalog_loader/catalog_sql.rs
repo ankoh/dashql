@@ -11,7 +11,7 @@ use dashql_core::batch::check_script;
 use dashql_core::catalog::Catalog;
 use dashql_core::pack::pack_catalog_descriptor;
 
-use super::hyper::TEMPORARY_SCHEMA;
+use super::hyper::{read_saved_type_descriptors, TEMPORARY_SCHEMA};
 use super::CatalogLoadError;
 use crate::connections::FunctionDescription;
 
@@ -45,6 +45,7 @@ impl CatalogSql {
         let analyzed = analyzed.ok_or_else(|| CatalogLoadError::failed("The catalog SQL has no descriptor"))?;
         let mut descriptor =
             pack_catalog_descriptor(&analyzed.entry).map_err(|error| CatalogLoadError::failed(error.message))?;
+        read_saved_type_descriptors(&mut descriptor);
         // No function is no list of the functions of an engine: every call would be unknown
         descriptor.functions_complete = self.functions_complete && !analyzed.entry.function_declarations.is_empty();
         describe_functions(&mut descriptor, described_functions);

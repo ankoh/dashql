@@ -8,7 +8,9 @@ use arrow_array::{ArrayRef, BooleanArray, Int32Array, Int64Array, RecordBatch, S
 use dashql_buffers::analyzer::QualifiedTableNameT;
 use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogEntryRef, CatalogLayer};
 use dashql_core::script::Script;
-use dashql_core_runtime::catalog_loader::hyper::{catalog_tables_from_hyper_cloud, hyper_cloud_catalog_query_sql};
+use dashql_core_runtime::catalog_loader::hyper::{
+    catalog_tables_from_hyper_cloud, hyper_cloud_catalog_query_sql, read_column_type, sql_type_of_descriptor,
+};
 use dashql_core_runtime::catalog_loader::information_schema::{
     information_schema_columns_query, InformationSchemaScope,
 };
@@ -106,6 +108,7 @@ fn pg_rows(table: &str, columns: &[&str]) -> RecordBatch {
         ("column_name", strings(columns)),
         ("ordinal_position", int32s(&(1..=columns.len() as i32).collect::<Vec<_>>())),
         ("data_type", strings(&vec!["int8"; columns.len()])),
+        ("not_null", bools(&vec![false; columns.len()])),
     ])
 }
 
@@ -117,7 +120,7 @@ fn cloud_rows() -> RecordBatch {
         ("table_name", strings(&["orders", "orders"])),
         ("column_name", strings(&["name", "id"])),
         ("ordinal_position", int32s(&[1, 0])),
-        ("data_type", strings(&["text", "bigint"])),
+        ("data_type", strings(&[r#"["Varchar"]"#, r#"["BigInt","nullable"]"#])),
     ])
 }
 
@@ -339,9 +342,9 @@ fn quotes_data_types_and_says_if_a_type_is_unknown() {
     assert_eq!(quote_data_type(Some("timestamp with time zone")), "\"timestamp with time zone\"");
     assert_eq!(quote_data_type(Some("USER-DEFINED")), "\"USER-DEFINED\"");
     assert_eq!(quote_data_type(Some("\"char\"")), "\"\"\"char\"\"\"");
-    assert_eq!(quote_data_type(None), "\"unknown\"");
-    assert_eq!(quote_data_type(Some("")), "\"unknown\"");
-    assert_eq!(quote_data_type(Some("  ")), "\"unknown\"");
+    assert_eq!(quote_data_type(None), "\"any\"");
+    assert_eq!(quote_data_type(Some("")), "\"any\"");
+    assert_eq!(quote_data_type(Some("  ")), "\"any\"");
 }
 
 #[test]
@@ -353,7 +356,78 @@ fn qualifies_table_names_with_hyper_without_a_database() {
 }
 
 fn column(name: &str, ordinal_position: i64, data_type: Option<&str>) -> ColumnMetadata {
-    ColumnMetadata { name: name.to_string(), ordinal_position, data_type: data_type.map(str::to_string) }
+    ColumnMetadata {
+        name: name.to_string(),
+        ordinal_position,
+        data_type: data_type.map(str::to_string),
+        nullable: None,
+    }
+}
+
+fn nullable(column: ColumnMetadata, nullable: bool) -> ColumnMetadata {
+    ColumnMetadata { nullable: Some(nullable), ..column }
+}
+
+#[test]
+fn the_catalog_on_disk_keeps_which_columns_can_be_null() {
+    let mut tables = disk_tables();
+    let columns = std::mem::take(&mut tables[1].columns);
+    let id = columns.into_iter().next().unwrap();
+    tables[1].columns = vec![
+        nullable(ColumnMetadata { name: "a".into(), ..id.clone() }, true),
+        nullable(ColumnMetadata { name: "b".into(), ..id.clone() }, false),
+        ColumnMetadata { name: "c".into(), ..id },
+    ];
+    let file = relations_file(&descriptor_of_tables(&tables));
+    assert!(file.contains("\"a\" \"int8\" NULL,\n    \"b\" \"int8\" NOT NULL,\n    \"c\" \"int8\"\n"), "{file}");
+    let tables = catalog_tables_of_descriptor(&catalog_descriptor_of_sql(&file).unwrap());
+    let read: Vec<Option<bool>> = tables[1].columns.iter().map(|column| column.nullable).collect();
+    assert_eq!(read, [Some(true), Some(false), None]);
+}
+
+#[test]
+fn reads_the_type_descriptors_of_hyper_as_sql_types() {
+    for (descriptor, sql_type, nullable) in [
+        (r#"["integer","nullable"]"#, "integer", true),
+        (r#"["Integer"]"#, "integer", false),
+        (r#"["Numeric",16,6,"nullable"]"#, "numeric(16,6)", true),
+        (r#"["BigNumeric",38,2]"#, "numeric(38,2)", false),
+        (r#"["Varchar"]"#, "text", false),
+        (r#"["Varchar",40]"#, "character varying(40)", false),
+        (r#"["Char",25]"#, "character(25)", false),
+        (r#"["Char1"]"#, "character(1)", false),
+        (r#"["Bool","nullable"]"#, "boolean", true),
+        (r#"["Double"]"#, "double precision", false),
+        (r#"["Array",["Integer","nullable"],"nullable"]"#, "array(integer)", true),
+    ] {
+        assert_eq!(sql_type_of_descriptor(descriptor), Some((sql_type.to_string(), nullable)), "{descriptor}");
+    }
+    for text in ["text", "[]", "{}", r#"["nullable"]"#, "[1]"] {
+        assert_eq!(sql_type_of_descriptor(text), None, "{text}");
+    }
+    // The name of a type stays, unknown JSON never shows as one
+    assert_eq!(read_column_type("text"), (Some("text".to_string()), None));
+    assert_eq!(read_column_type(r#"{"type":"integer"}"#), (Some("any".to_string()), None));
+}
+
+#[test]
+fn a_saved_catalog_with_type_descriptors_reads_as_sql_types() {
+    let file =
+        r#"create table db.s.t (a "[""Integer"", ""nullable""]", b "[""Numeric"",16,6]", c "{""x"":1}", d text);"#;
+    let restored = CatalogSql { text: file.to_string(), ..Default::default() }.descriptor(&[]).unwrap();
+    for descriptor in [restored, catalog_descriptor_of_sql(file).unwrap()] {
+        let columns = catalog_tables_of_descriptor(&descriptor).remove(0).columns;
+        let types: Vec<_> = columns.iter().map(|column| (column.data_type.as_deref(), column.nullable)).collect();
+        assert_eq!(
+            types,
+            [
+                (Some("integer"), Some(true)),
+                (Some("numeric(16,6)"), Some(false)),
+                (Some("any"), None),
+                (Some("text"), None)
+            ]
+        );
+    }
 }
 
 #[test]
@@ -364,7 +438,7 @@ fn creates_tables_with_sorted_and_quoted_columns() {
         "users",
         &[column("name", 1, Some("varchar")), column("id", 0, Some("integer")), column("email", 2, None)],
     );
-    assert_eq!(sql, "CREATE TABLE \"db\".\"schema\".\"users\" (\n    \"id\" \"integer\",\n    \"name\" \"varchar\",\n    \"email\" \"unknown\"\n);");
+    assert_eq!(sql, "CREATE TABLE \"db\".\"schema\".\"users\" (\n    \"id\" \"integer\",\n    \"name\" \"varchar\",\n    \"email\" \"any\"\n);");
     let sql = create_table_sql(
         "db",
         "s",
@@ -443,7 +517,7 @@ fn the_catalog_on_disk_reads_back_what_the_connection_reported() {
                     ("zone".to_string(), s("text")),
                     ("amount".to_string(), s("numeric(10,2)")),
                     ("note \"quoted\"".to_string(), s("user-defined")),
-                    ("plain".to_string(), s("unknown")),
+                    ("plain".to_string(), s("any")),
                 ]
             ),
             ("db.sales.tags".to_string(), vec![("id".to_string(), s("bigint"))]),
@@ -615,6 +689,7 @@ fn information_schema_rows(rows: &[(&str, &str, &str, &str, i64, &str)]) -> Reco
         // Trino types the ordinal position as bigint
         ("ordinal_position", int64s(&rows.iter().map(|r| r.4).collect::<Vec<_>>())),
         ("data_type", strings(&rows.iter().map(|r| r.5).collect::<Vec<_>>())),
+        ("not_null", bools(&vec![false; rows.len()])),
     ])
 }
 
@@ -668,9 +743,9 @@ fn a_trino_refresh_orders_the_columns_by_bigint_ordinal_positions() {
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded);
     assert!(outcome.catalog_changed);
     assert!(host.queries.borrow()[0].sql.contains("FROM \"db\".information_schema.columns"));
-    assert!(trino
-        .relations_text()
-        .contains("CREATE TABLE \"db\".\"public\".\"items\" (\n    \"id\" \"bigint\",\n    \"name\" \"varchar\"\n);"));
+    assert!(trino.relations_text().contains(
+        "CREATE TABLE \"db\".\"public\".\"items\" (\n    \"id\" \"bigint\" NULL,\n    \"name\" \"varchar\" NULL\n);"
+    ));
 }
 
 #[test]
@@ -749,13 +824,17 @@ fn pg_attribute_groups_the_rows_by_table_and_keeps_the_ordinal_positions() {
         ("column_name", strings(&["name", "id", "tag", "x"])),
         ("ordinal_position", int32s(&[2, 1, 1, 1])),
         ("data_type", optional_strings(&[Some("text"), Some("int8"), None, Some("text")])),
+        ("not_null", bools(&[false, true, false, false])),
     ]);
     let tables = catalog_tables_from_pg_attribute(&[rows], "db").unwrap();
     let names: Vec<String> =
         tables.iter().map(|t| format!("{}.{}.{}", t.database_name, t.schema_name, t.table_name)).collect();
     assert_eq!(names, ["db.public.items", "db.other.tags"]);
-    assert_eq!(tables[0].columns, vec![column("name", 2, Some("text")), column("id", 1, Some("int8"))]);
-    assert_eq!(tables[1].columns, vec![column("tag", 1, None)]);
+    assert_eq!(
+        tables[0].columns,
+        vec![nullable(column("name", 2, Some("text")), true), nullable(column("id", 1, Some("int8")), false),]
+    );
+    assert_eq!(tables[1].columns, vec![nullable(column("tag", 1, None), true)]);
     // A result without rows needs no columns, one with rows does
     assert_eq!(catalog_tables_from_pg_attribute(&[batch(vec![("x", strings(&[]))])], "db").unwrap(), vec![]);
     assert!(catalog_tables_from_pg_attribute(&[batch(vec![("x", strings(&["a"]))])], "db").is_err());
@@ -1587,10 +1666,10 @@ fn salesforce_metadata_becomes_tables_of_lakehouse_public() {
     assert_eq!(
         output(&tables),
         vec![
-            ("lakehouse.public.a".to_string(), vec![("z".to_string(), Some("Text".to_string()))]),
+            ("lakehouse.public.a".to_string(), vec![("z".to_string(), Some("text".to_string()))]),
             (
                 "lakehouse.public.b".to_string(),
-                vec![("x".to_string(), Some("Number".to_string())), ("y".to_string(), None)]
+                vec![("x".to_string(), Some("numeric".to_string())), ("y".to_string(), None)]
             ),
         ]
     );

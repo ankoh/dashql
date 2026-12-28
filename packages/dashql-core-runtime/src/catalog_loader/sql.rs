@@ -10,10 +10,13 @@ pub fn quote_identifier(identifier: &str) -> String {
     format!("\"{}\"", identifier.replace('"', "\"\""))
 }
 
+/// The type of a column whose type nothing tells
+pub const ANY_TYPE: &str = "any";
+
 /// The type of a column of a generated `CREATE TABLE`. A backend can name any type, such as `USER-DEFINED` or
 /// `numeric(10,2)`, and some of those aren't SQL types. A quoted name always parses, and the catalog keeps its text.
 pub fn quote_data_type(sql_type: Option<&str>) -> String {
-    let sql_type = sql_type.map(str::trim).filter(|sql_type| !sql_type.is_empty()).unwrap_or("unknown");
+    let sql_type = sql_type.map(str::trim).filter(|sql_type| !sql_type.is_empty()).unwrap_or(ANY_TYPE);
     quote_identifier(sql_type)
 }
 

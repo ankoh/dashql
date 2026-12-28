@@ -13,6 +13,7 @@ use dashql_core::catalog::QualifiedKey;
 use dashql_core::pack::pack_catalog_descriptor;
 use serde_json::{json, Value};
 
+use super::hyper::read_saved_type_descriptors;
 use super::sql::{qualified_table_name, quote_data_type, quote_identifier};
 use super::CatalogLoadError;
 use crate::connections::RelationName;
@@ -26,6 +27,8 @@ pub struct ColumnMetadata {
     pub ordinal_position: i64,
     /// The type as the connection names it, none if it names none
     pub data_type: Option<String>,
+    /// Can it be null? None if the connection doesn't tell
+    pub nullable: Option<bool>,
 }
 
 /// A table that a connection reported
@@ -129,6 +132,7 @@ pub fn pack_catalog_table(table: &CatalogTable) -> TableT {
                 let mut packed = TableColumnT::default();
                 packed.column_name = Some(column.name.clone());
                 packed.column_type = column.data_type.clone();
+                packed.nullable = column.nullable;
                 packed
             })
             .collect(),
@@ -166,6 +170,7 @@ pub fn catalog_tables_of_descriptor(descriptor: &CatalogDescriptorT) -> Vec<Cata
                         name: column.column_name.clone().unwrap_or_default(),
                         ordinal_position: position as i64,
                         data_type: column.column_type.clone(),
+                        nullable: column.nullable,
                     })
                     .collect(),
             }
@@ -186,7 +191,13 @@ pub fn create_table_sql(
     let columns: Vec<String> = sorted
         .into_iter()
         .map(|column| {
-            format!("    {} {}", quote_identifier(&column.name), quote_data_type(column.data_type.as_deref()))
+            let constraint = match column.nullable {
+                Some(true) => " NULL",
+                Some(false) => " NOT NULL",
+                None => "",
+            };
+            let data_type = quote_data_type(column.data_type.as_deref());
+            format!("    {} {data_type}{constraint}", quote_identifier(&column.name))
         })
         .collect();
     format!("CREATE TABLE {name} (\n{}\n);", columns.join(",\n"))
@@ -306,8 +317,10 @@ pub fn catalog_descriptor_of_sql(sql: &str) -> Result<CatalogDescriptorT, Catalo
         .analyzed
         .as_deref()
         .ok_or_else(|| CatalogLoadError::failed("Cannot read a catalog: no descriptor"))?;
-    pack_catalog_descriptor(&analyzed.entry)
-        .map_err(|error| CatalogLoadError::failed(format!("Cannot read a catalog: {error}")))
+    let mut descriptor = pack_catalog_descriptor(&analyzed.entry)
+        .map_err(|error| CatalogLoadError::failed(format!("Cannot read a catalog: {error}")))?;
+    read_saved_type_descriptors(&mut descriptor);
+    Ok(descriptor)
 }
 
 /// Parse the SQL of a catalog file into its tables and functions. Fails if the core can't read the file.

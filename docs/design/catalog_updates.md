@@ -31,7 +31,11 @@ lookup: `t` of a script has no qualification and would hit itself ahead of the `
 
 The rows of a metadata query become descriptor tables directly (`catalog_tables_from_*`,
 `descriptor_of_tables` of `catalog_loader/` in `dashql_core_runtime`), no SQL is generated or parsed. The
-columns keep the order of the connection.
+columns keep the order of the connection. A column has the text of its SQL type and if it can be null (`nullable`, none
+if the connection doesn't tell); the relations file writes `NULL` and `NOT NULL`. The `type_descriptor` of a Hyper Cloud
+database, `["Numeric",16,6,"nullable"]`, is read as `numeric(16,6)`, also
+in a file that an older version saved, and the field types of Salesforce as SQL types (`STRING` is `text`).
+A type that is missing or can't be read is `any`.
 
 ## After a statement
 

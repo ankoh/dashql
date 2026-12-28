@@ -3,7 +3,7 @@
 use arrow_array::RecordBatch;
 use dashql_core::utils::quote_string_literal;
 
-use super::columns::{batches_with_rows, Integers, Strings};
+use super::columns::{batches_with_rows, Booleans, Integers, Strings};
 use super::sql::{quote_identifier, relation_filter};
 use super::tables::{catalog_tables_of_schema, CatalogTable, ColumnMetadata, Groups, SchemaTables};
 use super::{CatalogLoadError, CatalogQuery};
@@ -52,7 +52,8 @@ pub fn information_schema_columns_query(scopes: &[InformationSchemaScope]) -> St
     table_name,
     column_name,
     ordinal_position,
-    data_type
+    data_type,
+    is_nullable = 'NO' AS not_null
 FROM {}.information_schema.columns{}",
                 quote_identifier(&scope.catalog),
                 condition(scope)
@@ -91,8 +92,8 @@ pub fn catalog_tables_from_information_schema(batches: &[RecordBatch]) -> Result
     catalog_tables_of_columns(batches, None)
 }
 
-/// The tables of rows of columns (`table_schema`, `table_name`, `column_name`, `ordinal_position` and `data_type`),
-/// grouped by catalog, schema and table. The catalog of a row is its `table_catalog`, or the database of all rows.
+/// The tables of rows of columns (`table_schema`, `table_name`, `column_name`, `ordinal_position`, `data_type` and
+/// `not_null`), grouped by catalog, schema and table. The catalog of a row is its `table_catalog`, or the database of all rows.
 /// Rows without a name are skipped.
 pub(crate) fn catalog_tables_of_columns(
     batches: &[RecordBatch],
@@ -106,6 +107,7 @@ pub(crate) fn catalog_tables_of_columns(
         let column_names = Strings::of(batch, "column_name")?;
         let ordinal_positions = Integers::of(batch, "ordinal_position")?;
         let data_types = Strings::of(batch, "data_type")?;
+        let not_null = Booleans::of(batch, "not_null")?;
         for row in 0..batch.num_rows() {
             let catalog = table_catalogs.as_ref().map_or(database_name, |catalogs| catalogs.get(row));
             let (Some(catalog), Some(schema), Some(table), Some(column)) =
@@ -121,6 +123,7 @@ pub(crate) fn catalog_tables_of_columns(
                 name: column.to_string(),
                 ordinal_position: ordinal_positions.get(row).unwrap_or(columns.len() as i64),
                 data_type: data_types.get(row).map(str::to_string),
+                nullable: Some(!not_null.get(row)),
             });
         }
     }

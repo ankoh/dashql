@@ -273,6 +273,7 @@ impl DescriptorEntry {
                             ast_node_id: None,
                             column_name,
                             column_type: source_column.column_type.as_deref().map(Arc::from),
+                            nullable: source_column.nullable,
                             location: source_column.location.as_ref().map(|l| TextSpan::new(l.offset, l.length)),
                         });
                     }

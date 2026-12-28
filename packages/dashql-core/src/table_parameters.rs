@@ -229,6 +229,7 @@ fn result_table(index: u32, name: &str, columns: Vec<Arc<str>>) -> TableDeclarat
             ast_node_id: None,
             column_name: name_of(column),
             column_type: None,
+            nullable: None,
             location: None,
         });
     }
