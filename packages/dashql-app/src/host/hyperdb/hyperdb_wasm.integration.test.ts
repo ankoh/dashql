@@ -419,22 +419,16 @@ describe('HyperDB embedded database integration', () => {
             expect(toPlainObjects((await results.readTable(database!, WORKBOOK, FILE_A))!)).toEqual([{ id: 1 }]);
             await results.writeTable(database!, WORKBOOK, tableFromArrays({ id: Int32Array.from([2]) }), FILE_B);
             // A run keeps reading its file through the mount while another one is removed
-            const release = await results.pin(WORKBOOK, FILE_B);
+            await results.remove(WORKBOOK, FILE_A);
+            await results.mount(database!, WORKBOOK);
+            const prefix = resultsMountPath(WORKBOOK);
+            const connection = await database!.connect();
             try {
-                expect(await results.remove(WORKBOOK, FILE_B)).toBe(false);
-                expect(await results.remove(WORKBOOK, FILE_A)).toBe(true);
-                await results.mount(database!, WORKBOOK);
-                const prefix = resultsMountPath(WORKBOOK);
-                const connection = await database!.connect();
-                try {
-                    await expect(connection.query(`select * from external('${prefix}/${FILE_A}', format => 'parquet')`)).rejects.toThrow();
-                    // A scan of the file sees the column of the order of its rows, a read of the results leaves it out
-                    expect(toPlainObjects(await connection.query(`select * from external('${prefix}/${FILE_B}', format => 'parquet')`))).toEqual([{ id: 2, [RESULT_ROW_COLUMN]: 1n }]);
-                } finally {
-                    await connection.close();
-                }
+                await expect(connection.query(`select * from external('${prefix}/${FILE_A}', format => 'parquet')`)).rejects.toThrow();
+                // A scan of the file sees the column of the order of its rows, a read of the results leaves it out
+                expect(toPlainObjects(await connection.query(`select * from external('${prefix}/${FILE_B}', format => 'parquet')`))).toEqual([{ id: 2, [RESULT_ROW_COLUMN]: 1n }]);
             } finally {
-                await release();
+                await connection.close();
             }
             // A new file of the script is readable through the refreshed mount
             const second = `a.${'a'.repeat(64)}.00000003.parquet`;
@@ -442,7 +436,7 @@ describe('HyperDB embedded database integration', () => {
             expect(toPlainObjects((await results.readTable(database!, WORKBOOK, second))!)).toEqual([{ id: 1 }]);
             // A renamed file is readable under its new name
             const renamed = `c.${'a'.repeat(64)}.00000004.parquet`;
-            expect(await results.move(WORKBOOK, second, renamed)).toBe(true);
+            await results.move(WORKBOOK, second, renamed);
             expect(toPlainObjects((await results.readTable(database!, WORKBOOK, renamed))!)).toEqual([{ id: 1 }]);
         } finally {
             await cleanup();

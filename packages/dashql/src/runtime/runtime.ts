@@ -28,7 +28,6 @@ import { ScriptProjection, WORKBOOK_PROJECTION, WorkbookDerivedProjection } from
 import type { ScriptData, WorkbookScripts } from '../platform/workbook/workbook_scripts.js';
 import { createRunMounts } from './run_mounts.js';
 import { AttachmentMounts } from '../platform/workbook/attachment_mounts.js';
-import { ResultPins } from './query/result_pins.js';
 import { scriptRunEvent, workbookRunError, type ScriptRunEvent } from '../platform/workbook/workbook_execution.js';
 
 const LOG_CTX = 'runtime';
@@ -201,8 +200,6 @@ export class Runtime {
     readonly module: core.Runtime;
     private readonly tables: PlatformTables;
     private readonly queries: QueryChannels;
-    /// The files of the stored results that the runtime keeps
-    private readonly pins = new ResultPins();
     /// The mounts of the attachments of the workbooks of the runtime in the compute database, removed when the runtime
     /// is destroyed
     readonly attachmentMounts = new AttachmentMounts();
@@ -231,7 +228,7 @@ export class Runtime {
         this.requests = new PlatformRequests(options);
         this.tables = createRuntimeTables(this.handles);
         const database = this.computeDatabase.available ? () => this.computeDatabase.get() : null;
-        this.queries = new QueryChannels({ logger: this.logger, handles: this.handles, tables: this.tables, computeDatabase: database, results: options.results ?? null, pins: this.pins });
+        this.queries = new QueryChannels({ logger: this.logger, handles: this.handles, tables: this.tables, computeDatabase: database, results: options.results ?? null });
         if (options.storage != null) options.storage.attachmentsChanged = workbookId => this.attachmentMounts.changed(workbookId);
         this.module = this.core.createRuntime(this.modulePlatform(database));
         // The progress shows the plan in short panels, it grows left-to-right
@@ -726,7 +723,7 @@ export class Runtime {
     }
 
     /// Use the file of the stored result of a script while it is pinned, e.g. to read it: `callback` gets the name of the
-    /// file below the results of the workbook, the pin is released once `callback` settled. Null if the script has none.
+    /// file below the results of the workbook, it is free once `callback` settled. Null if the script has none.
     async withStoredResult<T>(workbookId: string, script: string, callback: (name: string) => Promise<T>): Promise<T | null> {
         return await this.live().withStoredResult(workbookId, script, callback) as T | null;
     }
@@ -845,6 +842,5 @@ export class Runtime {
         this.queries.dispose();
         // A removal that fails leaves the mount, the database of a platform that is gone has none
         await this.attachmentMounts.unmountAll();
-        await this.pins.close();
     }
 }

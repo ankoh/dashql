@@ -35,6 +35,7 @@ use wasm_bindgen_futures::{spawn_local, JsFuture};
 
 use crate::runtime::changes::{Dirty, Slice};
 use crate::runtime::computation::ComputeCallContext;
+use crate::runtime::results::ResultPins;
 
 #[wasm_bindgen(typescript_custom_section)]
 const RUNTIME_PLATFORM: &str = r#"
@@ -388,7 +389,7 @@ export interface RuntimeChannels {
     forget(queryId: number): void;
 }
 
-/** The stored results of the scripts of the workbooks: the Parquet files of `workbooks/<id>/results/`, mounted in the compute database at `/mnt/external/results/<id>` (docs/design/workbook_results.md). The platform lists, reads, writes, moves and removes the files; the runtime names them and decides which file is the result of a script. A pin is a shared lock of a file across the windows of the app, a move or removal leaves a pinned file alone. */
+/** The stored results of the scripts of the workbooks: the Parquet files of `workbooks/<id>/results/`, mounted in the compute database at `/mnt/external/results/<id>` (docs/design/workbook_results.md). The platform lists, reads, writes, moves and removes the files; the runtime names them and decides which file is the result of a script. The runtime never moves or removes a file while it is read or written. */
 export interface RuntimeResults {
     /** Mount the results of a workbook in the compute database, refresh the mount after files were moved or removed */
     mount(workbookId: string): Promise<void>;
@@ -396,22 +397,18 @@ export interface RuntimeResults {
     unmount(workbookId: string): Promise<void>;
     /** The Parquet files of the results of a workbook with their sizes and the times they were written, empty without a folder */
     files(workbookId: string): Promise<{ name: string; size: number; mtimeMs: number }[]>;
-    /** Pin a file, also one that is about to be written, resolves with the id that `release` releases it with */
-    pin(workbookId: string, name: string): Promise<number>;
-    /** Release a pin, resolves once the file can be moved or removed */
-    release(id: number): Promise<void>;
-    /** Read a file into a table of the handle table while it is pinned, null if the file is gone */
+    /** Read a file into a table of the handle table, null if the file is gone */
     read(workbookId: string, name: string): Promise<RuntimeCachedTable | null>;
-    /** Write a table of the handle table as a file that is pinned, moved in place once it is complete. Resolves with its rows. */
+    /** Write a table of the handle table as a file, moved in place once it is complete. Resolves with its rows. */
     write(workbookId: string, name: string, table: number): Promise<number>;
-    /** The Blob of a file that is pinned, e.g. for an export */
+    /** The Blob of a file, e.g. for an export */
     file(workbookId: string, name: string): Promise<Blob>;
     /** Stream a file of the handle table into a new file, checked against the CRC-32; a file that differs leaves nothing */
     import(workbookId: string, name: string, file: number, crc32: number | null): Promise<void>;
-    /** Rename a file that nobody reads, resolves false if it is read and stays */
-    move(workbookId: string, from: string, to: string): Promise<boolean>;
-    /** Remove a file that nobody reads, resolves false if it is read and stays. A file that is gone is removed. */
-    remove(workbookId: string, name: string): Promise<boolean>;
+    /** Rename a file */
+    move(workbookId: string, from: string, to: string): Promise<void>;
+    /** Remove a file, one that is gone is removed */
+    remove(workbookId: string, name: string): Promise<void>;
 }
 
 /** A file of an attachment of a workbook in memory: its file name and the handle of its Blob or bytes */
@@ -487,6 +484,8 @@ struct Inner {
     fenced: Cell<bool>,
     /// The settings of the platform object, read once
     settings: RuntimeSettings,
+    /// The files of the stored results that are read or written
+    result_pins: ResultPins,
 }
 
 /// The error of a call of the platform after the runtime shut down
@@ -686,6 +685,7 @@ impl JsPlatform {
                 pending: RefCell::new(Pending::default()),
                 last_request: Cell::new(0.0),
                 fenced: Cell::new(false),
+                result_pins: ResultPins::default(),
             }),
         })
     }
@@ -1175,21 +1175,9 @@ impl JsPlatform {
         }
     }
 
-    /// Pin a file of the results of a workbook, the id of the pin
-    pub fn results_pin(&self, workbook_id: &str, name: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
-        let call = self.results_call("pin", &[JsValue::from_str(workbook_id), JsValue::from_str(name)]);
-        async move {
-            let id = call.await?.as_f64().ok_or_else(|| HostError::new("the platform returned no pin"))?;
-            Ok(id.max(0.0) as u64)
-        }
-    }
-
-    /// Release a pin of a file of the results
-    pub fn results_release(&self, id: u64) -> impl Future<Output = ()> + 'static {
-        let call = self.results_call("release", &[JsValue::from_f64(id as f64)]);
-        async move {
-            let _ = call.await;
-        }
+    /// The files of the results that are read or written
+    pub fn result_pins(&self) -> &ResultPins {
+        &self.inner.result_pins
     }
 
     /// Read a file of the results of a workbook into a table of the handle table, none if the file is gone
@@ -1198,8 +1186,13 @@ impl JsPlatform {
         workbook_id: &str,
         name: &str,
     ) -> impl Future<Output = Result<Option<RuntimeCachedTable>, HostError>> + 'static {
-        let call = self.results_call("read", &[JsValue::from_str(workbook_id), JsValue::from_str(name)]);
+        let pin = self.result_pins().pin(workbook_id, name);
+        let call = pin
+            .is_some()
+            .then(|| self.results_call("read", &[JsValue::from_str(workbook_id), JsValue::from_str(name)]));
         async move {
+            let _pin = pin;
+            let Some(call) = call else { return Ok(None) };
             let read = call.await?;
             if read.is_null() || read.is_undefined() {
                 return Ok(None);
@@ -1218,8 +1211,12 @@ impl JsPlatform {
         table: Handle,
     ) -> impl Future<Output = Result<u64, HostError>> + 'static {
         let args = [JsValue::from_str(workbook_id), JsValue::from_str(name), JsValue::from_f64(table as f64)];
+        let pin = self.result_pins().pin_new(workbook_id, name);
         let call = self.results_call("write", &args);
-        async move { Ok(call.await?.as_f64().unwrap_or(0.0).max(0.0) as u64) }
+        async move {
+            let _pin = pin;
+            Ok(call.await?.as_f64().unwrap_or(0.0).max(0.0) as u64)
+        }
     }
 
     /// The Blob of a file of the results of a workbook
@@ -1241,8 +1238,12 @@ impl JsPlatform {
     ) -> impl Future<Output = Result<(), HostError>> + 'static {
         let crc32 = crc32.map(|crc| JsValue::from_f64(crc as f64)).unwrap_or(JsValue::NULL);
         let args = [JsValue::from_str(workbook_id), JsValue::from_str(name), JsValue::from_f64(file as f64), crc32];
+        let pin = self.result_pins().pin_new(workbook_id, name);
         let call = self.results_call("import", &args);
-        async move { call.await.map(|_| ()) }
+        async move {
+            let _pin = pin;
+            call.await.map(|_| ())
+        }
     }
 
     /// Rename a file of the results of a workbook that nobody reads, false if it is read and stays
@@ -1252,9 +1253,10 @@ impl JsPlatform {
         from: &str,
         to: &str,
     ) -> impl Future<Output = Result<bool, HostError>> + 'static {
-        let args = [JsValue::from_str(workbook_id), JsValue::from_str(from), JsValue::from_str(to)];
-        let call = self.results_call("move", &args);
-        async move { Ok(call.await?.as_bool() != Some(false)) }
+        let moved = self.unless_pinned(workbook_id, from, "move", &[JsValue::from_str(to)]);
+        // A script that gets its former name back has the file of that name again
+        self.result_pins().keep(workbook_id, to);
+        moved
     }
 
     /// Remove a file of the results of a workbook that nobody reads, false if it is read and stays
@@ -1263,8 +1265,31 @@ impl JsPlatform {
         workbook_id: &str,
         name: &str,
     ) -> impl Future<Output = Result<bool, HostError>> + 'static {
-        let call = self.results_call("remove", &[JsValue::from_str(workbook_id), JsValue::from_str(name)]);
-        async move { Ok(call.await?.as_bool() != Some(false)) }
+        self.unless_pinned(workbook_id, name, "remove", &[])
+    }
+
+    /// Move or remove a file of the results unless it is pinned, false if it is
+    fn unless_pinned(
+        &self,
+        workbook_id: &str,
+        name: &str,
+        method: &str,
+        more: &[JsValue],
+    ) -> impl Future<Output = Result<bool, HostError>> + 'static {
+        let pins = self.result_pins().clone();
+        let (workbook_id, name) = (workbook_id.to_string(), name.to_string());
+        let call = pins.begin_removal(&workbook_id, &name).then(|| {
+            let args = [&[JsValue::from_str(&workbook_id), JsValue::from_str(&name)], more].concat();
+            self.results_call(method, &args)
+        });
+        async move {
+            let Some(call) = call else { return Ok(false) };
+            let removed = call.await;
+            if removed.is_err() {
+                pins.keep(&workbook_id, &name);
+            }
+            removed.map(|_| true)
+        }
     }
 
     /// The attachments of the runs, an error without a compute database that reads Parquet files

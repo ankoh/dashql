@@ -40,7 +40,6 @@ export function memoryWorkbookResultFiles() {
         files: vi.fn(async (workbookId: string) => [...folder(workbookId)].map(([name, file]) => ({
             name, size: file.bytes?.length ?? 1, mtimeMs: file.mtimeMs,
         }))),
-        pin: vi.fn(async (_workbookId: string, _name: string) => async () => {}),
         writeTable: vi.fn(async (_database: unknown, workbookId: string, table: arrow.Table, name: string) => {
             folder(workbookId).set(name, { mtimeMs: ++clock, table });
             return table.numRows;
@@ -61,11 +60,9 @@ export function memoryWorkbookResultFiles() {
                 files.delete(from);
                 files.set(to, file);
             }
-            return true;
         }),
         remove: vi.fn(async (workbookId: string, name: string) => {
             folder(workbookId).delete(name);
-            return true;
         }),
     } satisfies WorkbookResultFiles & Record<string, unknown>;
     return results;

@@ -838,36 +838,40 @@ describe('the runs of scripts of the runtime', () => {
         }
     });
 
-    it('pins the file of the stored result of a script while a caller uses it', async () => {
+    it('keeps the file of the stored result of a script while a caller uses it', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']], { cache: true });
-        await f.run('foo.sql');
-        await f.core.module.flushResultWrites();
-        const [name] = f.cache!.names(f.workbookId);
-        const events: string[] = [];
-        f.cache!.pin.mockImplementation(async (_workbookId, pinned) => {
-            events.push(`pin ${pinned}`);
-            return async () => { events.push(`release ${pinned}`); };
-        });
-        const use = async (file: string) => {
-            events.push(`use ${file}`);
-            return file.length;
+        const refresh = async () => {
+            await f.run('foo.sql', true);
+            await f.core.module.flushResultWrites();
+            return f.cache!.names(f.workbookId);
         };
-        expect(await f.core.withStoredResult(f.workbookId, 'foo.sql', use)).toBe(name.length);
-        expect(events).toEqual([`pin ${name}`, `use ${name}`, `release ${name}`]);
-        // A use that fails releases the pin as well, a script without a result uses nothing
-        events.length = 0;
+        const [name] = await refresh();
+        // Another run writes a newer file and removes the older ones, the one that is used stays
+        const used = await f.core.withStoredResult(f.workbookId, 'foo.sql', async file => {
+            expect(await refresh()).toHaveLength(2);
+            expect(f.cache!.names(f.workbookId)).toContain(file);
+            return file;
+        });
+        expect(used).toBe(name);
+        // It goes with the next run, also after a use that fails
+        const [second, ...others] = await refresh();
+        expect(others).toEqual([]);
         await expect(f.core.withStoredResult(f.workbookId, 'foo.sql', async () => { throw new Error('gone'); })).rejects.toThrow('gone');
-        expect(events).toEqual([`pin ${name}`, `release ${name}`]);
+        const [third] = await refresh();
+        expect(third).not.toBe(second);
+        expect(f.cache!.names(f.workbookId)).toEqual([third]);
+        // A script without a result uses nothing
+        const use = vi.fn(async (file: string) => file);
         expect(await f.core.withStoredResult(f.workbookId, 'other.sql', use)).toBeNull();
-        // A file that another window removes between the listing and the pin is no stored result
-        events.length = 0;
-        f.cache!.pin.mockImplementationOnce(async (workbookId, pinned) => {
-            f.cache!.workbooks.get(workbookId)?.delete(pinned);
-            events.push(`pin ${pinned}`);
-            return async () => { events.push(`release ${pinned}`); };
+        // A file that is removed during the listing is no stored result
+        const files = f.cache!.files.getMockImplementation()!;
+        f.cache!.files.mockImplementationOnce(async workbookId => {
+            const listed = await files(workbookId);
+            await refresh();
+            return listed;
         });
         expect(await f.core.withStoredResult(f.workbookId, 'foo.sql', use)).toBeNull();
-        expect(events).toEqual([`pin ${name}`, `release ${name}`]);
+        expect(use).not.toHaveBeenCalled();
     });
 
     it('runs a statement that reads the scripts of a workbook without a trace in it', async () => {
@@ -886,17 +890,20 @@ describe('the runs of scripts of the runtime', () => {
         await f.run('foo.sql');
         await f.core.module.flushResultWrites();
         const [name] = f.cache!.names(f.workbookId);
-        const events: string[] = [];
-        f.cache!.pin.mockImplementation(async (_workbookId, pinned) => {
-            events.push(`pin ${pinned}`);
-            return async () => { events.push(`release ${pinned}`); };
-        });
-        expect(await plan(embedded, 'select a from :foo', async text => { events.push('run'); return text; })).toContain(name);
-        expect(events).toEqual([`pin ${name}`, 'run', `release ${name}`]);
-        // A statement that fails releases the result as well
-        events.length = 0;
+        // The result stays while the statement runs, also when the script runs again meanwhile
+        const rerun = async () => {
+            await f.run('foo.sql', true);
+            await f.core.module.flushResultWrites();
+            return f.cache!.names(f.workbookId);
+        };
+        expect(await plan(embedded, 'select a from :foo', async text => {
+            expect(await rerun()).toContain(name);
+            return text;
+        })).toContain(name);
+        expect(await rerun()).toHaveLength(1);
+        // A statement that fails lets go of the result as well
         await expect(plan(embedded, 'select a from :foo', async () => { throw new Error('gone'); })).rejects.toThrow('gone');
-        expect(events).toEqual([`pin ${name}`, `release ${name}`]);
+        expect(await rerun()).toHaveLength(1);
         f.core.flush();
         expect(f.core.store.get('workbook', f.workbookId)!.scriptOrder).toEqual(['foo.sql']);
     });
@@ -926,6 +933,13 @@ describe('the runs of scripts of the runtime', () => {
         await f.run('renamed.sql');
         expect(f.executeQuery).toHaveBeenCalledTimes(2);
         expect(f.cache!.names(f.workbookId)).toEqual([renamed]);
+        // A script that gets its former name back keeps its result, its file has the former name again
+        const former = expect.stringMatching(/^foo\.[0-9a-f]{64}\.[0-9a-f]{20}\.parquet$/);
+        expect(f.core.dispatch({ workbook: f.workbookId }, { kind: 'renameScript', value: { fileName: 'renamed.sql', newName: 'foo' } }).ok).toBe(true);
+        await vi.waitFor(() => expect(f.cache!.names(f.workbookId)).toEqual([former]));
+        await f.run('foo.sql');
+        expect(f.executeQuery).toHaveBeenCalledTimes(2);
+        expect(await f.core.withStoredResult(f.workbookId, 'foo.sql', async file => file)).toEqual(former);
     });
 
     /// An editor event of a script as the editor sends it: typed text at an offset, or a move of the cursor

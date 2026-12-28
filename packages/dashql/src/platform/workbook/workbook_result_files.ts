@@ -14,8 +14,6 @@ export const RESULTS_FOLDER = 'results';
 export const RESULTS_MOUNT_PREFIX = '/mnt/external/results';
 /// The suffix of a file that is being written, also the one of a transient file of the core
 const TRANSIENT_SUFFIX = '.transient.parquet';
-/// The Web Lock of a file, readers hold it shared, a move or removal takes it exclusively if nobody holds it
-const LOCK_PREFIX = 'dashql-workbook-results/';
 /// The last column of a file of a result: the rows numbered from 1 in the order of the result, 64-bit integers. Hyper
 /// scans a table or a file of millions of rows in parallel and returns its rows in no particular order, so the order of
 /// a query with `ORDER BY` would be lost once its result is a file. `writeTable` numbers the rows while the table still
@@ -47,10 +45,10 @@ export interface ResultFileStat {
 /// result of a script and which files are garbage (`runtime/results.rs` of the bindings). The compute database mounts
 /// the results of a workbook read-write at `resultsMountPath`, Hyper writes a file there and reads it in place. A file
 /// is written under a transient name and moved to its name once it is complete, so readers never see a partial file.
-/// Readers pin the files they read with a shared Web Lock across the windows of the app, a move or removal leaves a
-/// pinned file alone. After this window moved or removed files of a workbook, the next use of its mount refreshes it,
-/// so the database forgets the files that are gone; queries that run keep reading the files they opened. A refresh that
-/// the database refuses, e.g. while its queries run, is tried again with the next use.
+/// The core never moves or removes a file that it reads. After files of a workbook were moved or removed,
+/// the next use of its mount refreshes it, so the database forgets the files that are gone; queries that run keep reading
+/// the files they opened. A refresh that the database refuses, e.g. while its queries run, is tried again with the next
+/// use.
 export interface WorkbookResultFiles {
     /// Mount the results of a workbook in a database, refresh the mount after files were moved or removed
     mount(database: EmbeddedComputeDatabase, workbookId: string): Promise<void>;
@@ -60,45 +58,37 @@ export interface WorkbookResultFiles {
     unmount(workbookId: string): Promise<void>;
     /// The Parquet files of the results of a workbook, empty without a folder
     files(workbookId: string): Promise<ResultFileStat[]>;
-    /// Keep a file while it is read or written, resolves with the release once the file is pinned. The release
-    /// resolves once the file can be moved or removed.
-    pin(workbookId: string, name: string): Promise<() => Promise<void>>;
-    /// Write a table as a file that is pinned, with the order of its rows in `RESULT_ROW_COLUMN`, resolves with its rows
+    /// Write a table as a file, with the order of its rows in `RESULT_ROW_COLUMN`, resolves with its rows
     writeTable(database: EmbeddedComputeDatabase, workbookId: string, table: arrow.Table, name: string): Promise<number>;
-    /// Read a file into a table while it is pinned, its rows in order and without `RESULT_ROW_COLUMN`, null if the file
-    /// is gone
+    /// Read a file into a table, its rows in order and without `RESULT_ROW_COLUMN`, null if the file is gone
     readTable(database: EmbeddedComputeDatabase, workbookId: string, name: string): Promise<arrow.Table | null>;
-    /// The bytes of a file, the caller pins it while it reads them
+    /// The bytes of a file
     readFile(workbookId: string, name: string): Promise<Blob>;
     /// Stream bytes into a new file, a slice of a dropped archive never sits in memory. Fails and leaves no file if the
     /// bytes don't have the CRC-32.
     importFile(workbookId: string, name: string, data: Blob, options?: { crc32?: number }): Promise<void>;
-    /// Rename a file that nobody reads, resolves false if it is read and stays
-    move(workbookId: string, from: string, to: string): Promise<boolean>;
-    /// Remove a file that nobody reads, resolves false if it is read and stays. A file that is gone is removed.
-    remove(workbookId: string, name: string): Promise<boolean>;
+    /// Rename a file
+    move(workbookId: string, from: string, to: string): Promise<void>;
+    /// Remove a file, one that is gone is removed
+    remove(workbookId: string, name: string): Promise<void>;
 }
 
 /// The options of the results of the workbooks
 export interface WorkbookResultFilesOptions {
     /// The root of the files of the app, the origin private file system by default
     getRoot?: () => Promise<FileSystemDirectoryHandle>;
-    /// The locks of the windows of the app
-    locks?: LockManager;
 }
 
 /// The mount of the results of a workbook in a database
 interface ResultMount {
     database: EmbeddedComputeDatabase;
-    /// Did this window move or remove files since the mount was refreshed? The database still knows the files it opened.
+    /// Were files moved or removed since the mount was refreshed? The database still knows the files it opened.
     stale: boolean;
 }
 
 /// The results of the workbooks in `workbooks/<id>/results/` of a root
 export function createWorkbookResultFiles(options: WorkbookResultFilesOptions = {}): WorkbookResultFiles {
     const getRoot = options.getRoot ?? getOPFSRoot;
-    const locks = options.locks ?? navigator.locks;
-    const lockName = (workbookId: string, name: string) => `${LOCK_PREFIX}${workbookId}/${name}`;
 
     /// The results folder of a workbook, null without one unless it is created
     const directory = async (workbookId: string, create: boolean): Promise<FileSystemDirectoryHandle | null> => {
@@ -171,49 +161,26 @@ export function createWorkbookResultFiles(options: WorkbookResultFilesOptions = 
         await current.database.removeExternalDirectory(resultsMountPath(workbookId)).catch(() => {});
     });
 
-    const pin = (workbookId: string, name: string): Promise<() => Promise<void>> => new Promise((acquired, failed) => {
-        // The request settles once the lock is released, not when the callback returns
-        const held = locks.request(lockName(workbookId, name), { mode: 'shared' }, () => new Promise<void>(release => {
-            acquired(async () => {
-                release();
-                await held.catch(() => {});
-            });
-        }));
-        // A request that fails before the lock is granted, e.g. with a SecurityError in a sandboxed origin, fails the pin.
-        // Once the pin is acquired, this changes nothing.
-        held.catch(failed);
-    });
-    /// Change a file that nobody reads, resolves false if it is read
-    const exclusively = async (workbookId: string, name: string, change: () => Promise<void>): Promise<boolean> =>
-        await locks.request(lockName(workbookId, name), { mode: 'exclusive', ifAvailable: true }, async lock => {
-            if (lock == null) return false;
-            await change();
-            markStale(workbookId);
-            return true;
-        });
-    const remove = async (workbookId: string, name: string): Promise<boolean> => {
+    const remove = async (workbookId: string, name: string): Promise<void> => {
         const dir = await directory(workbookId, false);
-        if (dir == null) return true;
-        return await exclusively(workbookId, name, async () => {
-            await dir.removeEntry(name).catch((error: unknown) => {
-                if ((error as DOMException)?.name !== 'NotFoundError') throw error;
-            });
+        if (dir == null) return;
+        await dir.removeEntry(name).catch((error: unknown) => {
+            if ((error as DOMException)?.name !== 'NotFoundError') throw error;
         });
+        markStale(workbookId);
     };
     /// Write a file under a transient name and move it in place once it is complete. A failed write leaves nothing. A
     /// workbook that was unmounted since the write began gets no folder.
     const writeFile = async (workbookId: string, name: string, since: number, write: (temporary: string) => Promise<void>) => {
         const dir = await requireDirectory(workbookId, since);
         const temporary = `${crypto.randomUUID()}${TRANSIENT_SUFFIX}`;
-        const releaseTemporary = await pin(workbookId, temporary);
         let written = false;
         try {
             await write(temporary);
             await moveFile(dir, temporary, dir, name);
             written = true;
         } finally {
-            await releaseTemporary();
-            if (!written) await remove(workbookId, temporary).catch(() => false);
+            if (!written) await remove(workbookId, temporary).catch(() => {});
         }
     };
 
@@ -230,12 +197,11 @@ export function createWorkbookResultFiles(options: WorkbookResultFilesOptions = 
                     const file = await (handle as FileSystemFileHandle).getFile();
                     files.push({ name, size: file.size, mtimeMs: file.lastModified });
                 } catch {
-                    // A file that another window removed meanwhile
+                    // A file that was removed meanwhile
                 }
             }
             return files;
         },
-        pin,
         writeTable: async (database, workbookId, table, name) => {
             const since = unmountsOf(workbookId);
             await mount(database, workbookId, since);
@@ -247,36 +213,31 @@ export function createWorkbookResultFiles(options: WorkbookResultFilesOptions = 
             return table.numRows;
         },
         readTable: async (database, workbookId, name) => {
-            const release = await pin(workbookId, name);
+            // A file that is gone is no error, e.g. one of a folder that was removed outside the app
+            const dir = await directory(workbookId, false);
+            if (dir == null) return null;
             try {
-                // The file may have been removed between the listing and the pin
-                const dir = await directory(workbookId, false);
-                if (dir == null) return null;
-                try {
-                    await dir.getFileHandle(name);
-                } catch {
-                    return null;
+                await dir.getFileHandle(name);
+            } catch {
+                return null;
+            }
+            await mount(database, workbookId);
+            const connection = await database.connect({ pooled: true });
+            try {
+                const path = `${resultsMountPath(workbookId)}/${name}`.replace(/'/g, "''");
+                const source = `external('${path}', format => 'parquet')`;
+                // The schema without rows, Hyper reads only the footer of the file
+                const schema = (await connection.query(`SELECT * FROM ${source} LIMIT 0`)).schema;
+                // A file of an earlier version has no order, its rows come in the order Hyper scans them
+                if (schema.fields.every(field => field.name !== RESULT_ROW_COLUMN)) {
+                    return await connection.query(`SELECT * FROM ${source}`);
                 }
-                await mount(database, workbookId);
-                const connection = await database.connect({ pooled: true });
-                try {
-                    const path = `${resultsMountPath(workbookId)}/${name}`.replace(/'/g, "''");
-                    const source = `external('${path}', format => 'parquet')`;
-                    // The schema without rows, Hyper reads only the footer of the file
-                    const schema = (await connection.query(`SELECT * FROM ${source} LIMIT 0`)).schema;
-                    // A file of an earlier version has no order, its rows come in the order Hyper scans them
-                    if (schema.fields.every(field => field.name !== RESULT_ROW_COLUMN)) {
-                        return await connection.query(`SELECT * FROM ${source}`);
-                    }
-                    // The result of a query streams in the order of its top-level ORDER BY. The column is left out
-                    // once the rows are read, the selected table shares the vectors of the read.
-                    const table = await connection.query(`SELECT * FROM ${source} ORDER BY "${RESULT_ROW_COLUMN}"`);
-                    return table.select(schema.fields.map(field => field.name).filter(field => field !== RESULT_ROW_COLUMN));
-                } finally {
-                    await connection.close();
-                }
+                // The result of a query streams in the order of its top-level ORDER BY. The column is left out
+                // once the rows are read, the selected table shares the vectors of the read.
+                const table = await connection.query(`SELECT * FROM ${source} ORDER BY "${RESULT_ROW_COLUMN}"`);
+                return table.select(schema.fields.map(field => field.name).filter(field => field !== RESULT_ROW_COLUMN));
             } finally {
-                await release();
+                await connection.close();
             }
         },
         readFile: async (workbookId, name) => {
@@ -298,8 +259,9 @@ export function createWorkbookResultFiles(options: WorkbookResultFilesOptions = 
         },
         move: async (workbookId, from, to) => {
             const dir = await directory(workbookId, false);
-            if (dir == null) return true;
-            return await exclusively(workbookId, from, () => moveFile(dir, from, dir, to));
+            if (dir == null) return;
+            await moveFile(dir, from, dir, to);
+            markStale(workbookId);
         },
         remove,
     };

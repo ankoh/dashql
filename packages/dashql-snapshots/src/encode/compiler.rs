@@ -105,6 +105,8 @@ impl Host for RecordingHost {
 }
 
 impl RunHost for RecordingHost {
+    type Pin = ();
+
     fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError> {
         Ok(StatementTrace { trace_id: trace_id.unwrap_or(1), span_id: 1 })
     }
@@ -125,11 +127,8 @@ impl RunHost for RecordingHost {
     fn has_results(&self) -> bool {
         false
     }
-    fn pin_result(&self, _script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static {
+    fn pin_result(&self, _script: &str) -> impl Future<Output = Result<Option<PinnedResult<()>>, HostError>> + 'static {
         std::future::ready(Ok(None))
-    }
-    fn release_pin(&self, _pin: u64) -> impl Future<Output = ()> + 'static {
-        std::future::ready(())
     }
     fn mount_prefix(&self) -> Option<String> {
         Some(PLANNER_MOUNT_PREFIX.to_string())
@@ -138,8 +137,8 @@ impl RunHost for RecordingHost {
         self.next_file.set(self.next_file.get() + 1);
         format!("t{}.parquet", self.next_file.get())
     }
-    fn pin_file(&self, _path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
-        std::future::ready(Ok(0))
+    fn pin_file(&self, _path: &str) -> impl Future<Output = Result<(), HostError>> + 'static {
+        std::future::ready(Ok(()))
     }
     fn write_file(&self, _path: &str, _query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static {
         std::future::ready(Ok(1))

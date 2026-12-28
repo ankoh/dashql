@@ -6,6 +6,8 @@
 //! need the outcome: a failure of the platform is logged, the results are a convenience.
 
 use std::cell::RefCell;
+use std::collections::{HashMap, HashSet};
+use std::rc::Rc;
 
 use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::workbook::WorkbookEffect;
@@ -45,30 +47,83 @@ pub(crate) async fn remove_garbage(platform: &JsPlatform, workbook_id: &str, lis
     }
 }
 
-/// The result of a script, pinned until the pin is released: the id of the pin and the file. None if the script has
-/// none. A file that another window removes before the pin is none either: the pinned file is looked up again, once it
-/// is pinned nobody removes it.
+/// The files of the results that are read or written, by workbook and name. Only one window of the app uses the storage
+/// (`AppOwnership`), so its runtime knows every reader. Clones share the files.
+#[derive(Clone, Default)]
+pub(crate) struct ResultPins(Rc<RefCell<PinnedFiles>>);
+
+#[derive(Default)]
+struct PinnedFiles {
+    /// How often each file is pinned
+    pinned: HashMap<(String, String), u32>,
+    /// The files that were moved or removed, a listing that began before still names them. New files have new names.
+    removed: HashSet<(String, String)>,
+}
+
+/// Keeps a file of the results from being moved or removed until it is dropped
+pub(crate) struct ResultPin {
+    pins: ResultPins,
+    file: (String, String),
+}
+
+impl Drop for ResultPin {
+    fn drop(&mut self) {
+        // Nothing holds the files longer than one of the functions below
+        let Ok(mut files) = self.pins.0.try_borrow_mut() else { return };
+        if let Some(count) = files.pinned.get_mut(&self.file) {
+            *count -= 1;
+            if *count == 0 {
+                files.pinned.remove(&self.file);
+            }
+        }
+    }
+}
+
+impl ResultPins {
+    /// Pin a file, none if it was moved or removed
+    pub fn pin(&self, workbook_id: &str, name: &str) -> Option<ResultPin> {
+        let file = (workbook_id.to_string(), name.to_string());
+        let mut files = self.0.borrow_mut();
+        if files.removed.contains(&file) {
+            return None;
+        }
+        *files.pinned.entry(file.clone()).or_default() += 1;
+        Some(ResultPin { pins: self.clone(), file })
+    }
+
+    /// Pin a file that is about to be written, an imported file may have the name of a file that was removed
+    pub fn pin_new(&self, workbook_id: &str, name: &str) -> Option<ResultPin> {
+        self.keep(workbook_id, name);
+        self.pin(workbook_id, name)
+    }
+
+    /// Take a file away from the readers that come later, false if it is pinned and stays
+    pub fn begin_removal(&self, workbook_id: &str, name: &str) -> bool {
+        let file = (workbook_id.to_string(), name.to_string());
+        let mut files = self.0.borrow_mut();
+        !files.pinned.contains_key(&file) && {
+            files.removed.insert(file);
+            true
+        }
+    }
+
+    /// A file is there, e.g. since its removal failed
+    pub fn keep(&self, workbook_id: &str, name: &str) {
+        self.0.borrow_mut().removed.remove(&(workbook_id.to_string(), name.to_string()));
+    }
+}
+
+/// The result of a script, its file is pinned until the pin is dropped. None if the script has none, or if its file was
+/// removed during the listing.
 pub(crate) async fn pin_result(
     platform: &JsPlatform,
     workbook_id: &str,
     script: &str,
-) -> Result<Option<(u64, StoredResult)>, HostError> {
+) -> Result<Option<(ResultPin, StoredResult)>, HostError> {
     let Some(result) = listing(platform, workbook_id, None).await?.result(script).cloned() else {
         return Ok(None);
     };
-    let pin = platform.results_pin(workbook_id, &result.file.name).await?;
-    let present = match platform.results_files(workbook_id).await {
-        Ok(files) => files.iter().any(|file| file.name == result.file.name),
-        Err(error) => {
-            platform.results_release(pin).await;
-            return Err(error);
-        }
-    };
-    if !present {
-        platform.results_release(pin).await;
-        return Ok(None);
-    }
-    Ok(Some((pin, result)))
+    Ok(platform.result_pins().pin(workbook_id, &result.file.name).map(|pin| (pin, result)))
 }
 
 thread_local! {
@@ -174,5 +229,44 @@ pub(crate) fn follow_effects(platform: &JsPlatform, workbook_id: &str, effects: 
                 );
             }
         }));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_pinned_file_stays_until_its_last_pin_is_dropped() {
+        let pins = ResultPins::default();
+        let first = pins.pin("w", "a.parquet");
+        let second = pins.clone().pin("w", "a.parquet");
+        assert!(first.is_some() && second.is_some());
+        assert!(!pins.begin_removal("w", "a.parquet"));
+        // The other files, and those of other workbooks, are free
+        assert!(pins.begin_removal("w", "b.parquet"));
+        assert!(pins.begin_removal("v", "a.parquet"));
+        drop(first);
+        assert!(!pins.begin_removal("w", "a.parquet"));
+        drop(second);
+        assert!(pins.begin_removal("w", "a.parquet"));
+    }
+
+    #[test]
+    fn a_file_that_is_removed_can_not_be_pinned_until_it_is_written_again() {
+        let pins = ResultPins::default();
+        assert!(pins.begin_removal("w", "a.parquet"));
+        // A listing that began before the removal still names the file
+        assert!(pins.pin("w", "a.parquet").is_none());
+        // An import writes a file of the same name
+        let written = pins.pin_new("w", "a.parquet");
+        assert!(written.is_some());
+        assert!(!pins.begin_removal("w", "a.parquet"));
+        drop(written);
+        assert!(pins.pin("w", "a.parquet").is_some());
+        // A removal that failed leaves the file
+        assert!(pins.begin_removal("w", "a.parquet"));
+        pins.keep("w", "a.parquet");
+        assert!(pins.pin("w", "a.parquet").is_some());
     }
 }

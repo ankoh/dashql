@@ -58,12 +58,12 @@ that are gone. A refresh doesn't wait for readers, queries that run keep reading
 refuses a refresh while its queries run, the mount stays stale then and the next use tries again: a result never
 reuses a name.
 
-Readers pin the files they read with a shared Web Lock named `dashql-workbook-results/<workbook-id>/<name>`, which spans
-the windows of the app. A write pins its new file and its temporary file. A removal or rename only touches a file if it
-gets the exclusive lock at once (`ifAvailable`), pinned files stay and the next listing removes them once they are
-free. The release of a pin resolves once the lock is released. A caller of the runtime that hands a file on, the page
-that copies the result of a script for an agent (`dashql run`), uses it through `withStoredResult`, which pins the file
-until the callback settled.
+The runtime counts who reads or writes each file (`ResultPins` of `runtime/results.rs`). A pin keeps its file until it
+is dropped: a removal or rename leaves a pinned file alone, the next listing removes it once it is free. A file whose
+removal began can't be pinned any more, a listing that still names it finds no result. The counts hold within one
+runtime, only one tab or window of the app uses the storage (`AppOwnership`). A caller of the runtime that hands a file
+on, the page that copies the result of a script for an agent (`dashql run`), uses it through `withStoredResult`, which
+keeps the file until the callback settled.
 
 ## The Platform and the Core
 
@@ -77,13 +77,12 @@ or removed.
 | --- | --- |
 | `files(workbookId)` | The Parquet files of the results folder with their sizes and modification times |
 | `mount(database, workbookId)` | Mount the folder, refresh a stale mount |
-| `pin(workbookId, name)` | Keep a file while it is read or written, resolves with the release |
 | `writeTable(database, workbookId, table, name)` | Write a table as a file, moved in place once complete |
-| `readTable(database, workbookId, name)` | Read a pinned file into an Arrow table |
+| `readTable(database, workbookId, name)` | Read a file into an Arrow table, none if it is gone |
 | `readFile(workbookId, name)` | The bytes of a file, e.g. for an export |
 | `importFile(workbookId, name, data, crc32)` | Stream bytes into a new file, checked against the CRC-32 |
-| `move(workbookId, from, to)` | Rename a file that nobody reads, false if it is pinned |
-| `remove(workbookId, name)` | Remove a file that nobody reads, false if it is pinned |
+| `move(workbookId, from, to)` | Rename a file |
+| `remove(workbookId, name)` | Remove a file |
 
 ## Result Keys
 
@@ -295,11 +294,8 @@ results of the workbook (`script_references.md`). The planner takes the file nam
   when the run ended. A materialized result that is no result of a script is a transient file.
 - A refresh runs every producer anew and writes its result the same way.
 
-The run pins every file it writes or reads until it ended, then it removes its transient files. The runtime keeps
-the pins of a run by their ids and releases them through `results.release` (`workbook_run/engine.rs`), the platform
-only maps an id to the release of its pin (`query/result_pins.ts`) and releases the pins that are left when the runtime
-is destroyed. Transient files that a closed window left behind are nobody's pins any more, the next listing in any
-window removes them.
+The run pins every file it writes or reads until it ended, then it removes its transient files. Transient files that a
+closed window left behind are garbage once they are an hour old, the next listing removes them then.
 
 ## Exported and Published Results
 
@@ -309,7 +305,7 @@ is a table of its own, `workbook_result_<id>.parquet`, and a row of `workbook_re
 the generation of its file and its table (`script_name`, `cache_key`, `generation`, `table_name`, see
 `workbook_tables.md`). The export takes the file of
 every script, also an outdated one: it is what the card shows. It pins the files until the archive holds them. A
-file that is gone once it is pinned, or that can't be read, is no stored result: the archive leaves it out and the log
+file that was removed meanwhile, or that can't be read, is no stored result: the archive leaves it out and the log
 names it. `withStoredResult` resolves with null for such a file.
 
 An import adds every result whose script name names a script of the imported workbook as the file of that script,

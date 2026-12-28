@@ -67,17 +67,18 @@ pub struct StatementRequest {
     pub trace: StatementTrace,
 }
 
-/// The stored result of a script, its file is neither replaced nor removed until the run releases the pin
-#[derive(Clone, Debug, PartialEq)]
-pub struct PinnedResult {
-    /// The id of the pin
-    pub pin: u64,
+/// The stored result of a script, its file is neither replaced nor removed until the run drops the pin
+pub struct PinnedResult<P> {
+    pub pin: P,
     /// The file below the mount prefix, with its key and when it was written
     pub file: StoredFile,
 }
 
 /// What a run asks of the host
 pub trait RunHost: Host {
+    /// Keeps a file of the results from being replaced or removed until it is dropped
+    type Pin: 'static;
+
     /// A new span of a trace of the log, of a new trace without one
     fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError>;
     /// Run a statement on its connection. Returns the query of the statement and a future that completes once its result
@@ -96,9 +97,10 @@ pub trait RunHost: Host {
     /// Does the workbook store the results of its scripts?
     fn has_results(&self) -> bool;
     /// Look up the stored result of a script and pin its file, none if the script has none
-    fn pin_result(&self, script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static;
-    /// Release a pin
-    fn release_pin(&self, pin: u64) -> impl Future<Output = ()> + 'static;
+    fn pin_result(
+        &self,
+        script: &str,
+    ) -> impl Future<Output = Result<Option<PinnedResult<Self::Pin>>, HostError>> + 'static;
 
     /// The directory of the files of the materialized results of the run, the results of the workbook; none without
     /// the compute database
@@ -107,8 +109,8 @@ pub trait RunHost: Host {
     /// without a key
     fn new_file_name(&self, result: Option<(&str, &str)>) -> String;
     /// Mount the results of the workbook in the compute database and pin a file below the prefix, also one that the
-    /// run is about to write. Returns the id of the pin.
-    fn pin_file(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static;
+    /// run is about to write.
+    fn pin_file(&self, path: &str) -> impl Future<Output = Result<Self::Pin, HostError>> + 'static;
     /// Write the result of a statement as Parquet file at a path below the prefix that the run pinned, returns its rows.
     /// The older files of the script stay until the run ended.
     fn write_file(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static;

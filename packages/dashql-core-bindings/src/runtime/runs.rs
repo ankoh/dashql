@@ -44,7 +44,7 @@ use super::changes::Slice;
 use super::connections::Connections;
 use super::persistence::attachments_value;
 use super::queries::{QueryDescription, QueryOptions};
-use super::results;
+use super::results::{self, ResultPin};
 use super::telemetry::{RunTelemetry, Telemetry};
 use super::workbooks::{Changed, Workbooks};
 use crate::host::JsPlatform;
@@ -1033,6 +1033,8 @@ impl OnHost for RuntimeRunHost {
 }
 
 impl RunHost for RuntimeRunHost {
+    type Pin = ResultPin;
+
     fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError> {
         let (trace_id, span_id) = self.platform.new_trace(trace_id)?;
         Ok(StatementTrace { trace_id, span_id })
@@ -1077,7 +1079,10 @@ impl RunHost for RuntimeRunHost {
         self.platform.has_results()
     }
 
-    fn pin_result(&self, script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static {
+    fn pin_result(
+        &self,
+        script: &str,
+    ) -> impl Future<Output = Result<Option<PinnedResult<ResultPin>>, HostError>> + 'static {
         let platform = self.platform.clone();
         let workbook_id = self.workbook_id.clone();
         let script = script.to_string();
@@ -1085,10 +1090,6 @@ impl RunHost for RuntimeRunHost {
             let pinned = results::pin_result(&platform, &workbook_id, &script).await?;
             Ok(pinned.map(|(pin, result)| PinnedResult { pin, file: result.file }))
         }
-    }
-
-    fn release_pin(&self, pin: u64) -> impl Future<Output = ()> + 'static {
-        self.platform.results_release(pin)
     }
 
     fn mount_prefix(&self) -> Option<String> {
@@ -1128,14 +1129,15 @@ impl RunHost for RuntimeRunHost {
         async move { write?.await }
     }
 
-    fn pin_file(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
+    fn pin_file(&self, path: &str) -> impl Future<Output = Result<ResultPin, HostError>> + 'static {
         let platform = self.platform.clone();
         let workbook_id = self.workbook_id.clone();
         let name = self.file_of_path(path);
         async move {
-            let name = name?;
+            let pin = platform.result_pins().pin(&workbook_id, &name?);
+            let pin = pin.ok_or_else(|| HostError::new("The stored result is gone"))?;
             platform.results_mount(&workbook_id).await?;
-            platform.results_pin(&workbook_id, &name).await
+            Ok(pin)
         }
     }
 

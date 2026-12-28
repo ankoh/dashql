@@ -208,8 +208,8 @@ empty `logs/` folder at startup, before the instance settings apply.
 A runtime in Node keeps its files in a folder of its own with the same layout: `workbooks/<id>/results/`,
 `workbooks/<id>/attachments/` and `instances/<id>/`. The modules of the runtime reach it through the handles of
 `node/node_directory_handle.ts` instead of `navigator.storage`, and the Node build of hyperdb-wasm mounts it at `/mnt/fs`,
-so the Hyper paths are the ones of the browser. It is not the root of the app. The Web Locks of its stored results span
-one process, see `docs/design/dashql_runtime.md`.
+so the Hyper paths are the ones of the browser. It is not the root of the app. Only one process
+may use a root at a time, see `docs/design/dashql_runtime.md`.
 
 ## Native workbooks
 

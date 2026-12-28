@@ -135,8 +135,8 @@ the results of the workbook, `/mnt/external/results/<workbook>`. The host names 
 `<script>.<key>.<gen>.parquet`, a transient file without a key. The terminal node of a materialized script runs on its
 own connection, the host loads its result into the compute Hyper and writes it with `COPY ... TO '<prefix>/<file>'`
 before the nodes that scan it start (`pin_file`, `write_file` of the run host). A scan reads the byte ranges it needs
-from disk, nothing of a file is held in memory. The run pins every file it writes or reads, so other windows leave them
-alone, and keeps the pins itself. Once it ended, a failed run after its running statements ended, it releases them;
+from disk, nothing of a file is held in memory. The run pins every file it writes or reads, so nothing removes
+them meanwhile. Once it ended, a failed run after its running statements ended, it drops the pins;
 the files of scripts stay with the workbook, the transient files are removed (`results.remove`). The terminal query of a
 script that runs stores its result as the new file of the script.
 

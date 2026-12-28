@@ -1016,7 +1016,7 @@ impl Runtime {
     }
 
     /// Use the file of the stored result of a script while it is pinned: `callback` gets its name below the results of
-    /// the workbook, the pin is released once the promise of `callback` settled. Resolves with what `callback` resolves
+    /// the workbook, the file is free once the promise of `callback` settled. Resolves with what `callback` resolves
     /// with, null if the script has no stored result (docs/design/workbook_results.md).
     #[wasm_bindgen(js_name = withStoredResult, unchecked_return_type = "Promise<unknown>")]
     pub fn with_stored_result(
@@ -1030,15 +1030,13 @@ impl Runtime {
             if !platform.has_results() {
                 return Ok(JsValue::NULL);
             }
-            let retained =
+            let pinned =
                 results::pin_result(&platform, &workbook_id, &script).await.map_err(|error| error_value(&error))?;
-            let Some((id, result)) = retained else { return Ok(JsValue::NULL) };
-            let used = match callback.call1(&JsValue::NULL, &JsValue::from_str(&result.file.name)) {
+            let Some((_pin, result)) = pinned else { return Ok(JsValue::NULL) };
+            match callback.call1(&JsValue::NULL, &JsValue::from_str(&result.file.name)) {
                 Ok(value) => JsFuture::from(Promise::resolve(&value)).await,
                 Err(error) => Err(error),
-            };
-            platform.results_release(id).await;
-            used
+            }
         })
     }
 
@@ -1054,19 +1052,15 @@ impl Runtime {
         text: String,
         #[wasm_bindgen(unchecked_param_type = "(text: string) => Promise<unknown>")] callback: Function,
     ) -> Promise {
-        let (runs, platform) = (self.runs.clone(), self.platform.clone());
+        let runs = self.runs.clone();
         future_to_promise(async move {
             let planned = runs.plan_statement(workbook_id, connection_id, text.clone()).await;
             let planned = planned.map_err(|error| error_value(&error))?;
-            let text = planned.text.unwrap_or(text);
-            let ran = match callback.call1(&JsValue::NULL, &JsValue::from_str(&text)) {
+            let (text, _pins) = (planned.text.unwrap_or(text), planned.pins);
+            match callback.call1(&JsValue::NULL, &JsValue::from_str(&text)) {
                 Ok(value) => JsFuture::from(Promise::resolve(&value)).await,
                 Err(error) => Err(error),
-            };
-            for pin in planned.pins {
-                platform.results_release(pin).await;
             }
-            ran
         })
     }
 

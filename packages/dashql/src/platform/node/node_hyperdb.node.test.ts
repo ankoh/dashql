@@ -7,7 +7,6 @@ import { copyArrowTableAsParquet } from '../hyperdb/hyperdb_parquet_export.js';
 import { setOPFSRootProvider } from '../opfs_root.js';
 import { createWorkbookResultFiles, RESULT_ROW_COLUMN, resultsMountPath } from '../workbook/workbook_result_files.js';
 import { startNodeHyperEngine } from './node_hyperdb.js';
-import { PROCESS_LOCKS } from './node_locks.js';
 
 /// The instance folders of a root, without the files of their locks
 const instanceFolders = (root: string) => readdirSync(path.join(root, 'instances'), { withFileTypes: true }).filter(entry => entry.isDirectory()).map(entry => entry.name);
@@ -22,7 +21,7 @@ async function openNodeComputeDatabase(root: string) {
     const database = await engine.createDatabase({ compute: 'compute.hyper', default: 'user.hyper' });
     return {
         database,
-        results: createWorkbookResultFiles({ locks: PROCESS_LOCKS as unknown as LockManager }),
+        results: createWorkbookResultFiles(),
         async close() {
             try {
                 await database.terminate();
@@ -55,7 +54,7 @@ describe('the embedded Hyper of Node', { timeout: 30_000 }, () => {
             expect(read?.numRows).toBe(3);
             expect(read?.getChild('name')?.toArray()).toEqual(['a', 'b', 'c']);
             // A file that is gone reads as none
-            expect(await hyper.results.remove(workbookId, name)).toBe(true);
+            await hyper.results.remove(workbookId, name);
             expect(await hyper.results.readTable(hyper.database, workbookId, name)).toBeNull();
         } finally {
             await hyper.close();

@@ -5,7 +5,6 @@ import * as perfMarks from '../../core/perf_marks.js';
 import type { QueryExecutionArgs } from '../../platform/connections/query_execution_args.js';
 import type { HyperDatabaseChannel } from '../../platform/connections/hyper/hyperdb_grpc_client.js';
 import type { HandleTable } from '../store/handles.js';
-import type { ResultPins } from './result_pins.js';
 import type { PlatformTables } from '../store/runtime_tables.js';
 import type { WorkbookResultFiles } from '../../platform/workbook/workbook_result_files.js';
 import type { QueryExecutionResponseStream, QueryStreamItem } from '../../platform/query/query_execution_state.js';
@@ -57,8 +56,6 @@ export interface QueryChannelsDependencies {
     computeDatabase: ComputeDatabase | null;
     /// The stored results of the scripts of the workbooks, null without
     results: WorkbookResultFiles | null;
-    /// The files of the results that the runtime keeps
-    pins: ResultPins;
 }
 
 /// The half of the queries of the runtime that touches the objects of the platform (docs/design/dashql_runtime.md). The
@@ -133,13 +130,11 @@ export class QueryChannels {
     /// The stored results of the scripts over the compute database. The platform only moves the files, the runtime
     /// names them and decides (docs/design/workbook_results.md).
     private createResults(files: WorkbookResultFiles, database: ComputeDatabase): core.RuntimeResults {
-        const { handles, pins } = this.deps;
+        const { handles } = this.deps;
         return {
             mount: workbookId => perfMarks.measure('results:mount', async () => await files.mount(await database(), workbookId), workbookId),
             unmount: workbookId => files.unmount(workbookId),
             files: workbookId => files.files(workbookId),
-            pin: async (workbookId, name) => pins.add(await files.pin(workbookId, name)),
-            release: id => pins.release(id),
             read: (workbookId, name) => perfMarks.measure('results:read', async () => {
                 const table = await files.readTable(await database(), workbookId, name);
                 if (table == null) return null;

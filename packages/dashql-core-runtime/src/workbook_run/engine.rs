@@ -277,8 +277,8 @@ struct Run<H: RunHost> {
     launched: Cell<bool>,
     /// The traces of the log of the scripts, by feed index, from their first statement on
     traces: RefCell<BTreeMap<u32, u64>>,
-    /// The pins of the files that the run reads, scans and writes, by the ids of the host, released once the run ended
-    pins: RefCell<Vec<u64>>,
+    /// The pins of the files that the run reads, scans and writes, dropped once the run ended
+    pins: RefCell<Vec<H::Pin>>,
     /// The transient files of the results that the run materializes, removed once it released its pins
     transient: RefCell<Vec<String>>,
     /// The failure that stops the run, e.g. a change of the workbook. A failed statement fails its script only.
@@ -1083,9 +1083,7 @@ impl<H: RunHost> Run<H> {
     /// Release the files that the run pinned, then remove its transient files, which nobody pins any more
     async fn release_files(&self) {
         let pins = std::mem::take(&mut *self.pins.borrow_mut());
-        for pin in pins {
-            self.host.release_pin(pin).await;
-        }
+        drop(pins);
         let transient = std::mem::take(&mut *self.transient.borrow_mut());
         for name in transient {
             self.host.remove_file(&name).await;

@@ -99,9 +99,9 @@ struct FakeHost {
 }
 
 impl FakeHost {
-    fn next_file(&self) -> u64 {
+    fn next_pin(&self) -> TestPin {
         self.next_file.set(self.next_file.get() + 1);
-        self.next_file.get()
+        TestPin { id: self.next_file.get(), state: self.state.clone() }
     }
 }
 
@@ -125,7 +125,21 @@ impl Host for FakeHost {
     }
 }
 
+/// The pin of a file, records its release
+struct TestPin {
+    id: u64,
+    state: Rc<RefCell<HostState>>,
+}
+
+impl Drop for TestPin {
+    fn drop(&mut self) {
+        self.state.borrow_mut().calls.push(format!("release {}", self.id));
+    }
+}
+
 impl RunHost for FakeHost {
+    type Pin = TestPin;
+
     fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError> {
         let mut state = self.state.borrow_mut();
         state.traces += 1;
@@ -180,10 +194,13 @@ impl RunHost for FakeHost {
     fn has_results(&self) -> bool {
         !self.state.borrow().without_results
     }
-    fn pin_result(&self, script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static {
+    fn pin_result(
+        &self,
+        script: &str,
+    ) -> impl Future<Output = Result<Option<PinnedResult<TestPin>>, HostError>> + 'static {
         let key = self.state.borrow().stored.get(script).cloned();
         let file = key.map(|key| PinnedResult {
-            pin: self.next_file(),
+            pin: self.next_pin(),
             file: StoredFile {
                 name: self.state.borrow().names.get(script).cloned().unwrap_or_else(|| format!("{script}.parquet")),
                 key,
@@ -193,7 +210,7 @@ impl RunHost for FakeHost {
         });
         let mut state = self.state.borrow_mut();
         if let Some(file) = &file {
-            state.calls.push(format!("pin-result {}", file.pin));
+            state.calls.push(format!("pin-result {}", file.pin.id));
         }
         let gate = state.result_gate.take();
         async move {
@@ -202,10 +219,6 @@ impl RunHost for FakeHost {
             }
             Ok(file)
         }
-    }
-    fn release_pin(&self, file: u64) -> impl Future<Output = ()> + 'static {
-        self.state.borrow_mut().calls.push(format!("release {file}"));
-        std::future::ready(())
     }
     fn mount_prefix(&self) -> Option<String> {
         self.mounts.clone()
@@ -216,10 +229,10 @@ impl RunHost for FakeHost {
         state.generations += 1;
         format!("{script}.{key}.{}.parquet", state.generations)
     }
-    fn pin_file(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
-        let pin = self.next_file();
+    fn pin_file(&self, path: &str) -> impl Future<Output = Result<TestPin, HostError>> + 'static {
+        let pin = self.next_pin();
         let mut state = self.state.borrow_mut();
-        state.calls.push(format!("pin {pin} {path}"));
+        state.calls.push(format!("pin {} {path}", pin.id));
         let gate = state.pin_gate.take();
         async move {
             if let Some(gate) = gate {

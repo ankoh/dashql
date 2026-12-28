@@ -52,31 +52,16 @@ describe('the results of the workbooks', () => {
         expect(files[0].mtimeMs).toBeGreaterThan(0);
     });
 
-    it('moves and removes files that nobody reads, also those of other windows', async () => {
-        const reader = results();
-        const writer = results();
-        const read = await put('a.k.00000001.parquet');
-        const free = await put('b.k.00000002.parquet');
-        const release = await reader.pin(WORKBOOK, read);
-        // Another instance shares the locks of the origin
-        expect(await writer.remove(WORKBOOK, read)).toBe(false);
-        expect(await writer.move(WORKBOOK, read, 'c.k.00000003.parquet')).toBe(false);
-        expect(await writer.move(WORKBOOK, free, 'd.k.00000004.parquet')).toBe(true);
-        expect(await names()).toEqual([read, 'd.k.00000004.parquet']);
-        await release();
-        expect(await writer.remove(WORKBOOK, read)).toBe(true);
+    it('moves and removes files', async () => {
+        const r = results();
+        const first = await put('a.k.00000001.parquet');
+        const second = await put('b.k.00000002.parquet');
+        await r.move(WORKBOOK, second, 'd.k.00000004.parquet');
+        expect(await names()).toEqual([first, 'd.k.00000004.parquet']);
+        await r.remove(WORKBOOK, first);
         // A file that is gone is removed
-        expect(await writer.remove(WORKBOOK, read)).toBe(true);
+        await r.remove(WORKBOOK, first);
         expect(await names()).toEqual(['d.k.00000004.parquet']);
-    });
-
-    it('fails a pin whose lock can not be requested', async () => {
-        const locks = { request: vi.fn(async () => { throw new DOMException('The request is denied', 'SecurityError'); }) };
-        const r = createWorkbookResultFiles({ getRoot: async () => root, locks: locks as unknown as LockManager });
-        await expect(r.pin(WORKBOOK, 'a.k.00000001.parquet')).rejects.toThrow('The request is denied');
-        // So does a read of a file, which pins it
-        await put('a.k.00000001.parquet');
-        await expect(r.readTable({} as EmbeddedComputeDatabase, WORKBOOK, 'a.k.00000001.parquet')).rejects.toThrow('The request is denied');
     });
 
     it('imports bytes as a new file and leaves no file if the CRC-32 differs', async () => {

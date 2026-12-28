@@ -45,7 +45,6 @@ the module, supplies its I/O and holds the views, see [core_first.md](../agents/
   that turn platform objects into the platform of the core: `query/query_channels.ts` (the channels of the host and the
   stored results), `query/query_result_stream.ts`, `compute_platform.ts`, `compute_database.ts`
   (the compute database of the platform and whether it is ready), `run_mounts.ts`,
-  `query/result_pins.ts` (the releases of the pins of the result files that the runtime keeps, by id),
   `runtime_storage.ts` (`StorageCommands`, the commands of the storage writer),
   `runtime_telemetry.ts` (`TelemetryCommands`, the telemetry events of the instance),
   `workbook_archives.ts`, `platform_requests.ts` (the fetches and OAuth flows that `destroy` aborts),
@@ -140,7 +139,7 @@ declared in `packages/dashql-core-bindings/src/host.rs`) from the members above,
 | `compute` | The compute database: import a table by handle, create a table from a SELECT, query into Arrow IPC or into a table, drop, cancel a run | `compute_platform.ts` |
 | `http` | `fetch` and `abort` by id | `platform_requests.ts` |
 | `channels` | `connect` a setup's channel of the host, `hyperLinkToken`, and the queries of host channels: `open` (keeps a record of the query until `forget`), `next`, `cancel` (also of a query that `open` still opens), `forget` | `query/query_channels.ts` |
-| `results` | `mount`, `unmount`, `files`, `pin`, `release`, `read`, `write`, `file`, `import`, `move`, `remove`: the Parquet files of `workbooks/<id>/results/` ([workbook_results.md](workbook_results.md)) | `query/query_channels.ts`, the pins in `query/result_pins.ts` |
+| `results` | `mount`, `unmount`, `files`, `read`, `write`, `file`, `import`, `move`, `remove`: the Parquet files of `workbooks/<id>/results/` ([workbook_results.md](workbook_results.md)) | `query/query_channels.ts` |
 | `mounts` | The attachments of the workbooks in the compute database, unmounted when their workbook is deleted | `run_mounts.ts` |
 | `crypto` | `randomUuid`, `sha256` (the core has no randomness and no SHA-256) | `crypto` of the platform |
 | `oauth` | PKCE, flow info, loopback and redirect-page authorization, abort | `platform_requests.ts` |
@@ -351,7 +350,7 @@ than the module returns: the flush of the store after the command, handles for t
 The facade and the adapters of the platform decide nothing: the order of a handover, which files a run keeps and when
 it lets go of them, how ids of workbooks compare, the NFC of names, the defaults of options and the log of refused
 actions are the module's. What stays in TypeScript is the JavaScript side of a call: an object by the id that Rust
-names it with (the pins of the result files, the fetches, the OAuth flows, the records of the queries of host channels, the
+names it with (the fetches, the OAuth flows, the records of the queries of host channels, the
 abort controllers of compute runs), the errors of JavaScript that a failure becomes, and the identity of the objects
 that React holds (a catalog per `catalogId`, the arrays of an analysis that an editor update left out). Each command
 is a typed method with its contract rather than a generated table, the app reads its types and docs.
@@ -395,8 +394,7 @@ does nothing, and the storage commands do nothing. A wait for a compute database
 runs stop, the catalog loader stops, the writes of the stored results and the pending writes of the storage
 finish, then the imports are dropped, the setups and queries cancelled and the computations deleted, and the platform is
 fenced. The store then takes the last changes, the projection of the scripts destroys its session handles, the module is
-freed, the fetches and OAuth flows are aborted, and the pins of the result files that are left are released
-(`ResultPins.close`); a pin that arrives later is released at once.
+freed and the fetches and OAuth flows are aborted.
 
 ### Handles
 

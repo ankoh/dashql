@@ -10,39 +10,27 @@ use wasm_bindgen::JsValue;
 
 use super::Runs;
 use crate::runtime::persistence::attachments_value;
-use crate::runtime::results;
+use crate::runtime::results::{self, ResultPin};
 
 /// A statement that is ready to run
-#[derive(Default)]
 pub(crate) struct ShellStatement {
     /// The text to run, none for a statement that reads nothing of the workbook and runs as written
     pub(crate) text: Option<String>,
-    /// The pins of the stored results that the text scans, released once it ran
-    pub(crate) pins: Vec<u64>,
+    /// The pins of the stored results that the text scans, dropped once it ran
+    pub(crate) pins: Vec<ResultPin>,
 }
 
 impl Runs {
-    /// Plan a statement on a connection and mount the files it reads. The caller releases the pins, a failure releases
-    /// them here.
+    /// Plan a statement on a connection and mount the files it reads. The caller keeps the pins until it ran.
     pub(crate) async fn plan_statement(
         self: Rc<Self>,
         workbook_id: String,
         connection_id: String,
         text: String,
     ) -> Result<ShellStatement, HostError> {
-        let mut planned = ShellStatement::default();
-        match self.plan_statement_files(&workbook_id, &connection_id, &text, &mut planned.pins).await {
-            Ok(text) => {
-                planned.text = text;
-                Ok(planned)
-            }
-            Err(error) => {
-                for pin in planned.pins {
-                    self.platform.results_release(pin).await;
-                }
-                Err(error)
-            }
-        }
+        let mut pins = Vec::new();
+        let text = self.plan_statement_files(&workbook_id, &connection_id, &text, &mut pins).await?;
+        Ok(ShellStatement { text, pins })
     }
 
     async fn plan_statement_files(
@@ -50,7 +38,7 @@ impl Runs {
         workbook_id: &str,
         connection_id: &str,
         text: &str,
-        pins: &mut Vec<u64>,
+        pins: &mut Vec<ResultPin>,
     ) -> Result<Option<String>, HostError> {
         let busy = |_| HostError::new("The workbook is busy");
         let connection =

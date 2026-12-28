@@ -628,18 +628,12 @@ impl ExecutorHost for QueryHost {
         name: &str,
     ) -> impl Future<Output = Result<(), HostError>> + 'static {
         // The write holds the run, its table is there. The platform takes the table when it is called.
-        let platform = self.platform.clone();
-        let (workbook_id, name) = (workbook_id.to_string(), name.to_string());
         let write = match run.result() {
-            Some(table) => Ok((table, platform.results_pin(&workbook_id, &name))),
+            Some(table) => Ok(self.platform.results_write(workbook_id, name, table)),
             None => Err(HostError::new("The query has no result")),
         };
         async move {
-            let (table, pin) = write?;
-            let pin = pin.await?;
-            let written = platform.results_write(&workbook_id, &name, table).await;
-            platform.results_release(pin).await;
-            written?;
+            write?.await?;
             // The older files of the script stay until the run ended, the newest file is the result of the script.
             // Removing them now would make the compute database forget them while the queries of the run use it.
             Ok(())

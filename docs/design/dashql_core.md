@@ -367,8 +367,8 @@ online keeps its requested refresh until it comes online. `refreshCatalog(id, fo
   stored result of its key and is skipped without one, the run takes every other connection.
 - The run pins the stored results that it looks up (`RunHost::pin_result`) and the files that it scans and writes
   (`pin_file`), and knows its transient files by their names. Once it ended, a failed run after its running statements
-  ended, it releases the pins (`release_pin`) and then removes the transient files (`remove_file`). A file that it
-  pinned while it stopped is released with the others.
+  ended, it drops the pins and then removes the transient files (`remove_file`). A file that it pinned while it stopped
+  is released with the others.
 
 See [workbook_graph_execution.md](workbook_graph_execution.md).
 
@@ -557,7 +557,7 @@ the tests are part of `//packages/...`, the commands are in "Clippy" of
 Logic that fits semantically into the core is Rust in the module, see [core_first.md](../agents/core_first.md). The
 DOM, I/O and things that cross per value stay in TypeScript: fetch, OPFS, Web Locks, the embedded Hyper, ZIP
 archives (zip.js), the compilation of chart specs (vega-lite), the formatting of cells (`Intl`), React and CodeMirror.
-Bookkeeping stays in Rust: the platform maps the ids of the runtime to its objects, e.g. a pin of a result file, but which
+Bookkeeping stays in Rust: the platform maps the ids of the runtime to its objects, e.g. an Arrow table, but which
 of them a run holds and when they go is the runtime's (see [Commands](dashql_runtime.md#commands)).
 A port to Rust crosses per operation, never per value; never panics on engine input; names its offset unit (the editor
 APIs count UTF-16 code units, the core UTF-8 bytes); and keeps within the budget of the main thread, since a call into

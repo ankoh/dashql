@@ -35,7 +35,7 @@ const GENERATION_TIME_LENGTH: usize = 12;
 /// sequences.
 const SEQUENCE_START_BOUND: u32 = 1 << 28;
 /// The age after which a transient or empty file that nobody pins is garbage. Writing a file changes its time; the
-/// pins of a process of Node are not seen by another one on the same root, so a younger file may be written right now.
+/// platform writes a file under a transient name that nobody pins, so a younger file may be written right now.
 pub const GARBAGE_AFTER_MS: f64 = 60.0 * 60.0 * 1000.0;
 
 /// Is a text a number of lowercase hex digits?

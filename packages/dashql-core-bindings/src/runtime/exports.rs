@@ -2,7 +2,7 @@
 //! (docs/design/dashql_core.md, docs/design/workbook_tables.md).
 //!
 //! The runtime reads the workbook from the storage of the platform, the stored results of its scripts from the results
-//! of the workbook (pinned while the export reads them) and the live params and names of its connections from its
+//! of the workbook (pinned until the archive is written) and the live params and names of its connections from its
 //! registry. The format of the crate sanitizes the bundle for sharing and turns it into the workbook tables. The
 //! platform writes the tables as Parquet and the archive as a ZIP (`archives`), the attachments and results go into it
 //! by handle.
@@ -26,7 +26,7 @@ use wasm_bindgen::prelude::*;
 
 use super::archives::{bytes_value, list, object, HostFile, HostFiles};
 use super::connections::Connections;
-use super::results;
+use super::results::{self, ResultPin};
 use super::workbooks::Workbooks;
 use crate::host::JsPlatform;
 
@@ -95,21 +95,6 @@ pub(crate) struct Exports {
     pub workbooks: Rc<Workbooks>,
 }
 
-/// The stored results that an export pins until it ends
-struct PinnedResults {
-    platform: JsPlatform,
-    pins: Vec<u64>,
-}
-
-impl PinnedResults {
-    /// Let go of the files, a run may replace them again
-    async fn release(self) {
-        for pin in self.pins {
-            self.platform.results_release(pin).await;
-        }
-    }
-}
-
 /// An error of the format as an error of the host
 fn format_error(error: dashql_core::error::Error) -> HostError {
     HostError::new(error.what())
@@ -176,7 +161,7 @@ impl Exports {
         &self,
         workbook_id: &str,
         files: &HostFiles,
-        pinned: &mut PinnedResults,
+        pins: &mut Vec<ResultPin>,
     ) -> Result<(Vec<WorkbookBundleResult<HostFile>>, ExportedResults), HostError> {
         let scripts = self.script_files(workbook_id)?;
         let mut counts = ExportedResults { total_scripts: scripts.len() as u32, ..ExportedResults::default() };
@@ -188,7 +173,7 @@ impl Exports {
             let Some((pin, result)) = results::pin_result(&self.platform, workbook_id, &script).await? else {
                 continue;
             };
-            pinned.pins.push(pin);
+            pins.push(pin);
             // A file that can't be read is no stored result, the archive leaves it out
             let file = match self.platform.results_file(workbook_id, &result.file.name).await {
                 Ok(file) => file,
@@ -248,9 +233,10 @@ impl Exports {
             return Err(HostError::new(message));
         }
         let files = HostFiles::new(self.platform.clone());
-        let mut pinned = PinnedResults { platform: self.platform.clone(), pins: Vec::new() };
-        let outcome = self.export_pinned(&workbook_id, &options, &files, &mut pinned).await;
-        pinned.release().await;
+        // The stored results stay until the export ended
+        let mut pins = Vec::new();
+        let outcome = self.export_pinned(&workbook_id, &options, &files, &mut pins).await;
+        drop(pins);
         files.release();
         if let Err(error) = &outcome {
             let details = [("workbookId", workbook_id.as_str()), ("error", error.message())];
@@ -264,7 +250,7 @@ impl Exports {
         workbook_id: &str,
         options: &ExportOptions,
         files: &HostFiles,
-        pinned: &mut PinnedResults,
+        pins: &mut Vec<ResultPin>,
     ) -> Result<ExportOutcome, HostError> {
         let mut shared = SharedWorkbookExportOptions {
             with_login_hint: options.with_login_hint,
@@ -278,7 +264,7 @@ impl Exports {
         let bundle =
             super::archives::read_stored_bundle(&self.platform, &stamps, files, workbook_id, with_catalog).await?;
         let (results, counts) = if options.results.unwrap_or(false) {
-            self.pin_results(workbook_id, files, pinned).await?
+            self.pin_results(workbook_id, files, pins).await?
         } else {
             (Vec::new(), ExportedResults::default())
         };

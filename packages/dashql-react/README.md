@@ -119,7 +119,8 @@ function ConsoleRuntime(props: { core: DashQL; storage: AppStorage }) {
 ```
 
 Only one tab of an origin may write its storage: `AppOwnership` of `@akohn/dashql/platform/app_ownership` holds a Web
-Lock for the tab and hands over to another one. `settings.capabilities` turns off the extensions of SQL that the
+Lock for the tab and hands over to another one. Without it, tabs overwrite the workbooks and remove the stored results
+of each other. `settings.capabilities` turns off the extensions of SQL that the
 host doesn't offer ([capabilities.md](../../docs/design/capabilities.md)). The OAuth flow of a Salesforce connection is
 not in the packages yet.
 
