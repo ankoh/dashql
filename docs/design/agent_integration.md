@@ -186,7 +186,7 @@ that the next question resumes.
   the agent at the right end of the bar show it again. New conversation calls `agent.forget`.
 - **The feed holds only the scripts.** The questions are not entries of the feed: the feed is the folder of the
   scripts, the agent shows up there only through the scripts it writes and runs.
-- **The bar of Wobble** tells what the agent does in its status line (`agent_workbook_status.ts`) and the harness at
+- **The bar of Wobble** tells what the agent does in its status line (`workbook_status.ts`) and the harness at
   its right end. Wobble reads along while the agent works and squints happily when it answered; its bubble is the log
   of the workbook, which notes when questions start and end. The title of the window starts with `●` while an agent
   works.

@@ -85,11 +85,11 @@
 }
 
 /* Nothing happened yet */
-.status:not([data-tone]) {
+.status[data-state="ready"] {
     color: var(--color_fg_muted);
 }
 
-.status[data-tone="failed"] .status_text {
+.status[data-state="failed"] .status_text {
     color: var(--color_danger_fg);
 }
 

@@ -9,7 +9,7 @@ import * as core from '@akohn/dashql';
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
-import { LoggerProvider } from '../host/logger_provider.js';
+import { getGlobalLogger, LoggerProvider } from '../host/logger_provider.js';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { TestRuntime } from '../tests/test_runtime.js';
 import { addTestConnection } from '../tests/test_connections.js';
@@ -44,6 +44,8 @@ describe('WorkbookPage view transitions', () => {
     let feedUnmounts: number;
     let transitions: number;
     let setTransitions: (next: number) => void;
+    /// The props of the last render of the views
+    let viewsProps: Parameters<NonNullable<React.ComponentProps<typeof WorkbookPage>['views']>>[0];
 
     /// Capture what is committed, not what is rendered. The router navigates in a transition, which React renders
     /// in slices: a check between two slices would see the location of this component and the page of the old one.
@@ -96,7 +98,7 @@ describe('WorkbookPage view transitions', () => {
 
     const page = (
         <WorkbookPage
-            views={props => <><Feed />{props.area}</>}
+            views={props => { viewsProps = props; return <><Feed />{props.area}</>; }}
             shells={props => <Shells connectionId={props.connectionId} onPickConnection={props.onPickConnection} />}
             agent={() => <div data-testid="agent" />}
         />
@@ -179,6 +181,25 @@ describe('WorkbookPage view transitions', () => {
         await waitForRender(() => expect(location.pathname).toBe(workbookPath(WORKBOOK)));
         expect(feedMounts).toBe(1);
         expect(feedUnmounts).toBe(0);
+    });
+
+    it('keeps what happened last in every workbook and logs it', async () => {
+        render(workbookPath(WORKBOOK));
+        await seed([{ workbookId: WORKBOOK }, { workbookId: NEXT }]);
+        expect(viewsProps.lastEvent).toBeNull();
+        const ran = { source: 'query' as const, text: '1_orders ran', detail: 'in 12 ms', scriptKey: 1 };
+        act(() => viewsProps.onEvent(WORKBOOK, ran));
+        expect(viewsProps.lastEvent).toBe(ran);
+        const buffer = getGlobalLogger()!.buffer;
+        expect(buffer.at(buffer.length - 1)).toMatchObject({ target: 'workbook_status', message: '1_orders ran' });
+
+        // Another workbook has its own, the first one still has it when it shows again
+        act(() => navigate({ type: SELECT_WORKBOOK, value: NEXT }));
+        await waitForRender(() => expect(viewsProps.workbookScripts.workbookId).toBe(NEXT));
+        expect(viewsProps.lastEvent).toBeNull();
+        act(() => navigate({ type: SELECT_WORKBOOK, value: WORKBOOK }));
+        await waitForRender(() => expect(viewsProps.workbookScripts.workbookId).toBe(WORKBOOK));
+        expect(viewsProps.lastEvent).toBe(ran);
     });
 
     it('keeps the feed mounted while the shell and the agent show', async () => {

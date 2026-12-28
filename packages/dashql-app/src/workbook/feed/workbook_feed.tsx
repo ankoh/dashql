@@ -55,8 +55,7 @@ import {
 } from '../scripts/script_connection_picker.js';
 import { useConnectionLabeler } from '../connections/connection_labels.js';
 import type { AgentFollowTarget } from '../../agent/agent_session.js';
-import { useLiveWorkbookStatuses, useReportWorkbookOutcomes } from '../status/workbook_status_store.js';
-import { WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from '../status/workbook_status.js';
+import type { ReportWorkbookEvent } from '../status/workbook_events.js';
 import type { WorkbookPromptFeed, WorkbookPromptHandle } from './workbook_prompt.js';
 import { ScriptEditorDialog } from '../scripts/script_editor_dialog.js';
 
@@ -78,6 +77,10 @@ export interface WorkbookFeedProps {
     /// Receives the function that attaches files to the workbook, for the files dropped on the page or picked in its
     /// menu. Null while the workbook takes no attachments.
     attachRef?: React.RefObject<((files: File[]) => void) | null>;
+    /// Told the files while they are being attached, null once they are
+    onAttaching?: (attaching: AttachingFiles | null) => void;
+    /// Told the files that were attached or refused
+    onEvent?: ReportWorkbookEvent;
     /// The height of the prompt docked over the bottom of the feed, the last script scrolls clear of it
     bottomInset?: number;
     /// The prompt of the workbook, the feed mentions its scripts and attachments in its question
@@ -87,6 +90,12 @@ export interface WorkbookFeedProps {
     /// The parts of the feed that the prompt lines up with
     onInsets?: (insets: WorkbookFeedInsets) => void;
     dependencies?: WorkbookFeedDependencies;
+}
+
+/// The number of files that are being attached to a workbook
+export interface AttachingFiles {
+    workbookId: string;
+    files: number;
 }
 
 /// The parts of the feed that the prompt over it lines up with
@@ -195,39 +204,28 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const workbookId = props.workbookScripts.workbookId;
     const [attachmentError, setAttachmentError] = React.useState<string | null>(null);
     const attachmentsEnabled = props.conn?.readsAttachments ?? false;
-    // The files that are being attached, the status of the workbook tells them
-    const [attaching, setAttaching] = React.useState<{ workbookId: string; files: number } | null>(null);
-    const reportOutcomes = useReportWorkbookOutcomes();
+    const { onAttaching, onEvent } = props;
     const saveAttachments = React.useCallback(async (files: Iterable<File>) => {
         setAttachmentError(null);
-        const logFiles = (tone: WorkbookStatusTone, text: string, detail: string | null = null) => reportOutcomes(workbookId, [{
-            key: `files:${text}:${Date.now()}`, source: WorkbookStatusSource.Files, tone, text, detail, at: Date.now(),
-        }]);
         const dropped = [...files];
         if (dropped.length === 0) return;
-        setAttaching({ workbookId, files: dropped.length });
+        onAttaching?.({ workbookId, files: dropped.length });
         try {
             // The runtime names the attachments past the scripts and the other attachments, Parquet files only
             const outcome = await attachmentCommands.attachFiles(workbookId, dropped.map(file => ({ name: file.name, file })));
             if (outcome.refused.length > 0) {
-                setAttachmentError(`Only Parquet files can be attached: ${outcome.refused.join(', ')}`);
-                logFiles(WorkbookStatusTone.Failed, 'Only Parquet files can be attached', outcome.refused.join(', '));
+                const refused = outcome.refused.join(', ');
+                setAttachmentError(`Only Parquet files can be attached: ${refused}`);
+                onEvent?.(workbookId, { source: 'files', text: 'Only Parquet files can be attached', detail: refused, failed: true });
             }
-            for (const attached of outcome.attached) logFiles(WorkbookStatusTone.Success, `Attached ${attached.fileName}`);
+            for (const attached of outcome.attached) onEvent?.(workbookId, { source: 'files', text: `Attached ${attached.fileName}` });
         } catch (e) {
             setAttachmentError('Adding attachment failed');
-            // The outcome is the record of the log
-            logFiles(WorkbookStatusTone.Failed, 'Adding an attachment failed', stringifyError(e));
+            onEvent?.(workbookId, { source: 'files', text: 'Adding an attachment failed', detail: stringifyError(e), failed: true });
         } finally {
-            setAttaching(null);
+            onAttaching?.(null);
         }
-    }, [workbookId, attachmentCommands, reportOutcomes]);
-    const attachingFiles = attaching?.workbookId === workbookId ? attaching.files : 0;
-    const filesLive = React.useMemo<WorkbookStatus[]>(() => attachingFiles === 0 ? [] : [{
-        key: 'files:attaching', source: WorkbookStatusSource.Files, tone: WorkbookStatusTone.Progress,
-        text: attachingFiles === 1 ? 'Attaching a file' : `Attaching ${attachingFiles} files`, at: Date.now(),
-    }], [attachingFiles]);
-    useLiveWorkbookStatuses(workbookId, 'files', filesLive);
+    }, [workbookId, attachmentCommands, onAttaching, onEvent]);
 
     // The page takes the files in, dropped on it or picked in its menu
     const attachRef = props.attachRef;

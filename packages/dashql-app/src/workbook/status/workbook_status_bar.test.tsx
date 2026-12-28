@@ -4,8 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WorkbookPromptSize, WorkbookStatusBar, WorkbookStatusBarVariant } from './workbook_status_bar.js';
-import { WorkbookStatusContext, WorkbookStatusStore } from './workbook_status_store.js';
-import { WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from './workbook_status.js';
+import type { WorkbookStatus } from './workbook_status.js';
 import type { AgentSession, AgentTurn } from '../../agent/agent_session.js';
 import { getGlobalLogger, LoggerProvider } from '../../host/logger_provider.js';
 import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
@@ -32,19 +31,17 @@ const answered: AgentTurn = {
     turnId: 1, question: 'how many orders', status: null, interrupted: false, error: null, note: 'There are 42 orders', files: [], steps: [], scripts: [],
 };
 
-function status(key: string, tone: WorkbookStatusTone, text: string, extra: Partial<WorkbookStatus> = {}): WorkbookStatus {
-    return { key, source: WorkbookStatusSource.Query, tone, text, at: Date.UTC(2026, 10, 14, 10, 0, 0), ...extra };
+function status(text: string, extra: Partial<WorkbookStatus> = {}): WorkbookStatus {
+    return { text, detail: null, busy: false, failed: false, ...extra };
 }
 
 describe('Workbook status bar', () => {
     let container: HTMLDivElement;
     let root: Root;
-    let store: WorkbookStatusStore;
     beforeEach(() => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
-        store = new WorkbookStatusStore();
     });
     afterEach(() => {
         act(() => root.unmount());
@@ -54,9 +51,7 @@ describe('Workbook status bar', () => {
     function render(props: Partial<React.ComponentProps<typeof WorkbookStatusBar>> = {}) {
         act(() => root.render(
             <FakeRuntime><LoggerProvider>
-                <WorkbookStatusContext.Provider value={store}>
-                    <WorkbookStatusBar workbookId="w1" variant={WorkbookStatusBarVariant.Prompt} paused {...props} />
-                </WorkbookStatusContext.Provider>
+                <WorkbookStatusBar workbookId="w1" status={null} variant={WorkbookStatusBarVariant.Prompt} paused {...props} />
             </LoggerProvider></FakeRuntime>,
         ));
     }
@@ -76,21 +71,18 @@ describe('Workbook status bar', () => {
         expect(agentState()).toBeNull();
     });
 
-    it('tells what runs first, then what needs the user, then what happened last', () => {
-        render();
-        act(() => store.setOutcome('w1', status('a', WorkbookStatusTone.Success, '1_orders ran', { detail: 'in 12 ms' })));
+    it('tells the status with its detail, the dot of Wobble pulses while something runs', () => {
+        render({ status: status('1_orders ran', { detail: 'in 12 ms' }) });
         expect(statusLine().textContent).toBe('1_orders ran in 12 ms');
-        act(() => store.setLive('w1', 'connections', [status('c', WorkbookStatusTone.Attention, 'Trino is not connected', { source: WorkbookStatusSource.Connection })]));
-        expect(statusLine().textContent).toBe('Trino is not connected');
-        act(() => store.setLive('w1', 'queries', [status('q', WorkbookStatusTone.Progress, 'Running 2_revenue')]));
-        expect(statusLine().textContent).toBe('Running 2_revenue');
-        expect(statusLine().dataset.tone).toBe('progress');
-        expect(busyDot()).not.toBeNull();
-        act(() => store.setLive('w1', 'queries', []));
+        expect(statusLine().dataset.state).toBe('idle');
         expect(busyDot()).toBeNull();
-        // Another workbook has a status of its own
-        act(() => store.setOutcome('w2', status('b', WorkbookStatusTone.Failed, '1_other failed')));
-        expect(statusLine().textContent).toBe('Trino is not connected');
+        render({ status: status('Running 2_revenue', { busy: true }) });
+        expect(statusLine().textContent).toBe('Running 2_revenue');
+        expect(statusLine().dataset.state).toBe('busy');
+        expect(busyDot()).not.toBeNull();
+        render({ status: status('2_revenue failed', { failed: true }) });
+        expect(statusLine().dataset.state).toBe('failed');
+        expect(busyDot()).toBeNull();
     });
 
     it('shows the records of the log of the app that belong to the workbook in the bubble of Wobble', async () => {

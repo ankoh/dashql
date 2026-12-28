@@ -6,13 +6,12 @@ import { agentActivity, harnessLabel, type AgentActivity, type AgentSession } fr
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { IndicatorStatus, StatusDot } from '@akohn/dashql-react/components/status_indicator';
-import { WorkbookStatusSource, WorkbookStatusTone } from './workbook_status.js';
+import type { WorkbookStatus } from './workbook_status.js';
 import { useWorkbookLog } from './workbook_log.js';
 import { getLogLevelName, type LogRecord } from '@akohn/dashql/platform/logger/log_buffer';
 import { formatLogTimestamp } from '../../diagnostics/logs/log_viewer.js';
 import { LogJsonModal } from '../../diagnostics/logs/log_json_modal.js';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
-import { useWorkbookStatus } from './workbook_status_store.js';
 
 /// Where the bar stands
 export enum WorkbookStatusBarVariant {
@@ -23,7 +22,10 @@ export enum WorkbookStatusBarVariant {
 }
 
 export interface WorkbookStatusBarProps {
+    /// The workbook whose log the bubble of Wobble shows
     workbookId: string;
+    /// What the bar tells, null while nothing happened
+    status: WorkbookStatus | null;
     variant: WorkbookStatusBarVariant;
     /// The conversation of the agent on the workbook, only the feed has it. Without, the bar shows no agent.
     session?: AgentSession | null;
@@ -164,11 +166,9 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
         return input == null ? joy : joy == null ? input : Math.max(input, joy);
     }, [lastInput, answeredAt]);
     const wobble = props.wobble ?? true;
-    const { status, live, busy } = useWorkbookStatus(props.workbookId);
+    const { status } = props;
     const activity = session != null ? agentActivity(session).kind : 'idle';
-    const agentWorking = session != null
-        ? activity !== 'idle'
-        : live.some(s => s.source === WorkbookStatusSource.Agent && s.tone === WorkbookStatusTone.Progress);
+    const agentWorking = activity !== 'idle';
     const [open, setOpen] = React.useState(false);
     const bubbleId = React.useId();
     const log = useWorkbookLog(props.workbookId, wobble && open);
@@ -212,11 +212,11 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
                     <Wobble className={styles.wobble} aria-hidden="true" mode={WobbleMode.Face} paused={props.paused}
                         tuning={agentWorking ? WOBBLE_AGENT_WORKING : undefined}
                         gaze={props.gaze} lastInput={wobbleInput} />
-                    {busy && <span className={styles.busy_dot} aria-hidden="true" data-testid="workbook-wobble-dot" data-state="busy" />}
+                    {status?.busy && <span className={styles.busy_dot} aria-hidden="true" data-testid="workbook-wobble-dot" data-state="busy" />}
                 </button>
             )}
             <span className={styles.status} role="status" aria-live="polite" data-testid="workbook-status"
-                data-tone={status?.tone} data-source={status?.source}>
+                data-state={status == null ? 'ready' : status.failed ? 'failed' : status.busy ? 'busy' : 'idle'}>
                 <span className={styles.status_text}>
                     {status?.text ?? 'Ready'}
                     {status?.detail != null && <span className={styles.detail}> {status.detail}</span>}

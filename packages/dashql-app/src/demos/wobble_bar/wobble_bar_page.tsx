@@ -1,11 +1,10 @@
 import * as React from 'react';
 
 import { WorkbookStatusBar, WorkbookStatusBarVariant } from '../../workbook/status/workbook_status_bar.js';
-import { WORKBOOK_STATUS_LOG_TARGET, WorkbookStatusContext, WorkbookStatusStore } from '../../workbook/status/workbook_status_store.js';
+import { WORKBOOK_STATUS_LOG_TARGET, type WorkbookEvent } from '../../workbook/status/workbook_events.js';
+import { workbookStatus, type WorkbookStatus } from '../../workbook/status/workbook_status.js';
 import { LogLevel, type LogRecord } from '@akohn/dashql/platform/logger/log_buffer';
 import { useLogger } from '../../host/logger_provider.js';
-import { WorkbookStatusSource, WorkbookStatusTone, type WorkbookStatus } from '../../workbook/status/workbook_status.js';
-import { agentLiveStatuses } from '../../agent/agent_workbook_status.js';
 import { agentActivity, type AgentSession, type AgentTurn } from '../../agent/agent_session.js';
 import { AgentPromptPanel } from '../../agent/agent_prompt_panel.js';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
@@ -73,58 +72,45 @@ const LONG_STATUS: AgentTurn = {
     scripts: [],
 };
 
-/// A line of the status, `minutes` before now
-function line(key: string, source: WorkbookStatusSource, tone: WorkbookStatusTone, text: string, detail: string | null = null, minutes = 0, scriptKey: number | null = null): WorkbookStatus {
-    return { key, source, tone, text, detail, scriptKey, at: Date.now() - minutes * 60_000 };
-}
-/// A step of what ran, a record of the log like the query executor and Execute All write it
-type DemoLine = WorkbookStatus & { step?: boolean };
-function step(status: WorkbookStatus): DemoLine {
-    return { ...status, step: true };
+/// A record of the log of a workbook, `minutes` before now
+interface DemoLine {
+    minutes: number;
+    target: string;
+    text: string;
+    failed: boolean;
+    fields: LogRecord['keyValues'];
 }
 
-/// The targets of the records of the steps
-const STEP_TARGETS: Record<WorkbookStatusSource, string> = {
-    [WorkbookStatusSource.Agent]: 'agent_session',
-    [WorkbookStatusSource.ExecuteAll]: 'workbook_execution',
-    [WorkbookStatusSource.Query]: 'query_executor',
-    [WorkbookStatusSource.Files]: 'workbook_feed',
-    [WorkbookStatusSource.Connection]: 'connection_registry',
-};
-
-/// The record of the log of a line of the demo
-function demoRecord(workbookId: string, line: DemoLine): LogRecord {
-    const failed = line.tone === WorkbookStatusTone.Failed;
+/// Something that happened in a workbook
+function event(minutes: number, { source, text, detail, failed, scriptKey }: WorkbookEvent): DemoLine {
     return {
-        timestamp: line.at,
-        level: failed ? LogLevel.Warn : LogLevel.Info,
-        target: line.step ? STEP_TARGETS[line.source] : WORKBOOK_STATUS_LOG_TARGET,
-        message: line.step ? line.detail ?? line.text : line.text,
-        context: null,
-        tracing: null,
-        keyValues: line.step
-            ? { workbookId, task: line.text }
-            : { workbookId, source: line.source, detail: line.detail ?? undefined, scriptKey: line.scriptKey != null ? String(line.scriptKey) : undefined },
+        minutes, text, target: WORKBOOK_STATUS_LOG_TARGET, failed: failed ?? false,
+        fields: { source, detail: detail ?? undefined, scriptKey: scriptKey != null ? String(scriptKey) : undefined },
     };
 }
-const Q = WorkbookStatusSource.Query;
-const T = WorkbookStatusTone;
+/// A step of what ran, like the query executor and Execute All log it
+function step(minutes: number, target: string, task: string, text = task): DemoLine {
+    return { minutes, target, text, failed: false, fields: { task } };
+}
 
 /// The log of a workbook that the user worked in for a while
 const LOG: DemoLine[] = [
-    step(line('s1', WorkbookStatusSource.Connection, T.Progress, 'Connecting to Trino', null, 15)),
-    line('l1', WorkbookStatusSource.Connection, T.Success, 'Connected to Trino', null, 14),
-    step(line('s2', Q, T.Progress, 'Running 1_orders', 'Preparing query', 13, 1)),
-    step(line('s3', Q, T.Progress, 'Running 1_orders', 'Executing query', 13, 1)),
-    step(line('s4', Q, T.Progress, 'Running 1_orders', 'Received all batches', 12, 1)),
-    line('l2', Q, T.Success, '1_orders ran', 'in 412 ms · 1,204 rows', 12, 1),
-    step(line('s5', WorkbookStatusSource.Files, T.Progress, 'Attaching a file', null, 9)),
-    line('l3', WorkbookStatusSource.Files, T.Success, 'Attached sales_2026.parquet', null, 9),
-    step(line('s6', Q, T.Progress, 'Running 3_revenue', 'Executing query', 6, 3)),
-    line('l4', Q, T.Failed, '3_revenue failed', 'column "amt" does not exist\nLINE 1: select region, sum(amt) from orders group by region\n                          ^\nHINT: Perhaps you meant to reference the column "orders.amount".', 6, 3),
-    step(line('s7', WorkbookStatusSource.ExecuteAll, T.Progress, 'Running all scripts', '1/5 · 1_orders', 4)),
-    step(line('s8', WorkbookStatusSource.ExecuteAll, T.Progress, 'Running all scripts', '3/5 · 3_revenue', 3)),
-    line('l5', WorkbookStatusSource.ExecuteAll, T.Success, 'Ran all scripts', '5 scripts', 3),
+    step(15, 'connection_registry', 'Connecting to Trino'),
+    event(14, { source: 'connection', text: 'Connected to Trino' }),
+    step(13, 'query_executor', 'Running 1_orders', 'Preparing query'),
+    step(13, 'query_executor', 'Running 1_orders', 'Executing query'),
+    step(12, 'query_executor', 'Running 1_orders', 'Received all batches'),
+    event(12, { source: 'query', text: '1_orders ran', detail: 'in 412 ms · 1,204 rows', scriptKey: 1 }),
+    step(9, 'workbook_feed', 'Attaching a file'),
+    event(9, { source: 'files', text: 'Attached sales_2026.parquet' }),
+    step(6, 'query_executor', 'Running 3_revenue', 'Executing query'),
+    event(6, { source: 'query', text: '3_revenue failed', failed: true, scriptKey: 3, detail: `column "amt" does not exist
+LINE 1: select region, sum(amt) from orders group by region
+                          ^
+HINT: Perhaps you meant to reference the column "orders.amount".` }),
+    step(4, 'workbook_execution', 'Running all scripts', '1/5 · 1_orders'),
+    step(3, 'workbook_execution', 'Running all scripts', '3/5 · 3_revenue'),
+    event(3, { source: 'execute_all', text: 'Ran all scripts', detail: '5 scripts' }),
 ];
 
 /// A situation of the bar
@@ -134,16 +120,20 @@ interface Situation {
     description: string;
     /// The conversation of the agent on the workbook
     session: AgentSession | null;
-    /// What runs and what needs the user, besides the agent
-    live?: WorkbookStatus[];
-    /// What happened
-    log?: DemoLine[];
+    /// What runs or what needs the user, besides the agent
+    status?: WorkbookStatus;
+    /// What happened last, the end of the log
+    lastEvent?: WorkbookEvent;
     /// A bar of its own below the dashboard, without the prompt
     standalone?: boolean;
     /// The landing view of an empty workbook
     landing?: boolean;
     /// The width of the bar
     width?: number;
+}
+
+function running(text: string, detail: string | null = null): WorkbookStatus {
+    return { text, detail, busy: true, failed: false };
 }
 
 const SITUATIONS: Situation[] = [
@@ -158,68 +148,63 @@ const SITUATIONS: Situation[] = [
         title: 'A query runs',
         description: 'The script and its statement. The dot on Wobble pulses while anything runs.',
         session: null,
-        live: [line('q', Q, T.Progress, 'Running 2_region_growth', 'statement 2/3', 0, 2)],
-        log: LOG,
+        status: running('Running 2_region_growth', 'statement 2/3'),
     },
     {
         id: 'ran',
         title: 'A query ran',
         description: 'Without anything running, Wobble tells what happened last.',
         session: null,
-        log: [...LOG, line('l6', Q, T.Success, '2_region_growth ran', 'in 1.24 s', 0, 2)],
+        lastEvent: { source: 'query', text: '2_region_growth ran', detail: 'in 1.24 s', scriptKey: 2 },
     },
     {
         id: 'failed',
         title: 'A query failed',
         description: 'A failed line in red, the log jumps to the script.',
         session: null,
-        log: [...LOG, line('l6', Q, T.Failed, '2_region_growth failed', 'division by zero', 0, 2)],
+        lastEvent: { source: 'query', text: '2_region_growth failed', detail: 'division by zero', failed: true, scriptKey: 2 },
     },
     {
         id: 'execute_all',
         title: 'Execute All',
         description: 'The progress of the run and the script it runs, instead of the queries of the run.',
         session: null,
-        live: [line('e', WorkbookStatusSource.ExecuteAll, T.Progress, 'Running all scripts', '3/5 · 3_revenue')],
-        log: LOG,
+        status: running('Running all scripts', '3/5 · 3_revenue'),
     },
     {
         id: 'connection',
         title: 'A connection is not connected',
         description: 'What needs the user comes after what runs and before what happened.',
         session: null,
-        live: [line('c', WorkbookStatusSource.Connection, T.Attention, 'Trino is not connected', 'the connection failed')],
-        log: LOG,
+        status: { text: 'Trino is not connected', detail: 'the connection failed', busy: false, failed: false },
     },
     {
         id: 'files',
         title: 'Files',
         description: 'Attaching files.',
         session: null,
-        live: [line('f', WorkbookStatusSource.Files, T.Progress, 'Attaching 2 files')],
-        log: LOG,
+        status: running('Attaching 2 files'),
     },
     {
         id: 'working',
         title: 'The agent works',
         description: 'The agent leads what runs, a click on Wobble shows its question in the log.',
         session: fakeSession([WORKING]),
-        live: [line('q', Q, T.Progress, 'Running 2_region_growth', null, 0, 2)],
-        log: LOG,
+        lastEvent: { source: 'agent', text: 'Asked the agent: Which regions grew the most last quarter?' },
     },
     {
         id: 'failed',
         title: 'The agent failed',
         description: 'The harness exited with an error, the log tells why.',
         session: fakeSession([FAILED]),
-        log: [...LOG, line('l6', WorkbookStatusSource.Agent, T.Failed, 'The agent failed: Which regions grew the most last quarter?', 'The harness exited with code 1: Invalid API key, run /login')],
+        lastEvent: { source: 'agent', text: 'The agent failed: Which regions grew the most last quarter?', detail: 'The harness exited with code 1: Invalid API key, run /login', failed: true },
     },
     {
         id: 'answered',
         title: 'The agent answered',
         description: 'The answer is a line of the log, the log shows the questions above the lines.',
         session: fakeSession([ANSWERED]),
-        log: [...LOG, line('l6', WorkbookStatusSource.Agent, T.Success, 'The agent answered', 'Which regions grew the most last quarter?', 0, 2)],
+        lastEvent: { source: 'agent', text: 'The agent answered', detail: 'Which regions grew the most last quarter?', scriptKey: 2 },
     },
     {
         id: 'narrow',
@@ -233,8 +218,7 @@ const SITUATIONS: Situation[] = [
         title: 'Without the prompt',
         description: 'The bar of its own at the bottom of the dashboard, the dataflow and a read-only workbook.',
         session: null,
-        live: [line('e', WorkbookStatusSource.ExecuteAll, T.Progress, 'Running all scripts', '2/5 · 2_region_growth')],
-        log: LOG,
+        status: running('Running all scripts', '2/5 · 2_region_growth'),
         standalone: true,
     },
     {
@@ -249,23 +233,24 @@ const SITUATIONS: Situation[] = [
 /// The situations that wrote their log already, the log of the app keeps the records for the session
 const LOGGED = new Set<string>();
 
-/// The status of a situation in a store of its own. Its log goes to the log of the app under a workbook of its own,
-/// the log window shows it as well.
-function useSituationStore(situation: Situation): WorkbookStatusStore {
+/// Write the log of a situation to the log of the app under a workbook of its own, the log window shows it as well
+function useSituationLog(situation: Situation): void {
     const logger = useLogger();
-    return React.useMemo(() => {
-        const store = new WorkbookStatusStore();
+    React.useEffect(() => {
         const workbookId = situationWorkbookId(situation);
-        store.setLive(workbookId, 'demo', situation.live ?? []);
-        store.setLive(workbookId, 'agent', agentLiveStatuses(situation.session, Date.now()));
-        const log = situation.log ?? [];
-        if (!LOGGED.has(workbookId)) {
-            LOGGED.add(workbookId);
-            for (const line of log) logger.push(demoRecord(workbookId, line));
+        if ((situation.status ?? situation.lastEvent) == null || LOGGED.has(workbookId)) return;
+        LOGGED.add(workbookId);
+        for (const line of situation.lastEvent == null ? LOG : [...LOG, event(0, situation.lastEvent)]) {
+            logger.push({
+                timestamp: Date.now() - line.minutes * 60_000,
+                level: line.failed ? LogLevel.Warn : LogLevel.Info,
+                target: line.target,
+                message: line.text,
+                context: null,
+                tracing: null,
+                keyValues: { workbookId, ...line.fields },
+            });
         }
-        const outcomes = log.filter(line => !line.step);
-        if (outcomes.length > 0) store.setOutcome(workbookId, outcomes[outcomes.length - 1]);
-        return store;
     }, [situation, logger]);
 }
 
@@ -279,38 +264,34 @@ function DemoPrompt(props: { situation: Situation }) {
     const { situation } = props;
     const session = situation.session;
     const activity = session != null ? agentActivity(session).kind : 'idle';
-    const store = useSituationStore(situation);
+    useSituationLog(situation);
+    const status = situation.status
+        ?? workbookStatus({ agent: session, run: null, queries: [], connections: [] }, 0, situation.lastEvent ?? null);
     if (situation.standalone) {
-        return (
-            <WorkbookStatusContext.Provider value={store}>
-                <WorkbookStatusBar workbookId={situationWorkbookId(situation)} variant={WorkbookStatusBarVariant.Standalone} gaze={{ pointer: true }} />
-            </WorkbookStatusContext.Provider>
-        );
+        return <WorkbookStatusBar workbookId={situationWorkbookId(situation)} status={status} variant={WorkbookStatusBarVariant.Standalone} gaze={{ pointer: true }} />;
     }
     return (
-        <WorkbookStatusContext.Provider value={store}>
-            <div className={composerStyles.composer} data-variant={situation.landing ? 'hero' : 'docked'}
-                data-agent={activity === 'idle' ? undefined : 'working'}>
-                <div className={composerStyles.composer_bar}>
-                    <WorkbookStatusBar workbookId={situationWorkbookId(situation)} variant={WorkbookStatusBarVariant.Prompt}
-                        session={session} wobble={!situation.landing} gaze={{ pointer: true }} />
+        <div className={composerStyles.composer} data-variant={situation.landing ? 'hero' : 'docked'}
+            data-agent={activity === 'idle' ? undefined : 'working'}>
+            <div className={composerStyles.composer_bar}>
+                <WorkbookStatusBar workbookId={situationWorkbookId(situation)} status={status} variant={WorkbookStatusBarVariant.Prompt}
+                    session={session} wobble={!situation.landing} gaze={{ pointer: true }} />
+            </div>
+            {session != null && session.turns.length > 0 && <AgentPromptPanel session={session} onHide={() => { }} />}
+            <div className={composerStyles.composer_prompt}>
+                <div className={`${composerStyles.composer_editor} ${styles.editor}`}>
+                    <span className={styles.editor_placeholder}>{session != null ? 'Ask the agent about this workbook, press Enter to send it' : 'Write a query, press Enter to run it and Shift+Enter for a new line'}</span>
                 </div>
-                {session != null && session.turns.length > 0 && <AgentPromptPanel session={session} onHide={() => { }} />}
-                <div className={composerStyles.composer_prompt}>
-                    <div className={`${composerStyles.composer_editor} ${styles.editor}`}>
-                        <span className={styles.editor_placeholder}>{session != null ? 'Ask the agent about this workbook, press Enter to send it' : 'Write a query, press Enter to run it and Shift+Enter for a new line'}</span>
-                    </div>
-                    <div className={composerStyles.composer_action_bar}>
-                        <div className={composerStyles.composer_trailing_actions}>
-                            <span className={styles.connection}><span className={styles.connection_dot} />Hyper</span>
-                            <IconButton size={ButtonSize.Small} variant={ButtonVariant.Default} aria-label="Send" tooltipDirection="n">
-                                <PaperAirplaneIcon />
-                            </IconButton>
-                        </div>
+                <div className={composerStyles.composer_action_bar}>
+                    <div className={composerStyles.composer_trailing_actions}>
+                        <span className={styles.connection}><span className={styles.connection_dot} />Hyper</span>
+                        <IconButton size={ButtonSize.Small} variant={ButtonVariant.Default} aria-label="Send" tooltipDirection="n">
+                            <PaperAirplaneIcon />
+                        </IconButton>
                     </div>
                 </div>
             </div>
-        </WorkbookStatusContext.Provider>
+        </div>
     );
 }
 

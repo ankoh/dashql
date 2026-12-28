@@ -15,9 +15,10 @@ import { WorkbookWorkbenchSidebar } from '../navigation/workbook_workbench_sideb
 import { WorkbenchToggle } from '../navigation/workbench_toggle.js';
 import { WorkbookBarSeparator } from '../workbook_bar_separator.js';
 import { useWorkbenchHidden } from '../navigation/workbench_hidden.js';
-import { WorkbookFeed, type WorkbookFeedInsets, type WorkbookFeedRevealRequest } from '../feed/workbook_feed.js';
+import { WorkbookFeed, type AttachingFiles, type WorkbookFeedInsets, type WorkbookFeedRevealRequest } from '../feed/workbook_feed.js';
 import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptFeed, type WorkbookPromptHandle } from '../feed/workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
+import type { ReportWorkbookEvent, WorkbookEvent } from '../status/workbook_events.js';
 import type { AgentFollowTarget } from '../../agent/agent_session.js';
 import { Dashboard } from '../dashboard/dashboard.js';
 import { DataflowView } from '../dataflow/dataflow_view.js';
@@ -74,6 +75,9 @@ interface Props {
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// The shell or the agent in place of the views, next to the workbench
     area?: React.ReactNode;
+    /// What happened last in the workbook, the bar of Wobble tells it
+    lastEvent: WorkbookEvent | null;
+    onEvent: ReportWorkbookEvent;
     // The heavy parts of the page are slots with the real views as defaults. A test shows stand-ins: they need
     // editors, charts, the layout of the dataflow or the storage of the app.
     /// The feed of the scripts
@@ -140,6 +144,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         enabled: attachEnabled,
         attach: files => attachRef.current?.(files),
     }, [attachmentsVisible, attachEnabled]);
+    // The feed attaches the files, the bar of Wobble in the prompt tells it
+    const [attaching, setAttaching] = React.useState<AttachingFiles | null>(null);
     // The page shows unless the shell or the agent does, the view that it shows is the view mode then
     const pageShown = showsWorkbookView(mode);
     const shellShown = mode === WorkbookViewMode.Shell;
@@ -302,6 +308,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             active: feedActive,
                             revealRequest,
                             attachRef,
+                            onAttaching: setAttaching,
+                            onEvent: props.onEvent,
                             bottomInset: feedBottomInset,
                             promptRef,
                             handleRef: feedRef,
@@ -357,6 +365,9 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                         draftRenameRef,
                         feedInsets,
                         onHeight: setPromptHeight,
+                        attachingFiles: attaching?.workbookId === workbookId ? attaching.files : 0,
+                        lastEvent: props.lastEvent,
+                        onEvent: props.onEvent,
                     })}
                 </div>
             </main>

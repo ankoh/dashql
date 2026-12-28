@@ -29,10 +29,9 @@ import { agentActivity, type AgentFollowTarget } from '../../agent/agent_session
 import { ComposerMode, useAgentControls, useAgentSession } from '../../agent/agent_provider.js';
 import { AgentConnectionsPicker } from '../../agent/agent_connections_picker.js';
 import { describeSqlDialect } from '../../agent/agent_prompt.js';
-import { agentLiveStatuses, diffAgentQuestions } from '../../agent/agent_workbook_status.js';
 import { WorkbookPromptSize, WorkbookStatusBar, WorkbookStatusBarVariant, type WorkbookStatusBarPrompt } from '../status/workbook_status_bar.js';
-import { useLiveWorkbookStatuses, useWorkbookOutcomeTransitions } from '../status/workbook_status_store.js';
-import { WorkbookStatusSources } from '../status/use_workbook_status_sources.js';
+import type { ReportWorkbookEvent, WorkbookEvent } from '../status/workbook_events.js';
+import { useWorkbookStatus } from '../status/use_workbook_status.js';
 
 /// Where the prompt of a workbook shows
 export enum WorkbookPromptPlacement {
@@ -89,6 +88,12 @@ export interface WorkbookPromptProps {
     feedInsets?: WorkbookFeedInsets;
     /// The height of the docked prompt, the feed keeps it free below its last script
     onHeight?: (height: number) => void;
+    /// The number of files that are being attached to the workbook
+    attachingFiles: number;
+    /// What happened last in the workbook, the bar of Wobble tells it while nothing runs
+    lastEvent: WorkbookEvent | null;
+    /// Told what ends in the workbook, e.g. a query
+    onEvent: ReportWorkbookEvent;
     dependencies?: WorkbookPromptDependencies;
 }
 
@@ -250,10 +255,15 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
         if (latestTurnId != null) feed.followAgent();
     }, [latestTurnId, feed]);
     const hideConversation = React.useCallback(() => setConversationHidden(true), []);
-    // The agent tells what it works on, its questions go to the log
-    const agentLive = React.useMemo(() => agentLiveStatuses(session, Date.now()), [session]);
-    useLiveWorkbookStatuses(workbookId, 'agent', agentLive);
-    useWorkbookOutcomeTransitions(workbookId, session, (prev, next) => diffAgentQuestions(prev, next, Date.now()));
+    const status = useWorkbookStatus({
+        workbookScripts: props.workbookScripts,
+        connections,
+        label: labeler,
+        agent: session,
+        attachingFiles: props.attachingFiles,
+        lastEvent: props.lastEvent,
+        onEvent: props.onEvent,
+    });
 
     // The feed mentions its scripts and attachments in the question of the composer
     const [composerView, setComposerView] = React.useState<EditorView | null>(null);
@@ -357,6 +367,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     const statusBar = (variant: WorkbookStatusBarVariant, prompt?: WorkbookStatusBarPrompt) => (
         <dependencies.WorkbookStatusBar
             workbookId={workbookId}
+            status={status}
             variant={variant}
             prompt={prompt}
             session={session}
@@ -383,9 +394,6 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
                 '--prompt_scrollbar_gutter': `${insets.scrollbarGutter}px`,
             } as React.CSSProperties}
         >
-            {/* The runs, the queries and the connections of the workbook tell its status, the bar of Wobble shows it in
-                every view */}
-            <WorkbookStatusSources workbookScripts={props.workbookScripts} connections={connections} label={labeler} />
             {landing && (
                 <div className={styles.landing_top}>
                     <div className={styles.landing_header}>

@@ -8,6 +8,7 @@ import { useConnection, useConnectionViews, useRuntime, useWorkbook } from '@ako
 import { useLogger } from '../host/logger_provider.js';
 import { PROMOTE_WORKBOOK, useRouteContext, useRouterNavigate } from '../app/router.js';
 
+import { logWorkbookEvent, type ReportWorkbookEvent, type WorkbookEvent } from './status/workbook_events.js';
 import { WorkbookViewsPage } from './views/workbook_views_page.js';
 import { AgentPage } from '../agent/page/agent_page.js';
 import { WorkbookViewMode, searchNamesView, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from './workbook_view_mode.js';
@@ -59,6 +60,14 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
     const [shellPick, setShellPick] = React.useState<{ workbookId: string; connectionId: string } | null>(null);
     const shellConnectionId = shellPick != null && shellPick.workbookId === route.workbookId ? shellPick.connectionId : null;
     const shellConnection = useConnection(shellConnectionId) ?? conn;
+
+    // What happened last in the workbooks, for the bar of Wobble. Held here, above the views of the workbooks: a workbook
+    // that shows again tells it again.
+    const [lastEvents, setLastEvents] = React.useState<ReadonlyMap<string, WorkbookEvent>>(() => new Map());
+    const reportEvent = React.useCallback<ReportWorkbookEvent>((workbookId, event) => {
+        logWorkbookEvent(logger, workbookId, event);
+        setLastEvents(events => new Map(events).set(workbookId, event));
+    }, [logger]);
 
     React.useEffect(() => {
         if (route.workbookId === null) {
@@ -119,5 +128,7 @@ export const WorkbookPage: React.FC<Props> = ({ views = renderViews, shells = re
         connection: conn ?? null,
         scriptConnections,
         area,
+        lastEvent: lastEvents.get(workbookScripts.workbookId) ?? null,
+        onEvent: reportEvent,
     });
 };

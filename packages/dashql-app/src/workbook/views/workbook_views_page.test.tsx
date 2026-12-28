@@ -135,7 +135,7 @@ async function seed(runtime: Runtime) {
 /// The page as the workbook page shows it
 function Page(props: Partial<PageProps> & Pick<PageProps, 'workbookScripts' | 'connection'>) {
     const scriptConnections = new Map(props.connection == null ? [] : [[props.connection.connectionId, props.connection]]);
-    return <WorkbookViewsPage modifyWorkbookScripts={vi.fn()} scriptConnections={scriptConnections}
+    return <WorkbookViewsPage modifyWorkbookScripts={vi.fn()} scriptConnections={scriptConnections} lastEvent={null} onEvent={vi.fn()}
         {...STAND_INS} {...props} />;
 }
 
@@ -180,6 +180,17 @@ describe('WorkbookViewsPage', () => {
         await show(<Page workbookScripts={scripts()} connection={null} />);
         expect(slots.feed).not.toBeNull();
         expect(slots.feed).not.toHaveProperty('scrollTarget');
+    });
+
+    it('tells the prompt the files that the feed attaches to its workbook', async () => {
+        await show(<Page workbookScripts={scripts()} connection={null} />);
+        expect(slots.prompt?.attachingFiles).toBe(0);
+        act(() => slots.feed!.onAttaching!({ workbookId: WORKBOOK, files: 2 }));
+        expect(slots.prompt?.attachingFiles).toBe(2);
+        act(() => slots.feed!.onAttaching!({ workbookId: 'other', files: 1 }));
+        expect(slots.prompt?.attachingFiles).toBe(0);
+        act(() => slots.feed!.onAttaching!(null));
+        expect(slots.prompt?.attachingFiles).toBe(0);
     });
 
     it('runs the workbook once its connections are idle', async () => {

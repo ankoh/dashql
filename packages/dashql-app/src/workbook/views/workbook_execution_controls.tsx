@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as styles from './workbook_views_page.module.css';
 
-import type { WorkbookRunState } from '@akohn/dashql';
+import type { WorkbookRunState, WorkbookRunStep } from '@akohn/dashql';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { PaperAirplaneIcon, SquareFillIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
@@ -9,7 +9,6 @@ import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
-import { runStepLabel } from '../feed/workbook_run_step.js';
 
 const CloseIcon = SymbolIcon('x_16');
 
@@ -66,6 +65,26 @@ export interface WorkbookExecutionTarget {
     /// The index of the script in feed order
     index: number;
     fileName: string;
+}
+
+/// The step of a run before its statements run, short for the status of Execute All
+function runStepLabel(step: WorkbookRunStep): string {
+    switch (step.type) {
+        case 'analyzing':
+            return 'Analyzing...';
+        case 'planning':
+            return 'Planning...';
+        case 'checking':
+            return `Checking ${scriptDisplayName(step.fileName)}...`;
+        case 'reading':
+            return `Reading ${scriptDisplayName(step.fileName)}...`;
+        case 'connecting':
+            return 'Connecting...';
+        case 'mountingAttachments':
+            return 'Mounting attachments...';
+        case 'mountingResults':
+            return 'Mounting results...';
+    }
 }
 
 /// Execute All of a workbook and the status of its run, the details of the run open from the status

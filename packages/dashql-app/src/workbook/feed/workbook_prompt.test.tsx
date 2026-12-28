@@ -6,6 +6,7 @@ import { fakeScript } from '@akohn/dashql-react/testing/fake_models';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { ModifyWorkbookScripts, ScriptDataMap, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import type { EditorView } from '@codemirror/view';
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
@@ -24,9 +25,13 @@ type Attention = NonNullable<React.ContextType<typeof WorkbookConnectionAttentio
 
 describe('Workbook prompt', () => {
     // The connection of the composer has no catalog, nothing asks the core
-    const runtime = fakeRuntime({ core: {} as Runtime['core'] });
+    const runtime = fakeRuntime({ core: {} as Runtime['core'] }, (kind, id) => kind === 'script' ? promptState.scripts[id as number] ?? null
+        : kind === 'query' ? promptState.query : null);
     const promptState = {
         keyHandlers: [] as Parameters<WorkbookPromptDependencies['useKeyEvents']>[0],
+        /// The scripts that the runtime holds, and the query of all of them
+        scripts: {} as ScriptDataMap,
+        query: null as QueryExecutionState | null,
         composerProps: null as WorkbookComposerProps | null,
         /// The props of the bar of Wobble, null while the prompt shows none
         barProps: null as React.ComponentProps<WorkbookPromptDependencies['WorkbookStatusBar']> | null,
@@ -116,8 +121,11 @@ describe('Workbook prompt', () => {
     let attention: Attention & { request: Mock<Attention['request']> };
     let feed: { [K in keyof WorkbookPromptFeed]: Mock<WorkbookPromptFeed[K]> };
     let handle: React.RefObject<WorkbookPromptHandle | null>;
+    let onEvent: Mock<React.ComponentProps<typeof WorkbookPrompt>['onEvent']>;
     beforeEach(() => {
         promptState.keyHandlers = [];
+        promptState.scripts = {};
+        promptState.query = null;
         promptState.composerProps = null;
         promptState.barProps = null;
         promptState.runScript.mockReset();
@@ -130,6 +138,7 @@ describe('Workbook prompt', () => {
         attention = { active: false, request: vi.fn<Attention['request']>() };
         feed = { follow: vi.fn(), show: vi.fn(), followAgent: vi.fn(), appended: vi.fn() };
         handle = React.createRef<WorkbookPromptHandle>();
+        onEvent = vi.fn();
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
@@ -144,6 +153,7 @@ describe('Workbook prompt', () => {
             <WorkbookConnectionAttentionContext.Provider value={attention}>
                 <WorkbookPrompt workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts} conn={conn}
                     scriptConnections={new Map(conn == null ? [] : [[conn.connectionId, conn]])} placement={placement} size={size} onSizeChange={onSizeChange} feed={feed} handleRef={handle}
+                    attachingFiles={0} lastEvent={null} onEvent={onEvent}
                     dependencies={promptDependencies} />
             </WorkbookConnectionAttentionContext.Provider>
         </LoggerProvider></FakeRuntime>));
@@ -310,6 +320,42 @@ describe('Workbook prompt', () => {
         expect(promptState.composerProps?.variant).toBe(WorkbookComposerVariant.Docked);
         expect(promptState.composerProps?.agentActivity).toBe('thinking');
         expect(promptState.barProps?.session).toBe(promptState.session);
+    });
+
+    it('hands the status of the workbook to the bar and tells what ends', () => {
+        promptState.session = agentSession([question(1)]);
+        render(workbook(['1_alpha.sql']));
+        expect(promptState.barProps?.status).toMatchObject({ detail: 'thinking', busy: true });
+        const offline = { ...onlineConn, connectionHealth: ConnectionHealth.FAILED };
+        promptState.session = agentSession([question(1, null)]);
+        render(workbook(['1_alpha.sql']), vi.fn(), offline);
+        expect(promptState.barProps?.status).toMatchObject({ detail: 'the connection failed', busy: false });
+        // The states of the first render are the baseline
+        expect(onEvent.mock.calls.map(([workbookId, event]) => [workbookId, event.source])).toEqual([['workbook', 'connection'], ['workbook', 'agent']]);
+        // Another workbook has a baseline of its own
+        promptState.session = null;
+        render({ ...workbook(['1_alpha.sql']), workbookId: 'other' });
+        expect(onEvent).toHaveBeenCalledTimes(2);
+        expect(promptState.barProps?.status).toBeNull();
+    });
+
+    it('tells the latest query of a script and how it ended', () => {
+        const scripts = workbook(['1_alpha.sql']);
+        promptState.scripts = { 1: { ...scripts.scripts[1], latestQueryId: 7 } };
+        const queryWith = (status: QueryExecutionStatus) => ({
+            status, metrics: { queryDurationMs: 12, streamMetrics: { totalRowsReceived: 1 } }, error: null,
+        }) as unknown as QueryExecutionState;
+        promptState.query = queryWith(QueryExecutionStatus.RUNNING);
+        render(scripts);
+        expect(promptState.barProps?.status).toMatchObject({ text: 'Running 1_alpha', busy: true });
+        promptState.query = queryWith(QueryExecutionStatus.SUCCEEDED);
+        render(scripts);
+        expect(promptState.barProps?.status).toBeNull();
+        expect(onEvent).toHaveBeenCalledExactlyOnceWith('workbook', expect.objectContaining({ text: '1_alpha ran', scriptKey: 1 }));
+        // The same query again ends nothing
+        promptState.query = queryWith(QueryExecutionStatus.SUCCEEDED);
+        render(scripts);
+        expect(onEvent).toHaveBeenCalledOnce();
     });
 
     it('has the feed follow the agent for every new question and show the scripts the user picks', () => {
