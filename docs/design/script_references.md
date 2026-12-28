@@ -95,8 +95,8 @@ select region, sum(amount) from sales group by region
 The runtime lists the attachments of a workbook when it loads the workbook, after the feed adds or removes one
 (`attachFiles`, `detachFile`, `refreshAttachments`), and when a native folder changed (`WorkbookScripts.attachments`). The stamp of an attachment is the
 size and the modification time of its file. The runtime reads the columns of a new or changed Parquet attachment with the
-embedded Hyper (`mounts.attachmentColumns` of the platform over `AttachmentMounts.readColumns`, then `SetAttachmentColumns` of
-the workbook). Until then completion doesn't offer it and its
+embedded Hyper (`mounts.attachmentColumns` of the platform over `AttachmentMounts.readColumns`, then
+`Workbook::set_attachment_columns`). Until then completion doesn't offer it and its
 columns stay unresolved, a plan scans it all the same.
 The plan requests of a workbook hold its Parquet attachments and the mount of its attachments as prefix
 (`/mnt/external/attachments/<workbook>`, `storage_layout.md`), a run mounts them before a statement scans one.
@@ -254,7 +254,7 @@ the dashboard, the dataflow, the workbench or by the agent. The SQL draft follow
 the table parameters that find the script among the names before the rename
 (`DashQLScriptSession.findScriptReferences`), never the text of string literals or comments.
 
-An attachment renames the same way (`renameAttachment` of the runtime, `RenameAttachment` of the workbook): the tag of
+An attachment renames the same way (`renameAttachment` of the runtime, `Workbook::rename_attachment`): the tag of
 its card turns into the input of the name, the runtime names the attachment, the scripts whose table parameters read it
 read the new name, the storage writer renames the file (`RenameDataFile`), and then the draft reads the new name. A
 refused rename, e.g. one whose rewrite fails, changes neither the scripts nor the file. The new

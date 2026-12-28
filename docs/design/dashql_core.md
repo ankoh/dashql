@@ -93,7 +93,7 @@ that wants the composition would depend on that rather than copy it.
 ### Workbooks and scripts
 
 - **The workbook owns its scripts** (`Workbook` of `workbook.rs`): every script with its session, the shared
-  connection of its scripts with the catalog, its latest editor update, its staged rewrite, its query ids and its cached
+  connection of its scripts with the catalog, its latest editor update, its staged rewrite, its query ids and its stored
   result, plus the attachments and the table parameters. A change is a method of `Workbook`, e.g. `rename_script`: it
   changes the workbook in place and returns `WorkbookEffect`s, the writes of the storage writer under the keys of the
   workbook. A failed change leaves the workbook as it was, but for the scripts that analyzed on the way, which show
@@ -107,7 +107,7 @@ that wants the composition would depend on that rather than copy it.
   registry of connections learns which workbooks use a connection after every action that can change it, and an
   announced catalog outdates the analyses of the scripts on it (`Workbook::catalog_did_update`), the derived view of their workbook
   follows once they analyze again. Every change of a workbook, also
-  one of a run, goes through `Workbooks::apply_outcome`: the writes, the marks of the slices (the scripts and, when analyses
+  one of a run, goes through `Workbooks::publish_change`: the writes, the marks of the slices (the scripts and, when analyses
   changed, the derived view, after an editor event once the typing paused for 150 ms; the whole workbook only for a
   change of the workbook), the promotion, the references of
   the connections, the check of the stored results and the analyses of the shown scripts.
@@ -184,9 +184,9 @@ that wants the composition would depend on that rather than copy it.
   its catalog can be refreshed (`canRefresh`). The labels of connections (`connections/label.rs`) are in the view: the
   connection carries its `label` and the list of the connections the label with the ordinal that tells the listed
   connections of a connector apart; an import names the params of its connections (`paramsLabel`). So are whether a
-  connection is the embedded Hyper of the app (`embedded`), whether it speaks to the Hyper of a link (`hyperLink`, its
-  token stays in the storage of the tab) and whether it has an overview (`supportsOverview`). Sharing params
-  (`sanitizeConnectionParams`, `connectionParamsShareEqual`) is `connections/sharing.rs`.
+  connection is the embedded Hyper of the app (`embedded`) and whether it speaks to the Hyper of a link (`hyperLink`, its
+  token stays in the storage of the tab). Sharing params (`sanitizeConnectionParams`, `connectionParamsShareEqual`) is
+  `connections/sharing.rs`.
 - **Tokens stay in the runtime and have one owner, the channel of their connection.** The Trino channel holds the
   OAuth token, the Salesforce channel (`salesforce::SharedSalesforceChannel`) the core and the Data Cloud token. The
   setups keep the PKCE verifier and the codes, the connection learns only that they arrived; the events of a setup carry
@@ -245,7 +245,7 @@ that wants the composition would depend on that rather than copy it.
   described, reads its stored result or runs; once the query ended, a cancel
   stops the analysis of its result. A channel of the host
   learns it from the executor (`channel_cancel`), also while it still opens the query, e.g. a query of the embedded
-  Hyper that waits for the one before it. Its controls (`QueryControls`) count the views of its profile from the
+  Hyper that waits for the one before it. `ProfileViewers` counts the views that show its profile, from the
   registration on. The run owns its result table, the history and the analysis take handles of their own.
 - **The executor** (`executor/`, `QueryExecutor::execute`) reads the file of a stored result or sends the query,
   reports `QueryEvent`s into the history, touches the relations of the statement (`touched_relations` of the core) and
@@ -265,7 +265,7 @@ that wants the composition would depend on that rather than copy it.
 - **A query that the caller failed** (`executeQuery` with a failure) is recorded as failed with it and nothing of it
   runs: no description, no spec, no check of the compute database.
 - **The seam of a query** is typed: the ticket and the outcome of `executeQuery` (`QueryTicket`, `QueryRunOutcome`,
-  `QueryRunFailure`) and the table of a stored result (`RuntimeCachedTable`) are Rust types with generated declarations.
+  `QueryRunFailure`) and the table of a stored result (`StoredResultTable`) are Rust types with generated declarations.
 - **The connectors are async functions** over `HttpHost`: Trino (`TrinoQuery::run`, pages of up to 32 MB as Arrow
   batches, retries, the profile next to the pages and only while it shows, named time zones through
   `ExecutorHost::time_zones` since the crate has no time zone database), Hyper over HTTP (`HyperResultReader::next`,
@@ -413,7 +413,7 @@ See [workbook_graph_execution.md](workbook_graph_execution.md).
 - **Stamps.** The writer records the stamps (size and modification time) of the scripts and workbook files it writes
   (`storage/stamps.rs`), the restore acknowledges what it reads of a folder that may change outside the app before it
   reads it, and the checks of `external.rs` compare the listings of the folder with them. A write passes what it expects
-  on disk to the host (`Expect`), the host refuses it with an external change when the file differs and returns the
+  on disk to the host (`ExpectedStamp`), the host refuses it with an external change when the file differs and returns the
   stamp it wrote. A migration of such a folder records the workbook file it writes. See
   [native_file_sync.md](native_file_sync.md).
 - **One read of the workbook file.** The runtime reads a workbook file only through `storage::load_workbook` of the

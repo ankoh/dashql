@@ -333,12 +333,11 @@ A new action:
 1. A variant of the union of its target in `runtime/actions.rs`, with doc comments, they become the declarations.
 2. An arm in the dispatch of its target in `runtime.rs`: `dispatch_computation`, `dispatch_connection`,
    `dispatch_workbook` or `dispatch_app`. The matches are exhaustive. A change of a workbook is a method of `Workbook`
-   (`workbook.rs`) that the arm calls through `Workbooks::change`, e.g. `rename_script`: it checks `check_writable` if it
-   changes what the workbook says, publishes the table parameters if the scripts or the attachments changed
-   (`scripts_changed`), and returns what changed with the files to write. A change that touches only what the scripts
+   (`workbook.rs`) that the arm calls through `Workbooks::change`, e.g. `rename_script`: it publishes the table parameters if the scripts
+   or the attachments changed (`scripts_changed`), and returns what changed with the files to write. A change that touches only what the scripts
    show or their analyses goes through `Workbooks::change_part`, which marks less.
 3. Its outcome: `DispatchOutcome::changed(changed)`, `created(id)` or `failed(error)`. The service marks what it
-   changed, a workbook action through `Workbooks::apply_outcome`.
+   changed, a workbook action through `Workbooks::publish_change`.
 4. A test in the crate (`tests/workbook_test.rs` for a workbook) and a step in the property test of
    `runtime_changes.test.ts`, which checks that every view the action changed is named.
 
@@ -361,7 +360,7 @@ is a typed method with its contract rather than a generated table, the app reads
 | `previewResult` | The first rows of an analyzed result as Arrow IPC, read from its data frame, e.g. for the table of the shell; waits for the import of an analysis that runs, not for its summaries, and reads again when its computation changed while it ran |
 | `readResultRows` | A window of the rows that the grid of an analyzed result shows, filtered, searched and ordered by the core, with the count of the rows that show (`docs/wip/result_windows.md`); reads like `previewResult` |
 | `execute`, `cancel`, `watchProfile` | Run a query on a connection, cancel it, show its profile; `queryCommands` of the options stand in for them |
-| `createConnection`, `catalog`, `channel`, `saveConnection`, `retrySave`, `replaceConnections`, `connectionUsage` | Connections and their saves; `replaceConnections` moves the workbooks of connections to another one, writes their files and names the replaced connections that are dead (`ConnectionReplacement` of the registry), the app deletes those; `connectionUsage` counts the workbooks that use a connection and those that keep it, and says whether the user may delete it (`ConnectionRegistry::usage`): ephemeral workbooks and previews don't count, every workbook keeps the embedded Hyper |
+| `createConnection`, `catalog`, `channel`, `saveConnection`, `retrySave`, `replaceConnections`, `connectionUsage` | Connections and their saves; `replaceConnections` moves the workbooks of connections to another one, writes their files and names the replaced connections that are dead (`ConnectionReplacement` of the registry), the app deletes those; `connectionUsage` counts the workbooks that use a connection and those that keep it, and says whether the user may delete it (`ConnectionRegistry::usage`): ephemeral workbooks don't count, every workbook keeps the embedded Hyper |
 | `setupConnection`, `cancelSetup`, `authenticateSalesforce`, `refreshCatalog` | Setups, the login of the shell and refreshes of catalogs |
 | `openSession`, `closeSession`, `waitForCatalog` | The session of the shell on a connection, see [Catalogs and sessions](#catalogs-and-sessions) |
 | `createWorkbook`, `deleteWorkbook`, `removeWorkbook`, `applyEditorEvent`, `attachTableParameters` | Workbooks and editors; `deleteWorkbook` drops a workbook with its run and the computations of the results of its queries, `removeWorkbook` deletes its files first and keeps it when that fails |
@@ -381,7 +380,7 @@ The app calls the module only through the facade; `//packages/dashql-app:compone
 `runCatalogLoader`, `queryProgressRecording` and `followQueryProgress`.
 
 **Reported runs.** `runWorkbookReported` (`src/runtime/workbook_run_report.ts`) runs the scripts of a workbook and
-reports what happens as `RunEvent`s (`src/platform/workbook/run_events.ts`): the page prints them for the `dashql run`
+reports what happens as `RunReportEvent`s (`src/platform/workbook/run_events.ts`): the page prints them for the `dashql run`
 and `dashql vis render` of an agent (`docs/design/agent_integration.md`).
 The core decides the report (`workbook_run/report.rs` of the core runtime): which scripts a run that names them reports
 (`runScripts`), what a connection is called in the events (`runConnectionLabel`), and how the run ended for its scripts
@@ -421,7 +420,8 @@ a table is released once and after the views that named it.
 - **The commands** report failure in their result. `analyzeTable`, `restore`, `restoreWorkbook`, `attachFiles`,
   `renameAttachment`, `detachFile`, the imports and exports and the storage commands reject with the error of the task or with what
   the platform failed with. `setupConnection` and `authenticateSalesforce` resolve with their `SetupOutcome`, a
-  failure is in the view of the connection and the log. `runWorkbook` and `runScript` resolve with `{ outcome, error }`.
+  failure is in the view of the connection and the log. `runWorkbook` and `runScript` resolve with a `WorkbookRunResult`
+  (`refused` or `failure`) and the error of a failure.
   `executeQuery` resolves with a `QueryRunOutcome`: `rejected` carries a `QueryRunFailure` (`error` or
   `cancelled`, with `hostValue`) and the value; `execute` of the facade rejects with that value when
   `hostValue` is set, else with the reason of the abort signal or a `LoggableException`.
@@ -489,7 +489,7 @@ it over, and only the latest lease resets the connection when it closes.
     script) and `useWorkbookInputs`. A component renders again only when that part changes.
   - All slices of a kind, for the views that show all of them: `useWorkbooks`, `useWorkbookScriptMap`, `useConnections`,
     `useConnectionViews`, `useAllQueries`.
-  - A slice and a command: `useQueryProfileDetail`, `useWorkbookExecution`, `useScriptRun`.
+  - A slice and a command: `useQueryProfileDetail`, `useWorkbookRunner`, `useScriptRun`.
   - Tables and databases: `useTable(handle)`, `useQueryResultTable`, `useCatalog(connectionId)`, `useComputeReady()` and
     `useComputeDatabase()` (the compute database once it is ready, e.g. for the Parquet export of a result).
 - **`useView(kind, id, select?)`** (`src/use_view.ts`) is the `useSyncExternalStore` below the hooks of one slice and the
@@ -691,7 +691,7 @@ To read them:
 | `planner:plan` | `planner::plan` | One plan of the statements of a workbook, also the ones of a run and of the dataflow |
 | `planner:references`, `planner:dataflow`, `planner:inputs` | `planner/` | The passes of the derived view |
 | `core:analyze` | `Workbook::analyze_at` | The analysis of one script, its file as detail |
-| `run:workbook` | `Run::run_plan` (`workbook_run/engine.rs`) | A run of a workbook from its analysis to the release of its files |
+| `run:workbook` | `Run::execute` (`workbook_run/engine.rs`) | A run of a workbook from its analysis to the release of its files |
 | `run:decideResults` | `Run::run` | The keys of the scripts of a run and the stored results that they reuse |
 | `query:open`, `query:run` | `QueryChannels` | A query of a channel of the host until its first answer, and until its last batch |
 | `results:mount`, `results:read`, `results:write`, `results:import` | `QueryChannels` | The stored results of the scripts |

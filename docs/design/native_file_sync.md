@@ -77,7 +77,7 @@ workbooks in a native folder (`NativeWorkbookFolder`) have one, and only those a
 ```mermaid
 flowchart TD
     F[Window focus] --> RC[Checks of the runtime]
-    W[StorageWriter holds a script write] --> RC
+    W[Write refused, the file changed] --> RC
     RC --> NB[FolderStamps of the runtime]
     RC --> SB[RuntimeStorage snapshot reads]
     RC --> NS[Workbook scripts reconciliation]
@@ -116,7 +116,7 @@ name moves the file onto itself and checks its source only. When the stamp diffe
 runtime:
 
 - keeps the task at its place (a newer task with the same key supersedes it),
-- blocks the workbook for the change (`Blocked::ChangedOnDisk`), so no further write of the workbook runs,
+- blocks the workbook for the change (`BlockReason::ChangedOnDisk`), so no further write of the workbook runs,
 - lists the workbook in `blocked` of the `storage` view.
 
 The task is executed once the block ends, after the coordinator decided between the disk and the app. Files that
@@ -140,7 +140,7 @@ in the desktop app. It asks the runtime to check
 
 - once for every workbook that enters the list of the workbooks,
 - every workbook when the window gets the focus,
-- a workbook whose script write the writer holds (the `externalChange` holds of the `storage` view),
+- a workbook that is blocked because a write found a changed file (`blocked` of the `storage` view),
 
 and asks every question of the view once with `window.confirm`, which both hosts show as a native dialog: OK reloads,
 Cancel keeps the version of the app.
@@ -172,7 +172,7 @@ flowchart TD
     A -->|yes| M[Reload workbook file, mirror attachments, refresh list]
     A -->|no| X
     M --> X{Stamps differ from the recorded ones?}
-    X -->|no| Z[Release the hold]
+    X -->|no| Z[End the block]
     X -->|yes| R[Read scripts]
     R --> Q{Disk matches live state?}
     Q -->|yes| K[Acknowledge stamps]
@@ -189,7 +189,7 @@ flowchart TD
 
 A check of the runtime follows these steps for one workbook at a time:
 
-1. Block that workbook's debounced writes (`Blocked::Checking`). Other workbooks continue normally.
+1. Block that workbook's debounced writes (`BlockReason::Checking`). Other workbooks continue normally.
 2. Await writes that already started.
 3. List the stamps of `scripts/` and `attachments/` and take the stamp of `dashql-workbook.json`, three round trips
    without reading a file.
@@ -271,7 +271,7 @@ The policies are:
 
 - A failed check (e.g. a moved or deleted folder) is logged as a warning and leaves live state
   unchanged. The next focus retries it.
-- The hold of a check is released in all success, rejection, and failure paths.
+- The block of a check ends in all success, rejection, and failure paths.
 - Taking a stamp before a write treats only a missing file as absent; any other error fails the
   write like before.
 - Checks for workbooks no longer present in the registries are harmless; there is no state to replace.
@@ -293,7 +293,7 @@ Focused tests cover:
   renames and acknowledgements.
 - Refusing writes, deletes and renames that would lose an external change.
 - Unchecked writes for scripts that were never acknowledged.
-- Holding a refused write in a held workbook until the hold is released, and superseding it.
+- Keeping a refused write pending in a blocked workbook until the block ends, and superseding it.
 - Detection of order-only and connection-only changes.
 - Same-path script identity preservation and added/changed content reconciliation.
 
