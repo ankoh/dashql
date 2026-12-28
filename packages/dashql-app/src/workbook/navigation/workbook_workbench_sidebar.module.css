@@ -77,7 +77,9 @@
     display: flex;
     flex: 1;
     flex-direction: column;
-    gap: 2px;
+    /* As lofty as the list of the connections (connection_list.module.css) */
+    --workbook_row_gap: 6px;
+    gap: var(--workbook_row_gap);
     min-height: 0;
     padding: 6px;
     overflow-x: hidden;
@@ -232,6 +234,7 @@
         padding: 0 8px 0 16px;
     }
     .workbook_list {
+        --workbook_row_gap: 2px;
         padding: 6px 8px calc(6px + var(--safe_area_bottom, 0px));
     }
     .workbook_list .workbook_row,
@@ -309,11 +312,11 @@
 }
 
 .drop_before::before {
-    top: -3px;
+    top: calc(var(--workbook_row_gap) / -2 - 2px);
 }
 
 .drop_after::after {
-    bottom: -3px;
+    bottom: calc(var(--workbook_row_gap) / -2 - 2px);
 }
 
 /* The end of the list moves a dragged row to the top level, it fills the space below the rows */
@@ -328,5 +331,5 @@
 }
 
 .top_level_drop_targeted::before {
-    top: -2px;
+    top: calc(var(--workbook_row_gap) / -2 - 1px);
 }
