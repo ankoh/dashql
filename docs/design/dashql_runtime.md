@@ -24,7 +24,7 @@ root `tsconfig.json` and the Vite config of the app for editors and the dev serv
 |---|---|---|
 | `src/core` | `@akohn/dashql`, `/buffers`, `/browser-worker`, `/batch-worker`; the Wasm and its glue as `/wasm`, `/dataflow-wasm`, `/wasm/glue` | The bindings of the core module: the API over the Wasm (`api.ts`), the `Runtime` class of the module (`runtime.ts`), the batch worker, `readFlatBuffer` and `FlatBufferCache` (`flatbuffer_view.ts`), the generated FlatBuffers |
 | `src/runtime` | `@akohn/dashql/runtime/<path>` | The facade (`runtime.ts`), the store of the views (`store/`), the view projections, and the adapters that build the platform object of the module from the objects of the platform |
-| `src/platform` | `@akohn/dashql/platform/<path>` | The platforms of the browser, the desktop app and Node; the storage backends (OPFS, the composite of OPFS and native workbook folders, native folders) and the storage root, the stored results of the workbooks (`platform/workbook/`), the embedded Hyper (`platform/hyperdb/`), HTTP, the logger, OAuth, the connector clients and channels, the types of the views as the app reads them, and UI helpers that more than the app uses |
+| `src/platform` | `@akohn/dashql/platform/<path>` | The platforms of the browser, the desktop app and Node; the storage of the app (`AppStorage`: the OPFS and the native workbook folders), the storage of a single native folder (`NativeStorageBackend`) and the storage root, the stored results of the workbooks (`platform/workbook/`), the embedded Hyper (`platform/hyperdb/`), HTTP, the logger, OAuth, the connector clients and channels, the types of the views as the app reads them, and UI helpers that more than the app uses |
 
 Only the generated parts are outputs of Bazel, folders in `dependencies/` of `bazel-bin/packages/dashql`, and the
 sources import them by name: `@akohn/dashql-wasm` (`:dep_wasm`, the wasm-bindgen glue and the Wasm of the core and of
@@ -46,7 +46,7 @@ the module, supplies its I/O and holds the views, see [core_first.md](../agents/
   stored results), `query/query_result_stream.ts`, `compute_platform.ts`, `compute_database.ts`
   (the compute database of the platform and whether it is ready), `run_mounts.ts`,
   `query/result_pins.ts` (the releases of the pins of the result files that the runtime keeps, by id),
-  `runtime_storage.ts` (the storage of the platform and `StorageCommands`, the commands of the storage writer),
+  `runtime_storage.ts` (`StorageCommands`, the commands of the storage writer),
   `runtime_telemetry.ts` (`TelemetryCommands`, the telemetry events of the instance),
   `workbook_archives.ts`, `platform_requests.ts` (the fetches and OAuth flows that `destroy` aborts),
   `embedded_session.ts` (the session of the shell on a connection to the embedded Hyper), `embedded_channels.ts` (the
@@ -112,7 +112,7 @@ of the module that the runtime builds from it):
 | `logger` | yes | The logger, the Rust runtime logs through it with a target |
 | `scheduler` | yes | When the store takes the changes (`UpdateScheduler`: `afterTask`, `beforeFrame`, `cancelFrame`) |
 | `core` | yes | The `DashQL` instance whose module creates the runtime |
-| `storage` | no | The `StorageBackend` of the workbooks and connections. Without, the runtime keeps nothing: the changes of the workbooks are dropped, the storage commands resolve at once, a workbook enters by `readImport` and `commitImport` into memory with the files of its attachments, and what needs a storage is refused (attaching new files, exports, the restore), see [The storage](dashql_core.md#storage) |
+| `storage` | no | The `RuntimeStorage` of the workbooks and connections, e.g. an `AppStorage` or a `NativeStorageBackend`. The runtime sets its `attachmentsChanged`, so a storage serves one runtime at a time. Without, the runtime keeps nothing: the changes of the workbooks are dropped, the storage commands resolve at once, a workbook enters by `readImport` and `commitImport` into memory with the files of its attachments, and what needs a storage is refused (attaching new files, exports, the restore), see [The storage](dashql_core.md#storage) |
 | `http` | no | The `HttpClient` of fetches, the executor and the setups send through it |
 | `oauthFlow` | no | The `OAuthFlow`: opens the authorization page and receives the redirect |
 | `channels` | no | A `ChannelConnector` that connects the channels of the host that setups ask for (the embedded Hyper, Hyper over gRPC), and the token of a Hyper link that the page holds. The runtime speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself |
@@ -144,7 +144,7 @@ declared in `packages/dashql-core-bindings/src/host.rs`) from the members above,
 | `mounts` | The attachments of the workbooks in the compute database, unmounted when their workbook is deleted | `run_mounts.ts` |
 | `crypto` | `randomUuid`, `sha256` (the core has no randomness and no SHA-256) | `crypto` of the platform |
 | `oauth` | PKCE, flow info, loopback and redirect-page authorization, abort | `platform_requests.ts` |
-| `storage` | The workbook files, scripts, attachments, the app manifest, connection files, native folders | `runtime_storage.ts` |
+| `storage` | The workbook files, scripts, attachments, the app manifest, connection files, native folders | `RuntimeOptions.storage`, the module calls it directly |
 | `archives` | The ZIP container and the Parquet files of the workbook tables | the factory of the platform |
 | `changed` | The state changed, `urgent` or not | the store |
 | `settings` | The settings of the runtime, read once | `RuntimeOptions.settings` |
@@ -161,7 +161,7 @@ platform object no more: a call fails, a timer never fires, and the effects on h
 | Created in | `RuntimeProvider` of the app over `usePageRuntime` (below) | `RuntimeProvider` of the app | `createNodePlatform` (`runtime/node/node_platform.ts`), e.g. the tests of the runtime |
 | Scheduler | `FRAME_UPDATE_SCHEDULER` (`store/update_scheduler.ts`: microtask, `requestAnimationFrame`) | the same | `TASK_UPDATE_SCHEDULER` (`store/update_scheduler.ts`: microtask, `setTimeout`) |
 | HTTP | fetch (`WebHttpClient`), limited by CORS | the native proxy (`NativeHttpClient` of the app) | fetch (`WebHttpClient`) |
-| Storage | OPFS (`migrateStorage` of `platform/storage/storage_migration.ts`, then `openPageStorage` of `platform/storage/page_storage.ts`: the composite backend) | OPFS and native workbook folders over the Electron bridge | `NativeStorageBackend` over `NODE_FILE_SYSTEM`, one workbook folder |
+| Storage | OPFS (`migrateStorage` of `platform/storage/storage_migration.ts`, then `openPageStorage` of `platform/storage/page_storage.ts`: an `AppStorage`) | OPFS and native workbook folders over the Electron bridge | `NativeStorageBackend` over `NODE_FILE_SYSTEM`, one workbook folder |
 | Embedded Hyper | `hyperdb-wasm` in a worker, cross-origin isolated (`setupWebHyperDB` of `platform/hyperdb/hyperdb_web.ts` with the files of the engine that the page serves) | the same | the `node` build of `hyperdb-wasm` (`platform/node/node_hyperdb.ts`) |
 | Core Wasm | URL from the bundler (`DashQLCoreProvider` of `@akohn/dashql-react/platform/core_provider`) | the same | the file of `@akohn/dashql/wasm` next to its glue, which `DashQL.create()` reads |
 | OAuth | popup and the redirect page `oauth.html` (`AppOAuthFlow`) | the browser of the system, a link back to the app or the loopback server of the desktop app | refused |
