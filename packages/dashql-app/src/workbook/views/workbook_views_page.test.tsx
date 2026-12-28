@@ -18,7 +18,7 @@ import { analyzeWorkbook } from '@akohn/dashql/runtime/testing/test_runtime';
 import { workbookPath } from '../../app/router.js';
 import { WorkbookViewsPage } from './workbook_views_page.js';
 import { WorkbookViewMode, WorkbookViewModeProvider, useWorkbookViewMode, type WorkbookViewModeContextValue } from '../workbook_view_mode.js';
-import { AppConfigProvider, useAppConfig, type AppConfig } from '../../config/app_config.js';
+import { AppConfigProvider, useAppConfig, useAppReconfigure, type AppConfig } from '../../config/app_config.js';
 import { EmbeddedDatabaseProvider } from '../../host/embedded_database_provider.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { StorageProvider } from '../../storage/storage_provider.js';
@@ -70,6 +70,7 @@ interface Captured {
     runtime: Runtime;
     viewMode: WorkbookViewModeContextValue;
     config: AppConfig | null;
+    reconfigure: ReturnType<typeof useAppReconfigure>;
     pathname: string;
     navigate: NavigateFunction;
     /// Open an overview like the overlay of the connections in the stripe
@@ -85,14 +86,15 @@ function Capture(props: { into: Captured }) {
     const runtime = useRuntime();
     const viewMode = useWorkbookViewMode();
     const config = useAppConfig();
+    const reconfigure = useAppReconfigure();
     const { pathname } = useLocation();
     const navigate = useNavigate();
     const [, setOverview] = useWorkbookOverview();
     const [transitions, setTransitions] = React.useState(0);
     const { into } = props;
     React.useEffect(() => {
-        Object.assign(into, { runtime, viewMode, config, pathname, navigate, setOverview, transitions, setTransitions } satisfies Captured);
-    }, [into, runtime, viewMode, config, pathname, navigate, setOverview, transitions]);
+        Object.assign(into, { runtime, viewMode, config, reconfigure, pathname, navigate, setOverview, transitions, setTransitions } satisfies Captured);
+    }, [into, runtime, viewMode, config, reconfigure, pathname, navigate, setOverview, transitions]);
     return null;
 }
 
@@ -183,15 +185,48 @@ describe('WorkbookViewsPage', () => {
         expect(slots.feed).not.toHaveProperty('scrollTarget');
     });
 
-    it('tells the prompt the files that the feed attaches to its workbook', async () => {
-        await show(<Page workbookScripts={scripts()} connection={null} />);
+    it('attaches the files picked in its menu and tells the prompt and the feed', async () => {
+        await vi.waitFor(() => expect(captured.config).not.toBeNull());
+        act(() => captured.reconfigure(config => config == null ? null : { ...config, settings: { ...config.settings, experimental_file_attachments: true } }));
+        const onEvent = vi.fn();
+        const main = { ...connection('main'), readsAttachments: true };
+        await show(<Page workbookScripts={scripts()} connection={main} onEvent={onEvent} />);
+        const pick = (...names: string[]) => {
+            const input = container.querySelector<HTMLInputElement>('input[aria-label="Attach files to the workbook"]')!;
+            const files = new DataTransfer();
+            for (const name of names) files.items.add(new File(['PAR1'], name));
+            input.files = files.files;
+            act(() => { input.dispatchEvent(new Event('change', { bubbles: true })); });
+        };
+        type Outcome = Awaited<ReturnType<Runtime['attachFiles']>>;
+        let attached: (outcome: Outcome) => void = () => {};
+        let failed: (error: Error) => void = () => {};
+        const attachFiles = vi.spyOn(captured.runtime, 'attachFiles')
+            .mockImplementation(() => new Promise<Outcome>((resolve, reject) => { attached = resolve; failed = reject; }));
         expect(slots.prompt?.attachingFiles).toBe(0);
-        act(() => slots.feed!.onAttaching!({ workbookId: WORKBOOK, files: 2 }));
+
+        // The prompt shows the files while they are attached, the files that are no Parquet files are refused
+        pick('sales.parquet', 'notes.txt');
+        expect(attachFiles.mock.calls[0][0]).toBe(WORKBOOK);
+        expect(attachFiles.mock.calls[0][1].map(file => file.name)).toEqual(['sales.parquet', 'notes.txt']);
         expect(slots.prompt?.attachingFiles).toBe(2);
-        act(() => slots.feed!.onAttaching!({ workbookId: 'other', files: 1 }));
+        await act(async () => attached({ attached: [{ name: 'sales', fileName: 'sales.parquet' }], refused: ['notes.txt'] } as unknown as Outcome));
+        await waitForRender(() => expect(slots.prompt?.attachingFiles).toBe(0));
+        expect(slots.feed?.attachmentError).toBe('Only Parquet files can be attached: notes.txt');
+        expect(onEvent.mock.calls).toEqual([
+            [WORKBOOK, { source: 'files', text: 'Only Parquet files can be attached', detail: 'notes.txt', failed: true }],
+            [WORKBOOK, { source: 'files', text: 'Attached sales.parquet' }],
+        ]);
+
+        // The next files clear the error, files of another workbook don't count
+        pick('more.parquet');
+        expect(slots.feed?.attachmentError).toBeNull();
+        expect(slots.prompt?.attachingFiles).toBe(1);
+        await show(<Page workbookScripts={{ ...scripts(), workbookId: 'other' }} connection={main} onEvent={onEvent} />);
         expect(slots.prompt?.attachingFiles).toBe(0);
-        act(() => slots.feed!.onAttaching!(null));
-        expect(slots.prompt?.attachingFiles).toBe(0);
+        await act(async () => failed(new Error('no space')));
+        await waitForRender(() => expect(slots.feed?.attachmentError).toBe('Adding attachment failed'));
+        expect(onEvent).toHaveBeenLastCalledWith(WORKBOOK, { source: 'files', text: 'Adding an attachment failed', detail: 'no space', failed: true });
     });
 
     it('runs the workbook once its connections are idle', async () => {

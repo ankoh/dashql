@@ -219,12 +219,8 @@ describe('Workbook feed', () => {
         : kind === 'workbookDerived' ? feedState.derived : null);
     // Stable like the storage contexts
     const storageReader = { backend: {} } as unknown as ReturnType<WorkbookFeedDependencies['useStorageReader']>;
-    const attachmentCommands = {
-        attachFiles: vi.fn(async (_workbookId: string, files: readonly { name: string }[]) => ({ attached: files.map(file => ({ name: file.name, fileName: file.name })), refused: [] as string[] })),
-    };
     const feedDependencies: WorkbookFeedDependencies = {
         useStorageReader: () => storageReader,
-        useAttachmentCommands: () => attachmentCommands,
         usePickScriptConnection: () => vi.fn(),
         useKeyEvents: handlers => { feedState.keyHandlers = handlers; },
         ScriptFeedRow: (props: RowProps) => {
@@ -603,10 +599,8 @@ describe('Workbook feed on a runtime', () => {
             useScriptModel, useSortable, ScriptCard: CountingCard as unknown as ScriptFeedRowDependencies['ScriptCard'],
         };
         const storageReader = { backend: {} } as unknown as ReturnType<WorkbookFeedDependencies['useStorageReader']>;
-        const attachmentCommands = { attachFiles: vi.fn() } as unknown as ReturnType<WorkbookFeedDependencies['useAttachmentCommands']>;
         const dependencies: WorkbookFeedDependencies = {
             useStorageReader: () => storageReader,
-            useAttachmentCommands: () => attachmentCommands,
             usePickScriptConnection, useKeyEvents,
             ScriptFeedRow: props => <ScriptFeedRow {...props} dependencies={rowDependencies} />,
         };

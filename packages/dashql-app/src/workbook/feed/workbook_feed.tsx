@@ -27,7 +27,6 @@ import { deleteScript, useScriptSelection } from '../scripts/script_selection.js
 import { getScriptRefs, type ModifyWorkbookScripts, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { createScriptAction } from '../scripts/script_creation.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
-import type { Runtime } from '@akohn/dashql/runtime';
 import type { RenameDraftReferences } from '../attachment_rename.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { useLastFocusedEditor } from '../editor/editor_focus.js';
@@ -40,7 +39,6 @@ import { ScriptFeedRow, type ScriptFeedRowProps } from './workbook_feed_row.js';
 import type { ScriptFeedCommands, ScriptResultToggle } from './script_card.js';
 import { getKeywordCase } from '../scripts/script_format.js';
 import { reorderFeedEntries } from './workbook_feed_drag.js';
-import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { insertTableParameter, WorkbookAttachments } from './workbook_attachments.js';
 import { WorkbookInputStrip } from '../inputs/workbook_input_strip.js';
 import { WorkbookConnectionStrip } from '../connections/workbook_connection_strip.js';
@@ -56,7 +54,6 @@ import {
 import { useConnectionLabeler } from '../connections/connection_labels.js';
 import type { AgentFollowTarget } from '../../agent/agent_session.js';
 import type { ShownScript } from '../shown_script.js';
-import type { ReportWorkbookEvent } from '../status/workbook_events.js';
 import type { WorkbookPromptHandle } from './workbook_prompt.js';
 import { ScriptEditorDialog } from '../scripts/script_editor_dialog.js';
 
@@ -81,13 +78,8 @@ export interface WorkbookFeedProps {
     /// The feed shows no script any longer: it scrolled to an appended script, or the user scrolls, clicks or types in
     /// the feed, the user does not want to be yanked around
     onShown?: () => void;
-    /// Receives the function that attaches files to the workbook, for the files dropped on the page or picked in its
-    /// menu. Null while the workbook takes no attachments.
-    attachRef?: React.RefObject<((files: File[]) => void) | null>;
-    /// Told the files while they are being attached, null once they are
-    onAttaching?: (attaching: AttachingFiles | null) => void;
-    /// Told the files that were attached or refused
-    onEvent?: ReportWorkbookEvent;
+    /// Why the last files were not attached to the workbook
+    attachmentError?: string | null;
     /// The height of the prompt docked over the bottom of the feed, the last script scrolls clear of it
     bottomInset?: number;
     /// The prompt of the workbook, the feed mentions its scripts and attachments in its question
@@ -95,12 +87,6 @@ export interface WorkbookFeedProps {
     /// The parts of the feed that the prompt lines up with
     onInsets?: (insets: WorkbookFeedInsets) => void;
     dependencies?: WorkbookFeedDependencies;
-}
-
-/// The number of files that are being attached to a workbook
-export interface AttachingFiles {
-    workbookId: string;
-    files: number;
 }
 
 /// The parts of the feed that the prompt over it lines up with
@@ -115,8 +101,6 @@ export interface WorkbookFeedInsets {
 
 export interface WorkbookFeedDependencies {
     useStorageReader: typeof useStorageReader;
-    /// The command of the runtime that attaches files
-    useAttachmentCommands: () => Pick<Runtime, 'attachFiles'>;
     usePickScriptConnection: typeof usePickScriptConnection;
     useKeyEvents: typeof useKeyEvents;
     ScriptFeedRow: typeof ScriptFeedRow;
@@ -124,7 +108,6 @@ export interface WorkbookFeedDependencies {
 
 const DEFAULT_DEPENDENCIES: WorkbookFeedDependencies = {
     useStorageReader,
-    useAttachmentCommands: () => useRuntime(),
     usePickScriptConnection,
     useKeyEvents,
     ScriptFeedRow,
@@ -199,43 +182,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     }, [canonicalEntries]);
     const scriptConnections = useScriptConnectionViews(props.scriptConnections);
     const storageReader = dependencies.useStorageReader();
-    const attachmentCommands = dependencies.useAttachmentCommands();
     const workbookId = props.workbookScripts.workbookId;
-    const [attachmentError, setAttachmentError] = React.useState<string | null>(null);
-    const attachmentsEnabled = props.conn?.readsAttachments ?? false;
-    const { onAttaching, onEvent } = props;
-    const saveAttachments = React.useCallback(async (files: Iterable<File>) => {
-        setAttachmentError(null);
-        const dropped = [...files];
-        if (dropped.length === 0) return;
-        onAttaching?.({ workbookId, files: dropped.length });
-        try {
-            // The runtime names the attachments past the scripts and the other attachments, Parquet files only
-            const outcome = await attachmentCommands.attachFiles(workbookId, dropped.map(file => ({ name: file.name, file })));
-            if (outcome.refused.length > 0) {
-                const refused = outcome.refused.join(', ');
-                setAttachmentError(`Only Parquet files can be attached: ${refused}`);
-                onEvent?.(workbookId, { source: 'files', text: 'Only Parquet files can be attached', detail: refused, failed: true });
-            }
-            for (const attached of outcome.attached) onEvent?.(workbookId, { source: 'files', text: `Attached ${attached.fileName}` });
-        } catch (e) {
-            setAttachmentError('Adding attachment failed');
-            onEvent?.(workbookId, { source: 'files', text: 'Adding an attachment failed', detail: stringifyError(e), failed: true });
-        } finally {
-            onAttaching?.(null);
-        }
-    }, [workbookId, attachmentCommands, onAttaching, onEvent]);
-
-    // The page takes the files in, dropped on it or picked in its menu
-    const attachRef = props.attachRef;
-    React.useEffect(() => {
-        if (attachRef == null || !attachmentsVisible || !attachmentsEnabled) return;
-        const attach = (files: File[]) => void saveAttachments(files);
-        attachRef.current = attach;
-        return () => {
-            if (attachRef.current === attach) attachRef.current = null;
-        };
-    }, [attachRef, attachmentsVisible, attachmentsEnabled, saveAttachments]);
 
     // The workbook and the connections change with their views.
     // Callbacks read the latest values through a ref to stay stable for the memoized feed rows.
@@ -521,7 +468,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
             <WorkbookConnectionStrip workbookId={workbookId} />
             {attachmentsVisible && (
                 <WorkbookAttachments workbookScripts={props.workbookScripts} connection={props.conn}
-                    draftRenameRef={draftRenameRef} onMention={handleMentionAttachment} error={attachmentError} />
+                    draftRenameRef={draftRenameRef} onMention={handleMentionAttachment} error={props.attachmentError ?? null} />
             )}
             <WorkbookInputStrip workbookId={workbookId} modifyWorkbookScripts={modifyWorkbookScripts} />
             {/* The scripts follow below the head, the first row of the list leaves the space below the label */}

@@ -15,7 +15,7 @@ import { WorkbookWorkbenchSidebar } from '../navigation/workbook_workbench_sideb
 import { WorkbenchToggle } from '../navigation/workbench_toggle.js';
 import { WorkbookBarSeparator } from '../workbook_bar_separator.js';
 import { useWorkbenchHidden } from '../navigation/workbench_hidden.js';
-import { WorkbookFeed, type AttachingFiles, type WorkbookFeedInsets } from '../feed/workbook_feed.js';
+import { WorkbookFeed, type WorkbookFeedInsets } from '../feed/workbook_feed.js';
 import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptFeed, type WorkbookPromptHandle } from '../feed/workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 import type { ReportWorkbookEvent, WorkbookEvent } from '../status/workbook_events.js';
@@ -29,7 +29,8 @@ import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hook
 import { useWorkbookOverview } from './workbook_overview.js';
 import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './workbook_execution_controls.js';
 import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
-import { WorkbookActions, type WorkbookAttach } from './workbook_actions.js';
+import { useAttachFiles } from '../feed/use_attach_files.js';
+import { WorkbookActions } from './workbook_actions.js';
 import { WorkbookViewSwitch } from './workbook_view_switch.js';
 import { WorkbookTabBar, type WorkbookTabBarRun } from './workbook_tab_bar.js';
 import { DETACHED_NAV_BAR_ACTIONS, NavBarActions } from '../../app/navbar.js';
@@ -136,16 +137,10 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const { mode, setMode } = useWorkbookViewMode();
     // The greeter has nothing to run or share until a script promotes its workbook, it switches the views like any other
     const ephemeral = props.workbookScripts.ephemeral;
-    // The feed attaches the Parquet files dropped on the app or picked in the menu, its section shows them once there
+    // Parquet files dropped on the app or picked in the menu are attached to the workbook, the feed shows them once there
     const attachmentsVisible = useAppConfig()?.settings?.experimental_file_attachments === true;
     const attachEnabled = attachmentsVisible && (props.connection?.readsAttachments ?? false);
-    const attachRef = React.useRef<((files: File[]) => void) | null>(null);
-    const attachFromMenu = React.useMemo<WorkbookAttach | null>(() => !attachmentsVisible ? null : {
-        enabled: attachEnabled,
-        attach: files => attachRef.current?.(files),
-    }, [attachmentsVisible, attachEnabled]);
-    // The feed attaches the files, the bar of Wobble in the prompt tells it
-    const [attaching, setAttaching] = React.useState<AttachingFiles | null>(null);
+    const { attach, attaching, error: attachmentError } = useAttachFiles(workbookId, props.onEvent);
     // The page shows unless the shell or the agent does, the view that it shows is the view mode then
     const pageShown = showsWorkbookView(mode);
     const shellShown = mode === WorkbookViewMode.Shell;
@@ -199,8 +194,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // Wobble in the tab bar of a compact window shows the composer or shrinks it into the bar, which doesn't show there
     const togglePrompt = React.useCallback((expanded: boolean) => resizePrompt(expanded ? WorkbookPromptSize.Expanded : WorkbookPromptSize.Bar), [resizePrompt]);
     useFileDropHandler(pageShown ? files => {
-        const attach = attachRef.current;
-        if (attach == null || !files.some(file => file.name.toLowerCase().endsWith(ATTACHMENT_EXTENSION))) return false;
+        if (!attachEnabled || !files.some(file => file.name.toLowerCase().endsWith(ATTACHMENT_EXTENSION))) return false;
         attach(files);
         return true;
     } : null);
@@ -318,9 +312,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             shownScript,
                             onShowScript: showInFeed,
                             onShown: showsNewScript ? undefined : scriptShown,
-                            attachRef,
-                            onAttaching: setAttaching,
-                            onEvent: props.onEvent,
+                            attachmentError,
                             bottomInset: feedBottomInset,
                             promptRef,
                             onInsets: setFeedInsets,
@@ -377,7 +369,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                         draftRenameRef,
                         feedInsets,
                         onHeight: setPromptHeight,
-                        attachingFiles: attaching?.workbookId === workbookId ? attaching.files : 0,
+                        attachingFiles: attaching,
                         lastEvent: props.lastEvent,
                         onEvent: props.onEvent,
                     })}
@@ -426,7 +418,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                         between two groups that show. The connections of the workbook head its views, the connections
                         of the app open from the stripe. */}
                     <div className={styles.bar_end}>
-                        {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} attach={attachFromMenu} />}
+                        {!ephemeral && <WorkbookActions workbookScripts={props.workbookScripts} attach={attachmentsVisible ? { enabled: attachEnabled, attach } : null} />}
                         {!ephemeral && <WorkbookBarSeparator className={styles.views_separator} />}
                         <div className={classNames(styles.bar_group, styles.view_switch)} role="group" aria-label="Views" data-testid="workbook-views-group">
                             <WorkbookViewSwitch
