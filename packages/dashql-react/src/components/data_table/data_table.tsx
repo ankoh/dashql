@@ -21,7 +21,7 @@ import { useDataTableOrdering } from './data_table_ordering.js';
 import { useDataTablePortalContainers } from './data_table_portals.js';
 import { ResizedColumnWidths, useDataTableColumnResize } from './data_table_column_resize.js';
 import { DataTableStickyColumn, DataTableStickyHeaders } from './data_table_sticky_views.js';
-import { DataTableFocusStore } from './data_table_focus.js';
+import { HoveredCellStore } from './hovered_cell.js';
 import { useDataTableWindow } from './data_table_window.js';
 import { DataTableRowDetail, rowDetailOf, type RowDetail } from './data_table_row_detail.js';
 
@@ -232,16 +232,16 @@ function DataTableGrid(props: Props & { dataTable: arrow.Table; matchingRows: Co
 
     const { orderByColumn, getSortDirection } = useDataTableOrdering(computationState, dataTable, dispatchComputation);
 
-    // Maintain the focused cell outside of React state, cells subscribe to their own row
-    const [focusStore] = React.useState(() => new DataTableFocusStore());
+    // Keep the hovered cell outside of React state, cells subscribe to their own row
+    const [hoveredCell] = React.useState(() => new HoveredCellStore());
     const onMouseEnterCell: React.PointerEventHandler<HTMLDivElement> = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
         const tableRow = Number.parseInt(event.currentTarget.dataset["tableRow"]!);
         const tableCol = Number.parseInt(event.currentTarget.dataset["tableCol"]!);
-        focusStore.setFocus(tableRow, tableCol);
-    }, [focusStore]);
+        hoveredCell.setHovered(tableRow, tableCol);
+    }, [hoveredCell]);
     const onMouseLeaveCell: React.PointerEventHandler<HTMLDivElement> = React.useCallback((_event: React.PointerEvent<HTMLDivElement>) => {
-        focusStore.setFocus(null, null);
-    }, [focusStore]);
+        hoveredCell.setHovered(null, null);
+    }, [hoveredCell]);
 
     // Cell detail overlay state
     const [cellDetail, setCellDetail] = React.useState<CellDetail | null>(null);
@@ -313,7 +313,7 @@ function DataTableGrid(props: Props & { dataTable: arrow.Table; matchingRows: Co
         onMouseLeave: onMouseLeaveCell,
         onClick: onClickCell,
         onClickRowHeader,
-        focus: focusStore,
+        hoveredCell,
         rightmostVisibleColumn: gridLayout.columnCount - 1,
         matchingRows,
         searchColumnIndexByGroup,
@@ -327,7 +327,7 @@ function DataTableGrid(props: Props & { dataTable: arrow.Table; matchingRows: Co
         matchingRows,
         searchColumnIndexByGroup,
         // Stable callbacks - included for correctness but won't cause re-renders
-        focusStore,
+        hoveredCell,
         onMouseEnterCell,
         onMouseLeaveCell,
         onClickCell,

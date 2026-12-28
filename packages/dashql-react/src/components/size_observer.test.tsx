@@ -3,14 +3,14 @@ import { act } from '../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useObservedSize, useSettledHeight } from './size_observer.js';
+import { useObservedSize, useHeightAfterTransition } from './size_observer.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 /// The time of the transition of the height in the test, long enough for several frames
 const TRANSITION_MS = 150;
 
-describe('useSettledHeight', () => {
+describe('useHeightAfterTransition', () => {
     let container: HTMLDivElement;
     let root: Root;
     let element: HTMLDivElement | null;
@@ -19,7 +19,7 @@ describe('useSettledHeight', () => {
     function Probe(props: { onHeight: (height: number) => void }) {
         renders += 1;
         const [target, setTarget] = React.useState<HTMLDivElement | null>(null);
-        useSettledHeight(target, props.onHeight);
+        useHeightAfterTransition(target, props.onHeight);
         return <div ref={node => { element = node; setTarget(node); }} style={{ height: 40, transition: `height ${TRANSITION_MS}ms linear` }} />;
     }
 

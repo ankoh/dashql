@@ -1,7 +1,7 @@
 import * as React from 'react';
 
-/// The focus of a single cell
-export enum CellFocus {
+/// How a single cell is hovered
+export enum CellHover {
     None = 0,
     /// Another cell in the same row is hovered
     Secondary = 1,
@@ -11,18 +11,18 @@ export enum CellFocus {
 
 /// The hovered cell of a data table, kept outside of React state.
 /// Cells subscribe by their data row so that moving the pointer only re-renders the previous and the next row.
-export class DataTableFocusStore {
-    protected focusedRow: number | null = null;
-    protected focusedField: number | null = null;
+export class HoveredCellStore {
+    protected hoveredRow: number | null = null;
+    protected hoveredField: number | null = null;
     protected listenersByRow = new Map<number, Set<() => void>>();
 
-    public setFocus(row: number | null, field: number | null) {
-        if (row === this.focusedRow && field === this.focusedField) {
+    public setHovered(row: number | null, field: number | null) {
+        if (row === this.hoveredRow && field === this.hoveredField) {
             return;
         }
-        const prevRow = this.focusedRow;
-        this.focusedRow = row;
-        this.focusedField = field;
+        const prevRow = this.hoveredRow;
+        this.hoveredRow = row;
+        this.hoveredField = field;
         if (prevRow != null) {
             this.notify(prevRow);
         }
@@ -31,11 +31,11 @@ export class DataTableFocusStore {
         }
     }
 
-    public getFocus(row: number, field: number): CellFocus {
-        if (row !== this.focusedRow) {
-            return CellFocus.None;
+    public hoverOf(row: number, field: number): CellHover {
+        if (row !== this.hoveredRow) {
+            return CellHover.None;
         }
-        return field === this.focusedField ? CellFocus.Primary : CellFocus.Secondary;
+        return field === this.hoveredField ? CellHover.Primary : CellHover.Secondary;
     }
 
     public subscribe(row: number, listener: () => void): () => void {
@@ -64,9 +64,9 @@ export class DataTableFocusStore {
     }
 }
 
-/// Subscribe to the focus of a single cell
-export function useCellFocus(store: DataTableFocusStore, row: number, field: number): CellFocus {
+/// Subscribe to the hover of a single cell
+export function useCellHover(store: HoveredCellStore, row: number, field: number): CellHover {
     const subscribe = React.useCallback((listener: () => void) => store.subscribe(row, listener), [store, row]);
-    const getSnapshot = React.useCallback(() => store.getFocus(row, field), [store, row, field]);
+    const getSnapshot = React.useCallback(() => store.hoverOf(row, field), [store, row, field]);
     return React.useSyncExternalStore(subscribe, getSnapshot);
 }

@@ -47,7 +47,7 @@ export const useObservedSize = (target: React.RefObject<HTMLElement | null>, ena
 /// Report the height of the element once it settles, without a render of the component. A transition in the element,
 /// e.g. a morph that changes its height in every frame, reports the height at its end once, so whatever follows the
 /// height lays out once and not in every frame of the transition. A change without a transition reports right away.
-export function useSettledHeight(element: HTMLElement | null, onHeight: ((height: number) => void) | undefined): void {
+export function useHeightAfterTransition(element: HTMLElement | null, onHeight: ((height: number) => void) | undefined): void {
     React.useEffect(() => {
         if (element == null || onHeight == null) return;
         let reported: number | null = null;

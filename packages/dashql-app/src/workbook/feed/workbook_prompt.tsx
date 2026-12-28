@@ -14,7 +14,7 @@ import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types'
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { useCatalog, useRuntime, useScriptRun } from '@akohn/dashql-react/hooks';
 import { type KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
-import { useSettledHeight } from '@akohn/dashql-react/components/size_observer';
+import { useHeightAfterTransition } from '@akohn/dashql-react/components/size_observer';
 import { useScriptSelection } from '../scripts/script_selection.js';
 import { createScriptAction, useLiveScriptReader } from '../scripts/script_creation.js';
 import type { RenameDraftReferences } from '../attachment_rename.js';
@@ -351,7 +351,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     // views changes the height in every frame, the page follows the height at its end once and doesn't lay out the
     // views in every frame.
     const [section, setSection] = React.useState<HTMLDivElement | null>(null);
-    useSettledHeight(section, props.onHeight);
+    useHeightAfterTransition(section, props.onHeight);
 
     // The bar of Wobble on the prompt: the status of the workbook, the agent and the log. On the landing view the
     // greeting is Wobble, the bar leaves it out.

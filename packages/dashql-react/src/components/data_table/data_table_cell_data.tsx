@@ -10,7 +10,7 @@ import { DataTableLayout } from './data_table_layout.js';
 import type { DataTableWindow } from './data_table_window.js';
 import { Tag } from '../tag.js';
 import { peekFormat } from './format_peek.js';
-import { CellFocus, DataTableFocusStore, useCellFocus } from './data_table_focus.js';
+import { CellHover, HoveredCellStore, useCellHover } from './hovered_cell.js';
 
 /// ---------------------------------------------------------------------------
 /// Data Cell
@@ -26,7 +26,7 @@ function truncateCellText(text: string): string {
 
 export interface DataCellData {
     columnGroups: ComputationColumnGroup[];
-    focus: DataTableFocusStore;
+    hoveredCell: HoveredCellStore;
     gridLayout: DataTableLayout;
     hideRowHeader: boolean;
     /// The rows that the grid read, a row outside of it renders a placeholder until the next window holds it
@@ -62,8 +62,8 @@ export function DataCell(props: CellComponentProps<DataCellData>): React.ReactEl
     const loaded = rowWindow != null && windowRow >= 0 && windowRow < rowWindow.table.numRows;
     const dataRow = loaded ? rowWindow.dataRows[windowRow] : -1;
 
-    // Subscribe to the hovered cell, only the previous and the next focused row re-render
-    const focus = useCellFocus(props.focus, (inLayout && !isHiddenRowHeader && loaded) ? dataRow : -1, fieldId);
+    // Subscribe to the hovered cell, only the previous and the next hovered row re-render
+    const hover = useCellHover(props.hoveredCell, (inLayout && !isHiddenRowHeader && loaded) ? dataRow : -1, fieldId);
 
     // Format the value and peek into text values only when the value changes
     const formatted = (inLayout && !isHiddenRowHeader && loaded)
@@ -104,11 +104,11 @@ export function DataCell(props: CellComponentProps<DataCellData>): React.ReactEl
             </div>
         );
     }
-    const isRowFocused = focus !== CellFocus.None;
+    const isRowHovered = hover !== CellHover.None;
 
     if (props.columnIndex == 0) {
         // Row number column - inline class computation to avoid object allocation
-        const className = isRowFocused
+        const className = isRowHovered
             ? `${styles.row_header_cell} ${styles.data_cell_focused_secondary}`
             : styles.row_header_cell;
         return (
@@ -135,8 +135,8 @@ export function DataCell(props: CellComponentProps<DataCellData>): React.ReactEl
         } else {
             className = styles.data_cell;
         }
-        if (isRowFocused) {
-            className += focus === CellFocus.Primary
+        if (isRowHovered) {
+            className += hover === CellHover.Primary
                 ? ` ${styles.data_cell_focused_primary}`
                 : ` ${styles.data_cell_focused_secondary}`;
         }
