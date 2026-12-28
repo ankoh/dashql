@@ -11,6 +11,7 @@ use crate::connections::{
     object, trino_session_defaults, CatalogNameDefaults, CatalogUpdateScope, ConnectionDetails, JsonObject, Timestamp,
 };
 use crate::js::is_truthy;
+use crate::trino::protocol::{TrinoAuthType, TrinoChannel};
 
 /// The Trino connector
 pub struct TrinoConnector;
@@ -33,6 +34,11 @@ impl Connector for TrinoConnector {
 
     fn has_draft_rows(&self) -> bool {
         true
+    }
+
+    /// OAuth logs in, basic auth doesn't
+    fn logs_in(&self, params: &JsonObject) -> bool {
+        TrinoChannel::from_params(params).auth.auth_type == TrinoAuthType::OAuth
     }
 
     fn health_probe(&self) -> &'static str {

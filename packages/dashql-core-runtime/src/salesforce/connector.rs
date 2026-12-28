@@ -59,6 +59,15 @@ impl Connector for SalesforceConnector {
         params
     }
 
+    fn logs_in(&self, _params: &JsonObject) -> bool {
+        true
+    }
+
+    /// Nothing that runs on Data Cloud changes its relations, and it has no lookup for them
+    fn statements_change_relations(&self) -> bool {
+        self.is_dbcom()
+    }
+
     /// The secret of the connected app goes, the login is the login hint
     fn shared_params(&self, params: &JsonObject, with_login_hint: bool) -> JsonObject {
         let mut salesforce = params.clone();

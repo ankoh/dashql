@@ -5,8 +5,8 @@
 //! the runtime: its events go to the connection right away, the OAuth flows, the requests and the channels go through
 //! the platform, and the health check runs its probe as a query of the connection on the executor of the runtime. A
 //! connection whose channel is ready but that is not online yet runs the health check. The user knows a setup by an
-//! id, the id of its connection or of a login, the runtime tells it by its token (`CancellationToken`); a new setup of an id cancels the one that runs, a reset or a delete of the
-//! connection cancels it as well. Params that don't read fail the setup before it cancels the one that runs. A login
+//! id, the id of its connection or of a login, the runtime tells it by its token (`CancellationToken`); a new setup of
+//! an id cancels the one that runs, a reset or a delete of the connection cancels it as well. Params that don't read fail the setup before it cancels the one that runs. A login
 //! has no connection: its listener hears how far it got (`ConnectionStatus`), never a code, a verifier or a token,
 //! and its outcome holds the tokens.
 
@@ -16,8 +16,8 @@ use std::rc::{Rc, Weak};
 
 use dashql_core_runtime::connection_setup::{
     authenticate_salesforce, check_health, setup_hyper, setup_salesforce, setup_salesforce_with_credentials,
-    setup_trino, setup_trino_with_credentials, HyperChannelRequest, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult,
-    SetupFailure, SetupHost, LOG_TARGET,
+    setup_trino, setup_trino_with_credentials, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult, SetupFailure,
+    SetupHost, LOG_TARGET,
 };
 use dashql_core_runtime::connections::authentication::SharedCredentials;
 use dashql_core_runtime::connections::open_setup::OpenSetup;
@@ -28,11 +28,11 @@ use dashql_core_runtime::connections::{
 use dashql_core_runtime::executor::FailureKind;
 use dashql_core_runtime::host::{Host, HostError, LogLevel, OnHost};
 use dashql_core_runtime::http::{CancellationToken, HttpHost, HttpRequest, HttpResponse};
+use dashql_core_runtime::hyper::HyperProtocol;
 use dashql_core_runtime::query::QueryMetadata;
 use dashql_core_runtime::salesforce::{
     OAuthFlowEvent, OAuthFlowInfo, OAuthRedirectData, SalesforceOAuthConfig, SalesforceTokens,
 };
-use dashql_core_runtime::trino::protocol::{TrinoAuthType, TrinoChannel};
 use js_sys::Function;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -265,10 +265,12 @@ impl SetupHost for RuntimeSetupHost {
 
     fn connect_hyper_channel(
         &self,
-        channel: &HyperChannelRequest,
+        protocol: HyperProtocol,
+        params: &JsonObject,
         _cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<ChannelId, HostError>> + 'static {
-        self.connect(json!({ "type": "hyper", "kind": channel.kind.name(), "params": channel.params }))
+        let kind = if protocol == HyperProtocol::Wasm { "embedded" } else { "grpc" };
+        self.connect(json!({ "type": "hyper", "kind": kind, "params": params }))
     }
 
     fn hyper_link_token(&self) -> Option<String> {
@@ -321,16 +323,6 @@ impl SetupHost for RuntimeSetupHost {
                 }
             }
         }
-    }
-}
-
-/// Does the setup of a connector log in on a login page: Salesforce and Database.com, Trino with OAuth? A Hyper server
-/// and basic auth of Trino authenticate with their params.
-fn logs_in(connector: ConnectorType, params: &JsonObject) -> bool {
-    match connector {
-        ConnectorType::Hyper => false,
-        ConnectorType::Trino => TrinoChannel::from_params(params).auth.auth_type == TrinoAuthType::OAuth,
-        ConnectorType::SalesforceDataCloud | ConnectorType::Dbcom => true,
     }
 }
 
@@ -437,7 +429,7 @@ impl Connections {
                 Some(params) => connector_params(params, connector)?,
                 None => state.params().without_draft_rows().params,
             };
-            if with_other && credentials.is_none() && logs_in(connector, &params) {
+            if with_other && credentials.is_none() && connector.connector().logs_in(&params) {
                 return Err("no connection of the authentication holds a login to share".to_string());
             }
             Ok((connector, params))

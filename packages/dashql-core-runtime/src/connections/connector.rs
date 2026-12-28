@@ -3,8 +3,10 @@
 //! `ConnectorType::connector` finds the implementation. Generic code asks the connector instead of matching on the
 //! connector type.
 //!
-//! The methods need no host. `read_catalog` reads the catalog over the host that the catalog loader gives it: queries, a fresh channel and HTTP requests. The setups and the queries stay in the modules of the
-//! connectors behind their own host traits, see docs/design/dashql_core.md.
+//! The methods need no host. `read_catalog` reads the catalog over the host that the catalog loader gives it: queries, a
+//! fresh channel and HTTP requests. The setups (`connection_setup`) and the queries (`executor`) differ in what they ask
+//! of the host, they are functions per connector behind host traits of their own and not part of the trait, see
+//! docs/design/dashql_core.md.
 
 use futures_util::future::LocalBoxFuture;
 
@@ -28,6 +30,15 @@ pub trait Connector: Sync {
     /// the params that a connection saves leave them out.
     fn has_draft_rows(&self) -> bool {
         false
+    }
+
+    /// Does a setup with these params log in on a login page? The others authenticate with their params.
+    fn logs_in(&self, params: &JsonObject) -> bool;
+
+    /// Can the statements of a user change the relations of the catalog? Then the connection is asked about those that
+    /// a statement touched.
+    fn statements_change_relations(&self) -> bool {
+        true
     }
 
     /// The query of the health check of a connection

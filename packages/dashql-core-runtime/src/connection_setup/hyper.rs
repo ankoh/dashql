@@ -21,54 +21,11 @@ use crate::hyper::{HyperChannelContext, HyperHttpChannel, HyperProtocol};
 pub const MISSING_LINK_TOKEN_MESSAGE: &str =
     "Open the link of this Hyper again, e.g. the one that `hyperd run --ui` prints";
 
-/// What kind of channel a Hyper connection uses
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum HyperChannelKind {
-    /// The embedded Hyper of the platform
-    Embedded,
-    /// The gRPC API, through the native proxy of the desktop app
-    Grpc,
-    /// The HTTP API
-    Http,
-}
-
-impl HyperChannelKind {
-    pub fn name(self) -> &'static str {
-        match self {
-            HyperChannelKind::Embedded => "embedded",
-            HyperChannelKind::Grpc => "grpc",
-            HyperChannelKind::Http => "http",
-        }
-    }
-}
-
-/// The channel that a setup asks the host to connect
-#[derive(Debug, Clone, PartialEq)]
-pub struct HyperChannelRequest {
-    pub kind: HyperChannelKind,
-    /// The params of the channel: the params of the connection, those of a link with its token
-    pub params: JsonObject,
-}
-
-/// The channel of the params of a connection, the token of a link if the page holds one
-pub fn hyper_channel_request(params: &JsonObject, link_token: Option<&str>) -> Result<HyperChannelRequest, String> {
-    match HyperProtocol::of_params(Some(params)) {
-        HyperProtocol::Wasm => Ok(HyperChannelRequest { kind: HyperChannelKind::Embedded, params: params.clone() }),
-        HyperProtocol::V3HttpLink => {
-            let token =
-                link_token.filter(|token| !token.is_empty()).ok_or_else(|| MISSING_LINK_TOKEN_MESSAGE.to_string())?;
-            Ok(HyperChannelRequest { kind: HyperChannelKind::Http, params: hyper_link_channel_params(params, token) })
-        }
-        HyperProtocol::V3Http => Ok(HyperChannelRequest { kind: HyperChannelKind::Http, params: params.clone() }),
-        HyperProtocol::V3Grpc => Ok(HyperChannelRequest { kind: HyperChannelKind::Grpc, params: params.clone() }),
-    }
-}
-
-/// The channel over the HTTP API of a request, with the metadata of the params as the headers of every request
-fn http_channel(request: &HyperChannelRequest, client_context: Option<Value>) -> Result<ConnectionChannel, String> {
-    let context = HyperChannelContext::from_params(&request.params, client_context);
+/// The channel over the HTTP API, with the metadata of the params as the headers of every request
+fn http_channel(params: &JsonObject, client_context: Option<Value>) -> Result<ConnectionChannel, String> {
+    let context = HyperChannelContext::from_params(params, client_context);
     let auth = context.metadata.clone();
-    let channel = HyperHttpChannel::connect(&request.params, context, None).map_err(|error| error.message())?;
+    let channel = HyperHttpChannel::connect(params, context, None).map_err(|error| error.message())?;
     Ok(ConnectionChannel::HyperHttp { channel, auth })
 }
 
@@ -96,23 +53,28 @@ pub async fn setup_hyper<H: SetupHost>(
     if cancellation.is_cancelled() {
         return cancel(&host);
     }
-    let token = host.hyper_link_token();
-    let request = match hyper_channel_request(&params, token.as_deref()) {
-        Ok(request) => request,
-        Err(message) => return fail(&host, SetupFailure::failed(message)),
-    };
+    let protocol = HyperProtocol::of_params(Some(&params));
     // The module speaks the HTTP API itself
-    if request.kind == HyperChannelKind::Http {
-        let channel = match http_channel(&request, host.client_context()) {
-            Ok(channel) => channel,
-            Err(message) => return fail(&host, SetupFailure::failed(message)),
+    let http = match protocol {
+        HyperProtocol::V3Http => Some(http_channel(&params, host.client_context())),
+        HyperProtocol::V3HttpLink => Some(match host.hyper_link_token().filter(|token| !token.is_empty()) {
+            Some(token) => http_channel(&hyper_link_channel_params(&params, &token), host.client_context()),
+            None => Err(MISSING_LINK_TOKEN_MESSAGE.to_string()),
+        }),
+        HyperProtocol::Wasm | HyperProtocol::V3Grpc => None,
+    };
+    if let Some(channel) = http {
+        return match channel {
+            Ok(channel) => {
+                host.report(SetupEvent::ChannelReady(channel));
+                Ok(())
+            }
+            Err(message) => fail(&host, SetupFailure::failed(message)),
         };
-        host.report(SetupEvent::ChannelReady(channel));
-        return Ok(());
     }
     // A cancellation stops the wait for the connect, a channel that is ready after it is closed
-    let channel = match connect_channel(&host, host.connect_hyper_channel(&request, &cancellation), &cancellation).await
-    {
+    let connect = host.connect_hyper_channel(protocol, &params, &cancellation);
+    let channel = match connect_channel(&host, connect, &cancellation).await {
         None => return cancel(&host),
         Some(Err(_)) if cancellation.is_cancelled() => return cancel(&host),
         Some(Err(error)) => {

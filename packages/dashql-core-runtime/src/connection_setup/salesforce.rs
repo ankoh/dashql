@@ -5,10 +5,10 @@
 //! the user info and exchanges the core token for the Data Cloud token over fetch. The setup of a connection hands the
 //! channel with the tokens to the connection, the login of the shell has no connection and takes the tokens.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
-use super::{OAuthEvents, SetupFailure, SetupHost, CANCELLED_MESSAGE};
+use super::oauth::{begin_flow, callback_error, wait_for_callback};
+use super::{SetupFailure, SetupHost, CANCELLED_MESSAGE};
 use crate::connections::{ConnectionChannel, ConnectionStatus, ConnectorType, DetailedError, JsonObject, SetupEvent};
 use crate::executor::HostValue;
 use crate::host::{HostError, LogLevel};
@@ -19,8 +19,7 @@ use crate::salesforce::api::{
     SalesforceError,
 };
 use crate::salesforce::auth::{
-    build_salesforce_authorization_url, salesforce_oauth_state, validate_salesforce_oauth_callback_state,
-    OAuthFlowEvent, OAuthState,
+    build_salesforce_authorization_url, salesforce_oauth_state, validate_salesforce_oauth_callback_state, OAuthState,
 };
 use crate::salesforce::{
     SalesforceConnectionParams, SalesforceCoreUserInfo, SalesforceCredentials, SalesforceOAuthConfig, SalesforceTokens,
@@ -83,17 +82,12 @@ pub async fn authenticate_salesforce<H: SetupHost>(
 
     // The PKCE challenge and the flow id, which binds the callback to this flow: a flow without one fails
     reached(ConnectionStatus::PkceGenerationStarted);
-    let pkce = match cancellation.run(host.generate_pkce()).await {
+    let (pkce, flow_id) = match cancellation.run(begin_flow(&*host)).await {
         None => return Err(cancel()),
         Some(Err(error)) => return Err(fail_host(error)),
-        Some(Ok(pkce)) => pkce,
+        Some(Ok(begun)) => begun,
     };
     let now = host.now();
-    let flow_id = match host.random_id() {
-        Ok(flow_id) if !flow_id.is_empty() => flow_id,
-        Ok(_) => return Err(fail(SalesforceError::new("The platform generated no flow id for the OAuth flow"), None)),
-        Err(error) => return Err(fail_host(error)),
-    };
     let sf_params = SalesforceConnectionParams::from_object(&params);
     let flow = host.flow_info();
     let state = salesforce_oauth_state(&sf_params, &flow, &flow_id, now as i64);
@@ -114,25 +108,8 @@ pub async fn authenticate_salesforce<H: SetupHost>(
     );
 
     // The authorization page, the host reports it while the setup waits for the callback
-    let awaiting = Rc::new(Cell::new(true));
-    let events: OAuthEvents = {
-        let host = host.clone();
-        let awaiting = awaiting.clone();
-        Rc::new(move |event| {
-            if !awaiting.get() {
-                return;
-            }
-            let status = match event {
-                OAuthFlowEvent::ExternalBrowserOpened => ConnectionStatus::WaitingForOAuthCodeViaLink,
-                OAuthFlowEvent::WindowOpened => ConnectionStatus::WaitingForOAuthCodeViaWindow,
-                OAuthFlowEvent::WindowClosed => return,
-            };
-            host.report(SetupEvent::Reached(status));
-        })
-    };
-    let login = host.authorize_with_redirect_page(&url, &flow_id, events, &cancellation);
-    let callback = cancellation.run(login).await;
-    awaiting.set(false);
+    let login = |events| host.authorize_with_redirect_page(&url, &flow_id, events, &cancellation);
+    let callback = wait_for_callback(&host, &cancellation, login).await;
     let now = host.now();
     let callback = match callback {
         None => return Err(cancel()),
@@ -140,8 +117,7 @@ pub async fn authenticate_salesforce<H: SetupHost>(
         Some(Ok(callback)) => callback,
     };
     validate_salesforce_oauth_callback_state(&callback, &state, now as i64).map_err(|error| fail(error, None))?;
-    if let Some(error) = callback.error.filter(|error| !error.is_empty()) {
-        let message = callback.error_description.filter(|description| !description.is_empty()).unwrap_or(error);
+    if let Some(message) = callback_error(callback.error, callback.error_description) {
         return Err(fail(SalesforceError::new(message), None));
     }
     let Some(code) = callback.code.filter(|code| !code.is_empty()) else {

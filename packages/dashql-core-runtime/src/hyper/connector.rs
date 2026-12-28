@@ -46,6 +46,11 @@ impl Connector for HyperConnector {
         true
     }
 
+    /// A server authenticates with its headers or the token of a link
+    fn logs_in(&self, _params: &JsonObject) -> bool {
+        false
+    }
+
     /// A Hyper server runs four queries at once, the embedded Hyper one
     fn max_concurrent_queries(&self, setup_params: Option<&JsonObject>) -> usize {
         if is_server(setup_params) {

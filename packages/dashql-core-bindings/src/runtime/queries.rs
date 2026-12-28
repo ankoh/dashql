@@ -28,7 +28,7 @@ use std::collections::BTreeMap;
 use std::rc::{Rc, Weak};
 
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as RuntimeAnalyzeOptions;
-use dashql_core_runtime::connections::{ConnectionAction, ConnectionChannel, ConnectorType, DetailedError};
+use dashql_core_runtime::connections::{ConnectionAction, ConnectionChannel, DetailedError};
 use dashql_core_runtime::executor::{
     ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, HostTable, QueryControls, QueryEvent, QueryFailure,
     QueryId, QueryOutcome, QueryRequest, QueryTarget, ResultRequest,
@@ -937,8 +937,8 @@ impl Connections {
             publish_results,
             analyze_results: options.analyze_results == Some(true),
             result,
-            // Nothing that runs on Salesforce changes its relations
-            touches_relations: description.metadata.user_provided && connector != ConnectorType::SalesforceDataCloud,
+            touches_relations: description.metadata.user_provided
+                && connector.connector().statements_change_relations(),
             log_details,
         })
     }

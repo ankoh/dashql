@@ -89,7 +89,8 @@ The catalog loader of the runtime publishes what an update read (`CatalogUpdate`
   The functions were checked when they were parsed: failures, error diagnostics, and `require_functions`
   (a non-empty function catalog).
 - The functions and then the relations are published without an asynchronous gap. A failure stops the publication, the
-  functions stay published if the relations fail, so a refresh is atomic per descriptor but not across descriptors. The text of the function script is replaced once its descriptor is published.
+  functions stay published if the relations fail, so a refresh is atomic per descriptor but not across descriptors.
+  The text of the function script is replaced once its descriptor is published.
 - A forced refresh aborts the running update of the connection. An automatic refresh only describes a connection that
   nothing describes yet (`CatalogUpdates::described`); only a forced refresh replaces a catalog.
 

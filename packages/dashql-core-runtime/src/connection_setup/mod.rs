@@ -2,11 +2,11 @@
 //!
 //! A setup is an async function per connector (`setup_trino`, `setup_salesforce`, `setup_hyper`). It reports its events
 //! to the connection through the host (`SetupHost::report`), awaits the host for what it can't do itself and
-//! hands the channel to the connection once it is ready. The health check runs its probe query through the query executor of
-//! the host.
+//! hands the channel to the connection once it is ready. The health check runs its probe query through the query executor
+//! of the host.
 //!
-//! - `oauth`: what an OAuth flow asks of the platform, the PKCE challenge, a random state and the authorization page with
-//!   its callback (`OAuthHost`).
+//! - `oauth`: what an OAuth flow asks of the platform, the PKCE challenge, a random id and the authorization page with
+//!   its callback (`OAuthHost`), and the steps that the flows of Trino and Salesforce share.
 //! - `trino`, `salesforce`, `hyper`: the setups of the connectors.
 //! - `health_check`: the probe query of a new channel.
 //!
@@ -32,14 +32,15 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
-use crate::connections::{ChannelId, DetailedError, SetupEvent};
+use crate::connections::{ChannelId, DetailedError, JsonObject, SetupEvent};
 use crate::executor::HostValue;
 use crate::host::HostError;
 use crate::http::CancellationToken;
+use crate::hyper::HyperProtocol;
 use crate::query::QueryMetadata;
 
 pub use health_check::check_health;
-pub use hyper::{setup_hyper, HyperChannelKind, HyperChannelRequest};
+pub use hyper::setup_hyper;
 pub use oauth::{OAuthCallback, OAuthEvents, OAuthHost};
 pub use salesforce::{
     authenticate_salesforce, setup_salesforce, setup_salesforce_with_credentials, SalesforceAuthentication,
@@ -106,10 +107,11 @@ pub enum ProbeResult {
 pub trait SetupHost: OAuthHost {
     /// Tell the connection of the setup, or the listener of a login, what happened
     fn report(&self, event: SetupEvent);
-    /// Connect a Hyper channel of the host of the kind of the request, the embedded Hyper or gRPC, returns its handle
+    /// Connect a Hyper channel of the host, the embedded Hyper (`Wasm`) or gRPC (`V3Grpc`), returns its handle
     fn connect_hyper_channel(
         &self,
-        channel: &HyperChannelRequest,
+        protocol: HyperProtocol,
+        params: &JsonObject,
         cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<ChannelId, HostError>> + 'static;
     /// The token of the link to a Hyper that the connection was opened with, none if the page doesn't hold it

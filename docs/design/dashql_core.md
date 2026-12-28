@@ -176,7 +176,8 @@ that wants the composition would depend on that rather than copy it.
   of the connector (`hyper::connector`, `trino::connector`, `salesforce::connector`). It holds the params key, the
   display name, the features, the default params and their draft rows, the probe of the health check, the queries
   that run at once, whether the catalog outlives the app, the params that sharing keeps, the login hint, the parts of
-  a label, the names of unqualified relations and the update of the catalog. A new decision of a connector is a method
+  a label, the names of unqualified relations, whether its
+  setup logs in, whether statements change its relations and the read of the catalog. A new decision of a connector is a method
   of the trait, not another match. The setups stay one match in the bindings crate (`runtime/setups.rs`): their hosts
   return `impl Future` and are no trait objects, and the bindings pick the connectors of a module.
 - **The rules of the connectors are Rust** and show in the view: whether a connection is open, the label of its health, whether its queries read attachments, whether

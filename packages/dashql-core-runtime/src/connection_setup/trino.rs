@@ -1,14 +1,14 @@
 //! The setup of a Trino connection.
 //!
 //! Basic auth opens the channel right away. OAuth asks the host for the PKCE challenge and the state, opens the login
-//! with the loopback redirect of the platform, requests the access token over fetch and opens the channel with it. The PKCE verifier and the code stay in the setup, the connection
-//! owns the channel with the access token. The health check is a step of its own (`check_health`), the caller runs it
-//! once the channel is ready.
+//! with the loopback redirect of the platform, requests the access token over fetch and opens the channel with it. The
+//! PKCE verifier and the code stay in the setup, the connection owns the channel with the access token. The health check
+//! is a step of its own (`check_health`), the caller runs it once the channel is ready.
 
-use std::cell::Cell;
 use std::rc::Rc;
 
-use super::{OAuthCallback, OAuthEvents, OAuthHost, SetupFailure, SetupHost, LOG_TARGET};
+use super::oauth::{begin_flow, callback_error, wait_for_callback};
+use super::{OAuthCallback, SetupFailure, SetupHost, LOG_TARGET};
 use crate::connections::{
     trino_session_defaults, ConnectionChannel, ConnectionStatus, DetailedError, JsonObject, OAuthPkceChallenge,
     SetupEvent,
@@ -17,7 +17,6 @@ use crate::executor::HostValue;
 use crate::host::{HostError, LogLevel};
 use crate::http::url::form_encode;
 use crate::http::{CancellationToken, FetchOutcome};
-use crate::salesforce::OAuthFlowEvent;
 use crate::trino::protocol::{read_token_response, token_request, TrinoAuthType, TrinoChannel, TrinoOAuthParams};
 use crate::trino::{SharedTrinoChannel, TrinoCredentials};
 
@@ -64,7 +63,7 @@ pub async fn setup_trino<H: SetupHost>(
 
     // The PKCE challenge and the state of the authorization request
     reached(ConnectionStatus::PkceGenerationStarted);
-    let (pkce, state) = match cancellation.run(generate(&*host)).await {
+    let (pkce, state) = match cancellation.run(begin_flow(&*host)).await {
         None => return Err(abort()),
         Some(Err(error)) => return Err(fail_host(error)),
         Some(Ok(generated)) => generated,
@@ -78,27 +77,14 @@ pub async fn setup_trino<H: SetupHost>(
     }
 
     // The login in the browser, the host reports an opened browser while the flow waits for the callback
-    let authorizing = Rc::new(Cell::new(true));
-    let events: OAuthEvents = {
-        let host = host.clone();
-        let authorizing = authorizing.clone();
-        Rc::new(move |event| {
-            if event == OAuthFlowEvent::ExternalBrowserOpened && authorizing.get() {
-                host.report(SetupEvent::Reached(ConnectionStatus::WaitingForOAuthCodeViaLink));
-            }
-        })
-    };
     host.log(LogLevel::Debug, "Opening OAuth URL", &[("target", LOG_TARGET)]);
-    let login = host.authorize_with_loopback(&url, &callback_url, events, &cancellation);
-    let callback = cancellation.run(login).await;
-    authorizing.set(false);
-    let callback: OAuthCallback = match callback {
+    let login = |events| host.authorize_with_loopback(&url, &callback_url, events, &cancellation);
+    let callback: OAuthCallback = match wait_for_callback(&host, &cancellation, login).await {
         None => return Err(abort()),
         Some(Err(error)) => return Err(fail_host(error)),
         Some(Ok(callback)) => callback,
     };
-    if let Some(error) = callback.error.filter(|error| !error.is_empty()) {
-        let message = callback.error_description.filter(|description| !description.is_empty()).unwrap_or(error);
+    if let Some(message) = callback_error(callback.error, callback.error_description) {
         return Err(fail(message, Default::default(), None));
     }
     if callback.state.as_deref() != Some(state.as_str()) {
@@ -199,14 +185,4 @@ fn authorization_url(
 fn cancelled<H: SetupHost>(host: &H) -> SetupFailure {
     host.log(LogLevel::Info, "Cancelled setup", &[("target", LOG_TARGET)]);
     SetupFailure::cancelled()
-}
-
-/// The PKCE challenge and the state of the authorization request
-async fn generate<H: OAuthHost>(host: &H) -> Result<(OAuthPkceChallenge, String), HostError> {
-    let pkce = host.generate_pkce().await?;
-    let state = host.random_id()?;
-    if state.is_empty() {
-        return Err(HostError::new("The platform generated no random state for the OAuth flow"));
-    }
-    Ok((pkce, state))
 }

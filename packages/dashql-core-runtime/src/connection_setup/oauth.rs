@@ -4,11 +4,14 @@
 //! generates the PKCE challenge and the random state (the core has no SHA-256 and no randomness of its own), opens the
 //! authorization page and hands back the callback: a loopback server for Trino, the redirect page of the app for
 //! Salesforce, in the browser as a window and in the desktop app as a link. A flow stops when its token is cancelled.
+//! The steps that both flows share are functions here.
 
+use std::cell::Cell;
 use std::future::Future;
 use std::rc::Rc;
 
-use crate::connections::OAuthPkceChallenge;
+use super::SetupHost;
+use crate::connections::{ConnectionStatus, OAuthPkceChallenge, SetupEvent};
 use crate::host::HostError;
 use crate::http::{CancellationToken, HttpHost};
 use crate::salesforce::{OAuthFlowEvent, OAuthFlowInfo, OAuthRedirectData};
@@ -55,4 +58,46 @@ pub trait OAuthHost: HttpHost {
         events: OAuthEvents,
         cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<OAuthRedirectData, HostError>> + 'static;
+}
+
+/// The PKCE challenge of a flow and the random id that binds its callback to it, a flow without one fails
+pub(super) async fn begin_flow<H: OAuthHost>(host: &H) -> Result<(OAuthPkceChallenge, String), HostError> {
+    let pkce = host.generate_pkce().await?;
+    let id = host.random_id()?;
+    if id.is_empty() {
+        return Err(HostError::new("The platform generated no random id for the OAuth flow"));
+    }
+    Ok((pkce, id))
+}
+
+/// Wait for the callback of an authorization, none if the setup is cancelled first. The connection hears which page
+/// opened while the flow waits, not after it.
+pub(super) async fn wait_for_callback<H: SetupHost, T, F: Future<Output = Result<T, HostError>>>(
+    host: &Rc<H>,
+    cancellation: &CancellationToken,
+    authorize: impl FnOnce(OAuthEvents) -> F,
+) -> Option<Result<T, HostError>> {
+    let waiting = Rc::new(Cell::new(true));
+    let events: OAuthEvents = {
+        let (host, waiting) = (host.clone(), waiting.clone());
+        Rc::new(move |event| {
+            let status = match event {
+                _ if !waiting.get() => return,
+                OAuthFlowEvent::ExternalBrowserOpened => ConnectionStatus::WaitingForOAuthCodeViaLink,
+                OAuthFlowEvent::WindowOpened => ConnectionStatus::WaitingForOAuthCodeViaWindow,
+                OAuthFlowEvent::WindowClosed => return,
+            };
+            host.report(SetupEvent::Reached(status));
+        })
+    };
+    let callback = cancellation.run(authorize(events)).await;
+    waiting.set(false);
+    callback
+}
+
+/// The error of the identity provider in a callback, its description if it has one
+pub(super) fn callback_error(error: Option<String>, description: Option<String>) -> Option<String> {
+    let present = |text: &String| !text.is_empty();
+    let error = error.filter(present)?;
+    Some(description.filter(present).unwrap_or(error))
 }

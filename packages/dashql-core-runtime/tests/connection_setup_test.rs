@@ -12,8 +12,8 @@ use serde_json::{json, Value};
 
 use dashql_core_runtime::connection_setup::{
     authenticate_salesforce, check_health, setup_hyper, setup_salesforce, setup_salesforce_with_credentials,
-    setup_trino, setup_trino_with_credentials, HyperChannelKind, HyperChannelRequest, OAuthCallback, OAuthEvents,
-    OAuthHost, ProbeResult, SetupFailure, SetupHost,
+    setup_trino, setup_trino_with_credentials, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult, SetupFailure,
+    SetupHost,
 };
 use dashql_core_runtime::connections::{
     ChannelId, ConnectionAction, ConnectionChannel, ConnectionHealth, ConnectionParams, ConnectionState, ConnectorType,
@@ -22,6 +22,7 @@ use dashql_core_runtime::connections::{
 use dashql_core_runtime::host::signal::{oneshot, Receiver};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
 use dashql_core_runtime::http::{CancellationToken, HttpHost, HttpRequest, HttpResponse};
+use dashql_core_runtime::hyper::HyperProtocol;
 use dashql_core_runtime::query::{QueryMetadata, QueryType};
 use dashql_core_runtime::salesforce::{
     OAuthFlowEvent, OAuthFlowInfo, OAuthRedirectData, OAuthState, SalesforceOAuthConfig,
@@ -69,7 +70,7 @@ struct FakeHost {
     event: Cell<Option<OAuthFlowEvent>>,
     /// Cancel the token while a flow waits, like a user who closes the dialog
     cancel_in_flow: Cell<bool>,
-    hyper_channels: RefCell<Vec<HyperChannelRequest>>,
+    hyper_channels: RefCell<Vec<HyperProtocol>>,
     connect_error: RefCell<Option<String>>,
     closed: RefCell<Vec<ChannelId>>,
     link_token: RefCell<Option<String>>,
@@ -236,10 +237,11 @@ impl SetupHost for FakeHost {
 
     fn connect_hyper_channel(
         &self,
-        channel: &HyperChannelRequest,
+        protocol: HyperProtocol,
+        _params: &JsonObject,
         cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<ChannelId, HostError>> + 'static {
-        self.hyper_channels.borrow_mut().push(channel.clone());
+        self.hyper_channels.borrow_mut().push(protocol);
         if let Some(later) = self.connect_later.borrow_mut().take() {
             let token = cancellation.clone();
             let connect: std::pin::Pin<Box<dyn Future<Output = Result<ChannelId, HostError>>>> = Box::pin(async move {
@@ -867,7 +869,7 @@ fn hyper_params(protocol: &str) -> JsonObject {
 
 #[test]
 fn hyper_connects_the_channel_of_its_protocol() {
-    for (protocol, kind) in [("WASM", HyperChannelKind::Embedded), ("V3_GRPC", HyperChannelKind::Grpc)] {
+    for (protocol, connected) in [("WASM", HyperProtocol::Wasm), ("V3_GRPC", HyperProtocol::V3Grpc)] {
         let host = Rc::new(FakeHost::default());
         block_on(setup_hyper(host.clone(), hyper_params(protocol), CancellationToken::new())).unwrap();
         assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelReady"]);
@@ -875,7 +877,7 @@ fn hyper_connects_the_channel_of_its_protocol() {
         let params = host.params();
         assert!(params.get("draftRows").is_none());
         assert_eq!(params["protocol"], protocol);
-        assert_eq!(host.hyper_channels.borrow()[0].kind, kind);
+        assert_eq!(*host.hyper_channels.borrow(), [connected]);
     }
 }
 
@@ -885,7 +887,7 @@ fn hyper_without_a_protocol_connects_the_embedded_hyper_and_is_online() {
     let mut params = hyper_params("WASM");
     params.remove("protocol");
     block_on(setup_hyper(host.clone(), params, CancellationToken::new())).unwrap();
-    assert_eq!(host.hyper_channels.borrow()[0].kind, HyperChannelKind::Embedded);
+    assert_eq!(*host.hyper_channels.borrow(), [HyperProtocol::Wasm]);
     let mut connection = ConnectionState::from_params("c", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
     let token = CancellationToken::new();
     connection.begin_setup(token.clone());

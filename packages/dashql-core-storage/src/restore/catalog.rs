@@ -9,7 +9,7 @@ use dashql_core::touched_relations::touched_relations;
 use super::RestoreHost;
 use dashql_core_runtime::catalog_loader::tables::{key_of_relation, CatalogStateFile};
 use dashql_core_runtime::catalog_loader::{CatalogLoadError, CatalogSql};
-use dashql_core_runtime::connections::{merge_relation_names, read_relation_name, ConnectionState, ConnectorType};
+use dashql_core_runtime::connections::{merge_relation_names, read_relation_name, ConnectionState};
 use dashql_core_runtime::host::HostError;
 
 use crate::workbook_format::layout::{
@@ -120,8 +120,7 @@ pub fn apply_catalog_files(state: &mut ConnectionState, files: &CatalogFiles) ->
             return out;
         }
     }
-    // Nothing that runs on Salesforce changes its relations, and it has no lookup for them
-    if durable && state.connector_type() != ConnectorType::SalesforceDataCloud {
+    if durable && state.connector_type().connector().statements_change_relations() {
         let changed: Vec<_> = match not_blank(&files.changes) {
             Some(changes) => touched_relations(changes)
                 .relations
