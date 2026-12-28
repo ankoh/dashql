@@ -1,5 +1,5 @@
 import * as React from 'react';
-import { MemoryRouter, useLocation, type Location } from 'react-router-dom';
+import { MemoryRouter, useLocation, useNavigate, type Location, type NavigateFunction } from 'react-router-dom';
 
 import type { Runtime } from '@akohn/dashql/runtime';
 import type { StorageBackend } from '@akohn/dashql/platform/storage/storage_backend';
@@ -24,6 +24,8 @@ export class SidebarTestApp {
     runtime!: Runtime;
     /// The location of the router, set by every render
     location!: Location;
+    /// Navigates the router, set by every render
+    navigateRouter!: NavigateFunction;
     /// A state of the test that it changes in a transition
     transitions = 0;
     setTransitions!: (next: number) => void;
@@ -38,6 +40,11 @@ export class SidebarTestApp {
         await waitForRender(() => {
             if (this.transitions !== next) throw new Error('the transition of the test is pending');
         });
+    }
+
+    /// Go to a path
+    navigate(path: string): void {
+        act(() => { void this.navigateRouter(path); });
     }
 
     /// Show the sidebar on the workbook of the page, or only the providers without a workbook
@@ -69,6 +76,7 @@ export class SidebarTestApp {
 function Capture(props: { app: SidebarTestApp }) {
     props.app.runtime = useRuntime();
     props.app.location = useLocation();
+    props.app.navigateRouter = useNavigate();
     [props.app.transitions, props.app.setTransitions] = React.useState(0);
     return null;
 }

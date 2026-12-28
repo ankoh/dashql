@@ -2,7 +2,7 @@ import * as React from 'react';
 import type * as core from '@akohn/dashql';
 import { useLocation } from 'react-router-dom';
 
-import { KEEP_CONNECTIONS, OPEN_EPHEMERAL_WORKBOOK, OPEN_LINK_WORKBOOK, isConnectionsPathname, workbookAreaFromPathname, workbookIdFromPathname, useRouterNavigate } from '../router.js';
+import { KEEP_PAGE, OPEN_EPHEMERAL_WORKBOOK, OPEN_LINK_WORKBOOK, keepsWorkbook, workbookAreaFromPathname, workbookIdFromPathname, useRouterNavigate } from '../router.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { embeddedConnection, newWorkbookConnection } from '../../connections/embedded_connection.js';
 import { getHyperLinkTabState } from '../../connections/hyper/hyper_link.js';
@@ -182,7 +182,7 @@ export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | nu
                 // The shell and the agent of the greeter have a path, its feed is at the root
                 const greeterArea = requested === greeter.workbookId && workbookAreaFromPathname(pathname) != null;
                 const workbookId = greeterArea ? requested : selectStartupWorkbook(requested, restoredWorkbooks);
-                navigate(isConnectionsPathname(pathname) ? { type: KEEP_CONNECTIONS, value: greeter.workbookId }
+                navigate(keepsWorkbook(pathname) ? { type: KEEP_PAGE, value: greeter.workbookId }
                     : workbookId != null ? { type: OPEN_LINK_WORKBOOK, value: workbookId } : { type: OPEN_EPHEMERAL_WORKBOOK, value: greeter.workbookId });
             }
             setPhase('opened');

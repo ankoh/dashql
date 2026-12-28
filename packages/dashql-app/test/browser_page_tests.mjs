@@ -553,12 +553,12 @@ async function testAppDragRegions(page, navigate) {
 }
 
 /// A compact window gets the app as it is (docs/design/narrow_layouts.md): the dark chrome at the top of the window with
-/// the drawer and the pages of the rail instead of the stripe, the bar of the workbook below it in one row, the views in
-/// a tab bar at the bottom, nothing wider than the window, and the workbench in a drawer
+/// the pages of the rail instead of the stripe, the bar of the workbook below it in one row, the views in a tab bar at
+/// the bottom, nothing wider than the window, and the list of the workbooks a page above the workbook
 async function testAppNarrow(page, navigate) {
     await navigate('/');
-    const drawerButton = page.getByTestId('open-workbench');
-    await drawerButton.waitFor();
+    const up = page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('button', { name: 'Workbooks' });
+    await up.waitFor();
     const layout = await page.evaluate(() => {
         const chrome = document.querySelector('[data-workbook-chrome]');
         const bar = document.querySelector('[data-workbook-bar]').getBoundingClientRect();
@@ -583,8 +583,21 @@ async function testAppNarrow(page, navigate) {
     if (layout.railsInChrome !== 1 || layout.railsElsewhere > 0) throw new Error('The pages of the rail are not in the chrome alone');
     if (Math.abs(layout.tabBarBottom - layout.height) > 1) throw new Error(`The tab bar of the views is not at the bottom: ${layout.tabBarBottom}px of ${layout.height}px`);
     if (layout.scrollWidth > layout.width) throw new Error(`The page is wider than the window: ${layout.scrollWidth}px > ${layout.width}px`);
-    await drawerButton.click();
-    await page.getByRole('heading', { name: 'Workbooks' }).last().waitFor();
+    // The list of the workbooks replaces the workbook with its tab bar, a workbook leads back down
+    await up.click();
+    await page.getByRole('heading', { name: 'Workbooks' }).waitFor();
+    if (new URL(page.url()).pathname !== '/workbooks') throw new Error(`The list of the workbooks has no path of its own: ${page.url()}`);
+    await page.getByTestId('workbook-tab-bar').waitFor({ state: 'detached' });
+    await page.reload();
+    await page.getByRole('heading', { name: 'Workbooks' }).waitFor({ timeout: 60_000 });
+    await page.getByTestId('workbook-ephemeral-row').getByRole('button').click();
+    await up.waitFor();
+    // The connections drill down the same way
+    await page.getByRole('button', { name: 'Connections', exact: true }).click();
+    await page.getByTestId('connection-row').first().click();
+    await page.getByTestId('connection-catalog').waitFor({ timeout: 30_000 });
+    await page.getByRole('navigation', { name: 'Breadcrumbs' }).getByRole('button', { name: 'Connections' }).click();
+    await page.getByTestId('connection-row').first().waitFor();
 }
 
 /// Firefox under Playwright fires `cancel` on a file input when the test intercepts its chooser, before the test picks

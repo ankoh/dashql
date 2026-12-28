@@ -9,7 +9,7 @@ dashboard and editing scripts.
 
 | Class | Width | What changes |
 |---|---|---|
-| compact | below 840px | the phone layout: dark chrome without rail, one pane at a time, the views in a tab bar, the workbench in a drawer |
+| compact | below 840px | the phone layout: dark chrome without rail, one pane at a time, the views in a tab bar, the workbooks a page above the workbook |
 | expanded | from 840px | the desktop layout: the rail, the stripe, the workbench next to the workbook |
 
 There is no layout between them: a window that has no room for the workbench next to the workbook gets the phone layout
@@ -29,11 +29,11 @@ app doesn't read, so that older manifests stay valid.
 
 - **The top of a compact window** is dark chrome in place of the stripe and the rail (`data-workbook-chrome` of
   `workbook/views/workbook_views_page.tsx`, the stripe and the rail don't show next to it, `navbar.module.css`): the
-  drawer and the pages of the rail (Workspace, Shell, Agent, Connections) at its start, the overlays of the stripe (the
+  pages of the rail (Workspace, Shell, Agent, Connections) at its start, the overlays of the stripe (the
   client, the version, the color scheme) at its end. They render there on a compact window only, the rail and the stripe
   have them on wider windows. Below it the bar of the workbook is the top of the card with the rounded corners of the
-  card below the stripe of a wide window, one row of 44px like there: Execute All with the text of its run, the errors
-  of the scripts and the actions. The views switch in the tab bar at the bottom, the bookmark of the default view and
+  card below the stripe of a wide window, one row of 44px like there: the breadcrumbs, Execute All with the count of its
+  run while it runs, the errors of the scripts and the actions. The views switch in the tab bar at the bottom, the bookmark of the default view and
   the arrows stay on wider windows. Without their labels the buttons are as narrow as their icons.
 - **The bottom of a compact window** is the tab bar of the views (`WorkbookTabBar`), the light bottom of the card:
   Feed and Board, Wobble in the middle, Flow and Console, the active view in the color of the text. The face of Wobble
@@ -41,16 +41,20 @@ app doesn't read, so that older manifests stay valid.
   closes it again; the composer shrunk into its bar doesn't show. Wider windows switch the views in the bar at the top
   and show the bar of Wobble at the bottom of the views.
 - **The shell and the agent** keep the dark chrome above them on a compact window (`area` of
-  `workbook_views_page.tsx`), with the drawer of the workbench and the pages of the rail to leave them; the bar of the workbook and the tab bar don't show. A page without that bar keeps the stripe with
+  `workbook_views_page.tsx`), with the pages of the rail to leave them, and have the breadcrumbs of the workbook in their
+  own bar in place of their title (`WorkbookAreaHeader`); the bar of the workbook and the tab bar don't show. A page without that bar keeps the stripe with
   the pages of the rail in its middle.
 - **The connections** (`connections/page/connections_page.tsx`) are a list next to a connection on a wide window, and
-  one level at a time on a compact one: the list, a connection with its catalog, a relation with its columns and its
-  preview. `Breadcrumbs` (`app/breadcrumbs.tsx`) name the levels above in the muted color of the text and lead back to
-  them. The levels are the same components on every width, the stylesheet hides the ones that don't show; they stay laid
-  out, so the lists keep their scroll positions.
-- **The workbench** opens in a drawer below the expanded width (`WorkbookNavigationDrawer`), the same component as the
-  sidebar. Its white header has the brand like the stripe, in the color of the text. It starts below the status bar
-  of a phone, whose items stay on the dark chrome behind the backdrop, and pads itself clear of the home indicator.
+  one level at a time on a compact one: the list, a connection with its catalog, a relation with its columns.
+  `Breadcrumbs` (`app/breadcrumbs.tsx`) name the levels above in the muted color of the text and lead back to them. The
+  levels are the same components on every width, the stylesheet hides the ones that don't show; they stay laid out, so
+  the lists keep their scroll positions.
+- **The workbooks** are a page above the workbook on a compact window (`/workbooks`, `WorkbookViewMode.Workbooks`), the
+  same component as the sidebar of a wide window (`WorkbookWorkbenchSidebar`). It is mounted once and stays laid out
+  behind a workbook, as the workbook does behind it, both keep their scroll positions. The breadcrumbs
+  "Workbooks / name" of the bar lead up to it (`WorkbookBreadcrumbs`), a long name turns "Workbooks" into an arrow. The
+  empty workbook stays at the root. A wide window at `/workbooks` goes on to the workbook of the route, it has the list
+  next to it.
 
 ## The console
 

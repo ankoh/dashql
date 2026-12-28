@@ -4,14 +4,14 @@ import symbols from '@akohn/dashql-svg-symbols';
 
 import { useLocation } from 'react-router-dom';
 import { Tooltip } from '@akohn/dashql-react/components/tooltip';
-import { useRouteContext } from './router.js';
-import { WorkbookViewMode, showsWorkbookView, useWorkbookViewMode } from '../workbook/workbook_view_mode.js';
+import { isWorkbooksPathname, useRouteContext } from './router.js';
+import { WorkbookViewMode, useWorkbookViewMode } from '../workbook/workbook_view_mode.js';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { useAppConfig, useAppReconfigure } from '../config/app_config.js';
 
 /// Is the pathname a page of the workspace, the workbooks?
 export function isWorkspacePath(pathname: string): boolean {
-    return pathname === '/' || pathname.startsWith('/workbooks/');
+    return pathname === '/' || isWorkbooksPathname(pathname) || pathname.startsWith('/workbooks/');
 }
 
 /// Is the rail wide, showing the labels of its buttons? Persisted in the app settings.
@@ -68,7 +68,7 @@ export const NavRailPages = (props: { wide: boolean }): React.ReactElement => {
     const onWorkbookPath = isWorkspacePath(location.pathname);
     const shellActive = onWorkbookPath && mode === WorkbookViewMode.Shell;
     const agentActive = onWorkbookPath && mode === WorkbookViewMode.Agent;
-    const workspaceActive = onWorkbookPath && showsWorkbookView(mode);
+    const workspaceActive = onWorkbookPath && !shellActive && !agentActive;
     const connectionsActive = mode === WorkbookViewMode.Connections;
     return (
         <>

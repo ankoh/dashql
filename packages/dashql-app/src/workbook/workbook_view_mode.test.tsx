@@ -12,6 +12,7 @@ import {
     useWorkbookViewMode,
     viewModeOfDefaultView,
     workbookViewModeFromSearch,
+    showsWorkbookView,
     workbookViewModeOfLocation,
     workbookViewNavigation,
     workbookViewSearch,
@@ -89,6 +90,18 @@ describe('the page of the connections', () => {
         expect(workbookViewModeOfLocation(location)).toBe(WorkbookViewMode.Connections);
         // Without a workbook the root opens the greeter
         expect(workbookViewNavigation(location, null, WorkbookViewMode.Feed).to.pathname).toBe('/');
+    });
+});
+
+describe('the list of the workbooks', () => {
+    const state = { workbookId: 'a', openingWorkbook: false };
+    it('is a page above the workbook, a step of the history both ways', () => {
+        const up = workbookViewNavigation({ pathname: '/workbooks/a/shell', search: '', hash: '', state }, 'a', WorkbookViewMode.Workbooks);
+        expect(up).toEqual({ to: { pathname: '/workbooks', search: '', hash: '' }, options: { replace: false, state } });
+        const list = { pathname: '/workbooks', search: '', hash: '', state };
+        expect(workbookViewModeOfLocation(list)).toBe(WorkbookViewMode.Workbooks);
+        expect(showsWorkbookView(WorkbookViewMode.Workbooks)).toBe(false);
+        expect(workbookViewNavigation(list, 'a', WorkbookViewMode.Feed).to.pathname).toBe('/workbooks/a');
     });
 });
 

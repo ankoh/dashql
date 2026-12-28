@@ -10,8 +10,8 @@ const CollapseSidebarIcon = SymbolIcon('sidebar_collapse_16');
 const ExpandSidebarIcon = SymbolIcon('sidebar_expand_16');
 
 /// Shows or hides the workbench next to the workbook, at the start of the bar of the views, the shell and the agent. A
-/// compact window opens the workbench in a drawer instead. The page of the connections shows its list in the place of the
-/// workbench.
+/// compact window has the list of the workbooks as a page of its own instead. The page of the connections shows its list
+/// in the place of the workbench.
 export function WorkbenchToggle({ workbookId, subject = 'workbench' }: { workbookId: string; subject?: string }): React.ReactElement {
     const [hidden, setHidden] = useWorkbenchHidden(workbookId);
     return (

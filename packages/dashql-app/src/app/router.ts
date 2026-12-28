@@ -22,7 +22,7 @@ export const SETTLE_IMPORTED_WORKBOOK = Symbol("SETTLE_IMPORTED_WORKBOOK");
 export const OPEN_WORKBOOK = Symbol("OPEN_WORKBOOK");
 export const OPEN_EPHEMERAL_WORKBOOK = Symbol("OPEN_EPHEMERAL_WORKBOOK");
 export const PROMOTE_WORKBOOK = Symbol("PROMOTE_WORKBOOK");
-export const KEEP_CONNECTIONS = Symbol("KEEP_CONNECTIONS");
+export const KEEP_PAGE = Symbol("KEEP_PAGE");
 
 /// What shows in place of the views of a workbook, a part of its path: `/workbooks/<id>/shell`
 export type WorkbookArea = 'shell' | 'agent';
@@ -46,6 +46,19 @@ export function workbookIdFromPathname(pathname: string): string | null {
 
 export function workbookAreaFromPathname(pathname: string): WorkbookArea | null {
     return (WORKBOOK_PATHNAME.exec(pathname)?.[2] ?? null) as WorkbookArea | null;
+}
+
+/// The path of the list of the workbooks, a page of a compact window. A wide one has the list next to a workbook.
+export const WORKBOOKS_PATH = '/workbooks';
+
+export function isWorkbooksPathname(pathname: string): boolean {
+    return /^\/workbooks\/?$/.test(pathname);
+}
+
+/// Is a path one of the pages that belong to no workbook, the connections or the list of the workbooks? The route
+/// context keeps the workbook that the other pages go back to.
+export function keepsWorkbook(pathname: string): boolean {
+    return isWorkbooksPathname(pathname) || isConnectionsPathname(pathname);
 }
 
 const CONNECTIONS_PATHNAME = /^\/connections(?:\/([^/]+))?\/?$/;
@@ -110,7 +123,7 @@ export type RouteTarget =
     | VariantKind<typeof OPEN_WORKBOOK, string>
     | VariantKind<typeof OPEN_EPHEMERAL_WORKBOOK, string>
     | VariantKind<typeof PROMOTE_WORKBOOK, string>
-    | VariantKind<typeof KEEP_CONNECTIONS, string>
+    | VariantKind<typeof KEEP_PAGE, string>
     ;
 
 /// The imported workbook of a route stays imported only while the route keeps showing it
@@ -224,8 +237,9 @@ export function useRouterNavigate() {
                     } satisfies RouteContext
                 });
                 break;
-            case KEEP_CONNECTIONS:
-                // The page of the connections stays, e.g. at the startup, with a workbook that the other pages go back to
+            case KEEP_PAGE:
+                // The connections or the list of the workbooks stays, e.g. at the startup, with a workbook that the
+                // other pages go back to
                 navigate({ pathname: location.pathname, search: location.search, hash: location.hash }, {
                     replace: true,
                     state: {

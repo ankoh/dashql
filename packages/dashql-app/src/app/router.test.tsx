@@ -7,7 +7,7 @@ import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import { fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import {
-    KEEP_CONNECTIONS,
+    KEEP_PAGE,
     OPEN_IMPORTED_WORKBOOK,
     OPEN_LINK_WORKBOOK,
     OPEN_WORKBOOK,
@@ -22,6 +22,8 @@ import {
     connectionIdFromPathname,
     connectionsPath,
     isConnectionsPathname,
+    isWorkbooksPathname,
+    keepsWorkbook,
     relationFromSearch,
     relationSearch,
     useRouteContext,
@@ -60,6 +62,13 @@ describe('connection routes', () => {
         expect(['/', '/workbooks/a', '/connections/a/b', '/connectionsx'].some(isConnectionsPathname)).toBe(false);
         // It names no workbook
         expect(workbookIdFromPathname('/connections/a')).toBeNull();
+    });
+
+    it('tells the pages that belong to no workbook', () => {
+        expect(['/workbooks', '/workbooks/'].every(isWorkbooksPathname)).toBe(true);
+        expect(['/workbooks', '/connections', '/connections/a'].every(keepsWorkbook)).toBe(true);
+        expect(['/', '/workbooks/a', '/workbooks/a/shell'].some(keepsWorkbook)).toBe(false);
+        expect(workbookIdFromPathname('/workbooks')).toBeNull();
     });
 
     it('names a relation in the query', () => {
@@ -144,7 +153,7 @@ describe('useRouterNavigate', () => {
     });
 
     it('keeps the page of the connections with another workbook', async () => {
-        const next = await navigateFrom(LOADING_WORKBOOK, { type: KEEP_CONNECTIONS, value: 's1' }, '?table=t', connectionsPath('c'));
+        const next = await navigateFrom(LOADING_WORKBOOK, { type: KEEP_PAGE, value: 's1' }, '?table=t', connectionsPath('c'));
         expect([next.pathname, next.search]).toEqual([connectionsPath('c'), '?table=t']);
         expect(next.context).toMatchObject({ workbookId: 's1', openingWorkbook: false });
     });

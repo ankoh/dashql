@@ -226,6 +226,30 @@
         border-right: 0;
         background: transparent;
     }
+    /* The list is a page of its own: its header is as high as the bar of a workbook, a finger hits the rows */
+    .section_header {
+        min-height: 44px;
+        padding: 0 8px 0 16px;
+    }
+    .workbook_list {
+        padding: 6px 8px calc(6px + var(--safe_area_bottom, 0px));
+    }
+    .workbook_list .workbook_row,
+    .workbook_list .script_row {
+        min-height: 44px;
+    }
+    /* A finger hits the caret, it shows the scripts of a workbook without opening it */
+    .workbook_list .tree_caret {
+        position: relative;
+    }
+    .workbook_list .tree_caret::before {
+        content: '';
+        position: absolute;
+        inset: -16px -10px;
+    }
+    .workbook_list .workbook_name {
+        font-size: var(--font_size_body);
+    }
 }
 
 /* The folder and workbook rows lead with a caret in the caret column, then the icon and the name */

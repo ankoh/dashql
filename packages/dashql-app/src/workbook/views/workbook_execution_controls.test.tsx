@@ -44,6 +44,7 @@ describe('WorkbookExecutionControls', () => {
     const executeAll = () => container.querySelector<HTMLButtonElement>('[data-testid="execute-all"]');
     const stopButton = () => container.querySelector<HTMLButtonElement>('[data-testid="stop-execution"]');
     const status = () => container.querySelector('[data-testid="execution-status"]')!;
+    const statusText = () => container.querySelector('[data-testid="execution-progress"]')?.textContent;
     const details = () => document.querySelector('[data-testid="execution-details"]');
     const toggleDetails = () => act(() => container.querySelector<HTMLButtonElement>('[data-testid="execution-details-toggle"]')!.click());
     const closeDetails = () => act(() => document.querySelector<HTMLButtonElement>('[data-testid="execution-details-close"]')!.click());
@@ -53,7 +54,7 @@ describe('WorkbookExecutionControls', () => {
             completedScripts: 3, error: 'aggregates are not allowed here',
             failedScripts: [{ fileName: 'events.sql', message: 'aggregates are not allowed here' }],
         })));
-        expect(status().textContent).toBe('3/5 completed · events failed');
+        expect(statusText()).toBe('3/5 completed · events failed');
         render(fakeExecution(runState('failed', {
             completedScripts: 3, error: 'aggregates are not allowed here',
             failedScripts: [
@@ -61,7 +62,7 @@ describe('WorkbookExecutionControls', () => {
                 { fileName: 'daily.sql', message: 'function "count_if" does not exist' },
             ],
         })));
-        expect(status().textContent).toBe('3/5 completed · 2 failed');
+        expect(statusText()).toBe('3/5 completed · 2 failed');
         toggleDetails();
         const failures = document.querySelector('[data-testid="execution-failures"]')!;
         expect(failures.textContent).toContain('function "count_if" does not exist');
@@ -73,18 +74,20 @@ describe('WorkbookExecutionControls', () => {
 
     it('names the step that the run takes before its statements run', () => {
         render(fakeExecution(runState('planning', { step: { type: 'analyzing' } })));
-        expect(status().textContent).toBe('Analyzing...');
+        expect(statusText()).toBe('Analyzing...');
+        // A compact bar shows the count in place of the text
+        expect(status().textContent).toBe('Analyzing...2/5');
         render(fakeExecution(runState('planning', { step: { type: 'checking', fileName: 'shadow_samples.sql' } })));
-        expect(status().textContent).toBe('Checking shadow_samples...');
+        expect(statusText()).toBe('Checking shadow_samples...');
         render(fakeExecution(runState('planning', { step: { type: 'reading', fileName: 'shadow_samples.sql' } })));
-        expect(status().textContent).toBe('Reading shadow_samples...');
+        expect(statusText()).toBe('Reading shadow_samples...');
         render(fakeExecution(runState('running', { step: { type: 'mountingResults' } })));
-        expect(status().textContent).toBe('Mounting results...');
+        expect(statusText()).toBe('Mounting results...');
         render(fakeExecution(runState('planning')));
-        expect(status().textContent).toBe('Planning...');
+        expect(statusText()).toBe('Planning...');
         // A run that stops says so whatever its step
         render(fakeExecution(runState('stopping', { step: { type: 'reading', fileName: 'shadow_samples.sql' } })));
-        expect(status().textContent).toBe('Stopping · 2/5 completed');
+        expect(statusText()).toBe('Stopping · 2/5 completed');
     });
 
     it('starts the workbook once it can run', () => {
@@ -153,7 +156,7 @@ describe('WorkbookExecutionControls', () => {
 
         render(fakeExecution({ ...running, phase: 'succeeded', busy: false, completedScripts: 5 }));
         expect(status().getAttribute('data-phase')).toBe('succeeded');
-        expect(status().textContent).toContain('5/5 succeeded');
+        expect(statusText()).toContain('5/5 succeeded');
         toggleDetails();
         expect(details()).not.toBeNull();
     });
@@ -169,10 +172,10 @@ describe('WorkbookExecutionControls', () => {
 
     it('names the scripts that a run skipped for their connections', () => {
         render(fakeExecution(runState('succeeded', { completedScripts: 3, skippedScripts: 2, skippedFiles: ['2.sql', '3.sql'] })));
-        expect(status().textContent).toContain('3/5 completed · 2 need a connection');
+        expect(statusText()).toContain('3/5 completed · 2 need a connection');
         expect(status().getAttribute('title')).toBe('Need a connection: 2.sql, 3.sql');
         render(fakeExecution(runState('succeeded', { completedScripts: 3 })));
-        expect(status().textContent).toContain('3/5 succeeded');
+        expect(statusText()).toContain('3/5 succeeded');
     });
 });
 

@@ -134,7 +134,8 @@ export function WorkbookExecutionControls({ workbookId, execution, startable, sh
                             leadingVisual={<span className={styles.execution_indicator} aria-hidden="true" data-testid="execution-indicator"><StatusIndicator width="16px" height="16px" status={execution.busy
                                 ? IndicatorStatus.Running : run.phase === 'failed' ? IndicatorStatus.Failed
                                     : run.phase === 'succeeded' ? IndicatorStatus.Succeeded : IndicatorStatus.Skip} /></span>}>
-                            <span className={styles.execution_progress}>{statusText}</span>
+                            <span className={styles.execution_progress} data-testid="execution-progress">{statusText}</span>
+                            {execution.busy && <span className={styles.execution_count} aria-hidden="true">{progress}</span>}
                         </Button>}>
                         <section className={styles.execution_error_card} role="dialog" aria-label="Workbook execution details" data-testid="execution-details">
                             <header className={styles.execution_error_header}>

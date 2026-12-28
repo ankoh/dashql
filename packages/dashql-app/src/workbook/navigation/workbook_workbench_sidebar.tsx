@@ -41,7 +41,7 @@ import {
     UploadIcon,
 } from '@akohn/dashql-react/components/symbol_icon';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
-import { OPEN_WORKBOOK, SELECT_WORKBOOK, useRouterNavigate } from '../../app/router.js';
+import { KEEP_PAGE, OPEN_WORKBOOK, SELECT_WORKBOOK, useRouterNavigate } from '../../app/router.js';
 import { useNewWorkbookConnection } from '../../connections/embedded_connection_hooks.js';
 import { VerticalScrollShadows } from '@akohn/dashql-react/components/vertical_scroll_shadows';
 import { displayPath } from '@akohn/dashql/platform/storage/workbook_locator';
@@ -147,7 +147,8 @@ const EphemeralWorkbookRow: React.FC<{ selected: boolean; depth: number; onOpen:
 
 interface Props {
     workbookScripts: WorkbookScripts;
-    closeAfterSelection?: () => void;
+    /// Does the list show in place of a workbook, as the page of a compact window?
+    listShown?: boolean;
     /// Show a script of a workbook that was opened from the sidebar
     onOpenScript?: (workbookId: string, scriptKey: ScriptKey) => void;
 }
@@ -235,6 +236,8 @@ interface WorkbookRowProps {
     /// The depth of the workbook in the workbook tree, the workbooks of the root are at depth 0
     depth: number;
     selected: boolean;
+    /// Does the list show in place of a workbook? The name opens the selected workbook too then.
+    listShown: boolean;
     onOpen: () => void;
     onDuplicate: () => void;
     onDelete: () => void;
@@ -248,7 +251,7 @@ interface WorkbookRowProps {
     onOpenScript: (fileName: string) => void;
 }
 
-const WorkbookRow: React.FC<WorkbookRowProps> = ({ item, depth, selected, onOpen, onDuplicate, onDelete, dropPosition, expanded, onToggle, onOpenScript }) => {
+const WorkbookRow: React.FC<WorkbookRowProps> = ({ item, depth, selected, listShown, onOpen, onDuplicate, onDelete, dropPosition, expanded, onToggle, onOpenScript }) => {
     const title = item.scripts.name?.trim() || null;
     const runtime = useRuntime();
     // The rename action swaps the name for an input until the edit is committed or abandoned
@@ -268,12 +271,13 @@ const WorkbookRow: React.FC<WorkbookRowProps> = ({ item, depth, selected, onOpen
     };
     const Caret = expanded ? ChevronDownIcon : ChevronRightIcon;
     const caret = scriptNames.length > 0
-        ? <span className={styles.tree_caret} aria-hidden="true"><Caret size={12} /></span>
+        ? <span className={styles.tree_caret} aria-hidden="true" data-caret><Caret size={12} /></span>
         : <span aria-hidden="true" />;
     // A click opens the workbook, a click on the open workbook shows or hides its scripts like a folder.
-    // Renaming the workbook is in the row menu.
-    const clickName = () => {
-        if (!selected) {
+    // On the page of the list a click on the caret does. Renaming the workbook is in the row menu.
+    const clickName = (event: React.MouseEvent) => {
+        const onCaret = (event.target as Element).closest('[data-caret]') != null;
+        if (listShown ? !onCaret : !selected) {
             onOpen();
         } else if (scriptNames.length > 0) {
             onToggle();
@@ -449,12 +453,11 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const runtime = useRuntime();
     const scriptsRegistry = useWorkbooks();
     const createWorkbook = useWorkbookCreation();
-    const openGreeterPage = useOpenGreeter();
     const ensureEphemeralWorkbook = useEnsureEphemeralWorkbook();
     const resolveNewWorkbookConnection = useNewWorkbookConnection();
     const deleteWorkbookFromRuntime = useDeleteWorkbook();
     const storageReader = useStorageReader();
-    const { closeAfterSelection, onOpenScript } = props;
+    const { listShown = false, onOpenScript } = props;
     const setupCore = useDashQLCoreSetup();
     const workbookImport = useWorkbookImport();
     const drives = useDrives();
@@ -638,10 +641,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     }, [changeWorkbookTree]);
 
     /// Open the greeter, its first script creates the workbook
-    const openGreeter = React.useCallback(() => {
-        openGreeterPage();
-        closeAfterSelection?.();
-    }, [openGreeterPage, closeAfterSelection]);
+    const openGreeter = useOpenGreeter();
 
     /// Create a workbook in a folder on the embedded Hyper, or on the Hyper of the link that the app was opened with.
     /// Its scripts attach other connections.
@@ -649,12 +649,10 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
         const { workbookId } = createWorkbook(resolveNewWorkbookConnection());
         moveWorkbook(workbookId, folderPath, Number.MAX_SAFE_INTEGER);
         navigate({ type: SELECT_WORKBOOK, value: workbookId });
-        closeAfterSelection?.();
-    }, [createWorkbook, moveWorkbook, navigate, closeAfterSelection, resolveNewWorkbookConnection]);
+    }, [createWorkbook, moveWorkbook, navigate, resolveNewWorkbookConnection]);
 
     // A promoted workbook moves to the end of the root like a new workbook, its entry in the tree may be older than the
-    // others. The next ephemeral workbook takes over the row. The aside and the drawer may both do this: the second move
-    // changes nothing and the second workbook is found.
+    // others. The next ephemeral workbook takes over the row.
     const ephemeralWorkbook = React.useMemo(
         () => [...scriptsRegistry.values()].find(workbook => workbook.ephemeral) ?? null,
         [scriptsRegistry],
@@ -737,22 +735,22 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
 
         if (item.workbookId === props.workbookScripts.workbookId) {
             const next = workbooks.find(workbook => workbook.workbookId !== item.workbookId);
-            if (next != null) navigate({ type: OPEN_WORKBOOK, value: next.workbookId });
-            else openGreeter();
+            // The list stays with another workbook to go back to
+            const other = next?.workbookId ?? (listShown ? ensureEphemeralWorkbook()?.workbookId : null);
+            if (other == null) openGreeter();
+            else navigate({ type: listShown ? KEEP_PAGE : OPEN_WORKBOOK, value: other });
         }
-    }, [deleteWorkbookFromRuntime, logger, navigate, openGreeter, workbooks, props.workbookScripts.workbookId]);
+    }, [deleteWorkbookFromRuntime, logger, navigate, openGreeter, ensureEphemeralWorkbook, listShown, workbooks, props.workbookScripts.workbookId]);
 
     const openWorkbook = React.useCallback((item: WorkbookItem) => {
         navigate({ type: SELECT_WORKBOOK, value: item.workbookId });
-        closeAfterSelection?.();
-    }, [navigate, closeAfterSelection]);
+    }, [navigate]);
     /// Open a workbook at one of its scripts, the workbook row selects the script
     const openScript = React.useCallback((item: WorkbookItem, fileName: string) => {
         navigate({ type: SELECT_WORKBOOK, value: item.workbookId });
         const script = item.scripts.scriptRefs[fileName];
         if (script != null) onOpenScript?.(item.workbookId, script.scriptId);
-        closeAfterSelection?.();
-    }, [navigate, closeAfterSelection, onOpenScript]);
+    }, [navigate, onOpenScript]);
     const workbookListRef = React.useRef<HTMLUListElement>(null);
     const getWorkbookScrollElement = React.useCallback(() => workbookListRef.current, []);
 
@@ -859,7 +857,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                             size={ButtonSize.Small}
                             variant={ButtonVariant.Invisible}
                             aria-label="Create workbook"
-                            disabled={ephemeralWorkbookSelected}
+                            disabled={ephemeralWorkbookSelected && !listShown}
                             onClick={openGreeter}
                         ><StackPlusIcon size={14} /></IconButton>
                     </div>
@@ -898,6 +896,7 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
                                         item={row.item}
                                         depth={row.depth}
                                         selected={row.item.workbookId === props.workbookScripts.workbookId}
+                                        listShown={listShown}
                                         onOpen={() => openWorkbook(row.item)}
                                         onDuplicate={() => { void duplicateWorkbook(row.item); }}
                                         onDelete={() => { void deleteWorkbook(row.item); }}

@@ -1,7 +1,7 @@
 import * as React from 'react';
 
 import { useLocation, useNavigate } from 'react-router-dom';
-import { type RouteContext, type WorkbookArea, connectionsPath, isConnectionsPathname, useRouteContext, workbookAreaFromPathname, workbookPath } from '../app/router.js';
+import { type RouteContext, type WorkbookArea, WORKBOOKS_PATH, connectionsPath, isConnectionsPathname, isWorkbooksPathname, keepsWorkbook, useRouteContext, workbookAreaFromPathname, workbookPath } from '../app/router.js';
 
 /// How a workbook is shown
 export enum WorkbookViewMode {
@@ -17,6 +17,8 @@ export enum WorkbookViewMode {
     Agent = 5,
     /// The connections of the app and their catalogs, a page that belongs to no workbook (`/connections`)
     Connections = 6,
+    /// The list of the workbooks in place of one, a page of a compact window (`/workbooks`)
+    Workbooks = 7,
 }
 
 /// The modes in place of the views of the workbook, a part of its path
@@ -29,9 +31,10 @@ function areaOfViewMode(mode: WorkbookViewMode): WorkbookArea | null {
     return (Object.keys(AREA_MODES) as WorkbookArea[]).find(area => AREA_MODES[area] === mode) ?? null;
 }
 
-/// Does a mode show a view of the workbook, not the shell, the agent or the connections in place of the views?
+/// Does a mode show a view of the workbook, not the shell, the agent, the connections or the list of the
+/// workbooks in place of the views?
 export function showsWorkbookView(mode: WorkbookViewMode): boolean {
-    return areaOfViewMode(mode) == null && mode !== WorkbookViewMode.Connections;
+    return areaOfViewMode(mode) == null && mode !== WorkbookViewMode.Connections && mode !== WorkbookViewMode.Workbooks;
 }
 
 /// The views besides the feed by their name: the value of the `view` query parameter, and for a view that a workbook
@@ -100,15 +103,16 @@ export function workbookViewNavigation(
 ) {
     const area = areaOfViewMode(mode);
     const target = workbookId ?? shownWorkbookId;
-    const fromConnections = isConnectionsPathname(location.pathname);
-    const toConnections = mode === WorkbookViewMode.Connections;
+    const fromPage = keepsWorkbook(location.pathname);
+    // The pages that belong to no workbook
+    const page = mode === WorkbookViewMode.Connections ? connectionsPath() : mode === WorkbookViewMode.Workbooks ? WORKBOOKS_PATH : null;
     // The greeter keeps the root for its views
-    const moves = target != null && (target !== shownWorkbookId || fromConnections || area !== workbookAreaFromPathname(location.pathname));
-    const pathname = toConnections ? connectionsPath() : moves ? workbookPath(target, area)
-        // Without a workbook the connections lead back to the greeter
-        : fromConnections ? '/' : location.pathname;
+    const moves = target != null && (target !== shownWorkbookId || fromPage || area !== workbookAreaFromPathname(location.pathname));
+    const pathname = page ?? (moves ? workbookPath(target, area)
+        // Without a workbook the pages lead back to the greeter
+        : fromPage ? '/' : location.pathname);
     // The query of the connections names a relation, the one of a workbook its view
-    const search = fromConnections || toConnections ? '' : location.search;
+    const search = fromPage || page != null ? '' : location.search;
     return {
         to: { pathname, search: workbookViewSearch(search, mode), hash: location.hash },
         options: {
@@ -119,10 +123,11 @@ export function workbookViewNavigation(
     };
 }
 
-/// The mode of a location: the shell, the agent and the connections are part of the path, the views of the workbook of
+/// The mode of a location: the shell, the agent, the connections and the list of the workbooks are part of the path, the views of the workbook of
 /// the query
 export function workbookViewModeOfLocation(location: { pathname: string; search: string }): WorkbookViewMode {
     if (isConnectionsPathname(location.pathname)) return WorkbookViewMode.Connections;
+    if (isWorkbooksPathname(location.pathname)) return WorkbookViewMode.Workbooks;
     const area = workbookAreaFromPathname(location.pathname);
     return area != null ? AREA_MODES[area] : workbookViewModeFromSearch(location.search);
 }

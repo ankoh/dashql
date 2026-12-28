@@ -119,6 +119,33 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         await waitForRender(() => expect(app.location.pathname).toBe(workbookPath(OTHER_WORKBOOK)));
     });
 
+    it('stays on the list when the workbook to go back to is deleted', async () => {
+        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
+        addWorkbook(OTHER_WORKBOOK, 'Other workbook', LOCAL);
+        app.navigate('/workbooks');
+        await app.settle();
+        render({ listShown: true });
+        vi.spyOn(window, 'confirm').mockReturnValue(true);
+        click('workbook-row-menu');
+        await act(async () => (document.querySelector('[data-testid="workbook-menu-item"][data-action="delete"]') as HTMLButtonElement).click());
+        await waitForRender(() => expect((app.location.state as { workbookId?: string } | null)?.workbookId).toBe(OTHER_WORKBOOK));
+        expect(app.location.pathname).toBe('/workbooks');
+    });
+
+    it('opens the selected workbook from the page of the list, its caret shows the scripts', async () => {
+        addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL, [LOCAL]);
+        app.navigate('/workbooks');
+        await app.settle();
+        render({ listShown: true });
+        const name = () => container().querySelector<HTMLButtonElement>('[aria-label="Workbooks"] button[aria-current]')!;
+        act(() => name().querySelector('[data-caret]')!.dispatchEvent(new MouseEvent('click', { bubbles: true })));
+        expect(name().getAttribute('aria-expanded')).toBe('true');
+        await app.settle();
+        expect(app.location.pathname).toBe('/workbooks');
+        act(() => name().click());
+        await waitForRender(() => expect(app.location.pathname).toBe(workbookPath(CURRENT_WORKBOOK)));
+    });
+
     it('leaves URL sharing to the published workbook', () => {
         addWorkbook(CURRENT_WORKBOOK, 'Current workbook', LOCAL);
         render();

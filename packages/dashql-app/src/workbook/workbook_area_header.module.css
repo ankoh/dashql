@@ -32,8 +32,4 @@
         height: 44px;
         padding-left: 16px;
     }
-    /* The toggle of the workbench before it is hidden too */
-    .header .separator {
-        display: none;
-    }
 }

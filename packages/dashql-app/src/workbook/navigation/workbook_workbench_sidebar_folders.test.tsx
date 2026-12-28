@@ -365,9 +365,9 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         await vi.waitFor(() => expect(rows()).toContain('0:reports'));
     });
 
-    it('follows the changes of the workbook tree that another sidebar writes', async () => {
+    it('follows the changes of the workbook tree that others write', async () => {
         render();
-        // The sidebar of the drawer creates a folder and moves a workbook into it
+        // Someone else creates a folder and moves a workbook into it
         await act(async () => {
             await backend.createFolder(['New folder']);
             await backend.moveWorkbook(ROOT_WORKBOOK, ['New folder'], 0);
