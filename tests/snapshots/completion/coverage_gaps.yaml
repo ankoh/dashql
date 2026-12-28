@@ -388,20 +388,6 @@ completion-snapshots:
       symbol: NAME
       relative: BEGIN_OF_SYMBOL
       entries:
-        - value: name
-          name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
-          location: a
-          location-qualified: a
-          objects:
-            - type: column
-              id: 256.65536.1:0.2
-              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
-              qualified: t.name
-              qualified-idx: 1
-              prefer-qualified: 0
-              detail: text · t
-        - {value: a, candidate-tags: [IDENTITY], location: a, location-qualified: a, objects: []}
         - value: a
           name-tags: [COLUMN_NAME]
           candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
@@ -422,6 +408,20 @@ completion-snapshots:
               qualified-idx: 1
               prefer-qualified: 0
               detail: integer · u
+        - value: name
+          name-tags: [COLUMN_NAME]
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: a
+          location-qualified: a
+          objects:
+            - type: column
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+              qualified: t.name
+              qualified-idx: 1
+              prefer-qualified: 0
+              detail: text · t
+        - {value: a, candidate-tags: [IDENTITY], location: a, location-qualified: a, objects: []}
         - {value: by, candidate-tags: [SUFFIX_DEPTH_MANY], location: a, location-qualified: a, objects: []}
         - {value: set, candidate-tags: [SUFFIX_DEPTH_MANY], location: a, location-qualified: a, objects: []}
       text: a

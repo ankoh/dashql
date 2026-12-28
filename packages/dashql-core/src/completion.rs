@@ -35,7 +35,8 @@ use std::sync::Arc;
 /// Longer identity candidates are dropped (e.g. an unterminated delimited identifier)
 const MAX_IDENTITY_LENGTH: usize = 64;
 
-/// The catalog objects that a candidate shows at most
+/// The catalog objects that a candidate offers at most. Each one is packed and described on every keystroke, and a column
+/// name can be in every table of a catalog.
 const MAX_CANDIDATE_OBJECTS: usize = 24;
 
 /// The candidate tags, a bitset of `CandidateTag`
@@ -1892,8 +1893,8 @@ impl<'c, 'a> Completion<'c, 'a> {
             objects.sort_by_key(|&(rank, _)| Reverse(rank));
             objects.truncate(MAX_CANDIDATE_OBJECTS);
             candidate.catalog_objects = objects.iter().map(|&(_, co)| co).collect();
-            // A name is as good as its worst object (see docs/design/core_quirks.md)
-            candidate.rank = objects.last().map_or(Rank::new(kind, candidate.candidate_tags), |&(rank, _)| rank);
+            // A name is as good as its best object
+            candidate.rank = objects.first().map_or(Rank::new(kind, candidate.candidate_tags), |&(rank, _)| rank);
             self.candidate_heap.insert(candidate.clone());
         }
         self.candidate_heap.finish();

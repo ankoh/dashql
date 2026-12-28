@@ -110,6 +110,34 @@ completion-snapshots:
       symbol: NAME
       relative: END_OF_SYMBOL
       entries:
+        - value: name
+          name-tags: [TABLE_NAME, COLUMN_NAME]
+          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+          location: nam
+          location-qualified: nam
+          objects:
+            - type: column
+              id: 256.65536.1:0.2
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
+              qualified: t.name
+              qualified-idx: 1
+              prefer-qualified: 0
+              detail: integer · t
+            - type: table
+              id: 256.65536.1:1
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+              qualified: name
+              qualified-idx: 0
+              prefer-qualified: 0
+              detail: 1 column
+              columns: ['name integer']
+            - type: column
+              id: 256.65536.1:1.0
+              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
+              qualified: name.name
+              qualified-idx: 1
+              prefer-qualified: 0
+              detail: integer · name
         - value: names
           name-tags: [COLUMN_NAME]
           candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
@@ -150,34 +178,6 @@ completion-snapshots:
               prefer-qualified: 0
               detail: integer · t
         - {value: nam, candidate-tags: [IDENTITY], location: nam, location-qualified: nam, objects: []}
-        - value: name
-          name-tags: [TABLE_NAME, COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
-          location: nam
-          location-qualified: nam
-          objects:
-            - type: column
-              id: 256.65536.1:0.2
-              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG, IN_NAME_SCOPE]
-              qualified: t.name
-              qualified-idx: 1
-              prefer-qualified: 0
-              detail: integer · t
-            - type: table
-              id: 256.65536.1:1
-              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
-              qualified: name
-              qualified-idx: 0
-              prefer-qualified: 0
-              detail: 1 column
-              columns: ['name integer']
-            - type: column
-              id: 256.65536.1:1.0
-              candidate-tags: [PREFIX_MATCH, SUBSTRING_MATCH, THROUGH_CATALOG]
-              qualified: name.name
-              qualified-idx: 1
-              prefer-qualified: 0
-              detail: integer · name
       text: nam
 
   - name: rank_exact_beats_prefix

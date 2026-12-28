@@ -54,8 +54,6 @@ entry when you find another one. The headings name where the behavior lives.
 
 ## Completion (`packages/dashql-core/src/completion.rs`)
 
-- **A candidate ranks as its worst top object.** `select_top_candidates` takes the rank of the
-  last of its 24 best catalog objects.
 - **Spans mix text offsets and token indexes.** Candidate target locations are `SymbolSpan`s holding
   text offsets, and keyword-registered names keep token indexes in their text location, which the
   "is it the cursor symbol" check compares with text offsets.

@@ -28,9 +28,8 @@ The strategy decides which names are likely (`likely_name_kinds`): schemas, data
 table aliases and columns in a column reference, all of them otherwise. A name can be several things, one likely one is
 enough.
 
-The fields come from the tags that a catalog object collects (`CandidateTag`). A name with several objects shows the 24
-best, and ranks as the last of these (see [core_quirks.md](core_quirks.md)). A name without objects, e.g. a CTE, ranks
-by its own tags.
+The fields come from the tags that a catalog object collects (`CandidateTag`). A name with several objects ranks
+as its best one, and offers the 24 best. A name without objects, e.g. a CTE, ranks by its own tags.
 
 ## Keywords
 
