@@ -24,13 +24,13 @@ completion-snapshots:
       entries:
         - value: schemaname
           name-tags: [SCHEMA_NAME]
-          candidate-tags: [DOT_RESOLUTION_SCHEMA,THROUGH_CATALOG]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
           location: ""
           location-qualified: "dbname."
           objects:
             - type: schema
               id: "256.65536"
-              candidate-tags: [DOT_RESOLUTION_SCHEMA,THROUGH_CATALOG]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
       text: "."
 
   - name: dots_catalog_complete_at_dot
@@ -80,13 +80,13 @@ completion-snapshots:
       entries:
         - value: schemaname
           name-tags: [SCHEMA_NAME]
-          candidate-tags: [DOT_RESOLUTION_SCHEMA,THROUGH_CATALOG]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
           location: "sch"
           location-qualified: "dbname.sch"
           objects:
             - type: schema
               id: "256.65536"
-              candidate-tags: [DOT_RESOLUTION_SCHEMA,THROUGH_CATALOG]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
       text: "sch"
 
   - name: dots_catalog_complete_previous_dot_quotes
@@ -113,13 +113,13 @@ completion-snapshots:
       entries:
         - value: schemaname
           name-tags: [SCHEMA_NAME]
-          candidate-tags: [DOT_RESOLUTION_SCHEMA,THROUGH_CATALOG]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
           location: "\"sch\""
           location-qualified: "dbname.\"sch\""
           objects:
             - type: schema
               id: "256.65536"
-              candidate-tags: [DOT_RESOLUTION_SCHEMA,THROUGH_CATALOG]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
       text: "\"sch\""
 
   - name: dots_catalog_same_script_complete_schema
@@ -153,13 +153,13 @@ completion-snapshots:
       entries:
         - value: schemaname
           name-tags: [SCHEMA_NAME]
-          candidate-tags: [DOT_RESOLUTION_SCHEMA]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "dbname."
           objects:
             - type: schema
               id: "256.65536"
-              candidate-tags: [DOT_RESOLUTION_SCHEMA]
+              candidate-tags: [DOT_RESOLUTION]
       text: "."
 
   - name: dots_catalog_schema_and_database_share_a_name
@@ -186,13 +186,13 @@ completion-snapshots:
       entries:
         - value: foo
           name-tags: [SCHEMA_NAME,TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION_SCHEMA,DOT_RESOLUTION_TABLE,THROUGH_CATALOG]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
           location: ""
           location-qualified: "x."
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [DOT_RESOLUTION_TABLE,THROUGH_CATALOG]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
               qualified: x.foo
               qualified-idx: 1
               prefer-qualified: 0
@@ -200,7 +200,7 @@ completion-snapshots:
               columns: ["a integer"]
             - type: schema
               id: "257.65537"
-              candidate-tags: [DOT_RESOLUTION_SCHEMA,THROUGH_CATALOG]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG]
       text: "."
 
   - name: dots_catalog_join_alias
@@ -230,39 +230,39 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "j."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.a
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "j."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.b
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "j."
           objects:
             - type: column
               id: "256.65536.1:1.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.c
               qualified-idx: 1
               prefer-qualified: 1
@@ -296,39 +296,39 @@ completion-snapshots:
       entries:
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "x"
           location-qualified: "j.x"
           objects:
             - type: column
               id: "256.65536.1:1.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.c
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · u"
         - value: x
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "x"
           location-qualified: "j.x"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.x
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
         - value: y
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "x"
           location-qualified: "j.x"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.y
               qualified-idx: 1
               prefer-qualified: 1
@@ -390,26 +390,26 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "t."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: t.a
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · t"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "t."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: t.b
               qualified-idx: 1
               prefer-qualified: 0
@@ -445,26 +445,26 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "t."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: t.a
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · t"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "t."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: t.b
               qualified-idx: 1
               prefer-qualified: 0

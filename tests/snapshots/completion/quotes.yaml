@@ -23,13 +23,13 @@ completion-snapshots:
       entries:
         - value: region
           name-tags: [TABLE_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
           location: "region"
           location-qualified: "region"
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
               qualified: region
               qualified-idx: 0
               prefer-qualified: 0
@@ -37,13 +37,13 @@ completion-snapshots:
               columns: ["r_regionkey integer"]
         - value: r_regionkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "region"
           location-qualified: "region"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: region.r_regionkey
               qualified-idx: 1
               prefer-qualified: 0
@@ -89,13 +89,13 @@ completion-snapshots:
       entries:
         - value: Region
           name-tags: [TABLE_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
           location: "\"Region\""
           location-qualified: "\"Region\""
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
               qualified: '"Region"'
               qualified-idx: 0
               prefer-qualified: 0
@@ -103,13 +103,13 @@ completion-snapshots:
               columns: ["r_regionkey integer"]
         - value: r_regionkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "\"Region\""
           location-qualified: "\"Region\""
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: '"Region".r_regionkey'
               qualified-idx: 1
               prefer-qualified: 0

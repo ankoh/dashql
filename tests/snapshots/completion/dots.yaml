@@ -31,13 +31,13 @@ completion-snapshots:
       entries:
         - value: foo
           name-tags: [TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION_TABLE]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "dbname.schemaname."
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [DOT_RESOLUTION_TABLE]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: dbname.schemaname.foo
               qualified-idx: 2
               prefer-qualified: 0
@@ -78,13 +78,13 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
@@ -124,13 +124,13 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
@@ -170,13 +170,13 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
@@ -227,39 +227,39 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "alias."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: alias.a
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · foo"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "alias."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: alias.b
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · foo"
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "alias."
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: alias.c
               qualified-idx: 1
               prefer-qualified: 1
@@ -311,39 +311,39 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · foo"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.b
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · foo"
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.c
               qualified-idx: 1
               prefer-qualified: 1
@@ -395,39 +395,39 @@ completion-snapshots:
       entries:
         - value: d
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "b."
           objects:
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: b.d
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · bar"
         - value: e
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "b."
           objects:
             - type: column
               id: "256.65536.1:1.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: b.e
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · bar"
         - value: f
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "b."
           objects:
             - type: column
               id: "256.65536.1:1.2"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: b.f
               qualified-idx: 1
               prefer-qualified: 1
@@ -471,39 +471,39 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.a
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · foo"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.b
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · foo"
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN]
+          candidate-tags: [DOT_RESOLUTION]
           location: ""
           location-qualified: "f."
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [DOT_RESOLUTION_COLUMN]
+              candidate-tags: [DOT_RESOLUTION]
               qualified: f.c
               qualified-idx: 1
               prefer-qualified: 1
@@ -544,13 +544,13 @@ completion-snapshots:
       entries:
         - value: apple
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ap"
           location-qualified: "f.ap"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: f.apple
               qualified-idx: 1
               prefer-qualified: 1

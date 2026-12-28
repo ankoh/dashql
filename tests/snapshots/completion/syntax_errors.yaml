@@ -33,26 +33,26 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -68,7 +68,7 @@ completion-snapshots:
           location-qualified: "b"
           objects: []
         - value: backward
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -107,26 +107,26 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -142,7 +142,7 @@ completion-snapshots:
           location-qualified: "b"
           objects: []
         - value: backward
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -181,26 +181,26 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -216,7 +216,7 @@ completion-snapshots:
           location-qualified: "b"
           objects: []
         - value: backward
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -252,13 +252,13 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
@@ -270,13 +270,13 @@ completion-snapshots:
           objects: []
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -287,7 +287,7 @@ completion-snapshots:
           location-qualified: "b"
           objects: []
         - value: backward
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -324,13 +324,13 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
@@ -342,13 +342,13 @@ completion-snapshots:
           objects: []
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -359,7 +359,7 @@ completion-snapshots:
           location-qualified: "b"
           objects: []
         - value: backward
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -396,37 +396,37 @@ completion-snapshots:
           objects: []
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: between
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
         - value: glob
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -459,26 +459,26 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -494,7 +494,7 @@ completion-snapshots:
           location-qualified: "b"
           objects: []
         - value: backward
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -528,26 +528,26 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -563,7 +563,7 @@ completion-snapshots:
           location-qualified: "b"
           objects: []
         - value: backward
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "b"
           location-qualified: "b"
           objects: []
@@ -683,13 +683,13 @@ completion-snapshots:
       entries:
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
               qualified: foo.b
               qualified-idx: 1
               prefer-qualified: 0
@@ -701,13 +701,13 @@ completion-snapshots:
           objects: []
         - value: bar
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
           location: "b"
           location-qualified: "b"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG]
               qualified: foo.bar
               qualified-idx: 1
               prefer-qualified: 0
@@ -740,12 +740,12 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: first
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fi"
           location-qualified: "fi"
           objects: []
         - value: last
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: "fi"
           location-qualified: "fi"
           objects: []

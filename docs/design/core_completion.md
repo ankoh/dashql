@@ -129,7 +129,7 @@ The result captures three signals:
 - `depth_consumed` — how many real post-cursor tokens were shifted before erroring.
 - `reached_eof` — parsing accepted the suffix.
 
-The completion engine threads these into scoring via three `CandidateTag` flags: `SUFFIX_INCOMPATIBLE` (penalty), `SUFFIX_DEPTH_ONE` / `SUFFIX_DEPTH_MANY` (small positive bonuses).
+The completion engine threads these into scoring via two `CandidateTag` flags: `SUFFIX_INCOMPATIBLE` (penalty) and `SUFFIX_DEPTH_MANY` (a small bonus).
 See [core_completion_ranking.md](core_completion_ranking.md) for the magnitudes.
 
 The probe is skipped when there is no real post-cursor token (cursor at EOF, or only the synthetic EOF token follows), and only applied to keyword candidates — identifier candidates from the name index are not probed.

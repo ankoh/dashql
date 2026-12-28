@@ -27,13 +27,13 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: tablea.attr1
               qualified-idx: 1
               prefer-qualified: 0
@@ -45,13 +45,13 @@ completion-snapshots:
           objects: []
         - value: attr2
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: tableb.attr2
               qualified-idx: 1
               prefer-qualified: 0

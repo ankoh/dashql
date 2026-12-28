@@ -12,7 +12,7 @@ There are two fundamentally different kinds of candidates, and they enter the sc
 Identifiers (table names, column names, function names, schema names, etc.) are discovered through the `NameSearchIndex`, which holds every suffix of every registered name, sorted case-insensitively on the first search (`catalog/names.rs`).
 The search walks the index with a case-insensitive prefix of the text under the cursor.
 
-These candidates receive a **base score** determined by the completion strategy and the name's coarse analyzer tag:
+These candidates receive a **base score** determined by the completion strategy and what the name is (`NameTag`):
 
 | Strategy     | SCHEMA | DATABASE | TABLE | TABLE_ALIAS | COLUMN | FUNCTION |
 |--------------|--------|----------|-------|-------------|--------|----------|
@@ -35,7 +35,7 @@ Keywords also carry a prevalence tier reflecting how commonly they appear in SQL
 | KEYWORD_A    | +4    | `SELECT`, `FROM`, `WHERE`                                   |
 | KEYWORD_B    | +3    | `AND`, `GROUP`, `ORDER`                                     |
 | KEYWORD_C    | +2    | `AS`, `BY`, `CASE`, `CAST`, `LIMIT`, `OFFSET`, `WITH`, ... |
-| KEYWORD_D    | 0     | everything else                                             |
+| none         | 0     | everything else                                             |
 
 ## Score modifiers
 
@@ -52,16 +52,15 @@ After the base score, tags contribute additive modifiers:
 | `KEYWORD_A`                                          | +4       | Keyword in the highest prevalence tier                       |
 | `KEYWORD_B`                                          | +3       | Keyword in the second prevalence tier                        |
 | `THROUGH_CATALOG`                                    | +2       | Candidate reached through the catalog (vs. local-only)       |
-| `DOT_RESOLUTION_*`                                   | +2       | Candidate reached through dot-completion (schema/table/col)  |
+| `DOT_RESOLUTION`                                     | +2       | Candidate reached through dot-completion (schema/table/col)  |
 | `KEYWORD_C`                                          | +2       | Keyword in the third prevalence tier                         |
 | `UNRESOLVED_PEER`                                    | +1       | Column that shares a table with an unresolved column         |
 | `SUFFIX_DEPTH_MANY`                                  | +1       | Candidate + post-cursor suffix shifts ≥2 real tokens or parses to EOF |
-| `SUFFIX_DEPTH_ONE`                                   | 0        | Candidate + suffix shifts exactly 1 real post-cursor token   |
 | `SUFFIX_INCOMPATIBLE`                                | -15      | Candidate shifts but the next real post-cursor token rejects it (mid-statement noise) |
 
 The `SUFFIX_*` tags come from the suffix probe (see `core_completion.md`).
 The penalty is large enough to bury an otherwise-strong keyword (e.g. `FROM` with the keyword-substring bonus +17 + `KEYWORD_A` +4 + `SUBSTRING_MATCH` +30 = 51 → 36) but not large enough to remove it from the candidate set, so users editing in a partly-broken statement still see all options.
-Only `SUFFIX_DEPTH_MANY` carries a bonus today; `SUFFIX_DEPTH_ONE` is tagged but contributes zero, so single-token-suffix candidates rank with the rest of the k=1-compatible keywords.
+Candidates that shift a single token of the suffix have no tag, they rank with the rest of the k=1-compatible keywords.
 The bonus on `MANY` is intentionally small (+1) so that legitimately-fitting keywords don't outrank substring-matching catalog identifiers.
 
 ## Final score
@@ -157,7 +156,7 @@ At **definition positions** (detected via AST attribute keys like `SQL_CREATE_TA
 ### Score arithmetic
 
 In TABLE_REF (identity=50):
-- Table with substring match: NAME_TAG_LIKELY(20) + SUBSTRING(30) + THROUGH_CATALOG(2) = 52 > 50 ✓
+- Table with substring match: NAME_LIKELY(20) + SUBSTRING(30) + THROUGH_CATALOG(2) = 52 > 50 ✓
 - Non-matching table: 20 + 2 = 22 < 50, identity wins ✓
 
 In TABLE_REF_ALIAS (identity=50):

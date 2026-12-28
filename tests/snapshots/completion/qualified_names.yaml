@@ -28,20 +28,20 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute1".attr1'
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · AmbiguousAttribute1"
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute2".attr1'
               qualified-idx: 1
               prefer-qualified: 1
@@ -52,7 +52,7 @@ completion-snapshots:
           location-qualified: "attr"
           objects: []
         - value: attribute
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "attr"
           location-qualified: "attr"
           objects: []
@@ -90,26 +90,26 @@ completion-snapshots:
           objects: []
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute1".attr1'
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · AmbiguousAttribute1"
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: '"AmbiguousAttribute2".attr1'
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · AmbiguousAttribute2"
         - value: attribute
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "attr"
           location-qualified: "attr"
           objects: []
@@ -148,26 +148,26 @@ completion-snapshots:
           objects: []
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: db0.schema0."AmbiguousCrossSchema".attr1
               qualified-idx: 3
               prefer-qualified: 0
               detail: "integer · AmbiguousCrossSchema"
             - type: column
               id: "256.65537.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: db0.schema1."AmbiguousCrossSchema".attr1
               qualified-idx: 3
               prefer-qualified: 0
               detail: "integer · AmbiguousCrossSchema"
         - value: attribute
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "attr"
           location-qualified: "attr"
           objects: []
@@ -201,20 +201,20 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: db0.schema0."AmbiguousAttribute1".attr1
               qualified-idx: 3
               prefer-qualified: 1
               detail: "integer · AmbiguousAttribute1"
             - type: column
               id: "257.65537.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: db1.schema0."AmbiguousAttribute2".attr1
               qualified-idx: 3
               prefer-qualified: 1
@@ -225,7 +225,7 @@ completion-snapshots:
           location-qualified: "attr"
           objects: []
         - value: attribute
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "attr"
           location-qualified: "attr"
           objects: []
@@ -259,20 +259,20 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: a.attr1
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · AmbiguousAttribute1"
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: b.attr1
               qualified-idx: 1
               prefer-qualified: 1
@@ -283,7 +283,7 @@ completion-snapshots:
           location-qualified: "attr"
           objects: []
         - value: attribute
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "attr"
           location-qualified: "attr"
           objects: []
@@ -317,20 +317,20 @@ completion-snapshots:
       entries:
         - value: attr1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "attr"
           location-qualified: "attr"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: a.attr1
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · AmbiguousAttribute1"
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: '"AmbiguousAttribute2".attr1'
               qualified-idx: 1
               prefer-qualified: 1
@@ -341,7 +341,7 @@ completion-snapshots:
           location-qualified: "attr"
           objects: []
         - value: attribute
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "attr"
           location-qualified: "attr"
           objects: []
@@ -418,7 +418,7 @@ completion-snapshots:
           location-qualified: "limit"
           objects: []
         - value: delimiter
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
           location: "limit"
           location-qualified: "limit"
           objects: []
@@ -452,26 +452,26 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "sch.t."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: sch.t.a
               qualified-idx: 2
               prefer-qualified: 0
               detail: "integer · t"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "sch.t."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: sch.t.b
               qualified-idx: 2
               prefer-qualified: 0
@@ -506,26 +506,26 @@ completion-snapshots:
       entries:
         - value: x
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "db.sch.v."
           objects:
             - type: column
               id: "257.65537.1:1.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: db.sch.v.x
               qualified-idx: 3
               prefer-qualified: 0
               detail: "integer · v"
         - value: y
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "db.sch.v."
           objects:
             - type: column
               id: "257.65537.1:1.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: db.sch.v.y
               qualified-idx: 3
               prefer-qualified: 0
@@ -588,39 +588,39 @@ completion-snapshots:
       entries:
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "x."
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: x.name
               qualified-idx: 1
               prefer-qualified: 1
               detail: "text · t"
         - value: p
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "x."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: x.p
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
         - value: q
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "x."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION_COLUMN,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: x.q
               qualified-idx: 1
               prefer-qualified: 1
@@ -654,33 +654,33 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
           location: "a"
           location-qualified: "a"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
               qualified: x.p
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,EXACT_MATCH]
               qualified: u.a
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · u"
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "a"
           location-qualified: "a"
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [SUBSTRING_MATCH,UNRESOLVED_PEER,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: x.name
               qualified-idx: 1
               prefer-qualified: 1
@@ -691,12 +691,12 @@ completion-snapshots:
           location-qualified: "a"
           objects: []
         - value: abort
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "a"
           location-qualified: "a"
           objects: []
         - value: absent
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "a"
           location-qualified: "a"
           objects: []

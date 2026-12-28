@@ -86,7 +86,7 @@ pub fn encode_completion(out: &mut Map, completion: &Completion) {
             insert_tags(
                 &mut m,
                 "name-tags",
-                tag_names(candidate.coarse_name_tags as u32, 8, |t| NameTag(t as u8).variant_name()),
+                tag_names(candidate.name_kinds as u32, 8, |t| NameTag(t as u8).variant_name()),
             );
             insert_tags(&mut m, "candidate-tags", candidate_tag_names(candidate.candidate_tags));
             let loc = candidate.target_location;

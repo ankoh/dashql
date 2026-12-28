@@ -803,8 +803,6 @@ pub fn pack_completion(
                 .filter_map(|&co| completion.candidate_objects.get(co))
                 .map(|object| {
                     let mut o = CompletionCandidateObjectT::default();
-                    o.candidate_tags = object.candidate_tags;
-                    o.score = object.score;
                     o.qualified_name = Some(object.qualified_name.iter().map(|n| quote_identifier(n)).collect());
                     o.qualified_name_target_idx = object.qualified_name_target_idx as u32;
                     o.prefer_qualified = object.prefer_qualified;
@@ -867,7 +865,7 @@ pub fn pack_completion(
             c.display_text = Some(display_text);
             c.completion_text = Some(completion_text);
             c.candidate_tags = candidate.candidate_tags;
-            c.name_tags = candidate.coarse_name_tags;
+            c.name_tags = candidate.name_kinds;
             c.catalog_objects = Some(catalog_objects);
             c.score = candidate.score;
             c.target_location = Some(symbol_span(candidate.target_location));

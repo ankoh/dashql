@@ -36,26 +36,26 @@ completion-snapshots:
           objects: []
         - value: s_comment
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "s_co"
           location-qualified: "s_co"
           objects:
             - type: column
               id: "256.65536.1:1.6"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: supplier.s_comment
               qualified-idx: 1
               prefer-qualified: 0
               detail: "varchar(101) · supplier"
         - value: ps_comment
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "s_co"
           location-qualified: "s_co"
           objects:
             - type: column
               id: "256.65536.1:2.4"
-              candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: partsupp.ps_comment
               qualified-idx: 1
               prefer-qualified: 0
@@ -93,13 +93,13 @@ completion-snapshots:
       entries:
         - value: part
           name-tags: [TABLE_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "p"
           location-qualified: "p"
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: part
               qualified-idx: 0
               prefer-qualified: 0
@@ -107,20 +107,20 @@ completion-snapshots:
               columns: ["p_partkey integer","p_name varchar(55)","p_mfgr char(25)","p_brand char(10)","p_type varchar(25)","p_size integer","p_container char(10)","p_retailprice numeric(12,2)","p_comment varchar(23)"]
         - value: partsupp
           name-tags: [TABLE_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "p"
           location-qualified: "p"
           objects:
             - type: table
               id: "256.65536.1:2"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: partsupp
               qualified-idx: 0
               prefer-qualified: 0
               detail: "5 columns"
               columns: ["ps_partkey integer","ps_suppkey integer","ps_availqty integer","ps_supplycost numeric(12,2)","ps_comment varchar(199)"]
         - value: parallel
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
           location: "p"
           location-qualified: "p"
           objects: []
@@ -159,39 +159,39 @@ completion-snapshots:
       entries:
         - value: l_orderkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "ke"
           location-qualified: "ke"
           objects:
             - type: column
               id: "256.65536.1:5.0"
-              candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: lineitem.l_orderkey
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · lineitem"
         - value: l_partkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "ke"
           location-qualified: "ke"
           objects:
             - type: column
               id: "256.65536.1:5.1"
-              candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: lineitem.l_partkey
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · lineitem"
         - value: l_suppkey
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
           location: "ke"
           location-qualified: "ke"
           objects:
             - type: column
               id: "256.65536.1:5.2"
-              candidate-tags: [NAME_INDEX,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: lineitem.l_suppkey
               qualified-idx: 1
               prefer-qualified: 0

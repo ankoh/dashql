@@ -36,16 +36,14 @@ use std::sync::Arc;
 /// A score value
 pub type Score = u32;
 
-// Keyword prevalence modifiers: "se" should suggest "select" before "set"
+// Keyword prevalence modifiers: "se" should suggest "select" before "set". Other keywords have none.
 const KEYWORD_A: Score = 4;
 const KEYWORD_B: Score = 3;
 const KEYWORD_C: Score = 2;
-const KEYWORD_D: Score = 0;
 
-// Coarse base score of a registered name
-const NAME_TAG_IGNORE: Score = 0;
-const NAME_TAG_UNLIKELY: Score = 10;
-const NAME_TAG_LIKELY: Score = 20;
+// Base score of a name: is it what the strategy looks for?
+const NAME_UNLIKELY: Score = 10;
+const NAME_LIKELY: Score = 20;
 
 // Fine-granular score modifiers
 const SUBSTRING_SCORE_MODIFIER: Score = 30;
@@ -55,14 +53,11 @@ const KEYWORD_SUBSTRING_BONUS: Score = 17;
 const THROUGH_CATALOG_SCORE_MODIFIER: Score = 2;
 const RESOLVING_TABLE_SCORE_MODIFIER: Score = 5;
 const UNRESOLVED_PEER_SCORE_MODIFIER: Score = 1;
-const DOT_SCHEMA_SCORE_MODIFIER: Score = 2;
-const DOT_TABLE_SCORE_MODIFIER: Score = 2;
-const DOT_COLUMN_SCORE_MODIFIER: Score = 2;
+const DOT_RESOLUTION_SCORE_MODIFIER: Score = 2;
 const IN_NAME_SCOPE_SCORE_MODIFIER: Score = 10;
 
 // Suffix-probe modifiers
 const SUFFIX_INCOMPATIBLE_PENALTY: Score = 15;
-const SUFFIX_DEPTH_ONE_BONUS: Score = 0;
 const SUFFIX_DEPTH_MANY_BONUS: Score = 1;
 
 // Identity candidate scores
@@ -87,7 +82,6 @@ fn compute_candidate_score(tags: CandidateTags) -> Score {
             *score += value;
         }
     };
-    add(&mut score, CandidateTag::KEYWORD_D, KEYWORD_D);
     add(&mut score, CandidateTag::KEYWORD_C, KEYWORD_C);
     add(&mut score, CandidateTag::KEYWORD_B, KEYWORD_B);
     add(&mut score, CandidateTag::KEYWORD_A, KEYWORD_A);
@@ -100,46 +94,19 @@ fn compute_candidate_score(tags: CandidateTags) -> Score {
     add(&mut score, CandidateTag::THROUGH_CATALOG, THROUGH_CATALOG_SCORE_MODIFIER);
     add(&mut score, CandidateTag::RESOLVING_TABLE, RESOLVING_TABLE_SCORE_MODIFIER);
     add(&mut score, CandidateTag::UNRESOLVED_PEER, UNRESOLVED_PEER_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::DOT_RESOLUTION_TABLE, DOT_TABLE_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::DOT_RESOLUTION_SCHEMA, DOT_SCHEMA_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::DOT_RESOLUTION_COLUMN, DOT_COLUMN_SCORE_MODIFIER);
+    add(&mut score, CandidateTag::DOT_RESOLUTION, DOT_RESOLUTION_SCORE_MODIFIER);
     add(&mut score, CandidateTag::IN_NAME_SCOPE, IN_NAME_SCOPE_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::SUFFIX_DEPTH_ONE, SUFFIX_DEPTH_ONE_BONUS);
     add(&mut score, CandidateTag::SUFFIX_DEPTH_MANY, SUFFIX_DEPTH_MANY_BONUS);
     let penalty = if has(tags, CandidateTag::SUFFIX_INCOMPATIBLE) { SUFFIX_INCOMPATIBLE_PENALTY } else { 0 };
     score.saturating_sub(penalty)
 }
 
-/// The base scores of the name tags per strategy
-fn name_tag_scores(strategy: CompletionStrategy) -> [(NameTag, Score); 7] {
+/// The kinds of names that a strategy looks for, a bitset of `NameTag`
+fn likely_name_kinds(strategy: CompletionStrategy) -> u8 {
     match strategy {
-        CompletionStrategy::TABLE_REF => [
-            (NameTag::NONE, NAME_TAG_IGNORE),
-            (NameTag::SCHEMA_NAME, NAME_TAG_LIKELY),
-            (NameTag::DATABASE_NAME, NAME_TAG_LIKELY),
-            (NameTag::TABLE_NAME, NAME_TAG_LIKELY),
-            (NameTag::TABLE_ALIAS, NAME_TAG_UNLIKELY),
-            (NameTag::COLUMN_NAME, NAME_TAG_UNLIKELY),
-            (NameTag::FUNCTION_NAME, NAME_TAG_UNLIKELY),
-        ],
-        CompletionStrategy::COLUMN_REF => [
-            (NameTag::NONE, NAME_TAG_IGNORE),
-            (NameTag::SCHEMA_NAME, NAME_TAG_UNLIKELY),
-            (NameTag::DATABASE_NAME, NAME_TAG_UNLIKELY),
-            (NameTag::TABLE_NAME, NAME_TAG_UNLIKELY),
-            (NameTag::TABLE_ALIAS, NAME_TAG_LIKELY),
-            (NameTag::COLUMN_NAME, NAME_TAG_LIKELY),
-            (NameTag::FUNCTION_NAME, NAME_TAG_UNLIKELY),
-        ],
-        _ => [
-            (NameTag::NONE, NAME_TAG_IGNORE),
-            (NameTag::SCHEMA_NAME, NAME_TAG_LIKELY),
-            (NameTag::DATABASE_NAME, NAME_TAG_LIKELY),
-            (NameTag::TABLE_NAME, NAME_TAG_LIKELY),
-            (NameTag::TABLE_ALIAS, NAME_TAG_LIKELY),
-            (NameTag::COLUMN_NAME, NAME_TAG_LIKELY),
-            (NameTag::FUNCTION_NAME, NAME_TAG_LIKELY),
-        ],
+        CompletionStrategy::TABLE_REF => NameTag::SCHEMA_NAME.0 | NameTag::DATABASE_NAME.0 | NameTag::TABLE_NAME.0,
+        CompletionStrategy::COLUMN_REF => NameTag::TABLE_ALIAS.0 | NameTag::COLUMN_NAME.0,
+        _ => u8::MAX,
     }
 }
 
@@ -151,7 +118,7 @@ fn keyword_prevalence(keyword: SymbolKind) -> CandidateTag {
         // Not END, it also begins a statement and would come before SET and WITH there
         S_AS | S_ASC_P | S_BY | S_CASE | S_CAST | S_DESC_P | S_LIKE | S_LIMIT | S_OFFSET | S_OR | S_SET | S_THEN
         | S_WHEN | S_WITH => CandidateTag::KEYWORD_C,
-        _ => CandidateTag::KEYWORD_D,
+        _ => CandidateTag::NONE,
     }
 }
 
@@ -330,8 +297,6 @@ pub struct CandidateObject {
     pub candidate_tags: CandidateTags,
     /// The catalog object
     pub object: CatalogObjectRef,
-    /// The score, computed from the candidate tags
-    pub score: Score,
     /// The qualified name
     pub qualified_name: Vec<Arc<str>>,
     /// The index of the target name in the qualified name, 0 if the qualified name is empty
@@ -349,8 +314,8 @@ pub struct Candidate {
     pub completion_text: Arc<str>,
     /// Identity candidates are emitted as typed, without quoting
     pub completion_text_is_verbatim: bool,
-    /// The combined analyzer tags of the name
-    pub coarse_name_tags: u8,
+    /// What the name is, a bitset of `NameTag`: a table, a column
+    pub name_kinds: u8,
     /// The combined candidate tags
     pub candidate_tags: CandidateTags,
     /// The text range to replace
@@ -378,7 +343,7 @@ impl Candidate {
         Self {
             completion_text,
             completion_text_is_verbatim: false,
-            coarse_name_tags: name_tags,
+            name_kinds: name_tags,
             candidate_tags: tags,
             target_location: location,
             target_location_qualified: qualified,
@@ -693,7 +658,6 @@ impl<'c, 'a> Completion<'c, 'a> {
             candidate,
             candidate_tags: tags,
             object,
-            score: 0,
             qualified_name: Vec::new(),
             qualified_name_target_idx: 0,
             prefer_qualified: false,
@@ -1097,8 +1061,6 @@ impl<'c, 'a> Completion<'c, 'a> {
                     tags |= CandidateTag::SUFFIX_INCOMPATIBLE.0;
                 } else if probe.reached_eof || probe.depth_consumed >= 2 {
                     tags |= CandidateTag::SUFFIX_DEPTH_MANY.0;
-                } else if probe.depth_consumed == 1 {
-                    tags |= CandidateTag::SUFFIX_DEPTH_ONE.0;
                 }
             }
             let mut candidate = Candidate::new(Arc::from(name), 0, tags, target_loc, target_loc);
@@ -1145,7 +1107,7 @@ impl<'c, 'a> Completion<'c, 'a> {
             {
                 continue;
             }
-            let mut tags = CandidateTag::NAME_INDEX.0;
+            let mut tags = CandidateTag::NONE.0;
             if through_catalog {
                 tags |= CandidateTag::THROUGH_CATALOG.0;
             }
@@ -1176,7 +1138,7 @@ impl<'c, 'a> Completion<'c, 'a> {
             let candidate = match self.candidates_by_name.get(&name.text) {
                 Some(&c) => {
                     if let Some(candidate) = self.candidates.get_mut(c) {
-                        candidate.coarse_name_tags |= name_tags;
+                        candidate.name_kinds |= name_tags;
                         candidate.candidate_tags |= tags;
                     }
                     c
@@ -1244,7 +1206,7 @@ impl<'c, 'a> Completion<'c, 'a> {
         match self.candidates_by_name.get(name) {
             Some(&c) => {
                 let Some(candidate) = self.candidates.get_mut(c) else { return };
-                candidate.coarse_name_tags |= name_tags;
+                candidate.name_kinds |= name_tags;
                 candidate.candidate_tags |= tags;
                 // A visible local relation shadows catalog objects with the same spelling
                 candidate.catalog_objects.clear();
@@ -1305,7 +1267,7 @@ impl<'c, 'a> Completion<'c, 'a> {
         };
         let prefix = self.read_target_prefix();
         let location = Self::symbol_location(&target.symbol);
-        let tags = CandidateTag::NAME_INDEX.0 | CandidateTag::IN_NAME_SCOPE.0;
+        let tags = CandidateTag::IN_NAME_SCOPE.0;
 
         if self.strategy == CompletionStrategy::TABLE_REF {
             // Non-recursive CTEs are visible after their definition and not within themselves
@@ -1356,7 +1318,7 @@ impl<'c, 'a> Completion<'c, 'a> {
         for name in Self::visible_output_names(analyzed, cursor) {
             match self.candidates_by_name.get(&name).and_then(|&c| self.candidates.get_mut(c)) {
                 Some(candidate) if !candidate.catalog_objects.is_empty() => {
-                    candidate.coarse_name_tags |= NameTag::COLUMN_NAME.0;
+                    candidate.name_kinds |= NameTag::COLUMN_NAME.0;
                 }
                 _ => self.add_local_candidate(&name, NameTag::COLUMN_NAME.0, tags, prefix, location, location),
             }
@@ -1677,7 +1639,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                     self.resolve_schema_tables(analyzed, a, &mut tables);
                     for (loc, through_catalog) in tables {
                         let Some(table) = self.table(loc) else { continue };
-                        let mut tags = CandidateTag::DOT_RESOLUTION_TABLE.0;
+                        let mut tags = CandidateTag::DOT_RESOLUTION.0;
                         if through_catalog {
                             tags |= CandidateTag::THROUGH_CATALOG.0;
                         }
@@ -1689,7 +1651,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                         });
                     }
                     for (name, schema_id, through_catalog) in self.resolve_database_schemas(analyzed, a) {
-                        let mut tags = CandidateTag::DOT_RESOLUTION_SCHEMA.0;
+                        let mut tags = CandidateTag::DOT_RESOLUTION.0;
                         if through_catalog {
                             tags |= CandidateTag::THROUGH_CATALOG.0;
                         }
@@ -1708,7 +1670,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                     self.resolve_qualified_schema_tables(analyzed, a, b, &mut tables);
                     for (loc, through_catalog) in tables {
                         let Some(table) = self.table(loc) else { continue };
-                        let mut tags = CandidateTag::DOT_RESOLUTION_TABLE.0;
+                        let mut tags = CandidateTag::DOT_RESOLUTION.0;
                         if through_catalog {
                             tags |= CandidateTag::THROUGH_CATALOG.0;
                         }
@@ -1723,7 +1685,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                 _ => {}
             },
             CursorContext::ColumnRef { .. } | CursorContext::AliasDot => {
-                let local_tags = CandidateTag::DOT_RESOLUTION_COLUMN.0 | CandidateTag::IN_NAME_SCOPE.0;
+                let local_tags = CandidateTag::DOT_RESOLUTION.0 | CandidateTag::IN_NAME_SCOPE.0;
                 // The columns of a FROM item
                 let add_source =
                     |completion: &mut Self, dots: &mut Vec<DotCandidate>, source: &ScopeSource| match &source.table {
@@ -1821,7 +1783,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                         existing.target_location = replace_text_at;
                         existing.target_location_qualified = name_path_text_loc;
                         // A name can be several things, e.g. a table and a schema
-                        existing.coarse_name_tags |= dot_candidate.name_tags;
+                        existing.name_kinds |= dot_candidate.name_tags;
                         existing.candidate_tags |= dot_candidate.candidate_tags;
                     }
                     c
@@ -1903,7 +1865,7 @@ impl<'c, 'a> Completion<'c, 'a> {
     fn column_dot_candidate(&self, analyzed: &AnalyzedScript, name: &Arc<str>, loc: ColumnLoc) -> Option<DotCandidate> {
         let decl = self.table(loc.table)?;
         decl.table_columns.get(loc.column as usize)?;
-        let mut tags = CandidateTag::DOT_RESOLUTION_COLUMN.0;
+        let mut tags = CandidateTag::DOT_RESOLUTION.0;
         if decl.table_id.origin != analyzed.catalog_entry_id() {
             tags |= CandidateTag::THROUGH_CATALOG.0;
         }
@@ -1917,24 +1879,21 @@ impl<'c, 'a> Completion<'c, 'a> {
 
     /// Score all candidates and select the top k
     fn select_top_candidates(&mut self) {
-        let scores = name_tag_scores(self.strategy);
+        let likely_kinds = likely_name_kinds(self.strategy);
         // Objects with higher scores first, then in the order they were found
         let mut object_heap =
             TopKHeap::new(24, |l: &(usize, Score), r: &(usize, Score)| l.1.cmp(&r.1).then(r.0.cmp(&l.0)));
         for candidate in &mut self.candidates {
-            // The base score is the maximum among the name tags
-            let tags = candidate.coarse_name_tags;
-            let mut base_score = 0;
-            for (tag, tag_score) in scores {
-                base_score = base_score.max(if tags & tag.0 != 0 { tag_score } else { 0 });
-            }
+            let base_score = match candidate.name_kinds {
+                0 => 0,
+                kinds if kinds & likely_kinds != 0 => NAME_LIKELY,
+                _ => NAME_UNLIKELY,
+            };
             // The top catalog objects
             object_heap.clear();
             for &co in &candidate.catalog_objects {
-                let Some(object) = self.candidate_objects.get_mut(co) else { continue };
-                let score = compute_candidate_score(object.candidate_tags);
-                object.score = score;
-                object_heap.insert((co, score));
+                let Some(object) = self.candidate_objects.get(co) else { continue };
+                object_heap.insert((co, compute_candidate_score(object.candidate_tags)));
             }
             let objects: Vec<(usize, Score)> = object_heap.finish().clone();
             candidate.catalog_objects = objects.iter().map(|&(co, _)| co).collect();

@@ -304,17 +304,17 @@ completion-snapshots:
           location-qualified: ""
           objects: []
         - value: all
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: any
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: array
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -353,17 +353,17 @@ completion-snapshots:
           location-qualified: ""
           objects: []
         - value: all
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: any
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: array
-          candidate-tags: [KEYWORD_D,EXPECTED_PARSER_SYMBOL]
+          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []

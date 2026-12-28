@@ -54,10 +54,6 @@ table CompletionCandidateObject {
     catalog_table_id: uint64;
     /// The column idx
     table_column_id: uint32;
-    /// The candidate tags
-    candidate_tags: uint32;
-    /// The candidate score
-    score: uint32;
     /// The qualified name (if any).
     /// Quoted if characters are not all-lowercase.
     qualified_name: [string];
@@ -78,20 +74,12 @@ enum CandidateTag: uint32 {
     KEYWORD_A = 1,
     // Keyword prevalence class 2
     KEYWORD_B = 2,
-    // Keyword prevalence class 3
+    // Keyword prevalence class 3, other keywords have no tag
     KEYWORD_C = 4,
-    // Keyword prevalence class 4 (lowest)
-    KEYWORD_D = 8,
     // Candidate is a valid symbol at the current cursor location
     EXPECTED_PARSER_SYMBOL = 16,
-    // Candidate found in the name index
-    NAME_INDEX = 32,
-    // Candidate reached by dot-resolving the schema
-    DOT_RESOLUTION_SCHEMA = 64,
-    // Candidate reached by dot-resolving the table
-    DOT_RESOLUTION_TABLE = 128,
-    // Candidate reached by dot-resolving the column
-    DOT_RESOLUTION_COLUMN = 256,
+    // Candidate is a schema, table or column that a dot resolves to
+    DOT_RESOLUTION = 64,
     // Is a prefix match to the current text under the cursor
     PREFIX_MATCH = 512,
     // Is a substring match to the current text under the cursor
@@ -110,8 +98,6 @@ enum CandidateTag: uint32 {
     IDENTITY = 524288,
     /// The current suffix after the cursor is incompatible when completing this candidate
     SUFFIX_INCOMPATIBLE = 1048576,
-    /// Set when exactly 1 real post-cursor token shifts cleanly after the candidate
-    SUFFIX_DEPTH_ONE = 2097152,
     /// Set when 2+ real post-cursor tokens shift cleanly, or parsing reaches EOF
     SUFFIX_DEPTH_MANY = 4194304,
 }
@@ -119,7 +105,7 @@ enum CandidateTag: uint32 {
 table CompletionCandidate {
     /// The fine-granular candidate tags
     candidate_tags: uint32;
-    /// The coarse-granular analyzer tags
+    /// What the name is, a bitset of NameTag: a table, a column
     name_tags: uint8;
     /// The text to replace
     target_location: parser.SymbolSpan;

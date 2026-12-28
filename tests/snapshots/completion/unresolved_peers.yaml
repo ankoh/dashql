@@ -45,26 +45,26 @@ completion-snapshots:
           objects: []
         - value: juice0
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER]
           location: "ju"
           location-qualified: "ju"
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,UNRESOLVED_PEER]
               qualified: foo.juice0
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo"
         - value: juice1
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ju"
           location-qualified: "ju"
           objects:
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: bar.juice1
               qualified-idx: 1
               prefer-qualified: 0

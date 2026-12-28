@@ -27,13 +27,11 @@ fn has_tag(candidate: &Candidate, tag: CandidateTag) -> bool {
 }
 
 fn has_name_tag(candidate: &Candidate, tag: NameTag) -> bool {
-    candidate.coarse_name_tags & tag.0 != 0
+    candidate.name_kinds & tag.0 != 0
 }
 
 fn is_keyword(candidate: &Candidate) -> bool {
-    let keyword =
-        CandidateTag::KEYWORD_A.0 | CandidateTag::KEYWORD_B.0 | CandidateTag::KEYWORD_C.0 | CandidateTag::KEYWORD_D.0;
-    candidate.candidate_tags & keyword != 0
+    candidate.keyword_symbol.is_some()
 }
 
 /// The rank of a candidate in the top candidates
@@ -337,7 +335,7 @@ fn completes_cte_output_column_after_dot() {
     let catalog = Catalog::new();
     complete_at(&catalog, text, text.find("event_t FROM").unwrap() + "event_t".len(), DEFAULT_LIMIT, |completion| {
         let candidate = find_candidate(completion, "event_timestamp").expect("event_timestamp");
-        assert!(has_tag(candidate, CandidateTag::DOT_RESOLUTION_COLUMN));
+        assert!(has_tag(candidate, CandidateTag::DOT_RESOLUTION));
         assert!(has_tag(candidate, CandidateTag::IN_NAME_SCOPE));
     });
 }
@@ -555,7 +553,7 @@ fn completes_columns_of_derived_tables_after_a_dot_in_a_join_condition() {
 
         let completion = Script::complete_at_cursor(&cursor, 50).unwrap();
         let k = find_candidate(&completion, "k").unwrap_or_else(|| panic!("k: {text}"));
-        assert!(has_tag(k, CandidateTag::DOT_RESOLUTION_COLUMN), "{text}");
+        assert!(has_tag(k, CandidateTag::DOT_RESOLUTION), "{text}");
         assert!(find_candidate(&completion, "b").is_some(), "{text}");
     }
 }

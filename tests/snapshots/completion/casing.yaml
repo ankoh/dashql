@@ -38,13 +38,13 @@ completion-snapshots:
       entries:
         - value: CaSeSeNsItIvE_TaBlE
           name-tags: [TABLE_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "cas"
           location-qualified: "cas"
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: '"CaSeSeNsItIvE_TaBlE"'
               qualified-idx: 0
               prefer-qualified: 0
@@ -52,13 +52,13 @@ completion-snapshots:
               columns: ["a integer"]
         - value: casesensitive_table
           name-tags: [TABLE_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "cas"
           location-qualified: "cas"
           objects:
             - type: table
               id: "256.65536.1:1"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: casesensitive_table
               qualified-idx: 0
               prefer-qualified: 0
@@ -114,26 +114,26 @@ completion-snapshots:
           objects: []
         - value: Casesensitive
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "cas"
           location-qualified: "cas"
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: foo0."Casesensitive"
               qualified-idx: 1
               prefer-qualified: 0
               detail: "integer · foo0"
         - value: casesensitive
           name-tags: [COLUMN_NAME]
-          candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "cas"
           location-qualified: "cas"
           objects:
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [NAME_INDEX,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: foo1.casesensitive
               qualified-idx: 1
               prefer-qualified: 0
