@@ -118,9 +118,7 @@ pub trait RunHost: Host {
     fn write_file(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static;
     /// Remove a transient file of the run that nobody pins any more
     fn remove_file(&self, name: &str) -> impl Future<Output = ()> + 'static;
-    /// Can the host mount the attachments of the workbook?
-    fn mounts_attachments(&self) -> bool;
-    /// Mount the attachments of the workbook in the embedded Hyper
+    /// Mount the attachments of the workbook in the embedded Hyper, fails without the compute database
     fn mount_attachments(&self) -> impl Future<Output = Result<(), HostError>> + 'static;
 
     /// Is the workbook still the one of the app? A run of a workbook that is gone fails.

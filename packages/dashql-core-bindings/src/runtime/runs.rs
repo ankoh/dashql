@@ -426,7 +426,16 @@ impl Runs {
             prepares,
             telemetry: telemetry.clone(),
         };
-        let (handle, run) = start_run(Rc::new(host), workbook.clone(), options);
+        let (handle, run) = match start_run(Rc::new(host), workbook.clone(), options) {
+            Ok(started) => started,
+            Err(failure) => {
+                let result = RunResult { failure: Some(failure), launched: false };
+                if let Some(telemetry) = &telemetry {
+                    telemetry.finish(&result);
+                }
+                return Box::pin(std::future::ready(result));
+            }
+        };
         let handle = Rc::new(handle);
         self.update(workbook_id, |entry| {
             entry.active =
@@ -1194,10 +1203,6 @@ impl RunHost for RuntimeRunHost {
         async move {
             let _ = remove.await;
         }
-    }
-
-    fn mounts_attachments(&self) -> bool {
-        self.platform.has_mounts()
     }
 
     fn mount_attachments(&self) -> impl Future<Output = Result<(), HostError>> + 'static {

@@ -259,11 +259,8 @@ impl RunHost for FakeHost {
         self.state.borrow_mut().calls.push(format!("remove {name}"));
         std::future::ready(())
     }
-    fn mounts_attachments(&self) -> bool {
-        false
-    }
     fn mount_attachments(&self) -> impl Future<Output = Result<(), HostError>> + 'static {
-        std::future::ready(Ok(()))
+        std::future::ready(Err(HostError::new("Scripts that read attachments need the compute database")))
     }
     fn workbook_live(&self) -> bool {
         self.live.get()
@@ -373,7 +370,7 @@ impl Setup {
         workbook: &Rc<RefCell<Workbook>>,
         options: RunOptions,
     ) -> (dashql_core_runtime::workbook_run::RunHandle<FakeHost>, Rc<RefCell<Option<RunResult>>>) {
-        let (handle, run) = start_run(self.host.clone(), workbook.clone(), options);
+        let (handle, run) = start_run(self.host.clone(), workbook.clone(), options).expect("the workbook is free");
         let result = Rc::new(RefCell::new(None));
         let slot = result.clone();
         self.executor.spawn(Box::pin(async move {
@@ -1715,4 +1712,17 @@ fn skips_the_scripts_of_a_connection_whose_setup_fails_during_a_run() {
     assert_eq!(s.texts(), vec!["select 1"]);
     assert_eq!(s.events("2_b.sql"), vec!["planned", "skipped"]);
     assert_eq!(s.last_state().skipped_files, vec!["2_b.sql".to_string()]);
+}
+
+#[test]
+fn does_not_start_a_run_of_a_borrowed_workbook() {
+    let local = connection("local", true);
+    let workbook = workbook(&[("foo.sql", "select 1 as a", &local)]);
+    let s = setup(true, None, 1);
+    let borrowed = workbook.borrow_mut();
+    let failure = start_run(s.host.clone(), workbook.clone(), workbook_run()).err().expect("a failure");
+    assert_eq!(failure.message, "The workbook is busy");
+    drop(borrowed);
+    assert!(s.run(&workbook, workbook_run()).failure.is_none());
+    assert_eq!(s.texts(), vec!["select 1 as a"]);
 }

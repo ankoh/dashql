@@ -399,9 +399,6 @@ pub struct RunReportEnd {
     pub cancelled: u32,
     /// The scripts that didn't run, those of `notRun` included
     pub not_run_count: u32,
-    /// How the run ended
-    #[tsify(type = "'ok' | 'failed' | 'interrupted'")]
-    pub end: String,
 }
 
 impl RunReportEnd {
@@ -418,12 +415,6 @@ impl RunReportEnd {
             failed: report.failed,
             cancelled: report.cancelled,
             not_run_count: report.not_run_count,
-            end: match report.end {
-                report::ReportedRunEnd::Ok => "ok",
-                report::ReportedRunEnd::Failed => "failed",
-                report::ReportedRunEnd::Interrupted => "interrupted",
-            }
-            .to_string(),
         }
     }
 }

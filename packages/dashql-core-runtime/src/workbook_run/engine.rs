@@ -310,20 +310,22 @@ impl<H: RunHost> RunHandle<H> {
 }
 
 /// Start a run of the scripts of a workbook. The returned future runs it, the handle stops it.
+/// Fails if the workbook is borrowed.
 pub fn start_run<H: RunHost>(
     host: Rc<H>,
     workbook: Rc<RefCell<Workbook>>,
     options: RunOptions,
-) -> (RunHandle<H>, impl Future<Output = RunResult> + 'static) {
-    let (workbook_id, files, keys, sessions, connections): (_, Vec<String>, _, _, _) = match workbook.try_borrow() {
-        Ok(workbook) => (
+) -> Result<(RunHandle<H>, impl Future<Output = RunResult> + 'static), RunFailure> {
+    let (workbook_id, files, keys, sessions, connections) = {
+        let workbook = workbook.try_borrow().map_err(|_| RunFailure::error("The workbook is busy"))?;
+        let scripts = workbook.scripts();
+        (
             workbook.id().to_string(),
-            workbook.scripts().iter().map(|script| script.file_name().to_string()).collect(),
-            workbook.scripts().iter().map(|script| script.key()).collect(),
-            workbook.scripts().iter().map(|script| script.session().clone()).collect(),
-            workbook.scripts().iter().map(|script| script.connection().connection_id.clone()).collect(),
-        ),
-        Err(_) => (String::new(), Vec::new(), Vec::new(), Vec::new(), Vec::new()),
+            scripts.iter().map(|script| script.file_name().to_string()).collect::<Vec<_>>(),
+            scripts.iter().map(|script| script.key()).collect(),
+            scripts.iter().map(|script| script.session().clone()).collect(),
+            scripts.iter().map(|script| script.connection().connection_id.clone()).collect(),
+        )
     };
     let events = vec![None; files.len()];
     let run = Rc::new(Run {
@@ -351,7 +353,7 @@ pub fn start_run<H: RunHost>(
         failed_reads: RefCell::default(),
     });
     let handle = RunHandle { run: run.clone() };
-    (handle, async move { run.execute().await })
+    Ok((handle, async move { run.execute().await }))
 }
 
 /// The details of a log message
@@ -1336,9 +1338,6 @@ impl<H: RunHost> Run<H> {
             !plan.skip.contains(&(index as u32)) && node.attachments.as_ref().is_some_and(|a| !a.is_empty())
         });
         if attachments {
-            if !self.host.mounts_attachments() {
-                return Err(RunFailure::error("Scripts that read attachments need the compute database"));
-            }
             self.emit(|state| state.step = Some(RunStep::MountingAttachments));
             self.host.mount_attachments().await.map_err(|error| RunFailure::from_host(&error))?;
         }

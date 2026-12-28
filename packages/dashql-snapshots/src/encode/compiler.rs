@@ -153,11 +153,8 @@ impl RunHost for RecordingHost {
     fn remove_file(&self, _name: &str) -> impl Future<Output = ()> + 'static {
         std::future::ready(())
     }
-    fn mounts_attachments(&self) -> bool {
-        false
-    }
     fn mount_attachments(&self) -> impl Future<Output = Result<(), HostError>> + 'static {
-        std::future::ready(Ok(()))
+        std::future::ready(Err(HostError::new("Scripts that read attachments need the compute database")))
     }
     fn workbook_live(&self) -> bool {
         true
@@ -281,7 +278,7 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
     let host = Rc::new(RecordingHost::default());
     let kind = if fixture.inputs.is_empty() { RunKind::Workbook } else { RunKind::Inputs(changed) };
     let options = RunOptions { kind, refresh: false };
-    let (_handle, run) = start_run(host.clone(), workbook.clone(), options);
+    let (_handle, run) = start_run(host.clone(), workbook.clone(), options).map_err(|failure| failure.message)?;
     let result = Rc::new(RefCell::new(None));
     let slot = result.clone();
     host.executor.spawn(Box::pin(async move {

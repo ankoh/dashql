@@ -68,17 +68,6 @@ pub enum ReportedScriptOutcome {
     NotRun,
 }
 
-/// How a reported run ended
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ReportedRunEnd {
-    /// Every script that the run reports ran
-    Ok,
-    /// A script or the run failed
-    Failed,
-    /// The run was stopped
-    Interrupted,
-}
-
 /// How a run ended, as its report has it
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct RunEnd {
@@ -101,7 +90,6 @@ pub struct RunReportEnd {
     pub failed: u32,
     pub cancelled: u32,
     pub not_run_count: u32,
-    pub end: ReportedRunEnd,
 }
 
 /// The end of the report of a run: the outcomes of the scripts as their events had them, the scripts that the run
@@ -151,17 +139,7 @@ pub fn finish_run_report(
         tally(ReportedScriptOutcome::Cancelled),
     );
     let not_run_count = tally(ReportedScriptOutcome::NotRun) + not_run.len() as u32;
-    let all_ok = run_error.is_none()
-        && selected.iter().all(|script| outcome_of(script) == Some(ReportedScriptOutcome::Ok))
-        && failed + cancelled + not_run_count == 0;
-    let end = if end.interrupted {
-        ReportedRunEnd::Interrupted
-    } else if all_ok {
-        ReportedRunEnd::Ok
-    } else {
-        ReportedRunEnd::Failed
-    };
-    RunReportEnd { run_error, not_run, ok, failed, cancelled, not_run_count, end }
+    RunReportEnd { run_error, not_run, ok, failed, cancelled, not_run_count }
 }
 
 #[cfg(test)]
@@ -213,7 +191,7 @@ mod tests {
             &[outcome("a.sql", Ok), outcome("b.sql", Ok), outcome("dep.sql", Ok)],
             &RunEnd::default(),
         );
-        assert_eq!((ok.end, ok.ok, ok.not_run_count, ok.run_error), (ReportedRunEnd::Ok, 2, 0, None));
+        assert_eq!((ok.ok, ok.not_run_count, ok.run_error), (2, 0, None));
 
         // A failed script reports its own error, the scripts it stopped didn't run
         let failed = finish_run_report(
@@ -223,7 +201,7 @@ mod tests {
         );
         assert_eq!(failed.run_error, None);
         assert_eq!(failed.not_run, vec![("b.sql".to_string(), "the run stopped".to_string())]);
-        assert_eq!((failed.failed, failed.not_run_count, failed.end), (1, 1, ReportedRunEnd::Failed));
+        assert_eq!((failed.failed, failed.not_run_count), (1, 1));
 
         // A run that failed by itself, or never started
         let plan = finish_run_report(&selected, &[], &RunEnd { failure: Some("no plan".into()), ..RunEnd::default() });
@@ -242,7 +220,7 @@ mod tests {
             &[outcome("a.sql", Cancelled)],
             &RunEnd { interrupted: true, ..RunEnd::default() },
         );
-        assert_eq!((stopped.end, stopped.cancelled, stopped.run_error), (ReportedRunEnd::Interrupted, 1, None));
+        assert_eq!((stopped.cancelled, stopped.run_error), (1, None));
         assert_eq!(stopped.not_run, vec![("b.sql".to_string(), "interrupted".to_string())]);
     }
 }
