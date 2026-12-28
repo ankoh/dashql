@@ -1061,7 +1061,7 @@ impl Runtime {
 
     /// Run a query on a connection. The query is in the history of the connection from the start; it runs once the
     /// runtime described it: the target on the channel of the connection, the stored result of its script and what the
-    /// options of the arguments ask for. The caller hears the events of the query (`events`).
+    /// options of the arguments ask for. `on_timing` hears the milliseconds until the result arrived.
     /// `failure` is what a query that the caller failed fails with. Returns the id and the promise of the outcome.
     #[wasm_bindgen(js_name = executeQuery)]
     pub fn execute_query(
@@ -1069,15 +1069,15 @@ impl Runtime {
         connection_id: &str,
         args: Ts<QueryArgs>,
         failure: JsValue,
-        #[wasm_bindgen(unchecked_param_type = "((event: QueryCallerEvent) => void) | null")] events: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "((elapsedMs: number) => void) | null")] on_timing: JsValue,
     ) -> Result<Ts<QueryTicket>, JsError> {
         let args = from_js(&args)?;
-        let events = if events.is_undefined() || events.is_null() {
+        let on_timing = if on_timing.is_undefined() || on_timing.is_null() {
             None
         } else {
-            Some(events.dyn_into::<Function>().map_err(|_| JsError::new("the events of a query are no function"))?)
+            Some(on_timing.dyn_into::<Function>().map_err(|_| JsError::new("the listener of a query is no function"))?)
         };
-        let (query_id, done) = self.connections.execute(connection_id, args, failure, events);
+        let (query_id, done) = self.connections.execute(connection_id, args, failure, on_timing);
         to_js(&QueryTicket { query_id: query_id as f64, done: done.into() })
     }
 

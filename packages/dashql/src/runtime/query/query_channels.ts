@@ -181,13 +181,7 @@ export class QueryChannels {
                 options: { analyzeResults: args.analyzeResults },
             },
             undefined,
-            event => {
-                try {
-                    if (event.type === 'timing') args.onTiming?.(event.elapsedMs);
-                } catch {
-                    // An observer must not interrupt the query
-                }
-            },
+            args.onTiming ?? null,
         );
         const queryId = ticket.queryId;
         // An abort of the caller cancels the query in the runtime, the runtime cancels the channel

@@ -263,8 +263,7 @@ that wants the composition would depend on that rather than copy it.
 - **A query that the caller failed** (`executeQuery` with a failure) is recorded as failed with it and nothing of it
   runs: no description, no spec, no check of the compute database.
 - **The seam of a query** is typed: the ticket and the outcome of `executeQuery` (`QueryTicket`, `QueryRunOutcome`,
-  `QueryRunFailure`), the events of its caller (`QueryCallerEvent`) and the table of a stored result
-  (`RuntimeCachedTable`) are Rust types with generated declarations.
+  `QueryRunFailure`) and the table of a stored result (`RuntimeCachedTable`) are Rust types with generated declarations.
 - **The connectors are async functions** over `HttpHost`: Trino (`TrinoQuery::run`, pages of up to 32 MB as Arrow
   batches, retries, the profile next to the pages and only while it shows, named time zones through
   `ExecutorHost::time_zones` since the crate has no time zone database), Hyper over HTTP (`HyperResultReader::next`,

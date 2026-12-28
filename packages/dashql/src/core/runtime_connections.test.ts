@@ -499,13 +499,13 @@ describe('The queries of the runtime', () => {
         await setupTrino(runtime, platform);
         const before = viewOf(runtime, 'connection', 'trino')!;
         runtime.takeChanges();
-        const events: string[] = [];
-        const ticket = runtime.executeQuery('trino', { text: 'create table t as select 1', metadata: USER_QUERY, traceId: 7 }, undefined, event => events.push(event.type));
+        const timings: number[] = [];
+        const ticket = runtime.executeQuery('trino', { text: 'create table t as select 1', metadata: USER_QUERY, traceId: 7 }, undefined, elapsedMs => timings.push(elapsedMs));
         expect(viewOf(runtime, 'connection', 'trino')!.queriesActiveOrdered).toEqual([ticket.queryId]);
         const outcome = await ticket.done;
         expect(outcome).toMatchObject({ status: 'resolved', hasResult: true });
         expect(resultTable(outcome).numRows).toBe(2);
-        expect(events).toContain('timing');
+        expect(timings).toEqual([expect.any(Number)]);
         expect(platform.requests[0].headers).toContainEqual(['X-Trino-User', 'u']);
         const connection = viewOf(runtime, 'connection', 'trino')!;
         expect(connection.queriesFinishedOrdered).toEqual([...before.queriesFinishedOrdered, ticket.queryId]);

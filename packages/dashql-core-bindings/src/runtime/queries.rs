@@ -163,13 +163,6 @@ impl From<&QueryFailure> for QueryRunFailure {
     }
 }
 
-/// What the caller of a query hears while it runs: the time until its result arrived
-#[derive(Serialize, Tsify)]
-#[serde(tag = "type", rename_all = "camelCase", rename_all_fields = "camelCase")]
-pub enum QueryCallerEvent {
-    Timing { elapsed_ms: f64 },
-}
-
 /// A query that the runtime describes before the executor runs it: its connection, the text and the metadata of the
 /// history, the options of the caller and, for a statement of a run, the stored result of its script
 pub(crate) struct QueryDescription {
@@ -225,12 +218,11 @@ pub(crate) struct QueryRun {
     platform: JsPlatform,
 }
 
-/// What the caller of a query hears, apart from what the platform keeps: the timings and the end of the query for
-/// those who wait for it
+/// What the caller of a query hears, apart from what the platform keeps
 #[derive(Default)]
 struct QueryCaller {
-    /// The events of the caller: the timings
-    events: Option<Function>,
+    /// Hears the time until the result arrived, in milliseconds
+    on_timing: Option<Function>,
     /// Hear that the query ended, e.g. a cancel
     ended: RefCell<Vec<Sender<()>>>,
 }
@@ -318,13 +310,6 @@ impl QueryRun {
             if let Some(receiver) = receiver {
                 receiver.await;
             }
-        }
-    }
-
-    /// Tell the caller about an event, an observer that throws changes nothing
-    fn notify(&self, event: &QueryCallerEvent) {
-        if let (Some(events), Ok(event)) = (&self.caller.events, to_js(event)) {
-            let _ = events.call1(&JsValue::NULL, &event.into());
         }
     }
 }
@@ -539,7 +524,10 @@ impl Connections {
                 Ok(())
             }
             QueryEvent::Timing { elapsed_ms } => {
-                run.notify(&QueryCallerEvent::Timing { elapsed_ms });
+                // An observer that throws changes nothing
+                if let Some(on_timing) = &run.caller.on_timing {
+                    let _ = on_timing.call1(&JsValue::NULL, &JsValue::from_f64(elapsed_ms));
+                }
                 Ok(())
             }
             QueryEvent::Log { level, message, details, target } => {
@@ -800,7 +788,7 @@ impl Connections {
         connection_id: &str,
         args: QueryArgs,
         failure: JsValue,
-        events: Option<Function>,
+        on_timing: Option<Function>,
     ) -> (QueryId, Promise) {
         let query_id = self.registry.borrow_mut().next_query_id();
         let now = self.now();
@@ -829,7 +817,7 @@ impl Connections {
         }
         let preset_failure = !failure.is_undefined() && !failure.is_null();
         let mut run = QueryRun::new(query_id, connection_id, &args.text, log_details, preset_failure, &self.platform);
-        run.caller.events = events;
+        run.caller.on_timing = on_timing;
         let run = self.adopt_run(run);
         let description = QueryDescription {
             connection_id: connection_id.to_string(),

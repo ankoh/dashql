@@ -93,7 +93,6 @@ export type {
     QueryRunOutcome,
     QueryRunFailure,
     QueryRunFailureKind,
-    QueryCallerEvent,
     SliceId,
     RuntimeViews,
     ViewKind,
