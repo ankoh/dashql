@@ -1158,8 +1158,8 @@ impl RunHost for RuntimeRunHost {
         })
     }
 
-    fn cancel(&self, query_id: QueryId) -> impl Future<Output = ()> + 'static {
-        self.connections.cancel(query_id)
+    fn cancel(&self, query_id: QueryId) {
+        self.connections.cancel_now(query_id);
     }
 
     fn can_run(&self, connection_id: &str) -> bool {

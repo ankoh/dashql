@@ -75,6 +75,10 @@ struct HostState {
     /// Gates that the next retain of a stored file and the next pin wait for
     retain_gate: Option<Receiver<()>>,
     pin_gate: Option<Receiver<()>>,
+    /// Don't end the statements that the run cancels, the test ends them
+    slow_cancel: bool,
+    /// Runs when the next statement starts
+    on_execute: Option<Box<dyn FnOnce()>>,
 }
 
 struct FakeHost {
@@ -132,6 +136,9 @@ impl RunHost for FakeHost {
         self.next_query.set(query_id);
         let mut state = self.state.borrow_mut();
         state.calls.push(format!("execute {}", request.text));
+        if let Some(on_execute) = state.on_execute.take() {
+            on_execute();
+        }
         let fails = state.failing.iter().any(|text| request.text.contains(text.as_str()));
         let cached = matches!(&request.result, StatementResult::Read { .. });
         let miss = cached && (state.missing || !state.stored.values().any(|key| *key == key_of(&request)));
@@ -154,14 +161,16 @@ impl RunHost for FakeHost {
         })
     }
 
-    fn cancel(&self, query_id: QueryId) -> impl Future<Output = ()> + 'static {
+    fn cancel(&self, query_id: QueryId) {
         let mut state = self.state.borrow_mut();
         state.calls.push(format!("cancel {query_id}"));
+        if state.slow_cancel {
+            return;
+        }
         let sender = state.statements.iter_mut().find(|s| s.query_id == query_id).and_then(|s| s.done.take());
         if let Some(sender) = sender {
             sender.send(Err(StatementFailure::new("Query was cancelled")));
         }
-        std::future::ready(())
     }
 
     fn can_run(&self, connection_id: &str) -> bool {
@@ -1602,6 +1611,27 @@ fn a_run_of_a_workbook_that_is_gone_fails() {
     let failure = result.borrow_mut().take().expect("the run ended").failure.expect("a failure");
     assert_eq!((failure.kind, failure.message.as_str()), (RunFailureKind::Error, "Workbook changed during execution"));
     assert_eq!(s.texts(), vec!["select 1"]);
+}
+
+#[test]
+fn a_run_waits_for_a_statement_that_it_started_but_could_not_show() {
+    let s = setup(false, None, 1);
+    let main = connection("main", false);
+    let workbook = workbook(&[("1_a.sql", "select 1", &main)]);
+    // The workbook is borrowed from the start of its statement on, the run can't show the query on the script
+    let borrowed = workbook.clone();
+    let mut state = s.state.borrow_mut();
+    state.slow_cancel = true;
+    state.on_execute = Some(Box::new(move || {
+        std::mem::forget(borrowed.borrow());
+    }));
+    drop(state);
+    let (_handle, result) = s.start(&workbook, workbook_run());
+    assert!(s.calls().contains(&format!("cancel {}", s.query_of("select 1"))), "{:?}", s.calls());
+    assert!(result.borrow().is_none(), "the run waits for its statement");
+    s.end("select 1", Err(StatementFailure::new("Query was cancelled")));
+    assert!(result.borrow_mut().take().expect("the run ended").failure.is_some());
+    assert_eq!(s.last_state().phase, RunPhase::Failed);
 }
 
 /// A workbook whose first script has a stored result of its key

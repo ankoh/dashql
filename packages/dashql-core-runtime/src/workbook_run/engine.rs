@@ -23,7 +23,6 @@ use super::{
     ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult, StatementTrace,
 };
 use crate::executor::{QueryId, StoredFile};
-use crate::host::signal::Notify;
 use crate::host::{HostError, LocalFuture, LogLevel};
 use crate::perf_marks;
 use crate::planner::has_manual_tag;
@@ -40,15 +39,11 @@ struct Control {
     cancelled: Cell<bool>,
     /// Did the run end?
     finished: Cell<bool>,
-    /// The queries that run, with whether they were asked to stop
-    active: RefCell<BTreeMap<QueryId, bool>>,
+    /// The queries that run, a cancelled one leaves
+    running: RefCell<BTreeSet<QueryId>>,
     /// The queries that ended with a result to analyze: their analyses may still run, a Stop stops them. The run lets go
     /// of them once it ended.
     analyzed: RefCell<Vec<QueryId>>,
-    /// The cancellations of queries that the host runs
-    cancelling: Cell<usize>,
-    /// A cancellation ended
-    settled: Notify,
 }
 
 /// The scheduling state of a plan that runs
@@ -263,14 +258,14 @@ pub struct RunHandle<H: RunHost> {
 }
 
 impl<H: RunHost> RunHandle<H> {
-    /// Stop the run: the running statements are cancelled, the run settles once they are done
+    /// Stop the run: the running statements are cancelled, the run ends once they ended
     pub fn cancel(&self) {
         let run = &self.run;
         if run.control.finished.get() || run.control.cancelled.replace(true) {
             return;
         }
         run.emit(|state| state.phase = RunPhase::Stopping);
-        run.cancel_active();
+        run.cancel_running();
         run.stop_analyses();
     }
 }
@@ -460,29 +455,11 @@ impl<H: RunHost> Run<H> {
         Ok(())
     }
 
-    /// Wait until the queries that were asked to stop are cancelled
-    async fn settle(&self) {
-        self.control.settled.until(|| self.control.cancelling.get() == 0).await
-    }
-
-    /// Cancel the queries that run
-    fn cancel_active(&self) {
-        let cancels: Vec<QueryId> = {
-            let mut active = self.control.active.borrow_mut();
-            active
-                .iter_mut()
-                .filter_map(|(query_id, cancelling)| (!std::mem::replace(cancelling, true)).then_some(*query_id))
-                .collect()
-        };
-        for query_id in cancels {
-            let control = self.control.clone();
-            control.cancelling.set(control.cancelling.get() + 1);
-            let cancelled = self.host.cancel(query_id);
-            self.host.spawn(Box::pin(async move {
-                cancelled.await;
-                control.cancelling.set(control.cancelling.get().saturating_sub(1));
-                control.settled.notify();
-            }));
+    /// Cancel the queries that run. The run waits for them where it waits for their results.
+    fn cancel_running(&self) {
+        let running = std::mem::take(&mut *self.control.running.borrow_mut());
+        for query_id in running {
+            self.host.cancel(query_id);
         }
     }
 
@@ -495,7 +472,7 @@ impl<H: RunHost> Run<H> {
     fn stop_analyses(&self) {
         let analyzed = std::mem::take(&mut *self.control.analyzed.borrow_mut());
         for query_id in analyzed {
-            self.host.spawn(Box::pin(self.host.cancel(query_id)));
+            self.host.cancel(query_id);
         }
     }
 
@@ -816,8 +793,6 @@ impl<H: RunHost> Run<H> {
                 RunResult { outputs, failure: None, launched: self.launched.get() }
             }
             Err(failure) => {
-                self.cancel_active();
-                self.settle().await;
                 let cancelled = self.control.cancelled.get() || failure.kind == RunFailureKind::Cancelled;
                 self.emit(|state| {
                     state.phase = if cancelled { RunPhase::Cancelled } else { RunPhase::Failed };
@@ -840,14 +815,12 @@ impl<H: RunHost> Run<H> {
         outcome
     }
 
-    /// Run the plan, then release the files of the run. A plan that failed cancels the statements that run and waits
-    /// for them first, a statement never writes a file past the release of its pin.
+    /// Run the plan, then release the files of the run. No statement runs any more once the plan ended or failed, so
+    /// none writes a file past the release of its pin.
     async fn run_plan(self: &Rc<Self>) -> Result<Vec<Option<QueryId>>, RunFailure> {
         let started = perf_marks::begin();
         let result = self.plan_and_run().await;
         if result.is_err() {
-            self.cancel_active();
-            self.settle().await;
             self.read_unfinished().await;
         }
         self.release_files().await;
@@ -1337,12 +1310,12 @@ impl<H: RunHost> Run<H> {
         let query_id = handle.query_id;
         details.insert(1, detail("query", query_id.to_string()));
         self.log(LogLevel::Info, "Reusing the stored result of a script", details);
-        self.control.active.borrow_mut().insert(query_id, false);
+        self.control.running.borrow_mut().insert(query_id);
         // The status names the script while its file is read, a large result takes a while
         let file_name = self.file(script);
         self.emit(|state| state.step = Some(RunStep::Reading { file: file_name }));
         let served = handle.done.await;
-        self.control.active.borrow_mut().remove(&query_id);
+        self.control.running.borrow_mut().remove(&query_id);
         let has_result = match served {
             Ok(has_result) => {
                 if has_result {
@@ -1438,7 +1411,7 @@ impl<H: RunHost> Run<H> {
     /// A node starts when its predecessors are done, at most `max_concurrent_queries` nodes run on a connection at
     /// once. The node of a materialized script writes its result as Parquet file and mounts it before the nodes that
     /// scan it start. The last output of every script registers as the result of the script. A failed or cancelled
-    /// run cancels the running nodes and settles once they are done, it writes no more files.
+    /// run cancels the running nodes and ends once they ended, it writes no more files.
     async fn run_graph(&self, context: &PlanContext) -> Result<Vec<Option<QueryId>>, RunFailure> {
         let graph = &context.graph;
         let all = nodes(graph);
@@ -1494,12 +1467,15 @@ impl<H: RunHost> Run<H> {
         while !self.control.cancelled.get() {
             // The ready nodes of the connections that have room
             while let Some(node) = schedule.take_ready(context) {
-                match self.launch(context, &mut schedule, node) {
-                    Ok((statement, done)) => running.push(self.finish_statement(statement, done)),
-                    Err(failure) => {
-                        *self.stopped.borrow_mut() = Some(failure);
-                        break;
-                    }
+                let launched = self.launch(context, &mut schedule, node).and_then(|(statement, done)| {
+                    let shown = self.show_running(&statement);
+                    // The run waits for a statement that it started, also when it can't show it
+                    running.push(self.finish_statement(statement, done));
+                    shown
+                });
+                if let Err(failure) = launched {
+                    *self.stopped.borrow_mut() = Some(failure);
+                    break;
                 }
                 if self.control.cancelled.get() {
                     break;
@@ -1527,11 +1503,10 @@ impl<H: RunHost> Run<H> {
                     vec![detail("workbookId", self.workbook_id.clone()), detail("running", running.len().to_string())],
                 );
             }
-            self.cancel_active();
+            self.cancel_running();
             while let Some((statement, result)) = running.next().await {
                 self.settle_statement(context, &mut schedule, statement, result);
             }
-            self.settle().await;
             // The scripts that started and didn't finish were stopped by the run
             for script in schedule.started.clone() {
                 self.end_script(&mut schedule, script, ScriptEvent::Cancelled);
@@ -1653,11 +1628,7 @@ impl<H: RunHost> Run<H> {
         details.push(detail("storesResult", stores.to_string()));
         details.extend(trace.log_fields());
         self.log(LogLevel::Info, "Running a planned statement", details);
-        self.control.active.borrow_mut().insert(query_id, false);
-        self.change(|workbook| workbook.register_query(script_key, query_id as u32))?;
-        if output {
-            self.change(|workbook| workbook.set_execution_visualization(script_key, visualization.clone()))?;
-        }
+        self.control.running.borrow_mut().insert(query_id);
 
         let statement = RunningStatement {
             index,
@@ -1672,6 +1643,16 @@ impl<H: RunHost> Run<H> {
             materialization,
         };
         Ok((statement, done))
+    }
+
+    /// Show the query of a statement that started on its script, with the visualization of the last output
+    fn show_running(&self, statement: &RunningStatement) -> Result<(), RunFailure> {
+        let RunningStatement { script_key, query_id, output, visualization, .. } = statement;
+        self.change(|workbook| workbook.register_query(*script_key, *query_id as u32))?;
+        if *output {
+            self.change(|workbook| workbook.set_execution_visualization(*script_key, visualization.clone()))?;
+        }
+        Ok(())
     }
 
     /// Wait for the end of a statement and write its materialized result. Returns whether it has a result.
@@ -1759,7 +1740,7 @@ impl<H: RunHost> Run<H> {
             }
             Err(failure) => Err(failure),
         };
-        self.control.active.borrow_mut().remove(&query_id);
+        self.control.running.borrow_mut().remove(&query_id);
         match registered {
             Ok(()) => {
                 if self.control.cancelled.get() {
