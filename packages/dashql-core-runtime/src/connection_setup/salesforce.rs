@@ -1,16 +1,15 @@
 //! The setup of a Salesforce or Database.com connection.
 //!
 //! The host generates the PKCE challenge and the flow id, opens the authorization page through the redirect page of the
-//! app and hands back its callback. The setup exchanges the code for the core token, reads the user info, exchanges
-//! the core token for the Data Cloud token over fetch and hands the channel with the tokens to the connection.
-//! `authenticate_salesforce` is a login without a connection, e.g. of the shell: its listener hears the names of the
-//! steps (`login_step_name`), the tokens are in its outcome.
+//! app and hands back its callback. The login (`authenticate_salesforce`) exchanges the code for the core token, reads
+//! the user info and exchanges the core token for the Data Cloud token over fetch. The setup of a connection hands the
+//! channel with the tokens to the connection, the login of the shell has no connection and takes the tokens.
 
 use std::cell::Cell;
 use std::rc::Rc;
 
 use super::{OAuthEvents, SetupFailure, SetupHost, CANCELLED_MESSAGE};
-use crate::connections::{ConnectionAction, ConnectorType, DetailedError, JsonObject, SalesforceAction};
+use crate::connections::{ConnectionChannel, ConnectionStatus, ConnectorType, DetailedError, JsonObject, SetupEvent};
 use crate::executor::HostValue;
 use crate::host::{HostError, LogLevel};
 use crate::http::CancellationToken;
@@ -38,34 +37,10 @@ pub struct SalesforceAuthentication {
     pub user_info: Option<SalesforceCoreUserInfo>,
 }
 
-/// The name of the step of a login of an action of the setup, the name of the action, none for the steps of the channel.
-/// The listener of a login hears these: the progress, never a code, a verifier or a token.
-pub fn login_step_name(action: &ConnectionAction) -> Option<&'static str> {
-    let ConnectionAction::Salesforce(action) = action else { return None };
-    Some(match action {
-        SalesforceAction::SetupStarted { .. } => "SETUP_STARTED",
-        SalesforceAction::SetupCancelled(_) => "SETUP_CANCELLED",
-        SalesforceAction::SetupFailed(_) => "SETUP_FAILED",
-        SalesforceAction::GeneratingPkceChallenge => "GENERATING_PKCE_CHALLENGE",
-        SalesforceAction::GeneratedPkceChallenge => "GENERATED_PKCE_CHALLENGE",
-        SalesforceAction::OAuthNativeLinkOpened => "OAUTH_NATIVE_LINK_OPENED",
-        SalesforceAction::OAuthWebWindowOpened => "OAUTH_WEB_WINDOW_OPENED",
-        SalesforceAction::OAuthWebWindowClosed => "OAUTH_WEB_WINDOW_CLOSED",
-        SalesforceAction::ReceivedCoreAuthCode => "RECEIVED_CORE_AUTH_CODE",
-        SalesforceAction::RequestingCoreAuthToken => "REQUESTING_CORE_AUTH_TOKEN",
-        SalesforceAction::ReceivedCoreAuthToken => "RECEIVED_CORE_AUTH_TOKEN",
-        SalesforceAction::ReceivedCoreUserInfo { .. } => "RECEIVED_CORE_USER_INFO",
-        SalesforceAction::RequestingDataCloudAccessToken => "REQUESTING_DATA_CLOUD_ACCESS_TOKEN",
-        SalesforceAction::ReceivedDataCloudAccessToken => "RECEIVED_DATA_CLOUD_ACCESS_TOKEN",
-        SalesforceAction::ChannelSetupStarted
-        | SalesforceAction::ChannelSetupCancelled(_)
-        | SalesforceAction::ChannelSetupFailed(_)
-        | SalesforceAction::ChannelReady(_) => return None,
-    })
-}
-
-/// Log in to Salesforce and get the tokens, without a connection. The steps go to the host as the actions of a setup,
-/// its listener hears their names (`login_step_name`).
+/// Log in to Salesforce and get the tokens, without a channel: the PKCE challenge, the authorization in the OAuth flow
+/// of the platform, the core token, the user info and the Data Cloud token. We use the web server flow with PKCE and
+/// without a consumer secret: never embed the secret of an External Client App. The PKCE verifier and the code stay
+/// here, the host learns only that they arrived.
 pub async fn authenticate_salesforce<H: SetupHost>(
     host: Rc<H>,
     params: JsonObject,
@@ -73,37 +48,19 @@ pub async fn authenticate_salesforce<H: SetupHost>(
     force_relogin: bool,
     cancellation: CancellationToken,
 ) -> Result<SalesforceAuthentication, SetupFailure> {
-    setup_salesforce(host, ConnectorType::SalesforceDataCloud, params, config, force_relogin, cancellation).await
-}
-
-/// Set up a Salesforce or Database.com connection with its params, returns the tokens and the user info. The connection
-/// takes the channel with the ready step.
-///
-/// The setup: the PKCE challenge, the authorization in the OAuth flow of the platform, the core token, the user info,
-/// the Data Cloud token and the Hyper channel. We use the web server flow with PKCE and without a consumer secret: never
-/// embed the secret of an External Client App. The PKCE verifier and the code stay here, the connection learns only
-/// that they arrived. A failed step stops the setup with `SetupFailed`, a cancelled one with `SetupCancelled`.
-pub async fn setup_salesforce<H: SetupHost>(
-    host: Rc<H>,
-    connector: ConnectorType,
-    params: JsonObject,
-    config: SalesforceOAuthConfig,
-    force_relogin: bool,
-    cancellation: CancellationToken,
-) -> Result<SalesforceAuthentication, SetupFailure> {
-    let dispatch = |action: SalesforceAction| host.dispatch(&ConnectionAction::Salesforce(action));
+    let reached = |status: ConnectionStatus| host.report(SetupEvent::Reached(status));
     let log = |level: LogLevel, message: &str, details: &[(&str, &str)]| {
         let mut pairs: Vec<(&str, &str)> = vec![("target", LOG_TARGET)];
         pairs.extend_from_slice(details);
         host.log(level, message, &pairs);
     };
     let cancel = || {
-        dispatch(SalesforceAction::SetupCancelled(DetailedError::new(CANCELLED_MESSAGE)));
+        host.report(cancelled());
         log(LogLevel::Info, "Cancelled OAuth flow", &[]);
         SetupFailure::cancelled()
     };
     let fail = |error: SalesforceError, value: Option<HostValue>| {
-        dispatch(SalesforceAction::SetupFailed(DetailedError::new(error.message.clone())));
+        host.report(failed(&error.message));
         if let Some(diagnostics) = &error.diagnostics {
             let status = diagnostics.status.map(|status| status.to_string());
             let mut details = vec![("oauthResponse", diagnostics.oauth_response.as_str())];
@@ -116,7 +73,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     };
     let fail_host = |error: HostError| fail(SalesforceError::new(error.message()), error.value().cloned());
 
-    dispatch(SalesforceAction::SetupStarted { params: params.clone() });
+    host.report(SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: params.clone() });
     if cancellation.is_cancelled() {
         return Err(cancel());
     }
@@ -125,7 +82,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     }
 
     // The PKCE challenge and the flow id, which binds the callback to this flow: a flow without one fails
-    dispatch(SalesforceAction::GeneratingPkceChallenge);
+    reached(ConnectionStatus::PkceGenerationStarted);
     let pkce = match cancellation.run(host.generate_pkce()).await {
         None => return Err(cancel()),
         Some(Err(error)) => return Err(fail_host(error)),
@@ -142,7 +99,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     let state = salesforce_oauth_state(&sf_params, &flow, &flow_id, now as i64);
     let url = build_salesforce_authorization_url(&sf_params, &config, &pkce, &state, force_relogin)
         .map_err(|error| fail(error, None))?;
-    dispatch(SalesforceAction::GeneratedPkceChallenge);
+    reached(ConnectionStatus::PkceGenerated);
     let (parameters, logged_state) = logged_authorization(&sf_params, &config, &state, force_relogin);
     let endpoint = url.split_once('?').map_or(url.as_str(), |(endpoint, _)| endpoint);
     log(
@@ -165,12 +122,12 @@ pub async fn setup_salesforce<H: SetupHost>(
             if !awaiting.get() {
                 return;
             }
-            let action = match event {
-                OAuthFlowEvent::ExternalBrowserOpened => SalesforceAction::OAuthNativeLinkOpened,
-                OAuthFlowEvent::WindowOpened => SalesforceAction::OAuthWebWindowOpened,
-                OAuthFlowEvent::WindowClosed => SalesforceAction::OAuthWebWindowClosed,
+            let status = match event {
+                OAuthFlowEvent::ExternalBrowserOpened => ConnectionStatus::WaitingForOAuthCodeViaLink,
+                OAuthFlowEvent::WindowOpened => ConnectionStatus::WaitingForOAuthCodeViaWindow,
+                OAuthFlowEvent::WindowClosed => return,
             };
-            host.dispatch(&ConnectionAction::Salesforce(action));
+            host.report(SetupEvent::Reached(status));
         })
     };
     let login = host.authorize_with_redirect_page(&url, &flow_id, events, &cancellation);
@@ -192,8 +149,8 @@ pub async fn setup_salesforce<H: SetupHost>(
     };
 
     // The core token for the code
-    dispatch(SalesforceAction::ReceivedCoreAuthCode);
-    dispatch(SalesforceAction::RequestingCoreAuthToken);
+    reached(ConnectionStatus::OAuthCodeReceived);
+    reached(ConnectionStatus::AccessTokenRequested);
     let request = core_access_token_request(&config, &sf_params, &code, &pkce.verifier);
     let response = match cancellation.run(host.fetch(request.clone(), &cancellation)).await {
         None => return Err(cancel()),
@@ -201,7 +158,7 @@ pub async fn setup_salesforce<H: SetupHost>(
         Some(Ok(response)) => response,
     };
     let core = read_core_access_token_response(&request, &response, host.now()).map_err(|error| fail(error, None))?;
-    dispatch(SalesforceAction::ReceivedCoreAuthToken);
+    reached(ConnectionStatus::CoreAccessTokenReceived);
 
     // The user info is optional: without it, the login hint is skipped
     let user_info = match cancellation.run(host.fetch(core_user_info_request(&core), &cancellation)).await {
@@ -211,10 +168,10 @@ pub async fn setup_salesforce<H: SetupHost>(
     };
     let user_info = match user_info {
         Ok(info) => {
-            dispatch(SalesforceAction::ReceivedCoreUserInfo {
-                preferred_username: info.preferred_username.clone(),
-                email: info.email.clone(),
-            });
+            let account = info.preferred_username.as_ref().or(info.email.as_ref());
+            if let Some(account) = account.filter(|account| !account.is_empty()) {
+                host.report(SetupEvent::LoggedInAs(account.clone()));
+            }
             Some(info)
         }
         Err(error) => {
@@ -224,7 +181,7 @@ pub async fn setup_salesforce<H: SetupHost>(
     };
 
     // The Data Cloud token for the core token
-    dispatch(SalesforceAction::RequestingDataCloudAccessToken);
+    reached(ConnectionStatus::DataCloudTokenRequested);
     let request = data_cloud_access_token_request(&core);
     let response = match cancellation.run(host.fetch(request.clone(), &cancellation)).await {
         None => return Err(cancel()),
@@ -233,14 +190,53 @@ pub async fn setup_salesforce<H: SetupHost>(
     };
     let data_cloud =
         read_data_cloud_access_token_response(&request, &response, host.now()).map_err(|error| fail(error, None))?;
-    let tokens = SalesforceTokens { core, data_cloud };
-    // The connection owns the channel with the tokens from now on
-    let channel = SharedSalesforceChannel::new(connector, &sf_params, tokens.clone())
-        .map_err(|message| fail(SalesforceError::new(message), None))?;
-    dispatch(SalesforceAction::ReceivedDataCloudAccessToken);
-    dispatch(SalesforceAction::ChannelSetupStarted);
-    dispatch(SalesforceAction::ChannelReady(channel));
-    Ok(SalesforceAuthentication { tokens, user_info })
+    reached(ConnectionStatus::DataCloudTokenReceived);
+    Ok(SalesforceAuthentication { tokens: SalesforceTokens { core, data_cloud }, user_info })
+}
+
+/// Set up a Salesforce or Database.com connection with its params: the login and the Hyper channel with its tokens. The
+/// connection takes the channel once it is ready.
+pub async fn setup_salesforce<H: SetupHost>(
+    host: Rc<H>,
+    connector: ConnectorType,
+    params: JsonObject,
+    config: SalesforceOAuthConfig,
+    force_relogin: bool,
+    cancellation: CancellationToken,
+) -> Result<(), SetupFailure> {
+    let sf_params = SalesforceConnectionParams::from_object(&params);
+    let login = authenticate_salesforce(host.clone(), params, config, force_relogin, cancellation).await?;
+    ready_channel(&*host, SharedSalesforceChannel::new(connector, &sf_params, login.tokens))
+}
+
+/// Hand the channel to the connection, a login whose tokens name no server fails the setup
+fn ready_channel<H: SetupHost>(host: &H, channel: Result<SharedSalesforceChannel, String>) -> Result<(), SetupFailure> {
+    match channel {
+        Ok(channel) => {
+            host.report(SetupEvent::Reached(ConnectionStatus::ChannelSetupStarted));
+            host.report(SetupEvent::ChannelReady(ConnectionChannel::Salesforce(channel)));
+            Ok(())
+        }
+        Err(message) => {
+            host.report(failed(&message));
+            host.log(
+                LogLevel::Warn,
+                "Failed to open the Salesforce channel",
+                &[("target", LOG_TARGET), ("error", &message)],
+            );
+            Err(SetupFailure::failed(message))
+        }
+    }
+}
+
+/// The login failed
+fn failed(message: &str) -> SetupEvent {
+    SetupEvent::Ended { status: ConnectionStatus::AuthFailed, error: Some(DetailedError::new(message)) }
+}
+
+/// The login was cancelled
+fn cancelled() -> SetupEvent {
+    SetupEvent::Ended { status: ConnectionStatus::AuthCancelled, error: Some(DetailedError::new(CANCELLED_MESSAGE)) }
 }
 
 /// Set up a Salesforce or Database.com connection with the credentials of a login that another connection of its
@@ -254,30 +250,25 @@ pub async fn setup_salesforce_with_credentials<H: SetupHost>(
     credentials: SalesforceCredentials,
     cancellation: CancellationToken,
 ) -> Result<(), SetupFailure> {
-    let dispatch = |action: SalesforceAction| host.dispatch(&ConnectionAction::Salesforce(action));
-    let fail = |message: String| {
-        dispatch(SalesforceAction::SetupFailed(DetailedError::new(message.clone())));
-        host.log(
-            LogLevel::Warn,
-            "Failed to reuse the Salesforce login",
-            &[("target", LOG_TARGET), ("error", &message)],
-        );
-        SetupFailure::failed(message)
-    };
-    dispatch(SalesforceAction::SetupStarted { params: params.clone() });
+    host.report(SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: params.clone() });
     match cancellation.run(credentials.fresh(&host)).await {
         None => {
-            dispatch(SalesforceAction::SetupCancelled(DetailedError::new(CANCELLED_MESSAGE)));
+            host.report(cancelled());
             return Err(SetupFailure::cancelled());
         }
-        Some(Err(message)) => return Err(fail(message)),
+        Some(Err(message)) => {
+            host.report(failed(&message));
+            host.log(
+                LogLevel::Warn,
+                "Failed to reuse the Salesforce login",
+                &[("target", LOG_TARGET), ("error", &message)],
+            );
+            return Err(SetupFailure::failed(message));
+        }
         Some(Ok(())) => {}
     }
     let sf_params = SalesforceConnectionParams::from_object(&params);
-    let channel = SharedSalesforceChannel::with_credentials(connector, &sf_params, credentials).map_err(fail)?;
-    dispatch(SalesforceAction::ChannelSetupStarted);
-    dispatch(SalesforceAction::ChannelReady(channel));
-    Ok(())
+    ready_channel(&*host, SharedSalesforceChannel::with_credentials(connector, &sf_params, credentials))
 }
 
 /// The parameters of the authorization request and its state for the log: the state, the challenge and the login hint

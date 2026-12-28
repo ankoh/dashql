@@ -1,7 +1,6 @@
 //! The Salesforce connector: the REST APIs of the setup and the metadata (`api`), the OAuth flow with PKCE (`auth`) and
 //! the channel of a connection with its tokens (`shared`). Sans-IO: the functions build requests and read responses,
-//! the host sends them. The setup of a connection is `connection_setup::setup_salesforce`, its actions on the
-//! connection state are `connections::SalesforceAction`.
+//! the host sends them. The setup of a connection is `connection_setup::setup_salesforce`.
 
 pub mod api;
 pub mod auth;

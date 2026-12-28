@@ -188,19 +188,20 @@ that wants the composition would depend on that rather than copy it.
   (`sanitizeConnectionParams`, `connectionParamsShareEqual`) is `connections/sharing.rs`.
 - **Tokens stay in the runtime and have one owner, the channel of their connection.** The Trino channel holds the
   OAuth token, the Salesforce channel (`salesforce::SharedSalesforceChannel`) the core and the Data Cloud token. The
-  setups keep the PKCE verifier and the codes, the connection learns only that they arrived; the steps of a setup carry
-  no secret. The view summarizes the tokens of the channel (`ConnectionTokenSummary`: type, scope, instance, tenant,
+  setups keep the PKCE verifier and the codes, the connection learns only that they arrived; the events of a setup carry
+  no secret but the tokens of a channel that is ready. The view summarizes the tokens of the channel (`ConnectionTokenSummary`: type, scope, instance, tenant,
   issue and expiry), `revealConnectionSecrets` hands the raw values out on request. A reset or a delete drops the
   channel with its tokens.
 - **Setups are commands** (`setupConnection`, `authenticateSalesforce`, `cancelSetup`; `connection_setup/`). A setup
-  is an async function per connector (`setup_trino`, `setup_salesforce`, `setup_hyper`) that applies every step to the
-  connection at once as an action of the connection, and awaits the platform for the OAuth flow, the token requests and
-  a channel of the host; the PKCE verifier and the code stay in the function. Its outcome resolves, a failure is in the view of the connection and the log.
+  is an async function per connector (`setup_trino`, `setup_salesforce`, `setup_hyper`) that reports every event to the
+  connection at once (`SetupEvent`: started, reached a status, logged in, channel ready, ended), and awaits the
+  platform for the OAuth flow, the token requests and a channel of the host; the PKCE verifier and the code stay in the function. Its outcome resolves, a failure is in the view of the connection and the log.
   Params that don't read fail a setup before it cancels the one that runs. A login (`authenticateSalesforce`) has no
-  connection: its listener hears the names of its steps (`login_step_name`), the tokens are in its outcome.
-- **Setup attempts are fenced by epochs.** A setup begins an attempt (`ConnectionState::begin_setup`) and its steps
-  carry the epoch (`ConnectionAction::SetupStep`). A later setup, a reset or a delete begins the next one; the steps of
-  a replaced attempt change nothing and the channel of the host of such a ready step is closed. A cancellation stops
+  connection: its listener hears how far it got (`ConnectionStatus`), the tokens are in its outcome.
+  The status is the one step from the connectors to the app, which words it; the health of a connection follows from it.
+- **Setup attempts are fenced by epochs.** A setup begins an attempt (`ConnectionState::begin_setup`) and its events
+  carry the epoch (`ConnectionAction::Setup`). A later setup, a reset or a delete begins the next one; the events of
+  a replaced attempt change nothing and a channel of the host that such an attempt made ready is closed. A cancellation stops
   the wait for a connect, a channel that connects after it is closed. The platform aborts the work of a host call that
   the runtime drops before it settled: a fetch, an OAuth flow (its loopback server or window), and a connect closes its
   channel once it is there. A failed refresh of a token carries the epoch of the channel it ran on

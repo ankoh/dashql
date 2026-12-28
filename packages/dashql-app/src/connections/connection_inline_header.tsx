@@ -11,8 +11,7 @@ import { ConnectionHealth, ConnectionState } from '@akohn/dashql/platform/connec
 import { ConnectorInfo } from '@akohn/dashql/platform/connections/connector_info';
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { SegmentedControl } from '@akohn/dashql-react/components/segmented_control';
-import { getConnectionHealthIndicator, getConnectionStatusText } from './connection_status.js';
-import { useLogger } from '../host/logger_provider.js';
+import { CONNECTION_STATUS_TEXTS, getConnectionHealthIndicator } from './connection_status.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from './connector_icon.js';
 import { useConnectionList, useConnectionViews, useRuntime } from '@akohn/dashql-react/hooks';
 import { useConnectionLabeler } from '../workbook/connections/connection_labels.js';
@@ -47,7 +46,6 @@ const PROTOCOL_LABELS: Record<connection.HyperProtocol, string> = {
 
 export function ConnectionInlineHeader(props: Props): React.ReactElement {
     const connectorIcon = useConnectorIcon();
-    const logger = useLogger();
     // The other connections of the authentication of the connection: the same server as the same user, they connect
     // and disconnect with it and share its login (docs/design/connection_authentication.md). The runtime decides, asked
     // again when the list of the connections or the params of the connection change.
@@ -125,7 +123,7 @@ export function ConnectionInlineHeader(props: Props): React.ReactElement {
         statusText = "Connector is unavailable on this platform";
         indicatorStatus = IndicatorStatus.Skip;
     } else if (props.statusText == null && props.indicatorStatus == null) {
-        statusText = getConnectionStatusText(props.connection?.connectionStatus, logger);
+        statusText = props.connection == null ? '' : CONNECTION_STATUS_TEXTS[props.connection.connectionStatus];
         indicatorStatus = getConnectionHealthIndicator(props.connection?.connectionHealth ?? null);
     }
 

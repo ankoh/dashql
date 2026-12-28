@@ -1,6 +1,5 @@
 import { ConnectionHealth, ConnectionStatus } from '@akohn/dashql/platform/connections/connection_state';
 import { IndicatorStatus, StatusIndicator, STATUS_COLOR_FAILED, STATUS_COLOR_IN_PROGRESS, STATUS_COLOR_OTHER, STATUS_COLOR_SUCCESS } from '@akohn/dashql-react/components/status_indicator';
-import type { Logger } from '@akohn/dashql/platform/logger/logger';
 
 export const CONNECTION_HEALTH_NAMES: string[] = [
     "Disconnected",
@@ -41,58 +40,31 @@ export function ConnectionHealthIcon(props: ConnectionHealthIconProps) {
     );
 }
 
-export function getConnectionStatusText(status: ConnectionStatus | undefined, logger: Logger) {
-    switch (status) {
-        case ConnectionStatus.NOT_STARTED:
-            return "Disconnected";
-        case ConnectionStatus.AUTH_STARTED:
-            return "Starting authorization";
-        case ConnectionStatus.AUTH_CANCELLED:
-            return "Cancelled authorization";
-        case ConnectionStatus.AUTH_FAILED:
-            return "Authorization failed";
-        case ConnectionStatus.PKCE_GENERATION_STARTED:
-            return "Generating PKCE challenge";
-        case ConnectionStatus.PKCE_GENERATED:
-            return "Generated PKCE challenge";
-        case ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_LINK:
-        case ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_WINDOW:
-            return "Waiting for OAuth code";
-        case ConnectionStatus.OAUTH_CODE_RECEIVED:
-            return "Received OAuth code";
-        case ConnectionStatus.ACCESS_TOKEN_REQUESTED:
-            return "Requesting access token";
-        case ConnectionStatus.ACCESS_TOKEN_RECEIVED:
-            return "Received access token";
-        case ConnectionStatus.CORE_ACCESS_TOKEN_RECEIVED:
-            return "Received Core access token";
-        case ConnectionStatus.DATA_CLOUD_TOKEN_REQUESTED:
-            return "Requesting Data Cloud access token";
-        case ConnectionStatus.DATA_CLOUD_TOKEN_RECEIVED:
-            return "Received Data Cloud access token";
-        case ConnectionStatus.CHANNEL_SETUP_STARTED:
-            return "Creating channel";
-        case ConnectionStatus.CHANNEL_SETUP_FAILED:
-            return "Failed to create channel";
-        case ConnectionStatus.CHANNEL_SETUP_CANCELLED:
-            return "Cancelled channel setup";
-        case ConnectionStatus.CHANNEL_READY:
-            return "Channel is ready";
-        case ConnectionStatus.HEALTH_CHECK_STARTED:
-            return "Health check started";
-        case ConnectionStatus.HEALTH_CHECK_FAILED:
-            return "Health check failed";
-        case ConnectionStatus.HEALTH_CHECK_CANCELLED:
-            return "Health check cancelled";
-        case ConnectionStatus.HEALTH_CHECK_SUCCEEDED:
-            return "Health check succeeded";
-        case undefined:
-            break;
-        default:
-            logger.warn("unexpected connection status", { "status": status });
-    }
-    return "";
-}
+/// How far the setup of a connection got, as the user reads it
+export const CONNECTION_STATUS_TEXTS: Record<ConnectionStatus, string> = {
+    [ConnectionStatus.NOT_STARTED]: "Disconnected",
+    [ConnectionStatus.AUTH_STARTED]: "Starting authorization",
+    [ConnectionStatus.AUTH_CANCELLED]: "Cancelled authorization",
+    [ConnectionStatus.AUTH_FAILED]: "Authorization failed",
+    [ConnectionStatus.PKCE_GENERATION_STARTED]: "Generating PKCE challenge",
+    [ConnectionStatus.PKCE_GENERATED]: "Generated PKCE challenge",
+    [ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_LINK]: "Waiting for OAuth code",
+    [ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_WINDOW]: "Waiting for OAuth code",
+    [ConnectionStatus.OAUTH_CODE_RECEIVED]: "Received OAuth code",
+    [ConnectionStatus.ACCESS_TOKEN_REQUESTED]: "Requesting access token",
+    [ConnectionStatus.ACCESS_TOKEN_RECEIVED]: "Received access token",
+    [ConnectionStatus.CORE_ACCESS_TOKEN_RECEIVED]: "Received Core access token",
+    [ConnectionStatus.DATA_CLOUD_TOKEN_REQUESTED]: "Requesting Data Cloud access token",
+    [ConnectionStatus.DATA_CLOUD_TOKEN_RECEIVED]: "Received Data Cloud access token",
+    [ConnectionStatus.CHANNEL_SETUP_STARTED]: "Creating channel",
+    [ConnectionStatus.CHANNEL_SETUP_FAILED]: "Failed to create channel",
+    [ConnectionStatus.CHANNEL_SETUP_CANCELLED]: "Cancelled channel setup",
+    [ConnectionStatus.CHANNEL_READY]: "Channel is ready",
+    [ConnectionStatus.HEALTH_CHECK_STARTED]: "Health check started",
+    [ConnectionStatus.HEALTH_CHECK_FAILED]: "Health check failed",
+    [ConnectionStatus.HEALTH_CHECK_CANCELLED]: "Health check cancelled",
+    [ConnectionStatus.HEALTH_CHECK_SUCCEEDED]: "Health check succeeded",
+};
 
 export function getConnectionHealthIndicator(health: ConnectionHealth | null) {
     switch (health) {

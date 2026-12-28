@@ -2,6 +2,7 @@ import * as connection from '@akohn/dashql-jsonschema/connection.js';
 import * as core from '@akohn/dashql';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { ConnectionStatus } from '@akohn/dashql/platform/connections/connection_state';
 import type { OAuthState } from '@akohn/dashql/platform/oauth_types';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import { AppOAuthFlow } from '../../oauth/app_oauth_flow.js';
@@ -18,9 +19,6 @@ declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dql: core.DashQL;
 beforeAll(async () => { dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
 
-/// A step of a login, its name: the listener hears no code and no token
-type SalesforceAuthenticationProgress = { stage: string };
-
 interface LoginOptions {
     logger: Logger;
     params: connection.SalesforceConnectionParams;
@@ -30,7 +28,8 @@ interface LoginOptions {
     http: HttpClient | null;
     forceReLogin: boolean;
     abortSignal: AbortSignal;
-    onProgress?: (progress: SalesforceAuthenticationProgress) => void;
+    /// Hears how far the login got, no code and no token
+    onStep?: (step: ConnectionStatus) => void;
 }
 
 /// The login of the runtime with the HTTP client: the tokens and the user, a failure throws
@@ -40,11 +39,7 @@ async function authenticateSalesforce(options: LoginOptions) {
     options.abortSignal.addEventListener('abort', cancel, { once: true });
     try {
         const outcome = await runtime.authenticateSalesforce('login', options.params, { oauthRedirect: options.authConfig.oauthRedirect, forceRelogin: options.forceReLogin }, {
-            onStep: step => {
-                // The steps are names, the start and the end of the login are in its outcome
-                expect(typeof step).toBe('string');
-                if (!step.startsWith('SETUP_')) options.onProgress?.({ stage: step });
-            },
+            onStep: options.onStep,
         });
         if (options.abortSignal.aborted) throw options.abortSignal.reason;
         if (outcome.status === 'cancelled') throw new DOMException(outcome.message ?? 'cancelled', 'AbortError');
@@ -117,7 +112,7 @@ describe('authenticateSalesforce', () => {
         const logger = new TestLogger();
         const info = vi.spyOn(logger, 'info');
         const http = fakeSalesforceHttp({ userInfo: { preferred_username: 'user@example.com', organization_id: 'org-1' } });
-        const stages: string[] = [];
+        const steps: ConnectionStatus[] = [];
 
         const result = await authenticateSalesforce({
             logger,
@@ -127,7 +122,7 @@ describe('authenticateSalesforce', () => {
             http,
             forceReLogin: false,
             abortSignal: new AbortController().signal,
-            onProgress: progress => stages.push(progress.stage),
+            onStep: step => steps.push(step),
         });
 
         expect(result.coreAccessToken.accessToken).toBe('core-token');
@@ -153,17 +148,17 @@ describe('authenticateSalesforce', () => {
         expect(authorizationParameters.code_challenge).toBe('<redacted>');
         expect(JSON.stringify(info.mock.calls)).not.toContain('test+oauth@example.com');
         expect(popup.close).toHaveBeenCalledOnce();
-        // The stages of the web flow, from the challenge to the Data 360 token
-        expect(stages[0]).toBe('GENERATING_PKCE_CHALLENGE');
-        expect(stages).toEqual(expect.arrayContaining(['OAUTH_WEB_WINDOW_OPENED', 'OAUTH_WEB_WINDOW_CLOSED']));
-        expect(stages[stages.length - 1]).toBe('RECEIVED_DATA_CLOUD_ACCESS_TOKEN');
+        // The steps of the web flow, from the challenge to the Data 360 token
+        expect(steps.slice(0, 2)).toEqual([ConnectionStatus.AUTH_STARTED, ConnectionStatus.PKCE_GENERATION_STARTED]);
+        expect(steps).toContain(ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_WINDOW);
+        expect(steps[steps.length - 1]).toBe(ConnectionStatus.DATA_CLOUD_TOKEN_RECEIVED);
     });
 
     it('opens native OAuth in the system browser and waits for a deep-link callback', async () => {
         const openExternal = vi.fn();
         vi.stubGlobal('dashqlHost', { openExternal });
         const open = vi.spyOn(window, 'open');
-        const stages: string[] = [];
+        const steps: ConnectionStatus[] = [];
 
         const result = await authenticateSalesforce({
             logger: new TestLogger(),
@@ -173,7 +168,7 @@ describe('authenticateSalesforce', () => {
             http: fakeSalesforceHttp({ userInfo: null }),
             forceReLogin: false,
             abortSignal: new AbortController().signal,
-            onProgress: progress => stages.push(progress.stage),
+            onStep: step => steps.push(step),
         });
         // The user info is optional
         expect(result.coreAccessToken.accessToken).toBe('core-token');
@@ -182,7 +177,7 @@ describe('authenticateSalesforce', () => {
         expect(open).not.toHaveBeenCalled();
         expect(openExternal).toHaveBeenCalledOnce();
         expect(decodeState(new URL(openExternal.mock.calls[0][0])).flowVariant).toBe('NATIVE_LINK_FLOW');
-        expect(stages).toContain('OAUTH_NATIVE_LINK_OPENED');
+        expect(steps).toContain(ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_LINK);
     });
 
     it('propagates OAuth error descriptions and closes the popup', async () => {
@@ -216,7 +211,7 @@ describe('authenticateSalesforce', () => {
         const popup = { closed: false, close: vi.fn(), focus: vi.fn() } as unknown as Window;
         const open = vi.spyOn(window, 'open').mockReturnValue(popup);
         const abort = new AbortController();
-        const stages: string[] = [];
+        const steps: ConnectionStatus[] = [];
         const http = fakeSalesforceHttp({
             exchangeError: outcome === 'failed' ? 'exchange failed' : null,
             onExchange: () => {
@@ -226,10 +221,10 @@ describe('authenticateSalesforce', () => {
         await expect(authenticateSalesforce({
             logger: new TestLogger(), params, authConfig, oauthFlow: new AppOAuthFlow(redirectWith(open), false),
             http, forceReLogin: false,
-            abortSignal: abort.signal, onProgress: progress => stages.push(progress.stage),
+            abortSignal: abort.signal, onStep: step => steps.push(step),
         })).rejects.toThrow();
-        expect(stages).toContain('REQUESTING_DATA_CLOUD_ACCESS_TOKEN');
-        expect(stages).not.toContain('RECEIVED_DATA_CLOUD_ACCESS_TOKEN');
+        expect(steps).toContain(ConnectionStatus.DATA_CLOUD_TOKEN_REQUESTED);
+        expect(steps).not.toContain(ConnectionStatus.DATA_CLOUD_TOKEN_RECEIVED);
         expect(popup.close).toHaveBeenCalledOnce();
     });
 

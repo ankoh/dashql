@@ -18,6 +18,7 @@ import { SalesforceLoginHistoryStore } from './salesforce_login_history.js';
 import { createExamplesCommand } from '../terminal/shell_examples.js';
 import { createExtensionCommand } from '../terminal/shell_extensions.js';
 import { resolveExtension } from '@akohn/dashql/platform/hyperdb/hyperdb_extensions';
+import { ConnectionStatus } from '@akohn/dashql/platform/connections/connection_state';
 import type { EmbeddedDatabaseChannel } from '@akohn/dashql/platform/connections/embedded_database_channel';
 import { useShellQueryHistory } from './shell_query_history.js';
 import { createShellLastCommand } from '../terminal/shell_result.js';
@@ -157,12 +158,12 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                     const loginId = `shell-login-${++loginCount}`;
                     const cancel = () => runtime.cancelSetup(loginId);
                     signal?.addEventListener('abort', cancel, { once: true });
-                    const messages: Record<string, string> = {
-                        GENERATING_PKCE_CHALLENGE: 'Preparing secure Salesforce login',
-                        OAUTH_NATIVE_LINK_OPENED: 'Waiting for Salesforce authorization in your browser',
-                        OAUTH_WEB_WINDOW_OPENED: 'Waiting for Salesforce authorization',
-                        REQUESTING_CORE_AUTH_TOKEN: 'Exchanging Salesforce authorization code',
-                        REQUESTING_DATA_CLOUD_ACCESS_TOKEN: 'Requesting Data Cloud credentials',
+                    const messages: Partial<Record<ConnectionStatus, string>> = {
+                        [ConnectionStatus.PKCE_GENERATION_STARTED]: 'Preparing secure Salesforce login',
+                        [ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_LINK]: 'Waiting for Salesforce authorization in your browser',
+                        [ConnectionStatus.WAITING_FOR_OAUTH_CODE_VIA_WINDOW]: 'Waiting for Salesforce authorization',
+                        [ConnectionStatus.ACCESS_TOKEN_REQUESTED]: 'Exchanging Salesforce authorization code',
+                        [ConnectionStatus.DATA_CLOUD_TOKEN_REQUESTED]: 'Requesting Data Cloud credentials',
                     };
                     try {
                         const outcome = await runtime.authenticateSalesforce(loginId, params, {
@@ -170,7 +171,7 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                             forceRelogin: appConfigRef.current?.settings?.forceReLogin ?? false,
                         }, {
                             oauthFlow: new AppOAuthFlow(appEvents, desktop, form.oauthPopup ?? null),
-                            // The steps are names, the tokens come with the outcome
+                            // The tokens come with the outcome
                             onStep: step => {
                                 const message = messages[step];
                                 if (message) {

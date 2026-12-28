@@ -118,9 +118,8 @@ export interface ChannelConnector {
 export interface SalesforceLogin {
     /// The flow of this login, e.g. with a window that the click of the user opened. The flow of the runtime without.
     oauthFlow?: OAuthFlow | null;
-    /// Hears the names of the steps of the login, e.g. `REQUESTING_CORE_AUTH_TOKEN`. The tokens are in the outcome of the
-    /// login, never in a step.
-    onStep?: (step: string) => void;
+    /// Hears how far the login got. The tokens are in the outcome of the login, never in a step.
+    onStep?: (step: core.ConnectionStatus) => void;
 }
 
 /// The options of the analysis of a result

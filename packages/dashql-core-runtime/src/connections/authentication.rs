@@ -196,7 +196,7 @@ mod tests {
 
     #[test]
     fn the_registry_shares_the_credentials_of_an_online_salesforce_login() {
-        use crate::connections::{ConnectionAction, SalesforceAction};
+        use crate::connections::{ConnectionAction, ConnectionChannel, ConnectionStatus, SetupEvent};
         use crate::salesforce::{
             SalesforceConnectionParams, SalesforceCoreAccessToken, SalesforceDataCloudAccessToken, SalesforceTokens,
             SharedSalesforceChannel,
@@ -220,11 +220,11 @@ mod tests {
         let sf_params = SalesforceConnectionParams::from_object(&params(login));
         let channel =
             SharedSalesforceChannel::new(ConnectorType::SalesforceDataCloud, &sf_params, tokens).expect("a channel");
-        for action in [
-            ConnectionAction::Salesforce(SalesforceAction::ChannelReady(channel.clone())),
-            ConnectionAction::HealthCheckSucceeded,
+        for event in [
+            SetupEvent::ChannelReady(ConnectionChannel::Salesforce(channel.clone())),
+            SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded),
         ] {
-            registry.apply("data-cloud", action, 0.0).unwrap();
+            registry.apply("data-cloud", ConnectionAction::Setup { epoch: 0, event }, 0.0).unwrap();
         }
         let Some(SharedCredentials::Salesforce(credentials)) = registry.shared_credentials("dbcom") else {
             panic!("the credentials of the Data Cloud login");
@@ -236,7 +236,7 @@ mod tests {
 
     #[test]
     fn a_salesforce_connection_without_a_login_shares_the_login_of_its_org() {
-        use crate::connections::{ConnectionAction, SalesforceAction};
+        use crate::connections::{ConnectionAction, ConnectionChannel, ConnectionStatus, SetupEvent};
         use crate::salesforce::{
             SalesforceConnectionParams, SalesforceCoreAccessToken, SalesforceDataCloudAccessToken, SalesforceTokens,
             SharedSalesforceChannel,
@@ -271,11 +271,11 @@ mod tests {
         let sf_params = SalesforceConnectionParams::from_object(&params(org));
         let channel =
             SharedSalesforceChannel::new(ConnectorType::SalesforceDataCloud, &sf_params, tokens).expect("a channel");
-        for action in [
-            ConnectionAction::Salesforce(SalesforceAction::ChannelReady(channel.clone())),
-            ConnectionAction::HealthCheckSucceeded,
+        for event in [
+            SetupEvent::ChannelReady(ConnectionChannel::Salesforce(channel.clone())),
+            SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded),
         ] {
-            registry.apply("data-cloud", action, 0.0).unwrap();
+            registry.apply("data-cloud", ConnectionAction::Setup { epoch: 0, event }, 0.0).unwrap();
         }
         let Some(SharedCredentials::Salesforce(credentials)) = registry.shared_credentials("dbcom") else {
             panic!("the credentials of the Data Cloud login");

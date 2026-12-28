@@ -1,8 +1,8 @@
 //! The setups of the connectors and the health checks as async services on a host.
 //!
-//! A setup is an async function per connector (`setup_trino`, `setup_salesforce`, `setup_hyper`). It applies every
-//! action of the connection through the host (`SetupHost::dispatch`), awaits the host for what it can't do itself and
-//! hands the channel to the connection with the ready step. The health check runs its probe query through the query executor of
+//! A setup is an async function per connector (`setup_trino`, `setup_salesforce`, `setup_hyper`). It reports its events
+//! to the connection through the host (`SetupHost::report`), awaits the host for what it can't do itself and
+//! hands the channel to the connection once it is ready. The health check runs its probe query through the query executor of
 //! the host.
 //!
 //! - `oauth`: what an OAuth flow asks of the platform, the PKCE challenge, a random state and the authorization page with
@@ -10,14 +10,14 @@
 //! - `trino`, `salesforce`, `hyper`: the setups of the connectors.
 //! - `health_check`: the probe query of a new channel.
 //!
-//! The host is one setup: it applies the actions to one connection. The connection owns its channel
+//! The host is one setup: it passes the events to one connection. The connection owns its channel
 //! (`ConnectionChannel`): Trino, Hyper over HTTP and the Hyper of Salesforce are channels that the module speaks
 //! itself, only the gRPC channel of the desktop app and the embedded Hyper are objects of the host that it connects and
-//! keeps under a handle. A login of Salesforce has no connection, its listener hears the names of its steps
-//! (`salesforce::login_step_name`), the tokens are in its outcome.
+//! keeps under a handle. A login of Salesforce has no connection, its listener hears how far it got, the
+//! tokens are in its outcome.
 //!
 //! A cancelled setup ends at the next step: the token stops the host call that runs, the setup reports the cancellation
-//! as an action of the connection. A failed host call keeps what the host failed with, the caller gets it
+//! to the connection. A failed host call keeps what the host failed with, the caller gets it
 //! back unchanged.
 
 pub mod health_check;
@@ -32,7 +32,7 @@ use std::rc::Rc;
 
 use serde_json::Value;
 
-use crate::connections::{ChannelId, ConnectionAction, DetailedError};
+use crate::connections::{ChannelId, DetailedError, SetupEvent};
 use crate::executor::HostValue;
 use crate::host::HostError;
 use crate::http::CancellationToken;
@@ -42,8 +42,7 @@ pub use health_check::check_health;
 pub use hyper::{setup_hyper, HyperChannelKind, HyperChannelRequest};
 pub use oauth::{OAuthCallback, OAuthEvents, OAuthHost};
 pub use salesforce::{
-    authenticate_salesforce, login_step_name, setup_salesforce, setup_salesforce_with_credentials,
-    SalesforceAuthentication,
+    authenticate_salesforce, setup_salesforce, setup_salesforce_with_credentials, SalesforceAuthentication,
 };
 pub use trino::{setup_trino, setup_trino_with_credentials};
 
@@ -105,8 +104,8 @@ pub enum ProbeResult {
 
 /// What a setup asks of the host besides the OAuth flow
 pub trait SetupHost: OAuthHost {
-    /// Apply an action of the setup to its connection
-    fn dispatch(&self, action: &ConnectionAction);
+    /// Tell the connection of the setup, or the listener of a login, what happened
+    fn report(&self, event: SetupEvent);
     /// Connect a Hyper channel of the host of the kind of the request, the embedded Hyper or gRPC, returns its handle
     fn connect_hyper_channel(
         &self,

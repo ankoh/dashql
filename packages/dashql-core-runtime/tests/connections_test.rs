@@ -27,6 +27,30 @@ fn apply(connection: &mut ConnectionState, action: ConnectionAction) -> Vec<Hand
     connection.apply(action, NOW).unwrap().effects
 }
 
+/// Apply an event of the setup of a connection
+fn report(connection: &mut ConnectionState, event: SetupEvent) -> Vec<HandleEffect> {
+    let epoch = connection.setup_epoch();
+    apply(connection, ConnectionAction::Setup { epoch, event })
+}
+
+fn reached(status: ConnectionStatus) -> SetupEvent {
+    SetupEvent::Reached(status)
+}
+
+/// A setup with params that started with its channel
+fn started(params: JsonObject) -> SetupEvent {
+    SetupEvent::Started { status: ConnectionStatus::ChannelSetupStarted, params }
+}
+
+/// The channel of the host is ready
+fn ready(handle: ChannelId) -> SetupEvent {
+    SetupEvent::ChannelReady(ConnectionChannel::Host(handle))
+}
+
+fn ended(status: ConnectionStatus, message: &str) -> SetupEvent {
+    SetupEvent::Ended { status, error: Some(error(message)) }
+}
+
 fn error(message: &str) -> DetailedError {
     DetailedError::new(message)
 }
@@ -278,7 +302,7 @@ fn switches_an_unconfigured_connection_to_another_connector() {
 fn keeps_the_connector_of_a_started_connection() {
     let mut connection = hyper();
     let params = ConnectionParams::default_for(ConnectorType::Hyper).params;
-    apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params }));
+    report(&mut connection, started(params));
     assert!(!connection.apply(ConnectionAction::SwitchConnectorType(ConnectorType::Trino), NOW).unwrap().changed);
     assert_eq!(connection.connector_type(), ConnectorType::Hyper);
 }
@@ -315,11 +339,8 @@ fn a_catalog_can_be_refreshed_only_online_without_a_running_full_refresh() {
     let mut connection = hyper();
     assert!(!connection.can_refresh_catalog(), "not online yet");
     let params = hyper_params("a").params;
-    apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: params.clone() }));
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady { channel: ConnectionChannel::Host(1), params }),
-    );
+    report(&mut connection, started(params.clone()));
+    report(&mut connection, ready(1));
     assert_eq!(connection.health(), ConnectionHealth::Online);
     assert!(connection.can_refresh_catalog());
     apply(&mut connection, ConnectionAction::UpdateCatalog(task(7, CatalogUpdateVariant::FullCatalogRefresh, &[])));
@@ -495,18 +516,10 @@ fn an_embedded_hyper_is_online_with_its_channel_and_commits_the_params_of_the_se
     assert!(!connection.active());
     let draft = with_draft_rows(hyper_params("a"));
     apply(&mut connection, ConnectionAction::SetDraft(draft.clone()));
-    apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: draft.params.clone() }));
-    assert_eq!(connection.setup_attempt_params(), Some(&draft));
-    assert_eq!(connection.setup_attempt_draft(), Some(&draft));
+    report(&mut connection, started(draft.params.clone()));
     assert_eq!(connection.health(), ConnectionHealth::Connecting);
 
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(1),
-            params: draft.params.clone(),
-        }),
-    );
+    report(&mut connection, ready(1));
     assert_eq!(connection.status(), ConnectionStatus::ChannelReady);
     assert_eq!(connection.health(), ConnectionHealth::Online);
     assert!(connection.active());
@@ -514,8 +527,6 @@ fn an_embedded_hyper_is_online_with_its_channel_and_commits_the_params_of_the_se
     // The raw form rows stay in the draft, which the setup settled
     assert_eq!(connection.params(), &hyper_params("a"));
     assert_eq!(connection.params_draft(), None);
-    assert_eq!(connection.setup_attempt_params(), None);
-    assert_eq!(connection.setup_attempt_draft(), None);
 }
 
 #[test]
@@ -523,20 +534,14 @@ fn a_hyper_server_waits_for_the_health_check() {
     let mut connection = hyper();
     let mut params = hyper_params("http://localhost:7484");
     params.params.insert("protocol".into(), json!("V3_HTTP"));
-    apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: params.params.clone() }));
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(1),
-            params: params.params.clone(),
-        }),
-    );
+    report(&mut connection, started(params.params.clone()));
+    report(&mut connection, ready(1));
     assert_eq!(connection.health(), ConnectionHealth::Connecting);
     assert!(!connection.active());
     assert_eq!(connection.params(), &ConnectionParams::default_for(ConnectorType::Hyper));
-    apply(&mut connection, ConnectionAction::HealthCheckStarted);
+    report(&mut connection, reached(ConnectionStatus::HealthCheckStarted));
     assert_eq!(connection.status(), ConnectionStatus::HealthCheckStarted);
-    apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+    report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
     assert_eq!(connection.status(), ConnectionStatus::HealthCheckSucceeded);
     assert_eq!(connection.health(), ConnectionHealth::Online);
     assert!(connection.active());
@@ -547,18 +552,9 @@ fn a_hyper_server_waits_for_the_health_check() {
 fn a_draft_that_changed_during_the_setup_stays() {
     let mut connection = hyper();
     apply(&mut connection, ConnectionAction::SetDraft(hyper_params("a")));
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: hyper_params("a").params }),
-    );
+    report(&mut connection, started(hyper_params("a").params));
     apply(&mut connection, ConnectionAction::SetDraft(hyper_params("b")));
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(1),
-            params: hyper_params("a").params,
-        }),
-    );
+    report(&mut connection, ready(1));
     assert_eq!(connection.params(), &hyper_params("a"));
     assert_eq!(connection.params_draft(), Some(&hyper_params("b")));
 }
@@ -567,14 +563,10 @@ fn a_draft_that_changed_during_the_setup_stays() {
 fn a_failed_setup_forgets_its_params() {
     let mut connection = hyper();
     let initial = connection.params().clone();
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: hyper_params("a").params }),
-    );
-    apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error("refused"))));
+    report(&mut connection, started(hyper_params("a").params));
+    report(&mut connection, ended(ConnectionStatus::ChannelSetupFailed, "refused"));
     assert_eq!(connection.health(), ConnectionHealth::Failed);
     assert_eq!(connection.details().error, Some(error("refused")));
-    assert_eq!(connection.setup_attempt_params(), None);
     assert_eq!(connection.params(), &initial);
     assert!(!connection.active());
 }
@@ -582,32 +574,28 @@ fn a_failed_setup_forgets_its_params() {
 #[test]
 fn a_hyper_channel_setup_that_is_cancelled_keeps_the_error() {
     let mut connection = hyper();
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: hyper_params("a").params }),
-    );
-    apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupCancelled(error("cancelled"))));
+    report(&mut connection, started(hyper_params("a").params));
+    report(&mut connection, ended(ConnectionStatus::ChannelSetupCancelled, "cancelled"));
     assert_eq!(connection.status(), ConnectionStatus::ChannelSetupCancelled);
     assert_eq!(connection.health(), ConnectionHealth::Cancelled);
     assert_eq!(connection.details().error, Some(error("cancelled")));
-    assert_eq!(connection.setup_attempt_params(), None);
 }
 
 #[test]
 fn the_error_of_a_connection_is_the_one_of_the_login_the_channel_or_the_health_check() {
     let mut salesforce = connection(ConnectionParams::default_for(ConnectorType::SalesforceDataCloud));
     assert_eq!(salesforce.details().error, None);
-    apply(&mut salesforce, ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: JsonObject::new() }));
-    apply(&mut salesforce, ConnectionAction::Salesforce(SalesforceAction::SetupFailed(error("invalid_grant"))));
+    report(&mut salesforce, SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: JsonObject::new() });
+    report(&mut salesforce, ended(ConnectionStatus::AuthFailed, "invalid_grant"));
     assert_eq!(salesforce.details().error, Some(error("invalid_grant")));
 
     let mut channel = hyper();
-    apply(&mut channel, ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: hyper_params("a").params }));
-    apply(&mut channel, ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error("refused"))));
+    report(&mut channel, started(hyper_params("a").params));
+    report(&mut channel, ended(ConnectionStatus::ChannelSetupFailed, "refused"));
     assert_eq!(channel.details().error, Some(error("refused")));
 
     let mut health_check = hyper();
-    apply(&mut health_check, ConnectionAction::HealthCheckFailed(error("unhealthy")));
+    report(&mut health_check, ended(ConnectionStatus::HealthCheckFailed, "unhealthy"));
     assert_eq!(health_check.details().error, Some(error("unhealthy")));
 }
 
@@ -615,15 +603,15 @@ fn the_error_of_a_connection_is_the_one_of_the_login_the_channel_or_the_health_c
 fn discarding_the_draft_drops_the_errors_unless_the_connection_is_connecting() {
     let mut connection = hyper();
     apply(&mut connection, ConnectionAction::SetDraft(hyper_params("a")));
-    apply(&mut connection, ConnectionAction::HealthCheckFailed(error("down")));
+    report(&mut connection, ended(ConnectionStatus::HealthCheckFailed, "down"));
     assert_eq!(connection.status(), ConnectionStatus::HealthCheckFailed);
     assert_eq!(connection.details().error, Some(error("down")));
 
-    apply(&mut connection, ConnectionAction::HealthCheckStarted);
+    report(&mut connection, reached(ConnectionStatus::HealthCheckStarted));
     assert!(!connection.apply(ConnectionAction::DiscardDraft, NOW).unwrap().changed);
     assert!(connection.params_draft().is_some());
 
-    apply(&mut connection, ConnectionAction::HealthCheckCancelled);
+    report(&mut connection, SetupEvent::Ended { status: ConnectionStatus::HealthCheckCancelled, error: None });
     assert_eq!(connection.health(), ConnectionHealth::Cancelled);
     apply(&mut connection, ConnectionAction::DiscardDraft);
     assert_eq!(connection.params_draft(), None);
@@ -634,13 +622,8 @@ fn discarding_the_draft_drops_the_errors_unless_the_connection_is_connecting() {
 #[test]
 fn reset_closes_the_channel_and_keeps_the_setup_params() {
     let mut connection = hyper();
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(5),
-            params: hyper_params("a").params,
-        }),
-    );
+    report(&mut connection, started(hyper_params("a").params));
+    report(&mut connection, ready(5));
     let effects = apply(&mut connection, ConnectionAction::Reset);
     assert_eq!(effects.last(), Some(&HandleEffect::Close { handle: 5 }));
     assert!(connection.details().channel.is_none());
@@ -653,45 +636,18 @@ fn reset_closes_the_channel_and_keeps_the_setup_params() {
 fn a_new_setup_closes_the_channel_that_it_replaces() {
     // The connection owns its channels of the host, e.g. the session of the embedded Hyper of a shell that mounts again
     let mut connection = hyper();
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(1),
-            params: hyper_params("a").params,
-        }),
-    );
-    let effects = apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: hyper_params("a").params }),
-    );
+    report(&mut connection, ready(1));
+    let effects = report(&mut connection, started(hyper_params("a").params));
     assert_eq!(effects, vec![HandleEffect::Close { handle: 1 }]);
     assert!(connection.details().channel.is_none());
     // A channel that replaces another one closes it as well
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(2),
-            params: hyper_params("a").params,
-        }),
-    );
-    let effects = apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(3),
-            params: hyper_params("a").params,
-        }),
-    );
+    report(&mut connection, ready(2));
+    let effects = report(&mut connection, ready(3));
     assert_eq!(effects, vec![HandleEffect::Close { handle: 2 }]);
     // A salesforce connection that sets up again closes the channel of the host as well, a switch of the connector too
     let mut connection = hyper();
-    apply(
-        &mut connection,
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(4),
-            params: hyper_params("a").params,
-        }),
-    );
-    let effects = apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error("boom"))));
+    report(&mut connection, ready(4));
+    let effects = report(&mut connection, ended(ConnectionStatus::ChannelSetupFailed, "boom"));
     assert_eq!(effects, vec![HandleEffect::Close { handle: 4 }]);
 }
 
@@ -730,12 +686,12 @@ fn trino_session_defaults_need_a_catalog() {
 
 // Trino
 
-/// The ready step of a Trino setup with a channel of the params
-fn trino_ready() -> TrinoAction {
+/// The Trino channel of the params is ready
+fn trino_ready() -> SetupEvent {
     let trino = dashql_core_runtime::trino::SharedTrinoChannel::new(
         dashql_core_runtime::trino::TrinoChannel::from_params(&trino_params()),
     );
-    TrinoAction::ChannelReady(trino)
+    SetupEvent::ChannelReady(ConnectionChannel::Trino(trino))
 }
 
 fn trino_params() -> JsonObject {
@@ -749,38 +705,57 @@ fn trino() -> ConnectionState {
 }
 
 #[test]
-fn trino_actions_set_the_status_and_health() {
+fn the_health_follows_from_the_status() {
     use ConnectionHealth as H;
     use ConnectionStatus as S;
-    let cases: Vec<(TrinoAction, S, H)> = vec![
-        (TrinoAction::OAuthStarted { params: trino_params() }, S::AuthStarted, H::Connecting),
-        (TrinoAction::OAuthCancelled(error("boom")), S::AuthCancelled, H::Cancelled),
-        (TrinoAction::OAuthFailed(error("boom")), S::AuthFailed, H::Failed),
-        (TrinoAction::GeneratingPkceChallenge, S::PkceGenerationStarted, H::Connecting),
-        (TrinoAction::GeneratedPkceChallenge, S::PkceGenerated, H::Connecting),
-        (TrinoAction::OAuthBrowserOpened, S::WaitingForOAuthCodeViaLink, H::Connecting),
-        (TrinoAction::ReceivedOAuthCode, S::OAuthCodeReceived, H::Connecting),
-        (TrinoAction::RequestingAccessToken, S::AccessTokenRequested, H::Connecting),
-        (TrinoAction::ReceivedAccessToken, S::AccessTokenReceived, H::Connecting),
-        (TrinoAction::ChannelSetupStarted { params: trino_params() }, S::ChannelSetupStarted, H::Connecting),
-        (TrinoAction::ChannelSetupCancelled(error("boom")), S::ChannelSetupCancelled, H::Cancelled),
-        (TrinoAction::ChannelSetupFailed(error("boom")), S::ChannelSetupFailed, H::Failed),
-        (trino_ready(), S::ChannelReady, H::Connecting),
+    let cases = [
+        (S::NotStarted, H::NotStarted),
+        (S::HealthCheckStarted, H::Connecting),
+        (S::HealthCheckFailed, H::Failed),
+        (S::HealthCheckCancelled, H::Cancelled),
+        (S::HealthCheckSucceeded, H::Online),
+        (S::ChannelSetupStarted, H::Connecting),
+        (S::ChannelSetupFailed, H::Failed),
+        (S::ChannelSetupCancelled, H::Cancelled),
+        (S::ChannelReady, H::Connecting),
+        (S::AuthStarted, H::Connecting),
+        (S::AuthCancelled, H::Cancelled),
+        (S::AuthFailed, H::Failed),
+        (S::PkceGenerationStarted, H::Connecting),
+        (S::PkceGenerated, H::Connecting),
+        (S::WaitingForOAuthCodeViaWindow, H::Connecting),
+        (S::WaitingForOAuthCodeViaLink, H::Connecting),
+        (S::OAuthCodeReceived, H::Connecting),
+        (S::AccessTokenRequested, H::Connecting),
+        (S::AccessTokenReceived, H::Connecting),
+        (S::DataCloudTokenRequested, H::Connecting),
+        (S::DataCloudTokenReceived, H::Connecting),
+        (S::CoreAccessTokenReceived, H::Connecting),
     ];
-    for (action, status, health) in cases {
+    for (status, health) in cases {
+        for mut connection in [trino(), salesforce()] {
+            report(&mut connection, reached(status));
+            assert_eq!((connection.status(), connection.health()), (status, health));
+        }
+    }
+    // The events that carry something name their status as well
+    for (event, status, health) in [
+        (started(trino_params()), S::ChannelSetupStarted, H::Connecting),
+        (ended(S::ChannelSetupFailed, "boom"), S::ChannelSetupFailed, H::Failed),
+        (trino_ready(), S::ChannelReady, H::Connecting),
+    ] {
         let mut connection = trino();
-        apply(&mut connection, ConnectionAction::Trino(action.clone()));
-        assert_eq!(connection.status(), status, "{action:?}");
-        assert_eq!(connection.health(), health, "{action:?}");
+        report(&mut connection, event);
+        assert_eq!((connection.status(), connection.health()), (status, health));
     }
 }
 
 #[test]
 fn trino_stores_the_channel_error_and_clears_it_on_the_next_channel_setup() {
     let mut connection = trino();
-    apply(&mut connection, ConnectionAction::Trino(TrinoAction::ChannelSetupFailed(error("boom"))));
+    report(&mut connection, ended(ConnectionStatus::ChannelSetupFailed, "boom"));
     assert_eq!(connection.details().error, Some(error("boom")));
-    apply(&mut connection, ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: trino_params() }));
+    report(&mut connection, started(trino_params()));
     assert_eq!(connection.details().error, None);
 }
 
@@ -789,8 +764,8 @@ fn trino_reset_and_delete_drop_the_channel_and_clear_the_setup() {
     for stop in [ConnectionAction::Reset, ConnectionAction::Delete] {
         let mut connection = trino();
         let initial = connection.details().clone();
-        apply(&mut connection, ConnectionAction::Trino(TrinoAction::OAuthStarted { params: trino_params() }));
-        apply(&mut connection, ConnectionAction::Trino(trino_ready()));
+        report(&mut connection, SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: trino_params() });
+        report(&mut connection, trino_ready());
         assert!(matches!(connection.details().channel, Some(ConnectionChannel::Trino(_))));
 
         // The connection owns the channel, no handle of the host closes
@@ -801,39 +776,29 @@ fn trino_reset_and_delete_drop_the_channel_and_clear_the_setup() {
     }
 }
 
-/// A step of a setup attempt
-fn step(epoch: u64, action: ConnectionAction) -> ConnectionAction {
-    ConnectionAction::SetupStep { epoch, step: Box::new(action) }
+/// An event of a setup attempt
+fn step(epoch: u64, event: SetupEvent) -> ConnectionAction {
+    ConnectionAction::Setup { epoch, event }
 }
 
 #[test]
 fn a_setup_ignores_the_steps_of_the_attempt_that_it_replaced() {
     let mut connection = hyper();
     let params = hyper_params("a").params;
-    let started = || ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: params.clone() });
-    let ready = |handle| {
-        ConnectionAction::Hyper(HyperAction::ChannelReady {
-            channel: ConnectionChannel::Host(handle),
-            params: params.clone(),
-        })
-    };
     let handle =
         |connection: &ConnectionState| connection.details().channel.as_ref().and_then(ConnectionChannel::host_handle);
     // The first setup is stuck connecting, a second one replaces it and succeeds
     let first = connection.begin_setup();
-    apply(&mut connection, step(first, started()));
+    apply(&mut connection, step(first, started(params.clone())));
     let second = connection.begin_setup();
-    apply(&mut connection, step(second, started()));
+    apply(&mut connection, step(second, started(params.clone())));
     apply(&mut connection, step(second, ready(5)));
-    apply(&mut connection, step(second, ConnectionAction::HealthCheckSucceeded));
+    apply(&mut connection, step(second, reached(ConnectionStatus::HealthCheckSucceeded)));
     assert_eq!((connection.health(), handle(&connection)), (ConnectionHealth::Online, Some(5)));
     let revision = connection.revision();
 
     // The first setup ends late: its cancellation changes nothing, its channel belongs to no connection and is closed
-    let effects = apply(
-        &mut connection,
-        step(first, ConnectionAction::Hyper(HyperAction::ChannelSetupCancelled(error("cancelled")))),
-    );
+    let effects = apply(&mut connection, step(first, ended(ConnectionStatus::ChannelSetupCancelled, "cancelled")));
     assert!(effects.is_empty());
     let effects = apply(&mut connection, step(first, ready(6)));
     assert_eq!(effects, [HandleEffect::Close { handle: 6 }]);
@@ -843,7 +808,7 @@ fn a_setup_ignores_the_steps_of_the_attempt_that_it_replaced() {
     let mut connection = trino();
     let first = connection.begin_setup();
     connection.begin_setup();
-    assert!(apply(&mut connection, step(first, ConnectionAction::Trino(trino_ready()))).is_empty());
+    assert!(apply(&mut connection, step(first, trino_ready())).is_empty());
     assert!(connection.details().channel.is_none());
 }
 
@@ -852,19 +817,16 @@ fn a_reset_or_delete_ignores_the_late_steps_of_the_setup() {
     for stop in [ConnectionAction::Reset, ConnectionAction::Delete] {
         let mut connection = trino();
         let attempt = connection.begin_setup();
-        apply(
-            &mut connection,
-            step(attempt, ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: trino_params() })),
-        );
-        apply(&mut connection, step(attempt, ConnectionAction::Trino(trino_ready())));
-        apply(&mut connection, step(attempt, ConnectionAction::HealthCheckStarted));
+        apply(&mut connection, step(attempt, started(trino_params())));
+        apply(&mut connection, step(attempt, trino_ready()));
+        apply(&mut connection, step(attempt, reached(ConnectionStatus::HealthCheckStarted)));
         assert!(connection.apply(stop.clone(), NOW).unwrap().stopped);
         // The probe of the health check ends after the stop, the setup reports its cancellation
-        apply(&mut connection, step(attempt, ConnectionAction::HealthCheckCancelled));
         apply(
             &mut connection,
-            step(attempt, ConnectionAction::Trino(TrinoAction::ChannelSetupCancelled(error("cancelled")))),
+            step(attempt, SetupEvent::Ended { status: ConnectionStatus::HealthCheckCancelled, error: None }),
         );
+        apply(&mut connection, step(attempt, ended(ConnectionStatus::ChannelSetupCancelled, "cancelled")));
         assert_eq!(
             (connection.status(), connection.health()),
             (ConnectionStatus::NotStarted, ConnectionHealth::NotStarted)
@@ -875,8 +837,8 @@ fn a_reset_or_delete_ignores_the_late_steps_of_the_setup() {
 #[test]
 fn a_failed_token_refresh_fails_the_connection_that_is_online() {
     let mut connection = trino();
-    apply(&mut connection, ConnectionAction::Trino(trino_ready()));
-    apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+    report(&mut connection, trino_ready());
+    report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
     assert_eq!(connection.health(), ConnectionHealth::Online);
     let epoch = connection.setup_epoch();
     apply(
@@ -900,21 +862,15 @@ fn a_failed_token_refresh_fails_the_connection_that_is_online() {
 fn a_failed_token_refresh_of_a_replaced_channel_changes_nothing() {
     let mut connection = trino();
     let first = connection.begin_setup();
-    apply(
-        &mut connection,
-        step(first, ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: trino_params() })),
-    );
-    apply(&mut connection, step(first, ConnectionAction::Trino(trino_ready())));
-    apply(&mut connection, step(first, ConnectionAction::HealthCheckSucceeded));
+    apply(&mut connection, step(first, started(trino_params())));
+    apply(&mut connection, step(first, trino_ready()));
+    apply(&mut connection, step(first, reached(ConnectionStatus::HealthCheckSucceeded)));
     assert_eq!(connection.health(), ConnectionHealth::Online);
     // A query on the first channel starts a refresh, the user sets the connection up again meanwhile
     let second = connection.begin_setup();
-    apply(
-        &mut connection,
-        step(second, ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: trino_params() })),
-    );
-    apply(&mut connection, step(second, ConnectionAction::Trino(trino_ready())));
-    apply(&mut connection, step(second, ConnectionAction::HealthCheckSucceeded));
+    apply(&mut connection, step(second, started(trino_params())));
+    apply(&mut connection, step(second, trino_ready()));
+    apply(&mut connection, step(second, reached(ConnectionStatus::HealthCheckSucceeded)));
     assert_eq!(connection.health(), ConnectionHealth::Online);
     let revision = connection.revision();
     // The refresh on the first channel fails late, the new channel stays online
@@ -939,31 +895,17 @@ fn trino_channel_setup_after_oauth_continues_the_attempt_of_the_flow() {
         params
     };
     apply(&mut connection, ConnectionAction::SetDraft(draft("first")));
-    apply(&mut connection, ConnectionAction::Trino(TrinoAction::OAuthStarted { params: draft("first").params }));
+    report(
+        &mut connection,
+        SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: draft("first").params },
+    );
     apply(&mut connection, ConnectionAction::SetDraft(draft("second")));
-    apply(&mut connection, ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: draft("first").params }));
-    assert_eq!(connection.setup_attempt_draft(), Some(&draft("first")));
-    apply(&mut connection, ConnectionAction::Trino(trino_ready()));
-    apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+    report(&mut connection, reached(ConnectionStatus::ChannelSetupStarted));
+    report(&mut connection, trino_ready());
+    report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
     assert_eq!(connection.params(), &draft("first"));
     // The draft changed during the setup
     assert_eq!(connection.params_draft(), Some(&draft("second")));
-}
-
-#[test]
-fn trino_refuses_other_actions_and_other_connections_have_no_trino_details() {
-    let mut connection = trino();
-    let details = connection.details().clone();
-    let revision = connection.revision();
-    let action = ConnectionAction::Hyper(HyperAction::ChannelReady {
-        channel: ConnectionChannel::Host(1),
-        params: hyper_params("a").params,
-    });
-    assert!(connection.apply(action, NOW).is_err());
-    assert!(connection.apply(ConnectionAction::Salesforce(SalesforceAction::GeneratingPkceChallenge), NOW).is_err());
-    assert_eq!(connection.details(), &details);
-    assert_eq!(connection.revision(), revision);
-    assert_eq!(connection.status(), ConnectionStatus::NotStarted);
 }
 
 // Salesforce
@@ -983,17 +925,6 @@ fn salesforce_of(connector: ConnectorType) -> ConnectionState {
 
 fn salesforce() -> ConnectionState {
     salesforce_of(ConnectorType::SalesforceDataCloud)
-}
-
-fn salesforce_login(connection: &ConnectionState) -> Option<&str> {
-    connection.details().setup_params.as_ref().and_then(|params| params.get("login")).and_then(|login| login.as_str())
-}
-
-fn user_info(preferred_username: Option<&str>, email: Option<&str>) -> ConnectionAction {
-    ConnectionAction::Salesforce(SalesforceAction::ReceivedCoreUserInfo {
-        preferred_username: preferred_username.map(str::to_string),
-        email: email.map(str::to_string),
-    })
 }
 
 /// The channel of a Salesforce login with its tokens
@@ -1018,74 +949,25 @@ fn salesforce_channel() -> dashql_core_runtime::salesforce::SharedSalesforceChan
 }
 
 #[test]
-fn salesforce_actions_set_the_status_and_health() {
-    use ConnectionHealth as H;
-    use ConnectionStatus as S;
-    use SalesforceAction as A;
-    let cases: Vec<(SalesforceAction, S, H)> = vec![
-        (A::SetupStarted { params: salesforce_params() }, S::AuthStarted, H::Connecting),
-        (A::SetupCancelled(error("boom")), S::AuthCancelled, H::Cancelled),
-        (A::SetupFailed(error("boom")), S::AuthFailed, H::Failed),
-        (A::GeneratingPkceChallenge, S::PkceGenerationStarted, H::Connecting),
-        (A::GeneratedPkceChallenge, S::PkceGenerated, H::Connecting),
-        (A::OAuthNativeLinkOpened, S::WaitingForOAuthCodeViaLink, H::Connecting),
-        (A::OAuthWebWindowOpened, S::WaitingForOAuthCodeViaWindow, H::Connecting),
-        (A::OAuthWebWindowClosed, S::NotStarted, H::NotStarted),
-        (A::ReceivedCoreAuthCode, S::OAuthCodeReceived, H::Connecting),
-        (A::RequestingCoreAuthToken, S::AccessTokenRequested, H::Connecting),
-        (A::ReceivedCoreAuthToken, S::CoreAccessTokenReceived, H::Connecting),
-        (A::RequestingDataCloudAccessToken, S::DataCloudTokenRequested, H::Connecting),
-        (A::ReceivedDataCloudAccessToken, S::DataCloudTokenReceived, H::Connecting),
-        (A::ChannelSetupStarted, S::ChannelSetupStarted, H::Connecting),
-        (A::ChannelSetupCancelled(error("boom")), S::ChannelSetupCancelled, H::Cancelled),
-        (A::ChannelSetupFailed(error("boom")), S::ChannelSetupFailed, H::Failed),
-        (A::ChannelReady(salesforce_channel()), S::ChannelReady, H::Connecting),
-    ];
-    for (action, status, health) in cases {
-        let mut connection = salesforce();
-        apply(&mut connection, ConnectionAction::Salesforce(action.clone()));
-        assert_eq!(connection.status(), status, "{action:?}");
-        assert_eq!(connection.health(), health, "{action:?}");
-    }
-}
-
-#[test]
-fn salesforce_stores_the_login_of_the_user_info_the_username_before_the_email() {
-    let mut by_username = salesforce();
-    apply(&mut by_username, user_info(Some("user@example.com"), Some("mail@example.com")));
-    assert_eq!(salesforce_login(&by_username), Some("user@example.com"));
-    let mut by_email = salesforce();
-    apply(&mut by_email, user_info(None, Some("mail@example.com")));
-    assert_eq!(salesforce_login(&by_email), Some("mail@example.com"));
-    // User info without an account keeps the login hint
-    apply(&mut by_email, user_info(None, None));
-    assert_eq!(salesforce_login(&by_email), Some("mail@example.com"));
-}
-
-#[test]
 fn salesforce_keeps_the_connector_of_database_com_connections() {
     let mut connection = salesforce_of(ConnectorType::Dbcom);
-    apply(
-        &mut connection,
-        ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: salesforce_params() }),
-    );
+    report(&mut connection, SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: salesforce_params() });
     assert_eq!(connection.connector_type(), ConnectorType::Dbcom);
-    assert_eq!(connection.setup_attempt_params().map(|params| params.connector), Some(ConnectorType::Dbcom));
 }
 
 #[test]
 fn salesforce_reset_and_delete_close_the_channel_and_clear_the_setup() {
     for stop in [ConnectionAction::Reset, ConnectionAction::Delete] {
         let mut connection = salesforce();
-        apply(
+        report(
             &mut connection,
-            ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: salesforce_params() }),
+            SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: salesforce_params() },
         );
-        apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::GeneratedPkceChallenge));
-        apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::ReceivedCoreAuthCode));
-        apply(&mut connection, user_info(Some("user@example.com"), None));
-        apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::SetupFailed(error("boom"))));
-        apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::ChannelReady(salesforce_channel())));
+        report(&mut connection, reached(ConnectionStatus::PkceGenerated));
+        report(&mut connection, reached(ConnectionStatus::OAuthCodeReceived));
+        report(&mut connection, SetupEvent::LoggedInAs("user@example.com".into()));
+        report(&mut connection, ended(ConnectionStatus::AuthFailed, "boom"));
+        report(&mut connection, SetupEvent::ChannelReady(ConnectionChannel::Salesforce(salesforce_channel())));
         assert!(matches!(connection.details().channel, Some(ConnectionChannel::Salesforce(_))));
 
         // The channel goes with its tokens
@@ -1098,24 +980,14 @@ fn salesforce_reset_and_delete_close_the_channel_and_clear_the_setup() {
 #[test]
 fn salesforce_online_keeps_the_login_that_the_user_info_resolved() {
     let mut connection = salesforce();
-    apply(
-        &mut connection,
-        ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: salesforce_params() }),
-    );
-    apply(&mut connection, user_info(Some("user@example.com"), None));
-    apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::ChannelReady(salesforce_channel())));
-    apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+    report(&mut connection, SetupEvent::Started { status: ConnectionStatus::AuthStarted, params: salesforce_params() });
+    report(&mut connection, SetupEvent::LoggedInAs("user@example.com".into()));
+    report(&mut connection, SetupEvent::ChannelReady(ConnectionChannel::Salesforce(salesforce_channel())));
+    report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
     assert_eq!(connection.health(), ConnectionHealth::Online);
     let mut expected = salesforce_params();
     expected.insert("login".into(), json!("user@example.com"));
     assert_eq!(connection.params(), &ConnectionParams::new(ConnectorType::SalesforceDataCloud, expected));
-}
-
-#[test]
-fn salesforce_refuses_the_actions_of_other_connectors() {
-    let mut connection = salesforce();
-    assert!(connection.apply(ConnectionAction::Trino(TrinoAction::GeneratingPkceChallenge), NOW).is_err());
-    assert_eq!(connection.revision(), 0);
 }
 
 #[test]
@@ -1179,29 +1051,15 @@ fn edited(connector: ConnectorType, endpoint: &str) -> ConnectionParams {
     params
 }
 
-/// The start of the setup of a connector with params
-fn setup_started(params: &ConnectionParams) -> ConnectionAction {
-    let inner = params.params.clone();
-    match params.connector {
-        ConnectorType::Hyper => ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: inner }),
-        ConnectorType::Trino => ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: inner }),
-        ConnectorType::SalesforceDataCloud | ConnectorType::Dbcom => {
-            ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: inner })
-        }
-    }
-}
-
 /// The failure or the cancellation of the setup of a connector
-fn setup_ended(connector: ConnectorType, cancelled: bool) -> ConnectionAction {
-    let error = error(if cancelled { "setup cancelled" } else { "setup failed" });
-    match (connector, cancelled) {
-        (ConnectorType::Hyper, false) => ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error)),
-        (ConnectorType::Hyper, true) => ConnectionAction::Hyper(HyperAction::ChannelSetupCancelled(error)),
-        (ConnectorType::Trino, false) => ConnectionAction::Trino(TrinoAction::ChannelSetupFailed(error)),
-        (ConnectorType::Trino, true) => ConnectionAction::Trino(TrinoAction::ChannelSetupCancelled(error)),
-        (_, false) => ConnectionAction::Salesforce(SalesforceAction::SetupFailed(error)),
-        (_, true) => ConnectionAction::Salesforce(SalesforceAction::SetupCancelled(error)),
-    }
+fn setup_ended(connector: ConnectorType, cancelled: bool) -> SetupEvent {
+    let status = match (connector.is_salesforce(), cancelled) {
+        (false, false) => ConnectionStatus::ChannelSetupFailed,
+        (false, true) => ConnectionStatus::ChannelSetupCancelled,
+        (true, false) => ConnectionStatus::AuthFailed,
+        (true, true) => ConnectionStatus::AuthCancelled,
+    };
+    ended(status, if cancelled { "setup cancelled" } else { "setup failed" })
 }
 
 #[test]
@@ -1211,18 +1069,18 @@ fn every_connector_keeps_its_params_until_the_health_check_succeeds() {
         let committed = connection.params().clone();
         let draft = edited(connector, "https://invalid");
         apply(&mut connection, ConnectionAction::SetDraft(draft.clone()));
-        apply(&mut connection, setup_started(&draft));
+        report(&mut connection, started(draft.params.clone()));
         assert_eq!(connection.params(), &committed, "{connector:?}");
         assert_eq!(connection.params_draft(), Some(&draft));
         // A discard while the setup runs keeps the draft
         assert!(!connection.apply(ConnectionAction::DiscardDraft, NOW).unwrap().changed);
         let newer = edited(connector, "https://newer");
         apply(&mut connection, ConnectionAction::SetDraft(newer.clone()));
-        apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+        report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
         assert_eq!(connection.params(), &draft, "{connector:?}");
         assert_eq!(connection.params_draft(), Some(&newer));
-        apply(&mut connection, setup_started(&newer));
-        apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+        report(&mut connection, started(newer.params.clone()));
+        report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
         assert_eq!(connection.params(), &newer);
         assert_eq!(connection.params_draft(), None);
     }
@@ -1232,30 +1090,33 @@ fn every_connector_keeps_its_params_until_the_health_check_succeeds() {
 fn every_connector_keeps_the_draft_and_the_params_of_a_setup_that_ends_otherwise() {
     for connector in CONNECTOR_TYPES {
         let draft = edited(connector, "https://invalid");
-        let mut started = connection(ConnectionParams::default_for(connector));
-        let initial = started.params().clone();
-        apply(&mut started, ConnectionAction::SetDraft(draft.clone()));
-        apply(&mut started, setup_started(&draft));
-        for action in [
-            setup_ended(connector, false),
-            setup_ended(connector, true),
-            ConnectionAction::HealthCheckFailed(error("failed")),
-            ConnectionAction::HealthCheckCancelled,
-            ConnectionAction::Reset,
-        ] {
+        let mut failing = connection(ConnectionParams::default_for(connector));
+        let initial = failing.params().clone();
+        apply(&mut failing, ConnectionAction::SetDraft(draft.clone()));
+        report(&mut failing, started(draft.params.clone()));
+        let ends = [
+            Some(setup_ended(connector, false)),
+            Some(setup_ended(connector, true)),
+            Some(ended(ConnectionStatus::HealthCheckFailed, "failed")),
+            Some(SetupEvent::Ended { status: ConnectionStatus::HealthCheckCancelled, error: None }),
+            None,
+        ];
+        for end in ends {
             let mut next = connection(ConnectionParams::default_for(connector));
             apply(&mut next, ConnectionAction::SetDraft(draft.clone()));
-            apply(&mut next, setup_started(&draft));
-            apply(&mut next, action);
+            report(&mut next, started(draft.params.clone()));
+            match end {
+                Some(event) => report(&mut next, event),
+                None => apply(&mut next, ConnectionAction::Reset),
+            };
             assert_eq!(next.params(), &initial, "{connector:?}");
             assert_eq!(next.params_draft(), Some(&draft), "{connector:?}");
-            assert_eq!(next.setup_attempt_params(), None, "{connector:?}");
         }
-        apply(&mut started, ConnectionAction::HealthCheckFailed(error("failed")));
-        apply(&mut started, ConnectionAction::DiscardDraft);
-        assert_eq!(started.params_draft(), None);
-        assert_eq!(started.params(), &initial);
-        assert_eq!(started.details().error, None);
+        report(&mut failing, ended(ConnectionStatus::HealthCheckFailed, "failed"));
+        apply(&mut failing, ConnectionAction::DiscardDraft);
+        assert_eq!(failing.params_draft(), None);
+        assert_eq!(failing.params(), &initial);
+        assert_eq!(failing.details().error, None);
     }
 }
 
@@ -1266,14 +1127,14 @@ fn edits_of_the_raw_rows_during_a_setup_stay_and_the_promoted_params_drop_them()
     initial.params.insert("metadata".into(), json!({ "duplicate": "same" }));
     initial.params.insert("draftRows".into(), json!({ "metadata": [{ "key": "duplicate", "value": "same" }] }));
     apply(&mut connection, ConnectionAction::SetDraft(initial.clone()));
-    apply(&mut connection, setup_started(&initial));
+    report(&mut connection, started(initial.params.clone()));
     let mut newer = initial.clone();
     newer.params.insert(
         "draftRows".into(),
         json!({ "metadata": [{ "key": "duplicate", "value": "unfinished" }, { "key": "duplicate", "value": "same" }] }),
     );
     apply(&mut connection, ConnectionAction::SetDraft(newer.clone()));
-    apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+    report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
     assert_eq!(connection.params_draft(), Some(&newer));
     assert!(!connection.params().params.contains_key("draftRows"));
 }
@@ -1298,15 +1159,12 @@ mod open_setup {
 
     fn online(mut connection: ConnectionState) -> ConnectionState {
         let params = connection.params().params.clone();
-        apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: params.clone() }));
-        apply(
-            &mut connection,
-            ConnectionAction::Hyper(HyperAction::ChannelReady { channel: ConnectionChannel::Host(1), params }),
-        );
+        report(&mut connection, started(params.clone()));
+        report(&mut connection, ready(1));
         // A remote Hyper is online once its health check succeeded
         if connection.health() != ConnectionHealth::Online {
-            apply(&mut connection, ConnectionAction::HealthCheckStarted);
-            apply(&mut connection, ConnectionAction::HealthCheckSucceeded);
+            report(&mut connection, reached(ConnectionStatus::HealthCheckStarted));
+            report(&mut connection, reached(ConnectionStatus::HealthCheckSucceeded));
         }
         assert_eq!(connection.health(), ConnectionHealth::Online);
         connection

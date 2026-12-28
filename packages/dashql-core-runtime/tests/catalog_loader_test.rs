@@ -1462,10 +1462,8 @@ fn salesforce_channel() -> dashql_core_runtime::salesforce::SharedSalesforceChan
 fn salesforce() -> Fixture {
     let mut salesforce =
         Fixture::new(ConnectorType::SalesforceDataCloud, json!({ "instanceUrl": "https://example.my.salesforce.com" }));
-    salesforce
-        .connection
-        .apply(ConnectionAction::Salesforce(SalesforceAction::ChannelReady(salesforce_channel())), NOW)
-        .unwrap();
+    let ready = SetupEvent::ChannelReady(ConnectionChannel::Salesforce(salesforce_channel()));
+    salesforce.connection.apply(ConnectionAction::Setup { epoch: 0, event: ready }, NOW).unwrap();
     salesforce
 }
 
@@ -1739,12 +1737,17 @@ impl Registry {
         self.connection.apply(action, self.now).unwrap();
     }
 
+    fn reach(&mut self, status: ConnectionStatus) {
+        let epoch = self.connection.setup_epoch();
+        self.apply(ConnectionAction::Setup { epoch, event: SetupEvent::Reached(status) });
+    }
+
     fn online(&mut self) {
-        self.apply(ConnectionAction::HealthCheckSucceeded);
+        self.reach(ConnectionStatus::HealthCheckSucceeded);
     }
 
     fn offline(&mut self) {
-        self.apply(ConnectionAction::HealthCheckCancelled);
+        self.reach(ConnectionStatus::HealthCheckCancelled);
     }
 
     fn touch(&mut self) {

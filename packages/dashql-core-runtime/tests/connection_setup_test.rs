@@ -1,5 +1,5 @@
 // The setups of the connectors and the health checks as services on a fake host: the OAuth flows answer what the test
-// sets, the requests take the responses of the test, the actions of the connection are recorded by their names. The
+// sets, the requests take the responses of the test, the events of the connection are recorded by their steps. The
 // semantics follow trino_connection_setup.test.ts, salesforce_connection_setup.test.ts and hyper_connection_setup.test.ts
 // of the app.
 
@@ -11,13 +11,13 @@ use std::rc::Rc;
 use serde_json::{json, Value};
 
 use dashql_core_runtime::connection_setup::{
-    authenticate_salesforce, check_health, login_step_name, setup_hyper, setup_salesforce,
-    setup_salesforce_with_credentials, setup_trino, setup_trino_with_credentials, HyperChannelKind,
-    HyperChannelRequest, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult, SetupFailure, SetupHost,
+    authenticate_salesforce, check_health, setup_hyper, setup_salesforce, setup_salesforce_with_credentials,
+    setup_trino, setup_trino_with_credentials, HyperChannelKind, HyperChannelRequest, OAuthCallback, OAuthEvents,
+    OAuthHost, ProbeResult, SetupFailure, SetupHost,
 };
 use dashql_core_runtime::connections::{
     ChannelId, ConnectionAction, ConnectionChannel, ConnectionHealth, ConnectionParams, ConnectionState, ConnectorType,
-    DetailedError, HyperAction, JsonObject, OAuthPkceChallenge, SalesforceAction, TrinoAction,
+    DetailedError, JsonObject, OAuthPkceChallenge, SetupEvent,
 };
 use dashql_core_runtime::host::signal::{oneshot, Receiver};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
@@ -54,14 +54,10 @@ type RedirectAnswer = Box<dyn Fn(&str) -> Result<OAuthRedirectData, HostError>>;
 #[derive(Default)]
 struct FakeHost {
     now: Cell<f64>,
-    /// The actions, `connector:TYPE`
-    actions: RefCell<Vec<String>>,
-    /// The actions as they were dispatched
-    dispatched: RefCell<Vec<ConnectionAction>>,
-    /// Is the host the one of a login? It hears the steps of the login then.
-    login: Cell<bool>,
-    /// The steps that the listener of a login heard
-    login_steps: RefCell<Vec<&'static str>>,
+    /// The names of the steps of the events
+    steps: RefCell<Vec<String>>,
+    /// The events as they were reported
+    reported: RefCell<Vec<SetupEvent>>,
     logs: RefCell<Vec<(LogLevel, String)>>,
     sent: RefCell<Vec<HttpRequest>>,
     responses: RefCell<VecDeque<HttpResponse>>,
@@ -86,55 +82,45 @@ struct FakeHost {
 }
 
 impl FakeHost {
-    fn actions(&self) -> Vec<String> {
-        self.actions.borrow().clone()
+    fn steps(&self) -> Vec<String> {
+        self.steps.borrow().clone()
     }
 
-    /// The first action of a type
-    fn action(&self, action: &str) -> ConnectionAction {
-        let index =
-            self.actions.borrow().iter().position(|a| a == action).unwrap_or_else(|| panic!("no action {action}"));
-        self.dispatched.borrow()[index].clone()
+    /// The first event of a step
+    fn event(&self, step: &str) -> SetupEvent {
+        let index = self.steps.borrow().iter().position(|s| s == step).unwrap_or_else(|| panic!("no step {step}"));
+        self.reported.borrow()[index].clone()
     }
 
-    /// The params of the first action of a type that carries params
-    fn params(&self, action: &str) -> JsonObject {
-        match self.action(action) {
-            ConnectionAction::Trino(
-                TrinoAction::OAuthStarted { params } | TrinoAction::ChannelSetupStarted { params },
-            )
-            | ConnectionAction::Hyper(
-                HyperAction::ChannelSetupStarted { params } | HyperAction::ChannelReady { params, .. },
-            )
-            | ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params }) => params,
+    /// The params that the setup started with
+    fn params(&self) -> JsonObject {
+        match &self.reported.borrow()[0] {
+            SetupEvent::Started { params, .. } => params.clone(),
             other => panic!("no params in {other:?}"),
         }
     }
 
-    /// The error of the first action of a type that fails
-    fn error(&self, action: &str) -> DetailedError {
-        match self.action(action) {
-            ConnectionAction::HealthCheckFailed(error)
-            | ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error))
-            | ConnectionAction::Trino(TrinoAction::OAuthFailed(error))
-            | ConnectionAction::Salesforce(SalesforceAction::SetupFailed(error)) => error,
+    /// The error of the first event of a step that ends the setup
+    fn error(&self, step: &str) -> DetailedError {
+        match self.event(step) {
+            SetupEvent::Ended { error: Some(error), .. } => error,
             other => panic!("no error in {other:?}"),
         }
     }
 
-    /// The channel of the ready step
+    /// The channel that the setup handed to the connection
     fn ready_channel(&self) -> ConnectionChannel {
-        let ready = self.dispatched.borrow().iter().find_map(|action| match action {
-            ConnectionAction::Hyper(HyperAction::ChannelReady { channel, .. }) => Some(channel.clone()),
-            ConnectionAction::Trino(TrinoAction::ChannelReady(channel)) => {
-                Some(ConnectionChannel::Trino(channel.clone()))
-            }
-            ConnectionAction::Salesforce(SalesforceAction::ChannelReady(channel)) => {
-                Some(ConnectionChannel::Salesforce(channel.clone()))
-            }
-            _ => None,
-        });
-        ready.expect("a ready step")
+        match self.event("ChannelReady") {
+            SetupEvent::ChannelReady(channel) => channel,
+            other => panic!("no channel in {other:?}"),
+        }
+    }
+
+    /// The events without the one that hands over the channel
+    fn debug_without_channel(&self) -> String {
+        let reported = self.reported.borrow();
+        let events: Vec<_> = reported.iter().filter(|event| !matches!(event, SetupEvent::ChannelReady(_))).collect();
+        format!("{events:?}")
     }
 
     fn flow<T: 'static>(
@@ -241,64 +227,11 @@ impl OAuthHost for FakeHost {
     }
 }
 
-/// The name of an action of a setup, `connector:TYPE`
-fn step_name(action: &ConnectionAction) -> String {
-    let (connector, name) = match action {
-        ConnectionAction::HealthCheckStarted => ("connection", "HEALTH_CHECK_STARTED"),
-        ConnectionAction::HealthCheckCancelled => ("connection", "HEALTH_CHECK_CANCELLED"),
-        ConnectionAction::HealthCheckSucceeded => ("connection", "HEALTH_CHECK_SUCCEEDED"),
-        ConnectionAction::HealthCheckFailed(_) => ("connection", "HEALTH_CHECK_FAILED"),
-        ConnectionAction::Trino(action) => (
-            "trino",
-            match action {
-                TrinoAction::OAuthStarted { .. } => "OAUTH_STARTED",
-                TrinoAction::OAuthCancelled(_) => "OAUTH_CANCELLED",
-                TrinoAction::OAuthFailed(_) => "OAUTH_FAILED",
-                TrinoAction::GeneratingPkceChallenge => "GENERATING_PKCE_CHALLENGE",
-                TrinoAction::GeneratedPkceChallenge => "GENERATED_PKCE_CHALLENGE",
-                TrinoAction::OAuthBrowserOpened => "OAUTH_BROWSER_OPENED",
-                TrinoAction::ReceivedOAuthCode => "RECEIVED_OAUTH_CODE",
-                TrinoAction::RequestingAccessToken => "REQUESTING_ACCESS_TOKEN",
-                TrinoAction::ReceivedAccessToken => "RECEIVED_ACCESS_TOKEN",
-                TrinoAction::ChannelSetupStarted { .. } => "TRINO_CHANNEL_SETUP_STARTED",
-                TrinoAction::ChannelSetupCancelled(_) => "TRINO_CHANNEL_SETUP_CANCELLED",
-                TrinoAction::ChannelSetupFailed(_) => "TRINO_CHANNEL_SETUP_FAILED",
-                TrinoAction::ChannelReady(_) => "TRINO_CHANNEL_READY",
-            },
-        ),
-        ConnectionAction::Salesforce(action) => (
-            "salesforce",
-            match action {
-                SalesforceAction::ChannelSetupStarted => "SF_CHANNEL_SETUP_STARTED",
-                SalesforceAction::ChannelSetupCancelled(_) => "SF_CHANNEL_SETUP_CANCELLED",
-                SalesforceAction::ChannelSetupFailed(_) => "SF_CHANNEL_SETUP_FAILED",
-                SalesforceAction::ChannelReady(_) => "SF_CHANNEL_READY",
-                _ => login_step_name(&ConnectionAction::Salesforce(action.clone())).expect("a step of the login"),
-            },
-        ),
-        ConnectionAction::Hyper(action) => (
-            "hyper",
-            match action {
-                HyperAction::ChannelSetupStarted { .. } => "HYPER_CHANNEL_SETUP_STARTED",
-                HyperAction::ChannelSetupCancelled(_) => "HYPER_CHANNEL_SETUP_CANCELLED",
-                HyperAction::ChannelSetupFailed(_) => "HYPER_CHANNEL_SETUP_FAILED",
-                HyperAction::ChannelReady { .. } => "HYPER_CHANNEL_READY",
-            },
-        ),
-        other => panic!("no action of a setup: {other:?}"),
-    };
-    format!("{connector}:{name}")
-}
-
 impl SetupHost for FakeHost {
-    fn dispatch(&self, action: &ConnectionAction) {
-        self.actions.borrow_mut().push(step_name(action));
-        self.dispatched.borrow_mut().push(action.clone());
-        if self.login.get() {
-            if let Some(step) = login_step_name(action) {
-                self.login_steps.borrow_mut().push(step);
-            }
-        }
+    fn report(&self, event: SetupEvent) {
+        let step = event.status().map_or("LoggedInAs".to_string(), |status| format!("{status:?}"));
+        self.steps.borrow_mut().push(step);
+        self.reported.borrow_mut().push(event);
     }
 
     fn connect_hyper_channel(
@@ -411,9 +344,9 @@ fn trino_oauth_params() -> JsonObject {
 fn trino_basic_auth_opens_the_channel_with_the_default_catalog_and_schema() {
     let host = Rc::new(FakeHost::default());
     block_on(setup_trino(host.clone(), trino_basic_params(), false, CancellationToken::new())).unwrap();
-    assert_eq!(host.actions(), ["trino:TRINO_CHANNEL_SETUP_STARTED", "trino:TRINO_CHANNEL_READY"]);
-    // The params of the action are without the draft rows
-    assert!(host.params("trino:TRINO_CHANNEL_SETUP_STARTED").get("draftRows").is_none());
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelReady"]);
+    // The params of the connection are without the draft rows
+    assert!(host.params().get("draftRows").is_none());
     // The connection owns the channel, the host connects nothing
     let ConnectionChannel::Trino(opened) = host.ready_channel() else { panic!("a Trino channel") };
     let opened = opened.channel();
@@ -428,14 +361,14 @@ fn trino_reports_a_setup_that_was_cancelled_before_it_started() {
     token.cancel();
     let result = block_on(setup_trino(host.clone(), trino_basic_params(), false, token));
     assert!(matches!(result, Err(SetupFailure { cancelled: true, .. })));
-    assert_eq!(host.actions(), ["trino:TRINO_CHANNEL_SETUP_STARTED", "trino:TRINO_CHANNEL_SETUP_CANCELLED"]);
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelSetupCancelled"]);
 
     let host = Rc::new(FakeHost::default());
     let token = CancellationToken::new();
     token.cancel();
     let result = block_on(setup_trino(host.clone(), trino_oauth_params(), false, token));
     assert!(matches!(result, Err(SetupFailure { cancelled: true, .. })));
-    assert_eq!(host.actions(), ["trino:OAUTH_STARTED", "trino:OAUTH_CANCELLED"]);
+    assert_eq!(host.steps(), ["AuthStarted", "AuthCancelled"]);
 
     // Salesforce as well, with or without the redirect page of the app
     for config in [salesforce_config(), SalesforceOAuthConfig::default()] {
@@ -444,7 +377,7 @@ fn trino_reports_a_setup_that_was_cancelled_before_it_started() {
         token.cancel();
         let run = setup_salesforce(host.clone(), ConnectorType::Dbcom, salesforce_params(), config, false, token);
         assert!(matches!(block_on(run), Err(SetupFailure { cancelled: true, .. })));
-        assert_eq!(host.actions(), ["salesforce:SETUP_STARTED", "salesforce:SETUP_CANCELLED"]);
+        assert_eq!(host.steps(), ["AuthStarted", "AuthCancelled"]);
     }
 }
 
@@ -460,17 +393,17 @@ fn trino_oauth_authorizes_through_the_loopback_server_and_requests_the_token() {
     })));
     block_on(setup_trino(host.clone(), trino_oauth_params(), true, CancellationToken::new())).unwrap();
     assert_eq!(
-        host.actions(),
+        host.steps(),
         [
-            "trino:OAUTH_STARTED",
-            "trino:GENERATING_PKCE_CHALLENGE",
-            "trino:GENERATED_PKCE_CHALLENGE",
-            "trino:OAUTH_BROWSER_OPENED",
-            "trino:RECEIVED_OAUTH_CODE",
-            "trino:REQUESTING_ACCESS_TOKEN",
-            "trino:RECEIVED_ACCESS_TOKEN",
-            "trino:TRINO_CHANNEL_SETUP_STARTED",
-            "trino:TRINO_CHANNEL_READY",
+            "AuthStarted",
+            "PkceGenerationStarted",
+            "PkceGenerated",
+            "WaitingForOAuthCodeViaLink",
+            "OAuthCodeReceived",
+            "AccessTokenRequested",
+            "AccessTokenReceived",
+            "ChannelSetupStarted",
+            "ChannelReady",
         ]
     );
     let url = host.opened.borrow()[0].clone();
@@ -490,14 +423,7 @@ fn trino_oauth_authorizes_through_the_loopback_server_and_requests_the_token() {
     // The channel is the one owner of the token, the steps carry neither the verifier, the code nor the token
     let ConnectionChannel::Trino(opened) = host.ready_channel() else { panic!("a Trino channel") };
     assert_eq!(opened.access_token().map(|token| token.access_token), Some("access-1".to_string()));
-    let steps = format!(
-        "{:?}",
-        host.dispatched
-            .borrow()
-            .iter()
-            .filter(|action| !matches!(action, ConnectionAction::Trino(TrinoAction::ChannelReady(_))))
-            .collect::<Vec<_>>()
-    );
+    let steps = host.debug_without_channel();
     for secret in ["verifier", "auth-code", "access-1", "refresh-1"] {
         assert!(!steps.contains(secret), "{secret} in {steps}");
     }
@@ -510,7 +436,7 @@ fn trino_oauth_fails_on_a_foreign_state_an_error_and_a_missing_loopback_server()
         *host.loopback.borrow_mut() = answer;
         let message =
             failure_message(block_on(setup_trino(host.clone(), trino_oauth_params(), false, CancellationToken::new())));
-        assert_eq!(host.actions().last().map(String::as_str), Some("trino:OAUTH_FAILED"));
+        assert_eq!(host.steps().last().map(String::as_str), Some("AuthFailed"));
         message
     };
     let forged = run(Some(Box::new(|_| {
@@ -564,8 +490,8 @@ fn trino_oauth_takes_the_default_redirect_and_scopes_and_hands_the_token_to_the_
     assert_eq!(query_param(&format!("?{body}"), "redirect_uri"), Some(redirect), "{body}");
     // The code stays with the setup
     let mut connection = ConnectionState::from_params("c1", ConnectionParams::new(ConnectorType::Trino, params), 0.0);
-    for action in host.dispatched.borrow().iter() {
-        connection.apply(action.clone(), 1000.0).unwrap();
+    for event in host.reported.borrow().iter() {
+        connection.apply(ConnectionAction::Setup { epoch: 0, event: event.clone() }, 1000.0).unwrap();
     }
     assert_eq!(connection.health(), ConnectionHealth::Connecting);
     // The channel of the connection is the one owner of the token
@@ -586,8 +512,8 @@ fn trino_oauth_fails_on_bad_callbacks_and_tokens_and_without_its_settings() {
         *host.loopback.borrow_mut() = Some(Box::new(move |_| Ok(callback.clone())));
         host.responses.borrow_mut().extend(token);
         let message = failure_message(block_on(setup_trino(host.clone(), params, false, CancellationToken::new())));
-        assert_eq!(host.actions().last().map(String::as_str), Some("trino:OAUTH_FAILED"));
-        assert_eq!(host.error("trino:OAUTH_FAILED").message, message);
+        assert_eq!(host.steps().last().map(String::as_str), Some("AuthFailed"));
+        assert_eq!(host.error("AuthFailed").message, message);
         (message, host)
     };
     let callback = |code: Option<&str>, error: Option<&str>| OAuthCallback {
@@ -601,7 +527,7 @@ fn trino_oauth_fails_on_bad_callbacks_and_tokens_and_without_its_settings() {
     assert_eq!(run(params(), callback(None, None), None).0, "No authorization code received");
     let (message, host) = run(params(), callback(Some("code"), None), Some(HttpResponse::new(401, "unauthorized")));
     assert!(message.contains("401"), "{message}");
-    assert!(!host.actions().iter().any(|action| action == "trino:TRINO_CHANNEL_READY"));
+    assert!(!host.steps().iter().any(|step| step == "ChannelReady"));
     // A response that echoes credentials is redacted
     let echoed =
         json!({ "error": "invalid_grant", "refresh_token": "refresh-secret", "code_verifier": "verifier-secret" });
@@ -614,7 +540,7 @@ fn trino_oauth_fails_on_bad_callbacks_and_tokens_and_without_its_settings() {
     without.insert("auth".into(), json!({ "authType": "AUTH_OAUTH" }));
     let (message, host) = run(without, OAuthCallback::default(), None);
     assert!(message.contains("OAuth configuration"), "{message}");
-    assert_eq!(host.actions(), ["trino:OAUTH_STARTED", "trino:OAUTH_FAILED"]);
+    assert_eq!(host.steps(), ["AuthStarted", "AuthFailed"]);
     assert!(host.opened.borrow().is_empty());
 }
 
@@ -625,7 +551,7 @@ fn trino_oauth_is_cancelled_while_it_waits_for_the_callback() {
     host.cancel_in_flow.set(true);
     let result = block_on(setup_trino(host.clone(), trino_oauth_params(), false, CancellationToken::new()));
     assert!(matches!(result, Err(SetupFailure { cancelled: true, .. })));
-    assert_eq!(host.actions().last().map(String::as_str), Some("trino:OAUTH_CANCELLED"));
+    assert_eq!(host.steps().last().map(String::as_str), Some("AuthCancelled"));
     assert!(host.sent.borrow().is_empty());
 }
 
@@ -636,7 +562,7 @@ fn trino_oauth_is_cancelled_while_it_waits_for_the_callback() {
 fn the_health_check_runs_the_probe_of_the_connector_through_the_executor() {
     let host = Rc::new(FakeHost::default());
     block_on(check_health(host.clone(), ConnectorType::Trino, CancellationToken::new())).unwrap();
-    assert_eq!(host.actions(), ["connection:HEALTH_CHECK_STARTED", "connection:HEALTH_CHECK_SUCCEEDED"]);
+    assert_eq!(host.steps(), ["HealthCheckStarted", "HealthCheckSucceeded"]);
     let probes = host.probes.borrow();
     let (query, metadata) = &probes[0];
     assert_eq!(query.as_str(), ConnectorType::Trino.connector().health_probe());
@@ -659,8 +585,8 @@ fn the_health_check_fails_with_the_error_of_the_probe() {
         (failure.message.as_str(), failure.data.get("status").map(String::as_str)),
         ("Unauthorized", Some("401"))
     );
-    assert_eq!(host.actions(), ["connection:HEALTH_CHECK_STARTED", "connection:HEALTH_CHECK_FAILED"]);
-    assert_eq!(host.error("connection:HEALTH_CHECK_FAILED"), rejected);
+    assert_eq!(host.steps(), ["HealthCheckStarted", "HealthCheckFailed"]);
+    assert_eq!(host.error("HealthCheckFailed"), rejected);
 
     // A probe without a table fails as well
     let host = Rc::new(FakeHost::default());
@@ -676,7 +602,7 @@ fn the_health_check_fails_with_the_error_of_the_probe() {
     token.cancel();
     let result = block_on(check_health(host.clone(), ConnectorType::Trino, token));
     assert!(matches!(result, Err(SetupFailure { cancelled: true, .. })));
-    assert_eq!(host.actions(), ["connection:HEALTH_CHECK_STARTED", "connection:HEALTH_CHECK_CANCELLED"]);
+    assert_eq!(host.steps(), ["HealthCheckStarted", "HealthCheckCancelled"]);
     assert!(host.probes.borrow().is_empty());
 }
 
@@ -708,18 +634,13 @@ fn redirect_callback(url: &str) -> Result<OAuthRedirectData, HostError> {
 }
 
 /// The responses of the token, the user info and the Data Cloud token
-fn salesforce_responses(host: &FakeHost, user_info: bool) {
+fn salesforce_responses(host: &FakeHost, user_info: Option<Value>) {
     let mut responses = host.responses.borrow_mut();
     responses.push_back(json_response(json!({
         "access_token": "core-token", "instance_url": "https://example.my.salesforce.com", "id": "https://login/id/org/user",
         "issued_at": "1700000000000", "token_type": "Bearer", "scope": "api cdp_query_api",
     })));
-    if user_info {
-        responses
-            .push_back(json_response(json!({ "preferred_username": "user@example.com", "organization_id": "org-1" })));
-    } else {
-        responses.push_back(HttpResponse::new(403, "forbidden"));
-    }
+    responses.push_back(user_info.map_or(HttpResponse::new(403, "forbidden"), json_response));
     responses.push_back(json_response(json!({
         "access_token": "eyJhbGciOiJSUzI1NiJ9.eyJleHAiOjE4MDAwMDAwMDAsImF1ZGllbmNlVGVuYW50SWQiOiJ0ZW5hbnQifQ.c2ln",
         "instance_url": "tenant.c360a.salesforce.com", "token_type": "Bearer", "expires_in": 7200,
@@ -732,8 +653,8 @@ fn salesforce_logs_in_and_hands_the_hyper_channel_with_the_tokens_to_the_connect
     host.now.set(1_000.0);
     *host.redirect.borrow_mut() = Some(Box::new(redirect_callback));
     host.event.set(Some(OAuthFlowEvent::WindowOpened));
-    salesforce_responses(&host, true);
-    let result = block_on(setup_salesforce(
+    salesforce_responses(&host, Some(json!({ "preferred_username": "user@example.com", "email": "mail@example.com" })));
+    block_on(setup_salesforce(
         host.clone(),
         ConnectorType::Dbcom,
         salesforce_params(),
@@ -742,13 +663,13 @@ fn salesforce_logs_in_and_hands_the_hyper_channel_with_the_tokens_to_the_connect
         CancellationToken::new(),
     ))
     .unwrap();
-    assert_eq!(result.user_info.as_ref().and_then(|info| info.preferred_username.as_deref()), Some("user@example.com"));
+    assert_eq!(host.event("LoggedInAs"), SetupEvent::LoggedInAs("user@example.com".into()));
     // The steps of the login, the full list is pinned by the Trino login above
-    let actions = host.actions();
-    assert_eq!(actions.first().map(String::as_str), Some("salesforce:SETUP_STARTED"));
-    assert_eq!(actions.last().map(String::as_str), Some("salesforce:SF_CHANNEL_READY"));
-    for step in ["salesforce:RECEIVED_CORE_USER_INFO", "salesforce:RECEIVED_DATA_CLOUD_ACCESS_TOKEN"] {
-        assert!(actions.iter().any(|action| action == step), "{step}: {actions:?}");
+    let steps = host.steps();
+    assert_eq!(steps.first().map(String::as_str), Some("AuthStarted"));
+    assert_eq!(steps.last().map(String::as_str), Some("ChannelReady"));
+    for step in ["LoggedInAs", "DataCloudTokenReceived"] {
+        assert!(steps.iter().any(|reached| reached == step), "{step}: {steps:?}");
     }
     // The channel is the one owner of the tokens, the host connects nothing
     let ConnectionChannel::Salesforce(channel) = host.ready_channel() else { panic!("a Salesforce channel") };
@@ -762,25 +683,33 @@ fn salesforce_logs_in_and_hands_the_hyper_channel_with_the_tokens_to_the_connect
     assert!(auth.get("authorization").is_some_and(|value| value.starts_with("Bearer eyJ")));
     assert_eq!(auth.get("audience"), Some("tenant"));
     // The steps carry neither the verifier, the code nor a token
-    let steps = format!(
-        "{:?}",
-        host.dispatched
-            .borrow()
-            .iter()
-            .filter(|action| !matches!(action, ConnectionAction::Salesforce(SalesforceAction::ChannelReady(_))))
-            .collect::<Vec<_>>()
-    );
+    let steps = host.debug_without_channel();
     for secret in ["verifier", "core-code", "core-token", "eyJ"] {
         assert!(!steps.contains(secret), "{secret} in {steps}");
     }
 }
 
 #[test]
+fn salesforce_takes_the_email_as_the_account_of_a_login_without_a_username() {
+    let host = Rc::new(FakeHost::default());
+    *host.redirect.borrow_mut() = Some(Box::new(redirect_callback));
+    salesforce_responses(&host, Some(json!({ "email": "mail@example.com" })));
+    let login = authenticate_salesforce(
+        host.clone(),
+        salesforce_params(),
+        salesforce_config(),
+        false,
+        CancellationToken::new(),
+    );
+    block_on(login).unwrap();
+    assert_eq!(host.event("LoggedInAs"), SetupEvent::LoggedInAs("mail@example.com".into()));
+}
+
+#[test]
 fn salesforce_authenticates_without_a_channel_and_skips_a_missing_user_info() {
     let host = Rc::new(FakeHost::default());
-    host.login.set(true);
     *host.redirect.borrow_mut() = Some(Box::new(redirect_callback));
-    salesforce_responses(&host, false);
+    salesforce_responses(&host, None);
     let authentication = block_on(authenticate_salesforce(
         host.clone(),
         salesforce_params(),
@@ -791,12 +720,12 @@ fn salesforce_authenticates_without_a_channel_and_skips_a_missing_user_info() {
     .unwrap();
     assert_eq!(authentication.tokens.core.access_token, "core-token");
     assert!(authentication.user_info.is_none());
-    assert!(!host.actions().contains(&"salesforce:RECEIVED_CORE_USER_INFO".to_string()));
-    // The listener of the login hears the names of the steps, the tokens are only in the outcome
-    let steps = host.login_steps.borrow();
-    assert_eq!(steps.first().copied(), Some("SETUP_STARTED"));
-    assert_eq!(steps.last().copied(), Some("RECEIVED_DATA_CLOUD_ACCESS_TOKEN"));
-    assert!(!steps.iter().any(|step| step.contains("USER_INFO") || step.contains("CHANNEL")), "{steps:?}");
+    assert!(!host.steps().contains(&"LoggedInAs".to_string()));
+    // The login opens no channel, the tokens are only in the outcome
+    let steps = host.steps();
+    assert_eq!(steps.first().map(String::as_str), Some("AuthStarted"));
+    assert_eq!(steps.last().map(String::as_str), Some("DataCloudTokenReceived"));
+    assert!(!steps.iter().any(|step| step.contains("Channel")), "{steps:?}");
 }
 
 #[test]
@@ -819,7 +748,7 @@ fn salesforce_fails_and_cancels() {
         CancellationToken::new(),
     );
     assert_eq!(failure_message(block_on(run)), "User denied access");
-    assert_eq!(host.actions().last().map(String::as_str), Some("salesforce:SETUP_FAILED"));
+    assert_eq!(host.steps().last().map(String::as_str), Some("AuthFailed"));
 
     // Cancelled while the redirect page waits
     let host = Rc::new(FakeHost::default());
@@ -834,7 +763,7 @@ fn salesforce_fails_and_cancels() {
         CancellationToken::new(),
     );
     assert!(matches!(block_on(run), Err(SetupFailure { cancelled: true, .. })));
-    assert_eq!(host.actions().last().map(String::as_str), Some("salesforce:SETUP_CANCELLED"));
+    assert_eq!(host.steps().last().map(String::as_str), Some("AuthCancelled"));
 
     // Without the redirect page of the app
     let host = Rc::new(FakeHost::default());
@@ -848,7 +777,7 @@ fn salesforce_fails_and_cancels() {
         CancellationToken::new(),
     );
     assert!(failure_message(block_on(run)).contains("redirect"));
-    assert_eq!(host.actions(), ["salesforce:SETUP_STARTED", "salesforce:SETUP_FAILED"]);
+    assert_eq!(host.steps(), ["AuthStarted", "AuthFailed"]);
 
     // A callback of another flow, and one without a code
     for (answer, message) in [
@@ -876,7 +805,7 @@ fn salesforce_fails_and_cancels() {
         );
         let failure = failure_message(block_on(run));
         assert!(failure.contains(message), "{failure}");
-        assert_eq!(host.error("salesforce:SETUP_FAILED").message, failure);
+        assert_eq!(host.error("AuthFailed").message, failure);
         assert!(host.sent.borrow().is_empty());
     }
 
@@ -894,14 +823,14 @@ fn salesforce_fails_and_cancels() {
     );
     failure_message(block_on(run));
     assert_eq!(host.sent.borrow().len(), 1);
-    assert_eq!(host.actions().last().map(String::as_str), Some("salesforce:SETUP_FAILED"));
+    assert_eq!(host.steps().last().map(String::as_str), Some("AuthFailed"));
 }
 
 #[test]
 fn salesforce_exchanges_the_code_with_the_verifier_and_attaches_no_database_for_data_cloud() {
     let host = Rc::new(FakeHost::default());
     *host.redirect.borrow_mut() = Some(Box::new(redirect_callback));
-    salesforce_responses(&host, true);
+    salesforce_responses(&host, Some(json!({ "preferred_username": "user@example.com", "email": "mail@example.com" })));
     let run = setup_salesforce(
         host.clone(),
         ConnectorType::SalesforceDataCloud,
@@ -939,9 +868,9 @@ fn hyper_connects_the_channel_of_its_protocol() {
     for (protocol, kind) in [("WASM", HyperChannelKind::Embedded), ("V3_GRPC", HyperChannelKind::Grpc)] {
         let host = Rc::new(FakeHost::default());
         block_on(setup_hyper(host.clone(), hyper_params(protocol), CancellationToken::new())).unwrap();
-        assert_eq!(host.actions(), ["hyper:HYPER_CHANNEL_SETUP_STARTED", "hyper:HYPER_CHANNEL_READY"]);
+        assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelReady"]);
         assert_eq!(host.ready_channel(), ConnectionChannel::Host(9));
-        let params = host.params("hyper:HYPER_CHANNEL_READY");
+        let params = host.params();
         assert!(params.get("draftRows").is_none());
         assert_eq!(params["protocol"], protocol);
         assert_eq!(host.hyper_channels.borrow()[0].kind, kind);
@@ -956,11 +885,9 @@ fn hyper_without_a_protocol_connects_the_embedded_hyper_and_is_online() {
     block_on(setup_hyper(host.clone(), params, CancellationToken::new())).unwrap();
     assert_eq!(host.hyper_channels.borrow()[0].kind, HyperChannelKind::Embedded);
     let mut connection = ConnectionState::from_params("c", ConnectionParams::default_for(ConnectorType::Hyper), 0.0);
-    let ready = HyperAction::ChannelReady {
-        channel: ConnectionChannel::Host(9),
-        params: host.params("hyper:HYPER_CHANNEL_READY"),
-    };
-    connection.apply(ConnectionAction::Hyper(ready), 0.0).unwrap();
+    for event in host.reported.borrow().iter() {
+        connection.apply(ConnectionAction::Setup { epoch: 0, event: event.clone() }, 0.0).unwrap();
+    }
     assert_eq!(connection.health(), ConnectionHealth::Online);
 }
 
@@ -968,7 +895,7 @@ fn hyper_without_a_protocol_connects_the_embedded_hyper_and_is_online() {
 fn hyper_over_http_is_a_channel_of_the_connection_with_the_metadata_as_headers() {
     let host = Rc::new(FakeHost::default());
     block_on(setup_hyper(host.clone(), hyper_params("V3_HTTP"), CancellationToken::new())).unwrap();
-    assert_eq!(host.actions(), ["hyper:HYPER_CHANNEL_SETUP_STARTED", "hyper:HYPER_CHANNEL_READY"]);
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelReady"]);
     // The host connects nothing
     assert!(host.hyper_channels.borrow().is_empty());
     let ConnectionChannel::HyperHttp { channel, auth } = host.ready_channel() else {
@@ -986,7 +913,7 @@ fn hyper_over_http_is_a_channel_of_the_connection_with_the_metadata_as_headers()
     let mut params = hyper_params("V3_HTTP");
     params.insert("endpoint".into(), json!(""));
     block_on(setup_hyper(host.clone(), params, CancellationToken::new())).unwrap_err();
-    assert_eq!(host.actions(), ["hyper:HYPER_CHANNEL_SETUP_STARTED", "hyper:HYPER_CHANNEL_SETUP_FAILED"]);
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelSetupFailed"]);
 }
 
 #[test]
@@ -997,7 +924,7 @@ fn a_cancelled_setup_stops_waiting_for_a_connect_and_closes_its_channel_later() 
     let result = block_on(setup_hyper(host.clone(), hyper_params("V3_GRPC"), CancellationToken::new()));
     // The setup ends at the cancellation while the connect hangs
     assert!(matches!(result, Err(SetupFailure { cancelled: true, .. })));
-    assert_eq!(host.actions(), ["hyper:HYPER_CHANNEL_SETUP_STARTED", "hyper:HYPER_CHANNEL_SETUP_CANCELLED"]);
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelSetupCancelled"]);
     assert!(host.closed.borrow().is_empty());
     // The channel that connects later is closed
     connected.send(11);
@@ -1013,7 +940,7 @@ fn an_oauth_flow_without_a_random_state_fails() {
         failure_message(block_on(setup_trino(host.clone(), trino_oauth_params(), false, CancellationToken::new())));
     assert_eq!(message, "the platform has no crypto");
     assert!(host.opened.borrow().is_empty(), "no login without a state that binds its callback");
-    assert_eq!(host.actions().last().map(String::as_str), Some("trino:OAUTH_FAILED"));
+    assert_eq!(host.steps().last().map(String::as_str), Some("AuthFailed"));
 
     let host = Rc::new(FakeHost::default());
     host.no_random_id.set(true);
@@ -1036,7 +963,7 @@ fn hyper_links_need_their_token_and_speak_http() {
     let message =
         failure_message(block_on(setup_hyper(host.clone(), hyper_params("V3_HTTP_LINK"), CancellationToken::new())));
     assert!(message.starts_with("Open the link of this Hyper again"), "{message}");
-    assert_eq!(host.actions(), ["hyper:HYPER_CHANNEL_SETUP_STARTED", "hyper:HYPER_CHANNEL_SETUP_FAILED"]);
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelSetupFailed"]);
 
     let host = Rc::new(FakeHost::default());
     *host.link_token.borrow_mut() = Some("link-token".into());
@@ -1046,7 +973,7 @@ fn hyper_links_need_their_token_and_speak_http() {
     assert_eq!(auth.get("authorization"), Some("Bearer link-token"));
     assert_eq!(auth.get("ctx-tenant-id"), Some("tenant-123"));
     // The connection keeps the params of the link, without the token
-    let params = host.params("hyper:HYPER_CHANNEL_READY");
+    let params = host.params();
     assert_eq!(params["protocol"], "V3_HTTP_LINK");
     assert!(!format!("{params:?}").contains("link-token"));
 }
@@ -1059,13 +986,13 @@ fn hyper_fails_and_closes_a_channel_that_was_ready_after_the_cancellation() {
         failure_message(block_on(setup_hyper(host.clone(), hyper_params("V3_GRPC"), CancellationToken::new()))),
         "gRPC client is not available"
     );
-    assert_eq!(host.error("hyper:HYPER_CHANNEL_SETUP_FAILED"), DetailedError::new("gRPC client is not available"));
+    assert_eq!(host.error("ChannelSetupFailed"), DetailedError::new("gRPC client is not available"));
 
     let host = Rc::new(FakeHost::default());
     host.cancel_in_flow.set(true);
     let result = block_on(setup_hyper(host.clone(), hyper_params("V3_GRPC"), CancellationToken::new()));
     assert!(matches!(result, Err(SetupFailure { cancelled: true, .. })));
-    assert_eq!(host.actions(), ["hyper:HYPER_CHANNEL_SETUP_STARTED", "hyper:HYPER_CHANNEL_SETUP_CANCELLED"]);
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelSetupCancelled"]);
     assert_eq!(*host.closed.borrow(), [9]);
 }
 
@@ -1174,10 +1101,7 @@ fn salesforce_sets_up_a_connection_with_the_login_of_another_without_an_oauth_fl
         CancellationToken::new(),
     ))
     .unwrap();
-    assert_eq!(
-        host.actions(),
-        ["salesforce:SETUP_STARTED", "salesforce:SF_CHANNEL_SETUP_STARTED", "salesforce:SF_CHANNEL_READY"]
-    );
+    assert_eq!(host.steps(), ["AuthStarted", "ChannelSetupStarted", "ChannelReady"]);
     // No login page and no request
     assert!(host.opened.borrow().is_empty());
     assert!(host.sent.borrow().is_empty());
@@ -1241,7 +1165,7 @@ fn salesforce_fails_a_setup_whose_shared_login_cannot_be_refreshed() {
         CancellationToken::new(),
     ));
     assert!(result.is_err());
-    assert_eq!(host.actions(), ["salesforce:SETUP_STARTED", "salesforce:SETUP_FAILED"]);
+    assert_eq!(host.steps(), ["AuthStarted", "AuthFailed"]);
 }
 
 #[test]
@@ -1264,9 +1188,9 @@ fn trino_sets_up_a_connection_with_the_token_of_another_and_its_own_catalog() {
     params.insert("draftRows".into(), json!([]));
     block_on(setup_trino_with_credentials(host.clone(), params, first.credentials().clone(), CancellationToken::new()))
         .unwrap();
-    assert_eq!(host.actions(), ["trino:TRINO_CHANNEL_SETUP_STARTED", "trino:TRINO_CHANNEL_READY"]);
+    assert_eq!(host.steps(), ["ChannelSetupStarted", "ChannelReady"]);
     assert!(host.opened.borrow().is_empty());
-    assert!(host.params("trino:TRINO_CHANNEL_SETUP_STARTED").get("draftRows").is_none());
+    assert!(host.params().get("draftRows").is_none());
     let ConnectionChannel::Trino(second) = host.ready_channel() else { panic!("a Trino channel") };
     assert!(second.credentials().same(first.credentials()));
     assert!(second != first);

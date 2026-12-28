@@ -1,6 +1,6 @@
 //! The Trino channel of a connection, shared by every query that runs on the connection.
 //!
-//! The connection owns the channel from the moment its setup made it ready (`TrinoAction::ChannelReady`): the endpoint,
+//! The connection owns the channel from the moment its setup made it ready (`SetupEvent::ChannelReady`): the endpoint,
 //! the auth with the OAuth access token and the default catalog and schema. The endpoint, the auth and the token are the
 //! credentials of the login, which the connections of one authentication share
 //! (docs/design/connection_authentication.md). The queries of the connection (the ones of

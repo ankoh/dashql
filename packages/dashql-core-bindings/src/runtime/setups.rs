@@ -2,12 +2,12 @@
 //! `setupConnection`, `authenticateSalesforce` and `cancelSetup`.
 //!
 //! A setup drives the setup of the connector of its connection (`dashql_core_runtime::connection_setup`) on a host of
-//! the runtime: its actions go to the connection right away, the OAuth flows, the requests and the channels go through
+//! the runtime: its events go to the connection right away, the OAuth flows, the requests and the channels go through
 //! the platform, and the health check runs its probe as a query of the connection on the executor of the runtime. A
 //! connection whose channel is ready but that is not online yet runs the health check. A setup is known by an id, the
 //! id of its connection or of a login; a new setup of an id cancels the one that runs, a reset or a delete of the
 //! connection cancels it as well. Params that don't read fail the setup before it cancels the one that runs. A login
-//! has no connection: its listener hears the names of its steps (`login_step_name`), never a code, a verifier or a token,
+//! has no connection: its listener hears how far it got (`ConnectionStatus`), never a code, a verifier or a token,
 //! and its outcome holds the tokens.
 
 use std::collections::BTreeMap;
@@ -15,14 +15,15 @@ use std::future::Future;
 use std::rc::{Rc, Weak};
 
 use dashql_core_runtime::connection_setup::{
-    authenticate_salesforce, check_health, login_step_name, setup_hyper, setup_salesforce,
-    setup_salesforce_with_credentials, setup_trino, setup_trino_with_credentials, HyperChannelRequest, OAuthCallback,
-    OAuthEvents, OAuthHost, ProbeResult, SetupFailure, SetupHost, LOG_TARGET,
+    authenticate_salesforce, check_health, setup_hyper, setup_salesforce, setup_salesforce_with_credentials,
+    setup_trino, setup_trino_with_credentials, HyperChannelRequest, OAuthCallback, OAuthEvents, OAuthHost, ProbeResult,
+    SetupFailure, SetupHost, LOG_TARGET,
 };
 use dashql_core_runtime::connections::authentication::SharedCredentials;
 use dashql_core_runtime::connections::open_setup::OpenSetup;
 use dashql_core_runtime::connections::{
     ChannelId, ConnectionAction, ConnectionHealth, ConnectorType, DetailedError, JsonObject, OAuthPkceChallenge,
+    SetupEvent,
 };
 use dashql_core_runtime::executor::FailureKind;
 use dashql_core_runtime::host::{Host, HostError, LogLevel, OnHost};
@@ -42,7 +43,7 @@ use wasm_bindgen::JsCast;
 use super::changes::Slice;
 use super::connections::Connections;
 use crate::host::{field, host_value, string_field, JsPlatform};
-use crate::runtime::connections::view::JsonParams;
+use crate::runtime::connections::view::{ConnectionStatus, JsonParams};
 use crate::views::JsonValue;
 
 /// How a setup runs
@@ -117,12 +118,12 @@ pub(crate) struct RuntimeSetupHost {
     platform: JsPlatform,
     /// The id of the setup
     setup_id: String,
-    /// The connection that the actions go to, none for a login
+    /// The connection that the events go to, none for a login
     connection_id: Option<String>,
-    /// The setup attempt of the connection that the actions belong to, the connection ignores them once a later setup,
+    /// The setup attempt of the connection that the events belong to, the connection ignores them once a later setup,
     /// a reset or a delete replaced the attempt
     epoch: u64,
-    /// The listener of the steps of a login, it hears their names
+    /// The listener of a login, it hears how far the login got
     events: Option<Function>,
 }
 
@@ -262,17 +263,16 @@ impl OAuthHost for RuntimeSetupHost {
 }
 
 impl SetupHost for RuntimeSetupHost {
-    fn dispatch(&self, action: &ConnectionAction) {
-        // A login reports the names of its steps to its listener
+    fn report(&self, event: SetupEvent) {
+        // A login tells its listener how far it got
         let Some(connection_id) = &self.connection_id else {
-            if let (Some(events), Some(step)) = (&self.events, login_step_name(action)) {
-                let _ = events.call1(&JsValue::NULL, &JsValue::from_str(step));
+            if let (Some(events), Some(status)) = (&self.events, event.status()) {
+                let _ = events.call1(&JsValue::NULL, &JsValue::from(ConnectionStatus::from(status) as u8));
             }
             return;
         };
         let Some(connections) = self.connections.upgrade() else { return };
-        let step = ConnectionAction::SetupStep { epoch: self.epoch, step: Box::new(action.clone()) };
-        connections.apply_setup_step(connection_id, step);
+        connections.apply_setup_event(connection_id, ConnectionAction::Setup { epoch: self.epoch, event });
     }
 
     fn connect_hyper_channel(
@@ -356,9 +356,8 @@ fn connector_params(params: JsonParams, connector: ConnectorType) -> Result<Json
 }
 
 impl Connections {
-    /// Apply a step of a setup to its connection. The connection doesn't take the channel of a step that fails, a
-    /// channel of the host that belongs to no connection is closed.
-    pub(crate) fn apply_setup_step(self: &Rc<Self>, connection_id: &str, action: ConnectionAction) {
+    /// Apply an event of a setup to its connection. A channel of the host that the connection doesn't take is closed.
+    fn apply_setup_event(self: &Rc<Self>, connection_id: &str, action: ConnectionAction) {
         let channel = action.ready_channel();
         if let Err(error) = self.apply(connection_id, action, None) {
             if let Some(channel) = channel {
@@ -408,7 +407,7 @@ impl Connections {
         self.setups.borrow().iter().any(|setup| setup.id == setup_id)
     }
 
-    /// A host of a setup. The setup of a connection begins a setup attempt of the connection, its steps carry it.
+    /// A host of a setup. The setup of a connection begins a setup attempt of the connection, its events carry it.
     fn setup_host(
         self: &Rc<Self>,
         setup_id: &str,
@@ -465,7 +464,7 @@ impl Connections {
             Ok((connector, params))
         })();
         // Params that don't read fail the setup before it touches the connection: the setup that runs goes on. The
-        // attempt of a setup begins right away, the steps of the setup that it cancelled change nothing from now on.
+        // attempt of a setup begins right away, the events of the setup that it cancelled change nothing from now on.
         let started = prepared.map(|(connector, params)| {
             let (number, token) = self.start_setup(&connection_id);
             let host = self.setup_host(&connection_id, Some(connection_id.clone()), None);
@@ -506,9 +505,7 @@ impl Connections {
                     ConnectorType::Hyper => setup_hyper(host.clone(), params, token.clone()).await,
                     ConnectorType::Trino => setup_trino(host.clone(), params, force_relogin, token.clone()).await,
                     ConnectorType::SalesforceDataCloud | ConnectorType::Dbcom => {
-                        setup_salesforce(host.clone(), connector, params, config, force_relogin, token.clone())
-                            .await
-                            .map(|_| ())
+                        setup_salesforce(host.clone(), connector, params, config, force_relogin, token.clone()).await
                     }
                 },
             };

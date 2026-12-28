@@ -1,4 +1,4 @@
-//! The setup of a Hyper connection: which channel the params ask for and the actions of the connection.
+//! The setup of a Hyper connection: which channel the params ask for.
 //!
 //! The embedded Hyper (`WASM`) and the gRPC channel of the desktop app (`V3_GRPC`, through its native proxy) are
 //! channels of the host. A Hyper over HTTP (`V3_HTTP`) and the Hyper of a link (`V3_HTTP_LINK`, its HTTP API with the
@@ -11,7 +11,7 @@ use std::rc::Rc;
 use serde_json::Value;
 
 use super::{connect_channel, SetupFailure, SetupHost, LOG_TARGET};
-use crate::connections::{ConnectionAction, ConnectionChannel, DetailedError, HyperAction, JsonObject};
+use crate::connections::{ConnectionChannel, ConnectionStatus, DetailedError, JsonObject, SetupEvent};
 use crate::host::LogLevel;
 use crate::http::CancellationToken;
 use crate::hyper::link::hyper_link_channel_params;
@@ -72,7 +72,7 @@ fn http_channel(request: &HyperChannelRequest, client_context: Option<Value>) ->
     Ok(ConnectionChannel::HyperHttp { channel, auth })
 }
 
-/// Set up a Hyper connection with its params, the connection takes the channel with the ready step
+/// Set up a Hyper connection with its params, the connection takes the channel once it is ready
 pub async fn setup_hyper<H: SetupHost>(
     host: Rc<H>,
     params: JsonObject,
@@ -80,18 +80,17 @@ pub async fn setup_hyper<H: SetupHost>(
 ) -> Result<(), SetupFailure> {
     let mut params = params;
     params.remove("draftRows");
-    host.dispatch(&ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: params.clone() }));
+    host.report(SetupEvent::Started { status: ConnectionStatus::ChannelSetupStarted, params: params.clone() });
     let cancel = |host: &H| {
         host.log(LogLevel::Warn, "Cancelled setup", &[("target", LOG_TARGET)]);
-        host.dispatch(&ConnectionAction::Hyper(HyperAction::ChannelSetupCancelled(DetailedError::new(
-            super::CANCELLED_MESSAGE,
-        ))));
+        let error = Some(DetailedError::new(super::CANCELLED_MESSAGE));
+        host.report(SetupEvent::Ended { status: ConnectionStatus::ChannelSetupCancelled, error });
         Err(SetupFailure::cancelled())
     };
     let fail = |host: &H, failure: SetupFailure| {
         host.log(LogLevel::Warn, "Setup failed", &[("target", LOG_TARGET), ("error", &failure.message)]);
         let error = DetailedError { message: failure.message.clone(), data: failure.data.clone() };
-        host.dispatch(&ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error)));
+        host.report(SetupEvent::Ended { status: ConnectionStatus::ChannelSetupFailed, error: Some(error) });
         Err(failure)
     };
     if cancellation.is_cancelled() {
@@ -108,7 +107,7 @@ pub async fn setup_hyper<H: SetupHost>(
             Ok(channel) => channel,
             Err(message) => return fail(&host, SetupFailure::failed(message)),
         };
-        host.dispatch(&ConnectionAction::Hyper(HyperAction::ChannelReady { channel, params }));
+        host.report(SetupEvent::ChannelReady(channel));
         return Ok(());
     }
     // A cancellation stops the wait for the connect, a channel that is ready after it is closed
@@ -128,9 +127,6 @@ pub async fn setup_hyper<H: SetupHost>(
         host.close_channel(channel);
         return cancel(&host);
     }
-    host.dispatch(&ConnectionAction::Hyper(HyperAction::ChannelReady {
-        channel: ConnectionChannel::Host(channel),
-        params,
-    }));
+    host.report(SetupEvent::ChannelReady(ConnectionChannel::Host(channel)));
     Ok(())
 }

@@ -1263,15 +1263,14 @@ impl Runtime {
     }
 
     /// Log in to Salesforce with the params of the connector, without a connection, e.g. the login of the shell. The
-    /// names of the steps go to the listener (`login_step_name`, e.g. `REQUESTING_CORE_AUTH_TOKEN`), never a code or a token;
-    /// `cancelSetup` with the id stops the login. The outcome of a success has the tokens and the user.
+    /// listener hears how far the login got, never a code or a token; `cancelSetup` with the id stops the login. The outcome of a success has the tokens and the user.
     #[wasm_bindgen(js_name = authenticateSalesforce, unchecked_return_type = "Promise<SetupOutcome>")]
     pub fn authenticate_salesforce(
         &self,
         setup_id: String,
         params: JsValue,
         options: Option<Ts<SetupOptions>>,
-        #[wasm_bindgen(unchecked_param_type = "((step: string) => void) | null")] events: JsValue,
+        #[wasm_bindgen(unchecked_param_type = "((step: ConnectionStatus) => void) | null")] events: JsValue,
     ) -> Result<Promise, JsError> {
         let options = options.as_ref().map(from_js).transpose()?.unwrap_or_default();
         let serde_json::Value::Object(params) = JsonValue::of(&params).0 else {

@@ -1,8 +1,7 @@
 //! The setup of a Trino connection.
 //!
 //! Basic auth opens the channel right away. OAuth asks the host for the PKCE challenge and the state, opens the login
-//! with the loopback redirect of the platform, requests the access token over fetch and opens the channel with it. Every
-//! step is an action of the connection (`TrinoAction`); the PKCE verifier and the code stay in the setup, the connection
+//! with the loopback redirect of the platform, requests the access token over fetch and opens the channel with it. The PKCE verifier and the code stay in the setup, the connection
 //! owns the channel with the access token. The health check is a step of its own (`check_health`), the caller runs it
 //! once the channel is ready.
 
@@ -11,7 +10,8 @@ use std::rc::Rc;
 
 use super::{OAuthCallback, OAuthEvents, OAuthHost, SetupFailure, SetupHost, LOG_TARGET};
 use crate::connections::{
-    trino_session_defaults, ConnectionAction, DetailedError, JsonObject, OAuthPkceChallenge, TrinoAction,
+    trino_session_defaults, ConnectionChannel, ConnectionStatus, DetailedError, JsonObject, OAuthPkceChallenge,
+    SetupEvent,
 };
 use crate::executor::HostValue;
 use crate::host::{HostError, LogLevel};
@@ -26,7 +26,7 @@ pub const DEFAULT_OAUTH_CALLBACK_URL: &str = "http://localhost:56512/Callback";
 /// The scopes of the OAuth flow if the connection doesn't configure any
 pub const DEFAULT_OAUTH_SCOPES: [&str; 4] = ["openid", "email", "profile", "offline_access"];
 
-/// Set up a Trino connection with its params, the connection takes the channel with the ready step
+/// Set up a Trino connection with its params, the connection takes the channel once it is ready
 pub async fn setup_trino<H: SetupHost>(
     host: Rc<H>,
     mut params: JsonObject,
@@ -38,16 +38,17 @@ pub async fn setup_trino<H: SetupHost>(
     if channel.auth.auth_type != TrinoAuthType::OAuth {
         return ready_channel(&*host, params, SharedTrinoChannel::new(channel), &cancellation);
     }
-    let dispatch = |action: TrinoAction| host.dispatch(&ConnectionAction::Trino(action));
+    let reached = |status: ConnectionStatus| host.report(SetupEvent::Reached(status));
 
-    dispatch(TrinoAction::OAuthStarted { params: params.clone() });
-    // The flow fails or is cancelled with an action of the connection, the connection shows the error of the flow
+    host.report(SetupEvent::Started { status: ConnectionStatus::AuthStarted, params });
+    // The connection shows the error of a flow that failed
     let abort = || {
-        dispatch(TrinoAction::OAuthCancelled(DetailedError::new("OAuth flow was aborted")));
+        host.report(SetupEvent::Ended { status: ConnectionStatus::AuthCancelled, error: None });
         cancelled(&*host)
     };
     let fail = |message: String, data, value: Option<HostValue>| {
-        dispatch(TrinoAction::OAuthFailed(DetailedError::new(message.clone())));
+        let error = Some(DetailedError::new(message.clone()));
+        host.report(SetupEvent::Ended { status: ConnectionStatus::AuthFailed, error });
         host.log(LogLevel::Warn, "Setup failed", &[("target", LOG_TARGET), ("error", &message)]);
         let mut failure = SetupFailure::failed(message).with_value(value);
         failure.data = data;
@@ -62,13 +63,13 @@ pub async fn setup_trino<H: SetupHost>(
     }
 
     // The PKCE challenge and the state of the authorization request
-    dispatch(TrinoAction::GeneratingPkceChallenge);
+    reached(ConnectionStatus::PkceGenerationStarted);
     let (pkce, state) = match cancellation.run(generate(&*host)).await {
         None => return Err(abort()),
         Some(Err(error)) => return Err(fail_host(error)),
         Some(Ok(generated)) => generated,
     };
-    dispatch(TrinoAction::GeneratedPkceChallenge);
+    reached(ConnectionStatus::PkceGenerated);
     let callback_url =
         if oauth.callback_url.is_empty() { DEFAULT_OAUTH_CALLBACK_URL.to_string() } else { oauth.callback_url.clone() };
     let url = authorization_url(&oauth, &callback_url, &pkce, &state, force_relogin);
@@ -83,7 +84,7 @@ pub async fn setup_trino<H: SetupHost>(
         let authorizing = authorizing.clone();
         Rc::new(move |event| {
             if event == OAuthFlowEvent::ExternalBrowserOpened && authorizing.get() {
-                host.dispatch(&ConnectionAction::Trino(TrinoAction::OAuthBrowserOpened));
+                host.report(SetupEvent::Reached(ConnectionStatus::WaitingForOAuthCodeViaLink));
             }
         })
     };
@@ -110,10 +111,10 @@ pub async fn setup_trino<H: SetupHost>(
     let Some(code) = callback.code.filter(|code| !code.is_empty()) else {
         return Err(fail("No authorization code received".into(), Default::default(), None));
     };
-    dispatch(TrinoAction::ReceivedOAuthCode);
+    reached(ConnectionStatus::OAuthCodeReceived);
 
     // The access token for the code
-    dispatch(TrinoAction::RequestingAccessToken);
+    reached(ConnectionStatus::AccessTokenRequested);
     if cancellation.is_cancelled() {
         return Err(abort());
     }
@@ -131,10 +132,10 @@ pub async fn setup_trino<H: SetupHost>(
         cancellation.run(host.fetch(request, &cancellation)).await.map(FetchOutcome::from).ok_or_else(abort)?;
     let token =
         read_token_response(&outcome, host.now() as i64).map_err(|error| fail(error.message, error.data, None))?;
-    dispatch(TrinoAction::ReceivedAccessToken);
+    reached(ConnectionStatus::AccessTokenReceived);
     channel.access_token = Some(token);
-    dispatch(TrinoAction::ChannelSetupStarted { params });
-    dispatch(TrinoAction::ChannelReady(SharedTrinoChannel::new(channel)));
+    reached(ConnectionStatus::ChannelSetupStarted);
+    host.report(SetupEvent::ChannelReady(ConnectionChannel::Trino(SharedTrinoChannel::new(channel))));
     Ok(())
 }
 
@@ -160,13 +161,12 @@ fn ready_channel<H: SetupHost>(
     channel: SharedTrinoChannel,
     cancellation: &CancellationToken,
 ) -> Result<(), SetupFailure> {
-    let dispatch = |action: TrinoAction| host.dispatch(&ConnectionAction::Trino(action));
-    dispatch(TrinoAction::ChannelSetupStarted { params });
+    host.report(SetupEvent::Started { status: ConnectionStatus::ChannelSetupStarted, params });
     if cancellation.is_cancelled() {
-        dispatch(TrinoAction::ChannelSetupCancelled(DetailedError::new("The setup was aborted")));
+        host.report(SetupEvent::Ended { status: ConnectionStatus::ChannelSetupCancelled, error: None });
         return Err(cancelled(host));
     }
-    dispatch(TrinoAction::ChannelReady(channel));
+    host.report(SetupEvent::ChannelReady(ConnectionChannel::Trino(channel)));
     Ok(())
 }
 

@@ -1,6 +1,6 @@
 //! The channel of a Salesforce connection, shared by every query that runs on the connection.
 //!
-//! The connection owns the channel from the moment its setup made it ready (`SalesforceAction::ChannelReady`): the HTTP
+//! The connection owns the channel from the moment its setup made it ready (`SetupEvent::ChannelReady`): the HTTP
 //! API of the Hyper of Data Cloud and the credentials of the login, the core token and the Data Cloud token. The
 //! credentials are the one owner of the tokens: the queries and the catalog loader read them through the channel, and
 //! the connections of one authentication share them (docs/design/connection_authentication.md). A Data Cloud token

@@ -1,11 +1,10 @@
 //! The health check of a new channel: the probe query of the connector through the query executor of the host, so it
-//! shows up in the query viewer like any other query. The check reports its start and its end as actions of the
-//! connection.
+//! shows up in the query viewer like any other query. The check reports its start and its end to the connection.
 
 use std::rc::Rc;
 
 use super::{ProbeResult, SetupFailure, SetupHost};
-use crate::connections::{ConnectionAction, ConnectorType, DetailedError};
+use crate::connections::{ConnectionStatus, ConnectorType, DetailedError, SetupEvent};
 use crate::http::CancellationToken;
 use crate::query::{QueryMetadata, QueryType};
 
@@ -29,7 +28,7 @@ pub async fn check_health<H: SetupHost>(
     connector: ConnectorType,
     cancellation: CancellationToken,
 ) -> Result<(), SetupFailure> {
-    host.dispatch(&ConnectionAction::HealthCheckStarted);
+    host.report(SetupEvent::Reached(ConnectionStatus::HealthCheckStarted));
     let metadata = health_check_metadata();
     // A check that is cancelled before its probe doesn't run it
     let probe = if cancellation.is_cancelled() {
@@ -39,12 +38,12 @@ pub async fn check_health<H: SetupHost>(
         cancellation.run(call).await
     };
     if cancellation.is_cancelled() {
-        host.dispatch(&ConnectionAction::HealthCheckCancelled);
+        host.report(SetupEvent::Ended { status: ConnectionStatus::HealthCheckCancelled, error: None });
         return Err(SetupFailure::cancelled());
     }
     let (error, value) = match probe {
         Some(Ok(ProbeResult::Finished { has_table: true })) => {
-            host.dispatch(&ConnectionAction::HealthCheckSucceeded);
+            host.report(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
             return Ok(());
         }
         None | Some(Ok(ProbeResult::Finished { has_table: false })) => {
@@ -53,7 +52,7 @@ pub async fn check_health<H: SetupHost>(
         Some(Ok(ProbeResult::Failed(error))) => (error, None),
         Some(Err(error)) => (DetailedError::new(error.message()), error.value().cloned()),
     };
-    host.dispatch(&ConnectionAction::HealthCheckFailed(error.clone()));
+    host.report(SetupEvent::Ended { status: ConnectionStatus::HealthCheckFailed, error: Some(error.clone()) });
     let mut failure = SetupFailure::failed(error.message).with_value(value);
     failure.data = error.data;
     Err(failure)

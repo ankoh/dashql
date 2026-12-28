@@ -1,8 +1,7 @@
 //! The state of a connection and the actions on it.
 //!
 //! A connection owns its catalog, the catalog entry of the relations that the catalog loader publishes and the script
-//! with the functions of the connection. Its setup runs in the host: the host reports every step as an action, with
-//! the time it happened, and the connector of the connection applies it to the details. An action changes the
+//! with the functions of the connection. Its setup runs in the host and reports its events (`SetupEvent`). An action changes the
 //! connection in place and returns what the host does afterwards, e.g. cancelling the running catalog updates of a
 //! connection that is reset. The host does it before anything else runs, a pending publication into the catalog then
 //! fails before it publishes into the cleared catalog.
@@ -14,17 +13,14 @@ pub mod authentication;
 mod catalog_updates;
 pub mod connector;
 mod details;
-mod hyper;
 pub mod label;
 pub mod open_setup;
 mod params;
 pub mod registry;
-mod salesforce;
+mod setup;
 pub mod sharing;
-mod trino;
 
 use std::cell::RefCell;
-use std::fmt;
 use std::rc::Rc;
 
 use dashql_buffers::analyzer::QualifiedTableNameT;
@@ -41,85 +37,19 @@ pub use catalog_updates::{
 pub use details::{
     CatalogNameDefaults, ChannelId, ConnectionChannel, ConnectionDetails, DetailedError, OAuthPkceChallenge, Timestamp,
 };
-pub use hyper::HyperAction;
 pub(crate) use params::object;
 pub use params::{
     string_field, trino_session_defaults, ConnectionParams, ConnectorType, JsonObject, TrinoSessionDefaults,
     CONNECTOR_TYPES, DEFAULT_DATABASE_NAME, HYPER_CLOUD_DEFAULT_DATABASE_NAME, HYPER_DEFAULT_SCHEMA,
     SALESFORCE_CATALOG_DATABASE, SALESFORCE_CATALOG_SCHEMA,
 };
-pub use salesforce::SalesforceAction;
-pub use trino::TrinoAction;
+pub use setup::{ConnectionHealth, ConnectionStatus, SetupEvent};
 
 use crate::catalog_loader::sql::function_script_header;
 use crate::handles::HandleEffect;
 pub use crate::workbook::CatalogHandle;
 use crate::workbook::{new_catalog, next_revision, ScriptConnection, ScriptConnectionProfile};
 use dashql_buffers::formatting::FormattingDialect;
-
-/// How far the setup of a connection got
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConnectionStatus {
-    NotStarted,
-
-    // The health check
-    HealthCheckStarted,
-    HealthCheckFailed,
-    HealthCheckCancelled,
-    HealthCheckSucceeded,
-
-    // The channel setup
-    ChannelSetupStarted,
-    ChannelSetupFailed,
-    ChannelSetupCancelled,
-    ChannelReady,
-
-    // OAuth
-    AuthStarted,
-    AuthCancelled,
-    AuthFailed,
-    PkceGenerationStarted,
-    PkceGenerated,
-    WaitingForOAuthCodeViaWindow,
-    WaitingForOAuthCodeViaLink,
-    OAuthCodeReceived,
-    AccessTokenRequested,
-    AccessTokenReceived,
-
-    // The OAuth of Salesforce
-    DataCloudTokenRequested,
-    DataCloudTokenReceived,
-    CoreAccessTokenReceived,
-}
-
-/// The health of a connection
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ConnectionHealth {
-    NotStarted,
-    Connecting,
-    Cancelled,
-    Online,
-    Failed,
-}
-
-impl ConnectionHealth {
-    /// Is a connection connected or connecting? An open connection keeps its protocol and can't be merged.
-    pub fn is_open(self) -> bool {
-        matches!(self, ConnectionHealth::Connecting | ConnectionHealth::Online)
-    }
-}
-
-impl fmt::Display for ConnectionHealth {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(match self {
-            ConnectionHealth::NotStarted => "Not Started",
-            ConnectionHealth::Connecting => "Connecting",
-            ConnectionHealth::Cancelled => "Cancelled",
-            ConnectionHealth::Online => "Online",
-            ConnectionHealth::Failed => "Failed",
-        })
-    }
-}
 
 /// An action on a connection
 #[derive(Debug, Clone, PartialEq)]
@@ -140,15 +70,6 @@ pub enum ConnectionAction {
     /// Switch a connection that was never configured to another connector
     SwitchConnectorType(ConnectorType),
 
-    /// The health check started
-    HealthCheckStarted,
-    /// The health check was cancelled
-    HealthCheckCancelled,
-    /// The health check failed
-    HealthCheckFailed(DetailedError),
-    /// The health check succeeded, the connection is online
-    HealthCheckSucceeded,
-
     /// Executed statements touched relations, the catalog loader asks the connection about them
     RelationsTouched(Vec<QualifiedTableNameT>),
     /// The functions of the connection changed, e.g. an extension installed some, the catalog loader reads them. The
@@ -162,16 +83,9 @@ pub enum ConnectionAction {
     /// The error is that of an update that didn't succeed.
     CatalogUpdateFinished { task_id: u32, status: CatalogUpdateTaskStatus, error: Option<DetailedError> },
 
-    /// A step of the setup of a Hyper connection
-    Hyper(HyperAction),
-    /// A step of the setup of a Trino connection
-    Trino(TrinoAction),
-    /// A step of the setup of a Salesforce or Database.com connection
-    Salesforce(SalesforceAction),
-
-    /// A step of a setup attempt (`begin_setup`): a health check or an action of the connector. A step of an attempt
-    /// that a later setup, a reset or a delete replaced changes nothing, the channel of a ready step is closed.
-    SetupStep { epoch: u64, step: Box<ConnectionAction> },
+    /// An event of a setup attempt (`begin_setup`). An event of an attempt that a later setup, a reset or a delete
+    /// replaced changes nothing, the channel of a ready one is closed.
+    Setup { epoch: u64, event: SetupEvent },
 
     /// The refresh of a token of the channel failed: the connection that is online fails with the error, its channel
     /// stays until the user sets it up again. `epoch` is the setup epoch of the channel that the refresh ran on, a
@@ -180,12 +94,11 @@ pub enum ConnectionAction {
 }
 
 impl ConnectionAction {
-    /// The channel of the host that a ready step hands to the connection, none for other actions and for the channels
-    /// that the connection speaks itself
+    /// The channel of the host that a setup hands to the connection, none for other actions and for the channels that
+    /// the connection speaks itself
     pub fn ready_channel(&self) -> Option<ChannelId> {
         match self {
-            ConnectionAction::Hyper(HyperAction::ChannelReady { channel, .. }) => channel.host_handle(),
-            ConnectionAction::SetupStep { step, .. } => step.ready_channel(),
+            ConnectionAction::Setup { event: SetupEvent::ChannelReady(channel), .. } => channel.host_handle(),
             _ => None,
         }
     }
@@ -226,8 +139,6 @@ pub struct ConnectionState {
     active: bool,
     /// How far the setup got
     status: ConnectionStatus,
-    /// The health
-    health: ConnectionHealth,
     /// The name the user gave the connection, the label falls back to the connector without it
     name: Option<String>,
     /// The details of the setup, they name the connector
@@ -236,10 +147,8 @@ pub struct ConnectionState {
     params: ConnectionParams,
     /// The local settings of the form, independent of the channel
     params_draft: Option<ConnectionParams>,
-    /// The params of the running setup, never saved
-    setup_attempt_params: Option<ConnectionParams>,
-    /// The draft when the running setup started, with the raw form rows
-    setup_attempt_draft: Option<ConnectionParams>,
+    /// The draft that the running setup uses, it goes once the setup succeeded
+    setup_draft: Option<ConnectionParams>,
     /// The catalog
     catalog: CatalogHandle,
     /// What the scripts on the connection read of it, shared with all of them and updated in place
@@ -252,7 +161,7 @@ pub struct ConnectionState {
     function_script: Option<Script>,
     /// The revision of the connection, it changes with every change
     revision: u64,
-    /// The setup attempt whose steps the connection takes, a new setup, a reset and a delete start the next one
+    /// The setup attempt whose events the connection takes, a new setup, a reset and a delete start the next one
     setup_epoch: u64,
 }
 
@@ -292,13 +201,11 @@ impl ConnectionState {
             connection_id: connection_id.to_string(),
             active: options.active,
             status: ConnectionStatus::NotStarted,
-            health: ConnectionHealth::NotStarted,
             name: None,
             details,
             params,
             params_draft: options.params_draft,
-            setup_attempt_params: None,
-            setup_attempt_draft: None,
+            setup_draft: None,
             catalog,
             script_connection,
             catalog_updates: CatalogUpdates::default(),
@@ -359,9 +266,6 @@ impl ConnectionState {
     pub fn status(&self) -> ConnectionStatus {
         self.status
     }
-    pub fn health(&self) -> ConnectionHealth {
-        self.health
-    }
     pub fn connector_type(&self) -> ConnectorType {
         self.details.connector
     }
@@ -377,12 +281,6 @@ impl ConnectionState {
     pub fn params_draft(&self) -> Option<&ConnectionParams> {
         self.params_draft.as_ref()
     }
-    pub fn setup_attempt_params(&self) -> Option<&ConnectionParams> {
-        self.setup_attempt_params.as_ref()
-    }
-    pub fn setup_attempt_draft(&self) -> Option<&ConnectionParams> {
-        self.setup_attempt_draft.as_ref()
-    }
     pub fn catalog(&self) -> &CatalogHandle {
         &self.catalog
     }
@@ -391,7 +289,7 @@ impl ConnectionState {
     }
     /// Can the user refresh the catalog? An online connection without a running full refresh.
     pub fn can_refresh_catalog(&self) -> bool {
-        self.health == ConnectionHealth::Online && !self.catalog_updates.is_refresh_running()
+        self.health() == ConnectionHealth::Online && !self.catalog_updates.is_refresh_running()
     }
     pub fn relation_entry_id(&self) -> CatalogEntryId {
         self.relation_entry_id
@@ -406,8 +304,8 @@ impl ConnectionState {
         self.setup_epoch
     }
 
-    /// Begin a setup attempt: the steps of earlier attempts change nothing from now on. Returns the epoch that the
-    /// steps of the attempt carry (`ConnectionAction::SetupStep`).
+    /// Begin a setup attempt: the events of earlier attempts change nothing from now on. Returns the epoch that the
+    /// events of the attempt carry (`ConnectionAction::Setup`).
     pub fn begin_setup(&mut self) -> u64 {
         self.setup_epoch += 1;
         self.setup_epoch
@@ -444,7 +342,7 @@ impl ConnectionState {
                 }
             }
             ConnectionAction::DiscardDraft => {
-                if self.health != ConnectionHealth::Connecting {
+                if self.health() != ConnectionHealth::Connecting {
                     let dropped = self.params_draft.take().is_some();
                     outcome.changed = self.details.error.take().is_some() || dropped;
                 }
@@ -458,8 +356,8 @@ impl ConnectionState {
                     self.details = ConnectionDetails::default_for(connector);
                     self.params = ConnectionParams::default_for(connector);
                     self.params_draft = None;
-                    self.setup_attempt_params = None;
-                    self.setup_attempt_draft = None;
+                    // The events of a setup of the former connector change nothing
+                    self.setup_epoch += 1;
                     outcome.changed = true;
                 }
             }
@@ -509,33 +407,22 @@ impl ConnectionState {
             ConnectionAction::CatalogUpdateFinished { task_id, status, error } => {
                 outcome.changed = self.catalog_updates.finish(task_id, status, error, now);
             }
-            ConnectionAction::SetupStep { epoch, step } => {
-                if epoch == self.setup_epoch && !matches!(*step, ConnectionAction::SetupStep { .. }) {
-                    return self.apply(*step, now);
-                }
-                // A step of an attempt that was replaced, e.g. the failure of a setup that a newer one cancelled. The
+            ConnectionAction::Setup { epoch, event } if epoch == self.setup_epoch => {
+                self.apply_setup(event, &mut outcome);
+            }
+            action @ ConnectionAction::Setup { .. } => {
+                // An event of an attempt that was replaced, e.g. the failure of a setup that a newer one cancelled. The
                 // channel of the host that it made ready belongs to no connection, it is closed.
-                if let Some(handle) = step.ready_channel() {
-                    outcome.effects.push(HandleEffect::Close { handle });
-                }
-                return Ok(outcome);
+                outcome.effects.extend(action.ready_channel().map(|handle| HandleEffect::Close { handle }));
             }
             ConnectionAction::TokenRefreshFailed { epoch, error } => {
                 // A refresh that ends after the connection went offline or got a new channel changes nothing
-                if epoch == self.setup_epoch && self.health == ConnectionHealth::Online {
+                if epoch == self.setup_epoch && self.health() == ConnectionHealth::Online {
                     self.status = ConnectionStatus::AuthFailed;
-                    self.health = ConnectionHealth::Failed;
                     self.details.error = Some(error);
                     outcome.changed = true;
                 }
             }
-            action @ (ConnectionAction::HealthCheckStarted
-            | ConnectionAction::HealthCheckCancelled
-            | ConnectionAction::HealthCheckFailed(_)
-            | ConnectionAction::HealthCheckSucceeded
-            | ConnectionAction::Hyper(_)
-            | ConnectionAction::Trino(_)
-            | ConnectionAction::Salesforce(_)) => self.apply_setup(action, &mut outcome)?,
         }
         if outcome.changed {
             self.revision = next_revision();
@@ -565,125 +452,15 @@ impl ConnectionState {
         Ok(())
     }
 
-    /// Apply a step of the setup: a health check or an action of the connector. A setup that brings the connection
-    /// online makes its params the params of the connection.
-    fn apply_setup(&mut self, action: ConnectionAction, outcome: &mut ConnectionOutcome) -> Result<()> {
-        let connector = self.connector_type();
-        let foreign = match &action {
-            ConnectionAction::Hyper(_) => connector != ConnectorType::Hyper,
-            ConnectionAction::Trino(_) => connector != ConnectorType::Trino,
-            ConnectionAction::Salesforce(_) => !connector.is_salesforce(),
-            _ => false,
-        };
-        if foreign {
-            return Err(Error::invalid_argument(format!(
-                "a setup action of another connector on a {} connection",
-                connector.connector().params_key()
-            )));
-        }
-
-        // The input of a setup is captured before the connector replaces the setup params
-        let (attempt_params, attempt_draft) = match &action {
-            ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params }) => {
-                (Some(ConnectionParams::new(ConnectorType::Hyper, params.clone())), self.params_draft.clone())
-            }
-            ConnectionAction::Trino(
-                TrinoAction::OAuthStarted { params } | TrinoAction::ChannelSetupStarted { params },
-            ) => {
-                // The channel setup after an OAuth flow continues the attempt of the flow
-                let draft = if self.setup_attempt_params.is_none() {
-                    self.params_draft.clone()
-                } else {
-                    self.setup_attempt_draft.clone()
-                };
-                (Some(ConnectionParams::new(ConnectorType::Trino, params.clone())), draft)
-            }
-            ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params }) => {
-                (Some(ConnectionParams::new(connector, params.clone())), self.params_draft.clone())
-            }
-            _ => (self.setup_attempt_params.take(), self.setup_attempt_draft.take()),
-        };
-
-        let previous_health = self.health;
-        match action {
-            ConnectionAction::HealthCheckStarted => {
-                self.status = ConnectionStatus::HealthCheckStarted;
-                self.health = ConnectionHealth::Connecting;
-            }
-            ConnectionAction::HealthCheckFailed(error) => {
-                self.status = ConnectionStatus::HealthCheckFailed;
-                self.health = ConnectionHealth::Failed;
-                self.details.error = Some(error);
-            }
-            ConnectionAction::HealthCheckCancelled => {
-                self.status = ConnectionStatus::HealthCheckCancelled;
-                self.health = ConnectionHealth::Cancelled;
-            }
-            ConnectionAction::HealthCheckSucceeded => {
-                self.status = ConnectionStatus::HealthCheckSucceeded;
-                self.health = ConnectionHealth::Online;
-            }
-            ConnectionAction::Hyper(action) => hyper::reduce(self, action, &mut outcome.effects),
-            ConnectionAction::Trino(action) => trino::reduce(self, action, &mut outcome.effects),
-            ConnectionAction::Salesforce(action) => salesforce::reduce(self, action, &mut outcome.effects),
-            _ => {}
-        }
-        self.setup_attempt_params = attempt_params;
-        self.setup_attempt_draft = attempt_draft;
-
-        if self.health == ConnectionHealth::Online && previous_health != ConnectionHealth::Online {
-            if let Some(attempt) = self.setup_attempt_params.take() {
-                // The params of the setup become the params of the connection
-                let attempt_draft = self.setup_attempt_draft.take();
-                let params = attempt.without_draft_rows();
-                // The draft goes if it didn't change during the setup and the setup used it
-                let draft_settled = self.params_draft == attempt_draft
-                    && attempt_draft.as_ref().is_none_or(|draft| draft.without_draft_rows() == params);
-                if draft_settled {
-                    self.params_draft = None;
-                }
-                self.params = params;
-                // A Salesforce login keeps the account that the user info resolved
-                if connector.is_salesforce() && attempt.connector == connector {
-                    let mut salesforce = attempt.params;
-                    // A login of `null` counts as none
-                    let login_of = |params: Option<&JsonObject>| {
-                        params.and_then(|params| params.get("login")).filter(|login| !login.is_null()).cloned()
-                    };
-                    let login = login_of(self.details.setup_params.as_ref()).or_else(|| login_of(Some(&salesforce)));
-                    match login {
-                        Some(login) => salesforce.insert("login".to_string(), login),
-                        None => salesforce.remove("login"),
-                    };
-                    self.params = ConnectionParams::new(connector, salesforce);
-                }
-            }
-        } else if matches!(self.health, ConnectionHealth::Failed | ConnectionHealth::Cancelled) {
-            self.setup_attempt_params = None;
-            self.setup_attempt_draft = None;
-        }
-
-        // Embedded connectors are online as soon as their channel is ready, without a health check. A connection
-        // becomes active the first time it is online.
-        if self.health == ConnectionHealth::Online {
-            self.active = true;
-        }
-        outcome.changed = true;
-        Ok(())
-    }
-
     /// Stop a connection that is reset or deleted: cancel the setup, the catalog updates and the queries, close the
     /// channel.
     fn stop(&mut self, reason: &'static str, outcome: &mut ConnectionOutcome) {
-        // The steps of the setup that runs change nothing anymore
+        // The events of the setup that runs change nothing anymore
         self.setup_epoch += 1;
         outcome.stopped = true;
         let updates = std::mem::take(&mut self.catalog_updates);
         outcome.cancelled_updates = updates.tasks_running.keys().map(|task_id| (*task_id, reason)).collect();
         self.status = ConnectionStatus::NotStarted;
-        self.health = ConnectionHealth::NotStarted;
-        self.setup_attempt_params = None;
-        self.setup_attempt_draft = None;
         self.details.reset(&mut outcome.effects);
     }
 }
