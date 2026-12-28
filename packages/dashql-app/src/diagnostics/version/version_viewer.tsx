@@ -15,7 +15,7 @@ import {
 } from '../../host/version/version_check.js';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { isNativeHost } from '@akohn/dashql-react/dom/app_host';
-import { canInstallReleaseVersion, detectReleaseChannel, ReleaseChannel, ReleaseManifest } from '../../host/version/web_version_check.js';
+import { canInstallReleaseVersion, detectReleaseChannel, offeredReleaseChannels, ReleaseChannel, ReleaseManifest } from '../../host/version/web_version_check.js';
 import { Result, RESULT_ERROR, RESULT_OK } from '../../utils/result.js';
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { ReleaseBundles } from './release_bundle.js';
@@ -148,8 +148,7 @@ export const VersionInfo: React.FC<VersionViewerProps> = (props: VersionViewerPr
     const activeChannel: ReleaseChannel = detectReleaseChannel(DASHQL_VERSION);
     const channelStates = { stable, latest, dev };
     const activeUpdateManifest = channelStates[activeChannel].update;
-    // DashQL Dev is an app of its own that stays on its channel, DashQL switches between stable and latest
-    const listedChannels: ReleaseChannel[] = activeChannel == "dev" ? ["dev"] : ["stable", "latest"];
+    const listedChannels = offeredReleaseChannels(DASHQL_VERSION);
 
     // Are we on the most recent version of the active channel?
     // A successful update check that yields no update means we're up to date.

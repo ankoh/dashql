@@ -4,10 +4,11 @@ import * as styles from '../workbook/feed/workbook_composer.module.css';
 import { useVersionCheck } from '../host/version/version_check.js';
 import { RESULT_OK } from '../utils/result.js';
 
-/// The disk image of the latest stable release of the desktop app, null until the manifest is there
+/// The disk image of the desktop app: the stable release before the latest, DashQL Dev on the channel dev. Null until
+/// the manifest is there
 function useDesktopDownload(): URL | null {
-    const { stable, latest } = useVersionCheck();
-    for (const release of [stable.release, latest.release]) {
+    const { stable, latest, dev } = useVersionCheck();
+    for (const release of [stable.release, latest.release, dev.release]) {
         if (release?.type !== RESULT_OK) continue;
         const dmg = release.value.bundles.find(bundle => bundle.bundle_type === 'Dmg');
         if (dmg != null) return dmg.url;

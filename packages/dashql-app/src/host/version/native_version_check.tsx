@@ -1,6 +1,5 @@
 import * as React from 'react';
 
-import { DASHQL_DEV_RELEASE_MANIFEST, DASHQL_LATEST_RELEASE_MANIFEST, DASHQL_STABLE_RELEASE_MANIFEST } from '../../globals.js';
 import { RESULT_ERROR, RESULT_OK, Result } from '../../utils/result.js';
 import { useLogger } from '../logger_provider.js';
 import {
@@ -12,18 +11,12 @@ import {
     VersionCheckStatusCode,
     useVersionCheckRefreshState,
 } from './version_check.js';
-import { detectReleaseChannel, loadReleaseManifest, ReleaseChannel, ReleaseManifest } from './web_version_check.js';
+import { detectReleaseChannel, loadReleaseManifest, offeredReleaseChannels, RELEASE_MANIFESTS, ReleaseChannel, ReleaseManifest } from './web_version_check.js';
 import { DASHQL_VERSION } from '../../globals.js';
 
 type Props = {children: React.ReactElement};
 
 type PerChannel<T> = Record<ReleaseChannel, T>;
-
-const RELEASE_MANIFESTS: PerChannel<URL> = {
-    stable: DASHQL_STABLE_RELEASE_MANIFEST,
-    latest: DASHQL_LATEST_RELEASE_MANIFEST,
-    dev: DASHQL_DEV_RELEASE_MANIFEST,
-};
 
 const NOTHING_PER_CHANNEL = {stable: null, latest: null, dev: null};
 
@@ -31,8 +24,7 @@ export const NativeVersionCheck: React.FC<Props> = ({children}) => {
     const logger = useLogger();
     const bridge = globalThis.dashqlHost!.updates!;
     const activeChannel = detectReleaseChannel(DASHQL_VERSION);
-    // DashQL Dev is an app of its own and reads its channel only, DashQL the channels stable and latest
-    const channels: ReleaseChannel[] = React.useMemo(() => activeChannel === 'dev' ? ['dev'] : ['stable', 'latest'], [activeChannel]);
+    const channels = React.useMemo(() => offeredReleaseChannels(DASHQL_VERSION), []);
     const [status, setStatus] = React.useState<VersionCheckStatusCode>(VersionCheckStatusCode.Unknown);
     const [installation, setInstallation] = React.useState<InstallationState | null>(null);
     const [releases, setReleases] = React.useState<PerChannel<Result<ReleaseManifest> | null>>(NOTHING_PER_CHANNEL);

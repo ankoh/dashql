@@ -49,14 +49,15 @@ interface ReleaseBundlesProps {
 }
 
 export const ReleaseBundles: React.FC<ReleaseBundlesProps> = (props: ReleaseBundlesProps) => {
-    const { stable, latest } = useVersionCheck();
+    const { stable, latest, dev } = useVersionCheck();
     const stableReleaseManifest = stable.release;
     const latestReleaseManifest = latest.release;
+    const devReleaseManifest = dev.release;
 
     // We'll care about identifying the exact platform bundles as soon as we support more than mac.
     const macBundles: ReleaseBundleProps[] = React.useMemo(() => {
         const macBundles: ReleaseBundleProps[] = []
-        const releaseManifests: [Result<ReleaseManifest> | null, ReleaseChannel][] = [[stableReleaseManifest, "stable"], [latestReleaseManifest, "latest"]];
+        const releaseManifests: [Result<ReleaseManifest> | null, ReleaseChannel][] = [[stableReleaseManifest, "stable"], [latestReleaseManifest, "latest"], [devReleaseManifest, "dev"]];
         for (const [manifest, channel] of releaseManifests) {
             if (manifest != null && manifest.type == RESULT_OK) {
                 for (const bundle of manifest.value.bundles) {
@@ -73,7 +74,7 @@ export const ReleaseBundles: React.FC<ReleaseBundlesProps> = (props: ReleaseBund
             }
         }
         return macBundles;
-    }, [stableReleaseManifest, latestReleaseManifest]);
+    }, [stableReleaseManifest, latestReleaseManifest, devReleaseManifest]);
 
     return (
         <div className={classNames(styles.native_apps_container, props.className)}>

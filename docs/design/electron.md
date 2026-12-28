@@ -191,6 +191,8 @@ The channel dev is DashQL Dev, the Tauri host on its own (`packages/dashql-tauri
 handoff, the feed `channels/dev/macos/latest.json` and the pointer `dev.json`. dev can move to any commit, also back, so
 its versions are not ordered by time: publish.yml publishes only the commit that dev points to (`tip_branch`, as main),
 and DashQL Dev installs whatever version its feed names, also an older one, on a storage of its own.
+The web app offers the downloads of the same channels as the updater (`offeredReleaseChannels` of the app): a build of
+dev, dev.dashql.app, offers the dmg of DashQL Dev from `dev.json`, any other build those of stable and latest.
 
 `pack vacuum` keeps the most recently published versions of each channel (`--keep-stable 100 --keep-latest 10
 --keep-dev 10`), by the newest `LastModified` of their objects in the listing, and removes the others. It never removes

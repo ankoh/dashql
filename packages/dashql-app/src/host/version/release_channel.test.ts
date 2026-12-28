@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
-import { canInstallReleaseVersion, compareReleaseVersions, detectReleaseChannel, loadReleaseManifest } from './web_version_check.js';
+import { canInstallReleaseVersion, compareReleaseVersions, detectReleaseChannel, loadReleaseManifest, offeredReleaseChannels } from './web_version_check.js';
 
 afterEach(() => {
     vi.unstubAllGlobals();
@@ -28,6 +28,14 @@ describe('detectReleaseChannel', () => {
     it('classifies any other prerelease as dev', () => {
         expect(detectReleaseChannel('0.0.3-stable.2.gabc1234')).toBe('dev');
         expect(detectReleaseChannel('0.0.3-rc.1')).toBe('dev');
+    });
+});
+
+describe('offeredReleaseChannels', () => {
+    it('offers DashQL Dev only to the builds of dev, the others stable and latest', () => {
+        expect(offeredReleaseChannels('0.0.2-dev.17.gabc1234')).toEqual(['dev']);
+        expect(offeredReleaseChannels('0.0.2-latest.17.gabc1234')).toEqual(['stable', 'latest']);
+        expect(offeredReleaseChannels('0.0.2')).toEqual(['stable', 'latest']);
     });
 });
 

@@ -1,5 +1,6 @@
 import * as React from 'react';
 
+import { DASHQL_VERSION } from '../../globals.js';
 import { ReleaseChannel, ReleaseManifest, WebVersionCheck } from './web_version_check.js';
 import { Result } from '../../utils/result.js';
 import { NativeVersionCheck } from './native_version_check.js';
@@ -58,7 +59,7 @@ export interface VersionCheckState {
     installation: InstallationState | null;
     stable: ReleaseChannelState;
     latest: ReleaseChannelState;
-    /// The channel of DashQL Dev, which only DashQL Dev reads
+    /// The channel of DashQL Dev, which only builds of the channel dev read
     dev: ReleaseChannelState;
 }
 
@@ -105,5 +106,5 @@ interface VersionCheckProps {
 export const VersionCheck: React.FC<VersionCheckProps> = (props: VersionCheckProps) => {
     return globalThis.dashqlHost?.updates !== undefined
         ? <NativeVersionCheck>{props.children}</NativeVersionCheck>
-        : <WebVersionCheck>{props.children}</WebVersionCheck>;
+        : <WebVersionCheck version={DASHQL_VERSION}>{props.children}</WebVersionCheck>;
 };

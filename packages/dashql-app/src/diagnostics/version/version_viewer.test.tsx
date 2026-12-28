@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
+import { AgentDesktopNotice } from '../../agent/agent_desktop_notice.js';
 import { DASHQL_VERSION } from '../../globals.js';
 import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
 import { NativeVersionCheck } from '../../host/version/native_version_check.js';
@@ -66,19 +67,22 @@ describe('VersionInfoOverlay', () => {
     });
 
     /// Render the overlay, returns the check that showed before
-    async function render(open: boolean, native = false): Promise<VersionCheckState | null> {
+    async function render(open: boolean, native = false, webVersion = '0.0.8'): Promise<VersionCheckState | null> {
         const before = shown;
-        const CheckProvider = native ? NativeVersionCheck : WebVersionCheck;
+        const content = (
+            <>
+                <LoggerProbe onLogger={next => { logger = next; }} />
+                <CheckState onRender={state => { shown = state; }} />
+                <AgentDesktopNotice />
+                <VersionInfoOverlay isOpen={open} onClose={() => {}} renderAnchor={renderAnchor} />
+            </>
+        );
         await act(async () => {
             root.render(
                 <LoggerProvider>
-                    <CheckProvider>
-                        <>
-                            <LoggerProbe onLogger={next => { logger = next; }} />
-                            <CheckState onRender={state => { shown = state; }} />
-                            <VersionInfoOverlay isOpen={open} onClose={() => {}} renderAnchor={renderAnchor} />
-                        </>
-                    </CheckProvider>
+                    {native
+                        ? <NativeVersionCheck>{content}</NativeVersionCheck>
+                        : <WebVersionCheck version={webVersion}>{content}</WebVersionCheck>}
                 </LoggerProvider>,
             );
         });
@@ -149,6 +153,27 @@ describe('VersionInfoOverlay', () => {
         await render(false);
         await render(true);
         expect(fetchManifest).toHaveBeenCalledTimes(3 * perCheck);
+    });
+
+    it.each([
+        ['0.0.9-dev.3.gabc1234', ['dev'], 'dev'],
+        ['0.0.9-latest.3.gabc1234', ['stable', 'latest'], 'stable'],
+        ['0.0.8', ['stable', 'latest'], 'stable'],
+    ])('offers the web app %s the disk images of %j', async (version, channels, noticeChannel) => {
+        const dmg = (channel: string) => `https://get.dashql.app/${channel}.dmg`;
+        fetchManifest.mockImplementation((url: URL) => {
+            const channel = url.pathname.slice(1).replace('.json', '');
+            const bundles = [{ url: dmg(channel), signature: null, name: `${channel}.dmg`, bundle_type: 'Dmg', targets: [] }];
+            return Promise.resolve(new Response(JSON.stringify({ ...manifest, bundles })));
+        });
+        await settleRefresh(await render(true, false, version));
+
+        const fetched = new Set(fetchManifest.mock.calls.map(([url]) => String(url)));
+        expect([...fetched]).toEqual(channels.map(channel => `https://get.dashql.app/${channel}.json`));
+        for (const channel of ['stable', 'latest', 'dev']) {
+            expect(document.body.textContent!.includes(`${channel}.dmg`), channel).toBe(channels.includes(channel));
+        }
+        expect(container.querySelector('[data-testid="composer-agent-download"]')!.getAttribute('href')).toBe(dmg(noticeChannel));
     });
 
     it('rechecks the updater of the host on first open and after the check interval', async () => {

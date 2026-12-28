@@ -4,12 +4,14 @@ import { useLogger } from '../logger_provider.js';
 import { awaitAndSet, Result } from '../../utils/result.js';
 import { Logger, stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { createTrace } from '@akohn/dashql/platform/logger/trace_context';
-import { DASHQL_LATEST_RELEASE_MANIFEST, DASHQL_STABLE_RELEASE_MANIFEST } from '../../globals.js';
+import { DASHQL_DEV_RELEASE_MANIFEST, DASHQL_LATEST_RELEASE_MANIFEST, DASHQL_STABLE_RELEASE_MANIFEST } from '../../globals.js';
 import { VersionCheckProvider, VersionCheckStatusCode, useVersionCheckRefreshState, type VersionCheckState } from './version_check.js';
 
 const LOG_CTX = "version_check";
 
 type Props = {
+    /// The version of the app, it decides which channels are offered
+    version: string;
     children: React.ReactElement;
 };
 
@@ -63,6 +65,19 @@ export function detectReleaseChannel(version: string): ReleaseChannel {
         return "stable";
     }
     return version.slice(dash + 1).split(".")[0] === "latest" ? "latest" : "dev";
+}
+
+/// The release manifests of the channels
+export const RELEASE_MANIFESTS: Record<ReleaseChannel, URL> = {
+    stable: DASHQL_STABLE_RELEASE_MANIFEST,
+    latest: DASHQL_LATEST_RELEASE_MANIFEST,
+    dev: DASHQL_DEV_RELEASE_MANIFEST,
+};
+
+/// The channels that a version offers. DashQL Dev is an app of its own that stays on its channel, and dev.dashql.app
+/// offers only DashQL Dev. DashQL switches between stable and latest
+export function offeredReleaseChannels(version: string): ReleaseChannel[] {
+    return detectReleaseChannel(version) === "dev" ? ["dev"] : ["stable", "latest"];
 }
 
 interface ParsedVersion {
@@ -155,15 +170,15 @@ export async function loadReleaseManifest(channel: ReleaseChannel, url: URL, log
 export const WebVersionCheck: React.FC<Props> = (props: Props) => {
     const logger = useLogger();
 
-    const [stableRelease, setStableRelease] = React.useState<Result<ReleaseManifest> | null>(null);
-    const [latestRelease, setLatestRelease] = React.useState<Result<ReleaseManifest> | null>(null);
+    const { version } = props;
+    const [releases, setReleases] = React.useState<Record<ReleaseChannel, Result<ReleaseManifest> | null>>({ stable: null, latest: null, dev: null });
 
     const check = React.useCallback(async () => {
-        await Promise.all([
-            awaitAndSet(loadReleaseManifest("stable", DASHQL_STABLE_RELEASE_MANIFEST, logger), setStableRelease),
-            awaitAndSet(loadReleaseManifest("latest", DASHQL_LATEST_RELEASE_MANIFEST, logger), setLatestRelease),
-        ]);
-    }, [logger]);
+        await Promise.all(offeredReleaseChannels(version).map(channel => awaitAndSet(
+            loadReleaseManifest(channel, RELEASE_MANIFESTS[channel], logger),
+            release => setReleases(current => ({ ...current, [channel]: release })),
+        )));
+    }, [logger, version]);
     const refresh = useVersionCheckRefreshState(check);
 
     // The web installs no updates, it only shows the releases
@@ -171,9 +186,9 @@ export const WebVersionCheck: React.FC<Props> = (props: Props) => {
         status: VersionCheckStatusCode.Disabled,
         refresh,
         installation: null,
-        stable: { release: stableRelease, update: null },
-        latest: { release: latestRelease, update: null },
-        dev: { release: null, update: null },
-    }), [refresh, stableRelease, latestRelease]);
+        stable: { release: releases.stable, update: null },
+        latest: { release: releases.latest, update: null },
+        dev: { release: releases.dev, update: null },
+    }), [refresh, releases]);
     return <VersionCheckProvider value={state}>{props.children}</VersionCheckProvider>;
 };
