@@ -36,7 +36,7 @@ const DEPENDENCIES: ScriptCardHeaderDependencies = {
 /// A connection of the card, Trino by default
 function connection(health = ConnectionHealth.ONLINE, label = 'Trino', detail = ''): ScriptConnectionView {
     return {
-        connectionId: 'database', connectionHealth: health, details: { setupParams: null, channel: null, connector: { kind: 'trino' } },
+        connectionId: 'database', connectionHealth: health, details: { setupParams: null, channel: null },
         connectorInfo: CONNECTOR_INFOS[ConnectorType.TRINO], label: detail === '' ? label : `${label} ${detail}`, labelParts: { name: label, detail },
     } as unknown as ScriptConnectionView;
 }

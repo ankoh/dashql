@@ -18,7 +18,7 @@ function trino(connectionId: string, health: ConnectionHealth): ConnectionState 
         workbooks: [],
         label: { name: 'Trino', connector: 'Trino', detail: 'Http', text: 'Trino Http' },
         params: { trino: { endpoint: `https://${connectionId}.example` } },
-        details: { setupParams: { endpoint: `https://${connectionId}.example` }, channel: null, connector: { kind: 'trino' } },
+        details: { setupParams: { endpoint: `https://${connectionId}.example` }, channel: null },
     } as unknown as ConnectionState;
 }
 

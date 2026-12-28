@@ -90,8 +90,8 @@ describe('V2 workbook feed rows', () => {
             conn: null, storageReader: { backend: new WorkbookTestBackend() } as unknown as WorkbookDataCardProps['storageReader'], onRemove: vi.fn(async () => {}),
         };
         for (const conn of [null,
-            { connectorType: ConnectorType.HYPER, details: { setupParams: { protocol: 'V3_HTTP' }, channel: null, connector: { kind: 'hyper' } } },
-            { connectorType: ConnectorType.TRINO, details: { setupParams: null, channel: null, connector: { kind: 'trino' } } },
+            { connectorType: ConnectorType.HYPER, details: { setupParams: { protocol: 'V3_HTTP' }, channel: null } },
+            { connectorType: ConnectorType.TRINO, details: { setupParams: null, channel: null } },
         ]) {
             act(() => root.render(<LoggerProvider>
                 <WorkbookDataCard {...props} conn={conn as unknown as WorkbookDataCardProps['conn']} />
@@ -112,7 +112,7 @@ describe('V2 workbook feed rows', () => {
     it('mentions and renames the table parameter of a Parquet attachment and flags a script of the same name', async () => {
         const onMention = vi.fn();
         const onRename = vi.fn();
-        const wasm = { connectorType: ConnectorType.HYPER, readsAttachments: true, details: { setupParams: { protocol: 'WASM' }, channel: null, connector: { kind: 'hyper' } } } as unknown as WorkbookDataCardProps['conn'];
+        const wasm = { connectorType: ConnectorType.HYPER, readsAttachments: true, details: { setupParams: { protocol: 'WASM' }, channel: null } } as unknown as WorkbookDataCardProps['conn'];
         act(() => root.render(<LoggerProvider>
             <WorkbookDataCard workbookId="workbook" attachment={{ fileName: 'sales.parquet', name: 'sales', sizeBytes: 3 }} conn={wasm}
                 storageReader={{ backend: new WorkbookTestBackend() } as unknown as WorkbookDataCardProps['storageReader']} onRemove={vi.fn(async () => {})} onMention={onMention} onRename={onRename} collides />
@@ -144,7 +144,7 @@ describe('V2 workbook feed rows', () => {
             act(() => root.render(<LoggerProvider>
                 <HostProvider value={{ setupCore: null, downloadFile: download }}>
                     <WorkbookDataCard workbookId="workbook" attachment={{ fileName: 'sales.parquet', name: 'sales', sizeBytes: 3 }}
-                        conn={{ connectorType: ConnectorType.HYPER, readsAttachments: true, details: { setupParams: { protocol: 'WASM' }, channel: null, connector: { kind: 'hyper' } } } as unknown as WorkbookDataCardProps['conn']}
+                        conn={{ connectorType: ConnectorType.HYPER, readsAttachments: true, details: { setupParams: { protocol: 'WASM' }, channel: null } } as unknown as WorkbookDataCardProps['conn']}
                         storageReader={{ backend } as unknown as WorkbookDataCardProps['storageReader']} onRemove={onRemove} />
                 </HostProvider>
             </LoggerProvider>));
@@ -222,7 +222,7 @@ describe('Workbook feed', () => {
     const onlineConn = {
         connectionId: 'database', connectionHealth: ConnectionHealth.ONLINE,
         connectorType: ConnectorType.HYPER, label: { name: 'Hyper', connector: 'Hyper', detail: 'Wasm', text: 'Hyper Wasm' },
-        details: { setupParams: null, channel: null, connector: { kind: 'hyper' } },
+        details: { setupParams: null, channel: null },
     } as unknown as ConnectionState;
 
     /// A workbook of scripts on the connection `database`, with its scripts by key

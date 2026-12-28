@@ -78,7 +78,7 @@ describe('Workbook prompt', () => {
     const onlineConn = {
         connectionId: 'database', connectionHealth: ConnectionHealth.ONLINE,
         connectorType: ConnectorType.HYPER, label: { name: 'Hyper', connector: 'Hyper', detail: 'Wasm', text: 'Hyper Wasm' },
-        details: { setupParams: null, channel: null, connector: { kind: 'hyper' } },
+        details: { setupParams: null, channel: null },
     } as unknown as ConnectionState;
 
     /// A workbook of scripts on the connection `database`, with its scripts by key
