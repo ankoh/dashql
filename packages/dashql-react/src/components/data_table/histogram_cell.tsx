@@ -12,7 +12,7 @@ import { formatHistogramFocusDescription } from './histogram_label.js';
 import { arePropsEqualWithStyle } from './memo_props.js';
 
 export { NULL_SYMBOL } from './histogram_bars.js';
-export { SettledBrushUpdates } from './histogram_brush.js';
+export { DebouncedBrushUpdates } from './histogram_brush.js';
 
 export type HistogramFilterCallback = (columnIndex: number, filter: [number, number] | null) => void;
 

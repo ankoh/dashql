@@ -573,7 +573,7 @@ impl<'c, 'a> Completion<'c, 'a> {
 
     /// Complete the name of a table parameter `:foo` in table position with the names of the scripts and attachments
     /// of the session that have columns. Returns false if the cursor is not at the name of a table parameter.
-    fn complete_table_parameter(&mut self, location: &crate::cursor::LocationInfo) -> bool {
+    fn complete_table_parameter(&mut self, location: &crate::cursor::SymbolsAtOffset) -> bool {
         let symbols = self.symbols();
         let offset = self.cursor.text_offset as u32;
         let ends_at = |s: &Symbol| s.location.offset + s.location.length == offset;

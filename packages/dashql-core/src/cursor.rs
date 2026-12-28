@@ -65,7 +65,7 @@ impl SymbolLocation {
 
 /// The symbol at a text offset and its predecessor
 #[derive(Clone, Copy, Debug)]
-pub struct LocationInfo {
+pub struct SymbolsAtOffset {
     /// The last symbol that does not begin after the text offset
     pub current: SymbolLocation,
     /// The previous symbol, which might end at the text offset
@@ -93,7 +93,7 @@ pub(crate) fn relative_position(symbols: &[Symbol], text_offset: u32, symbol_id:
 }
 
 /// Find the symbol at a text offset, None without symbols (a scanned script ends with EOF)
-pub fn find_symbol(scanned: &ScannedScript, text_offset: usize) -> Option<LocationInfo> {
+pub fn find_symbol(scanned: &ScannedScript, text_offset: usize) -> Option<SymbolsAtOffset> {
     let symbols = &scanned.symbols;
     let text_offset = text_offset.min(scanned.text.len()) as u32;
     let location = |id: u32| -> Option<SymbolLocation> {
@@ -111,11 +111,11 @@ pub fn find_symbol(scanned: &ScannedScript, text_offset: usize) -> Option<Locati
         if id == 0 {
             // The very first symbol is EOF, the script is empty
             let current = SymbolLocation { relative_pos: RelativeSymbolPosition::BEFORE_SYMBOL, ..location(0)? };
-            return Some(LocationInfo { current, previous: None });
+            return Some(SymbolsAtOffset { current, previous: None });
         }
         id -= 1;
     }
-    Some(LocationInfo { current: location(id)?, previous: Some(location(id.saturating_sub(1))?) })
+    Some(SymbolsAtOffset { current: location(id)?, previous: Some(location(id.saturating_sub(1))?) })
 }
 
 /// Is a text offset strictly inside a comment?
@@ -268,7 +268,7 @@ pub struct ScriptCursor<'a> {
     /// The UTF-8 byte offset of the cursor in the script text
     pub text_offset: usize,
     /// The symbol at the cursor, if the script was scanned
-    pub scanner_location: Option<LocationInfo>,
+    pub scanner_location: Option<SymbolsAtOffset>,
     /// The statement at the cursor
     pub statement_id: Option<u32>,
     /// The innermost AST node at the cursor

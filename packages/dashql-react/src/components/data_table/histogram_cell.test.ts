@@ -4,12 +4,12 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import * as d3 from 'd3';
 
-import { SettledBrushUpdates } from './histogram_cell.js';
-import { BRUSH_SETTLE_DELAY_MS, useHistogramBrush } from './histogram_brush.js';
+import { DebouncedBrushUpdates } from './histogram_cell.js';
+import { BRUSH_DEBOUNCE_MS, useHistogramBrush } from './histogram_brush.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-describe('SettledBrushUpdates', () => {
+describe('DebouncedBrushUpdates', () => {
     afterEach(() => {
         vi.useRealTimers();
     });
@@ -17,13 +17,13 @@ describe('SettledBrushUpdates', () => {
     it('coalesces continuous brush updates to the latest selection', () => {
         vi.useFakeTimers();
         const callback = vi.fn();
-        const updates = new SettledBrushUpdates<number>();
+        const updates = new DebouncedBrushUpdates<number>();
 
         // Every update restarts the wait
         updates.schedule(1, callback);
-        vi.advanceTimersByTime(BRUSH_SETTLE_DELAY_MS - 1);
+        vi.advanceTimersByTime(BRUSH_DEBOUNCE_MS - 1);
         updates.schedule(2, callback);
-        vi.advanceTimersByTime(BRUSH_SETTLE_DELAY_MS - 1);
+        vi.advanceTimersByTime(BRUSH_DEBOUNCE_MS - 1);
 
         expect(callback).not.toHaveBeenCalled();
         vi.advanceTimersByTime(1);
@@ -34,7 +34,7 @@ describe('SettledBrushUpdates', () => {
     it('flushes the final brush selection immediately', () => {
         vi.useFakeTimers();
         const callback = vi.fn();
-        const updates = new SettledBrushUpdates<number>();
+        const updates = new DebouncedBrushUpdates<number>();
 
         updates.schedule(1, callback);
         updates.flush(2, callback);
@@ -48,7 +48,7 @@ describe('SettledBrushUpdates', () => {
     it('drops pending work when cancelled', () => {
         vi.useFakeTimers();
         const callback = vi.fn();
-        const updates = new SettledBrushUpdates<number>();
+        const updates = new DebouncedBrushUpdates<number>();
 
         updates.schedule(1, callback);
         updates.cancel();

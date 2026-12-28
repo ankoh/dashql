@@ -1,7 +1,7 @@
 import * as React from 'react';
 import * as d3 from 'd3';
 
-export const BRUSH_SETTLE_DELAY_MS = 120;
+export const BRUSH_DEBOUNCE_MS = 120;
 
 function hideBrushSelection(container: SVGGElement): void {
     d3.select(container)
@@ -13,7 +13,7 @@ function hideBrushSelection(container: SVGGElement): void {
         .attr('height', 0);
 }
 
-export class SettledBrushUpdates<T> {
+export class DebouncedBrushUpdates<T> {
     private timeout: number | null = null;
     private pending: T | null = null;
 
@@ -29,7 +29,7 @@ export class SettledBrushUpdates<T> {
             if (pending != null) {
                 callback(pending);
             }
-        }, BRUSH_SETTLE_DELAY_MS);
+        }, BRUSH_DEBOUNCE_MS);
     }
 
     public flush(event: T, callback: (event: T) => void): void {
@@ -61,7 +61,7 @@ export function useHistogramBrush(options: HistogramBrushOptions): {
     const brushContainer = React.useRef<SVGGElement>(null);
     const brushBehavior = React.useRef<d3.BrushBehavior<unknown> | null>(null);
     const syncingSelection = React.useRef(false);
-    const settledBrushUpdates = React.useRef(new SettledBrushUpdates<d3.D3BrushEvent<unknown>>());
+    const debouncedBrushUpdates = React.useRef(new DebouncedBrushUpdates<d3.D3BrushEvent<unknown>>());
 
     const { xScale, height, selection, onBrushUpdate, onClear } = options;
     const onBrushUpdateRef = React.useRef(onBrushUpdate);
@@ -74,21 +74,21 @@ export function useHistogramBrush(options: HistogramBrushOptions): {
         if (syncingSelection.current) {
             return;
         }
-        settledBrushUpdates.current.cancel();
+        debouncedBrushUpdates.current.cancel();
     }, []);
 
     const onBrushMove = React.useCallback((event: d3.D3BrushEvent<unknown>) => {
         if (syncingSelection.current) {
             return;
         }
-        settledBrushUpdates.current.schedule(event, pending => onBrushUpdateRef.current(pending));
+        debouncedBrushUpdates.current.schedule(event, pending => onBrushUpdateRef.current(pending));
     }, []);
 
     const onBrushEnd = React.useCallback((event: d3.D3BrushEvent<unknown>) => {
         if (syncingSelection.current) {
             return;
         }
-        settledBrushUpdates.current.flush(event, onBrushUpdate);
+        debouncedBrushUpdates.current.flush(event, onBrushUpdate);
     }, [onBrushUpdate]);
 
     const onBrushStartRef = React.useRef(onBrushStart);
@@ -98,7 +98,7 @@ export function useHistogramBrush(options: HistogramBrushOptions): {
     onBrushMoveRef.current = onBrushMove;
     onBrushEndRef.current = onBrushEnd;
 
-    React.useEffect(() => () => settledBrushUpdates.current.cancel(), []);
+    React.useEffect(() => () => debouncedBrushUpdates.current.cancel(), []);
 
     React.useLayoutEffect(() => {
         const brush = d3.brushX()
@@ -138,7 +138,7 @@ export function useHistogramBrush(options: HistogramBrushOptions): {
         if (current == null ? next == null : next != null && current[0] === next[0] && current[1] === next[1]) {
             return;
         }
-        settledBrushUpdates.current.cancel();
+        debouncedBrushUpdates.current.cancel();
         syncingSelection.current = true;
         try {
             d3.select(container).call(brush.move, next);
