@@ -72,8 +72,8 @@ export function latestScriptQueries(
     return queries;
 }
 
-/// The step of a run before its statements run, with the names of the connections
-function runStepText(step: WorkbookRunStep, connections: readonly WorkbookConnection[]): string {
+/// The step of a run before its statements run
+function runStepText(step: WorkbookRunStep): string {
     switch (step.type) {
         case 'analyzing':
             return 'Analyzing the scripts';
@@ -83,8 +83,6 @@ function runStepText(step: WorkbookRunStep, connections: readonly WorkbookConnec
             return `Looking up the stored result of ${scriptDisplayName(step.fileName)}`;
         case 'reading':
             return `Reading the stored result of ${scriptDisplayName(step.fileName)}`;
-        case 'connecting':
-            return `Connecting to ${step.connectionIds.map(id => connections.find(c => c.connectionId === id)?.name ?? id).join(', ')}`;
         case 'mountingAttachments':
             return 'Mounting the attachments of the workbook';
         case 'mountingResults':
@@ -110,7 +108,7 @@ export function workbookStatus(
         const active = run.activeFileName != null ? ` · ${scriptDisplayName(run.activeFileName)}` : '';
         return running(
             run.phase === 'stopping' ? 'Stopping the run of all scripts'
-                : run.step != null ? runStepText(run.step, connections)
+                : run.step != null ? runStepText(run.step)
                     : run.phase === 'planning' ? 'Planning the run of all scripts' : 'Running all scripts',
             run.phase === 'running' ? `${run.completedScripts}/${run.totalScripts}${active}` : null,
         );

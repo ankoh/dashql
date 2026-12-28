@@ -92,10 +92,6 @@ pub trait RunHost: Host {
     fn can_run(&self, connection_id: &str) -> bool;
     /// The statements that a connection runs at once
     fn max_concurrent_queries(&self, connection_id: &str) -> usize;
-    /// Does the host set up the connections of a run before its first statement?
-    fn prepares_connections(&self) -> bool;
-    /// Set up a connection that statements run on, the scripts of one that fails are skipped
-    fn prepare_connection(&self, connection_id: &str) -> impl Future<Output = Result<(), HostError>> + 'static;
 
     /// Does the workbook store the results of its scripts?
     fn has_results(&self) -> bool;
@@ -173,7 +169,7 @@ pub struct RunState {
     pub active_statement_index: Option<u32>,
     pub active_statement_count: Option<u32>,
     pub error: Option<String>,
-    /// The scripts that the run left out: their connection can't run or could not be set up, they have no stored
+    /// The scripts that the run left out: their connection can't run or can't be used, they have no stored
     /// result whose key matches or follow a script that runs on such a connection
     pub skipped_scripts: usize,
     pub skipped_files: Vec<String>,
@@ -198,8 +194,6 @@ pub enum RunStep {
     Checking { file: String },
     /// It reads the stored result of a script, by its file
     Reading { file: String },
-    /// It sets up the connections that its statements run on, by their ids
-    Connecting { connections: Vec<String> },
     /// It mounts the attachments of the workbook in the compute database
     MountingAttachments,
     /// It mounts the stored results that its statements scan in the compute database
@@ -272,7 +266,7 @@ pub enum ScriptEvent {
     Planned { follows: Vec<String> },
     /// Its stored result was reused instead of running it on its connection
     Reused { key: String, query_id: QueryId },
-    /// It doesn't run: its connection can't run or could not be set up, or it follows a script that doesn't run.
+    /// It doesn't run: its connection can't run or can't be used, or it follows a script that doesn't run.
     /// `needs_connection` tells whether it would run with the connections.
     Skipped { reason: String, needs_connection: bool },
     /// Its first statement started
@@ -326,6 +320,10 @@ pub struct RunOptions {
     pub kind: RunKind,
     /// Reuse no stored results: the scripts run and their results replace the stored ones
     pub refresh: bool,
+    /// The connections that the caller can't use, given by the run of an agent. A script on one reuses the stored
+    /// result of its key and is skipped without one, unlike a script of a connection that can't run
+    /// (`RunHost::can_run`), which shows its stored result whatever its key.
+    pub unusable_connections: Option<Vec<String>>,
 }
 
 /// How a run ended

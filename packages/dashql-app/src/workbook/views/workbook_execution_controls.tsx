@@ -78,8 +78,6 @@ function runStepLabel(step: WorkbookRunStep): string {
             return `Checking ${scriptDisplayName(step.fileName)}...`;
         case 'reading':
             return `Reading ${scriptDisplayName(step.fileName)}...`;
-        case 'connecting':
-            return 'Connecting...';
         case 'mountingAttachments':
             return 'Mounting attachments...';
         case 'mountingResults':

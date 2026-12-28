@@ -1,5 +1,5 @@
 // The tool that runs scripts of the workbook
-import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
+import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
@@ -15,6 +15,19 @@ const LOG_CTX = 'agent_tools';
 export const DEFAULT_RUN_ROWS = 10;
 export const MAX_RUN_ROWS = 10000;
 
+/// The connections that a run of the agent can't use, with the reasons
+function unusableConnections(host: AgentToolHost, workbook: WorkbookScripts): Map<string, string> {
+    const unusable = new Map<string, string>();
+    for (const [connectionId, connection] of host.runtime.store.all('connection')) {
+        if (!host.isConnectionAllowed(workbook, connectionId)) {
+            unusable.set(connectionId, 'DashQL does not let you use this connection, the user can allow it in the prompt');
+        } else if ((connection as ConnectionState).connectionHealth !== ConnectionHealth.ONLINE) {
+            unusable.set(connectionId, 'the connection is not set up in DashQL, the user has to connect it');
+        }
+    }
+    return unusable;
+}
+
 /// Run scripts of a workbook for the agent: the feed shows the run as any other, the events go to `emit` with the
 /// first `rows` rows of every result. A run takes only the connections that the agent may use and that are set up.
 export async function runForAgent(host: AgentToolHost, workbook: WorkbookScripts, scripts: readonly string[], refresh: boolean, rows: number, signal: AbortSignal, emit: (event: RunEvent) => void): Promise<void> {
@@ -25,11 +38,7 @@ export async function runForAgent(host: AgentToolHost, workbook: WorkbookScripts
             refresh,
             signal,
             rows,
-            prepareConnection: async conn => {
-                if (!host.isConnectionAllowed(workbook, conn.connectionId)) return 'DashQL does not let you use this connection, the user can allow it in the prompt';
-                if (conn.connectionHealth !== ConnectionHealth.ONLINE) return 'the connection is not set up in DashQL, the user has to connect it';
-                return null;
-            },
+            unusableConnections: unusableConnections(host, workbook),
             // The agent reads the whole result from its file
             resultFile: async script => {
                 if (signal.aborted || host.results == null) return null;

@@ -10,7 +10,6 @@ use std::future::Future;
 use std::rc::Rc;
 
 use dashql_buffers::execution::ExecutionGraphT;
-use futures_util::future::join_all;
 use futures_util::stream::{FuturesUnordered, StreamExt};
 
 use super::plan::{
@@ -446,6 +445,12 @@ impl<H: RunHost> Run<H> {
         self.connections.get(script as usize).map(String::as_str).unwrap_or_default()
     }
 
+    /// Did the caller of the run rule out a connection? Its scripts run nothing, they only reuse the stored results of
+    /// their keys.
+    fn is_unusable(&self, connection: &str) -> bool {
+        self.options.unusable_connections.iter().flatten().any(|unusable| unusable == connection)
+    }
+
     /// The file of the script of a run of one script
     fn target_file(&self) -> Option<&str> {
         match self.options.kind {
@@ -791,17 +796,12 @@ impl<H: RunHost> Run<H> {
             }
         }
 
-        let can_run = |connection: &str| self.host.can_run(connection);
-        let mut skip = skipped_nodes(&plan.graph, |script| left_out.contains_key(&script), can_run);
+        let can_run = |connection: &str| self.host.can_run(connection) && !self.is_unusable(connection);
+        let skip = skipped_nodes(&plan.graph, |script| left_out.contains_key(&script), can_run);
         let follows = script_follows(&plan.graph, self.files.len());
         self.report_blocked(&follows, &left_out);
         self.report_planned(&plan, &skip, &follows);
-        let failed_setups = self.prepare_connections(&plan, &skip).await?;
-        if !failed_setups.is_empty() {
-            let can_run = |connection: &str| can_run(connection) && !failed_setups.contains(connection);
-            skip = skipped_nodes(&plan.graph, |script| left_out.contains_key(&script), can_run);
-        }
-        let skipped = self.report_skipped(&plan, &skip, &left_out, &failed_setups, &results.keys);
+        let skipped = self.report_skipped(&plan, &skip, &left_out, &results.keys);
         if self.options.kind == RunKind::Open {
             self.read_stored_results(&plan, &skipped, true).await?;
         }
@@ -992,50 +992,12 @@ impl<H: RunHost> Run<H> {
         }
     }
 
-    /// Set up the connections that statements run on at once, if the host sets them up. The connections whose setup
-    /// failed.
-    async fn prepare_connections(&self, plan: &Plan, skip: &BTreeSet<u32>) -> Result<BTreeSet<String>, RunFailure> {
-        let mut failed = BTreeSet::new();
-        if !self.host.prepares_connections() {
-            return Ok(failed);
-        }
-        let connection_ids = plan.connection_ids();
-        let mut needed: Vec<String> = Vec::new();
-        for (index, node) in nodes(&plan.graph).iter().enumerate() {
-            let Some(connection) = connection_ids.get(node.connection as usize) else { continue };
-            if !skip.contains(&(index as u32)) && !needed.contains(connection) {
-                needed.push(connection.clone());
-            }
-        }
-        if !needed.is_empty() {
-            self.emit(|state| state.step = Some(RunStep::Connecting { connections: needed.clone() }));
-        }
-        let setups = join_all(needed.iter().map(|connection| self.host.prepare_connection(connection))).await;
-        for (connection, setup) in needed.into_iter().zip(setups) {
-            if let Err(error) = setup {
-                self.log(
-                    LogLevel::Warn,
-                    "A connection of the run could not be set up",
-                    vec![
-                        detail("workbookId", self.workbook_id.clone()),
-                        detail("connectionId", connection.clone()),
-                        detail("error", error.message()),
-                    ],
-                );
-                failed.insert(connection);
-            }
-        }
-        self.check_cancelled()?;
-        Ok(failed)
-    }
-
     /// Report the scripts that the run skips, with the reasons. Returns them.
     fn report_skipped(
         &self,
         plan: &Plan,
         skip: &BTreeSet<u32>,
         left_out: &BTreeMap<u32, LeftOut>,
-        failed_setups: &BTreeSet<String>,
         keys: &[Option<ResultKey>],
     ) -> Vec<u32> {
         // The nodes run in the order of the feed. A script that failed or follows a failed one ended already.
@@ -1057,7 +1019,7 @@ impl<H: RunHost> Run<H> {
             if let Some(LeftOut::Skipped(reason)) = left_out.get(&script) {
                 return reason.to_string();
             }
-            if failed_setups.contains(connection) {
+            if self.is_unusable(connection) {
                 return "its connection could not be set up".to_string();
             }
             if self.host.can_run(connection) {

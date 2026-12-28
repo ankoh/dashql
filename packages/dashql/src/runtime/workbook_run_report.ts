@@ -3,7 +3,7 @@
 import * as arrow from 'apache-arrow';
 
 import type * as core from '../core/index.js';
-import type { ConnectionState } from '../platform/connections/connection_state.js';
+import type { ConnectionParams } from '../platform/connections/connection_params.js';
 import { LoggableException } from '../platform/logger/logger.js';
 import type { RunEvent } from '../platform/workbook/run_events.js';
 import type { ScriptRunEvent } from '../platform/workbook/workbook_execution.js';
@@ -40,9 +40,9 @@ export interface ReportedRunOptions {
     /// The first rows of a result that `script_done` carries, read from the data frame of its computation in the
     /// compute database (docs/wip/result_windows.md): the whole result doesn't pass through JavaScript for them
     rows: number;
-    /// Set up a connection before the first statement, an error message if it can't be used. Without, the run takes
-    /// the connections that can run.
-    prepareConnection?: (conn: ConnectionState) => Promise<string | null>;
+    /// The connections of the workbook that the run can't use by their ids, with the reasons. Without, the run takes the
+    /// connections that are online.
+    unusableConnections?: ReadonlyMap<string, string>;
     /// The file of the stored result of a script of the workbook, null without one (docs/design/workbook_results.md)
     resultFile?: (script: string) => Promise<string | null>;
     /// Reporting an event failed
@@ -59,17 +59,15 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
     const runStarted = performance.now();
     emit({ type: 'run_started', scripts: selected });
 
-    // The connections are set up before the first statement, all at once. A failure is reported here, the run leaves
-    // out the scripts of the connection.
-    const prepare = options.prepareConnection;
-    const prepareConnection = prepare == null ? undefined : async (connectionId: string) => {
-        const conn = runtime.connection(connectionId);
-        if (conn == null) throw new Error(`the workbook has no connection ${connectionId}`);
-        const failure = await prepare(conn);
-        if (failure != null) {
-            emit({ type: 'connection_failed', connection: runtime.core.runConnectionLabel(conn.params), error: signal.aborted ? 'interrupted' : failure });
-            throw new Error(failure);
-        }
+    // A connection that the run can't use is reported once, with the first script that it skips for it
+    const reportedConnections = new Set<string>();
+    const reportConnectionOf = (script: string) => {
+        const connectionId = runtime.store.get('script', workbook.scriptRefs[script]?.scriptId)?.connectionId;
+        const reason = connectionId == null ? null : options.unusableConnections?.get(connectionId);
+        if (connectionId == null || reason == null || reportedConnections.has(connectionId)) return;
+        reportedConnections.add(connectionId);
+        const params = runtime.store.get('connection', connectionId)?.params as ConnectionParams | undefined;
+        emit({ type: 'connection_failed', connection: params == null ? connectionId : runtime.core.runConnectionLabel(params), error: signal.aborted ? 'interrupted' : reason });
     };
 
     // A query as the runtime holds it now
@@ -138,6 +136,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
                 break;
             }
             case 'skipped':
+                if (event.needsConnection) reportConnectionOf(script);
                 settle(script, 'notRun');
                 report(async () => ({ type: 'script_not_run', script, reason: event.reason }));
                 break;
@@ -155,11 +154,13 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
     signal.addEventListener('abort', stopRun, { once: true });
     let run: RunResult | null = null;
     try {
-        if (!signal.aborted) {
+        // The run of an empty workbook has nothing to report
+        if (!signal.aborted && files.length > 0) {
             run = await runtime.runWorkbook(workbookId, {
                 targets: requested ? selected.map(file => files.indexOf(file)) : undefined,
                 refresh: options.refresh,
-            }, { onScript, prepareConnection });
+                unusableConnections: options.unusableConnections == null ? undefined : [...options.unusableConnections.keys()],
+            }, { onScript });
         }
     } finally {
         signal.removeEventListener('abort', stopRun);

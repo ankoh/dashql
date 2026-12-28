@@ -335,8 +335,8 @@ online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)
   holds up neither the nodes that follow it, nor the reads of the stored results, nor the end of the run. A Stop of the
   run stops the analyses of its results that still run, a run that fails leaves them alone. A failed statement fails its script: the nodes that follow it don't run, the
   scripts of those nodes are `Blocked` and show why, and the other scripts run on. The run fails with the first failure
-  once it ended, the `run` state lists every failed script (`failed`). The nodes of a connection that can't run or be
-  set up are skipped with what follows them. A script of a connection that can't run uses its stored result whatever
+  once it ended, the `run` state lists every failed script (`failed`). The nodes of a connection that can't run or
+  be used are skipped with what follows them. A script of a connection that can't run uses its stored result whatever
   its key, it is skipped only without one.
 - A run of the whole workbook plans tolerantly (`PlanScope::Tolerant`): a script that doesn't analyze, can't be planned
   or whose visualization doesn't decode fails on its own and blocks what follows it. It leaves out the scripts that run
@@ -349,7 +349,8 @@ online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)
   fails the run at the next one.
 - A workbook that is deleted or replaced (a restore or an import under the same id) takes its `run` slice with it: the
   run that holds it stops, the inputs that wait are dropped, and a run changes the slice only while it holds it.
-- A listener may prepare connections (`prepareConnection`), which is how `dashql run` sets up its connections.
+- The run of an agent names the connections that the agent can't use (`unusableConnections`). A script on one reuses the
+  stored result of its key and is skipped without one, the run takes every other connection.
 - The run pins the stored results that it looks up (`RunHost::pin_result`) and the files that it scans and writes
   (`pin_file`), and knows its transient files by their names. Once it ended, a failed run after its running statements
   ended, it releases the pins (`release_pin`) and then removes the transient files (`remove_file`). A file that it
@@ -434,7 +435,7 @@ follows from it with every call of the other host, only the log may differ. A se
 | `connection_setup::OAuthHost`, `SetupHost` | The OAuth flows, PKCE and random ids; connecting and closing channels, the token of a Hyper link, the probe of a health check |
 | `executor::ExecutorHost` | The run of a query (`ExecutorHost::Run`) that every call gets: the events of a query, the parts of its result, the stored results of the workbook, the analysis of a result, host channels, time zones |
 | `catalog_loader::CatalogLoaderHost` | The start and end of updates, metadata queries |
-| `workbook_run::RunHost` | Statements, preparing connections, stored results, the files of a run and their pins, the workbook |
+| `workbook_run::RunHost` | Statements, stored results, the files of a run and their pins, the workbook |
 | `compute::host::ComputeHost` | The compute database by handle |
 | `workbook_format` (`dashql_core_storage`): `FolderHost`, `StorageRootHost` | Folders and the storage root |
 

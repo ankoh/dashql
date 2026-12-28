@@ -141,10 +141,6 @@ export interface AnalyzeTableOptions {
 export interface RunWorkbookListener {
     /// Something happened to a script of the run, by its file name
     onScript?: (file: string, event: ScriptRunEvent) => void;
-    /// Set up a connection that statements run on before the first statement, e.g. with the credentials of the command
-    /// line tool. The scripts of a connection whose setup rejects are skipped. A run with it takes every connection of
-    /// the workbook and needs no compute database.
-    prepareConnection?: (connectionId: string) => Promise<void>;
 }
 
 /// How a run ended: the outcome of the runtime, and what the platform failed with
@@ -704,7 +700,6 @@ export class Runtime {
         const script = listener.onScript;
         const result = await this.settled(this.live().runWorkbook(workbookId, options, {
             script: script == null ? undefined : (file, event, value) => script(file, scriptRunEvent(event, value)),
-            prepareConnection: listener.prepareConnection,
         }));
         return { outcome: result.outcome, error: runError(result.outcome, result.error) };
     }

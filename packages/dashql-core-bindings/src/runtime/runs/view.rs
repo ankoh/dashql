@@ -27,6 +27,11 @@ pub struct RunWorkbookOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub refresh: Option<bool>,
+    /// The connections that an agent can't use, given for the run of an agent. The scripts of these connections reuse
+    /// the stored results of their keys and are skipped without one, the run takes every other connection.
+    #[serde(default)]
+    #[tsify(optional)]
+    pub unusable_connections: Option<Vec<String>>,
 }
 
 /// The options of a run of a script
@@ -82,7 +87,7 @@ pub struct WorkbookRunState {
     pub active_statement_index: Option<u32>,
     pub active_statement_count: Option<u32>,
     pub error: Option<String>,
-    /// The scripts that the run left out: their connection can't run or could not be set up, they have no stored
+    /// The scripts that the run left out: their connection can't run or can't be used, they have no stored
     /// result or follow a script that runs on such a connection
     pub skipped_scripts: usize,
     pub skipped_files: Vec<String>,
@@ -107,8 +112,6 @@ pub enum WorkbookRunStep {
     Checking { file_name: String },
     /// It reads the stored result of a script
     Reading { file_name: String },
-    /// It sets up the connections that its statements run on, by their ids
-    Connecting { connection_ids: Vec<String> },
     /// It mounts the attachments of the workbook in the compute database
     MountingAttachments,
     /// It mounts the stored results that its statements scan in the compute database
@@ -122,7 +125,6 @@ impl From<&RunStep> for WorkbookRunStep {
             RunStep::Planning => WorkbookRunStep::Planning,
             RunStep::Checking { file } => WorkbookRunStep::Checking { file_name: file.clone() },
             RunStep::Reading { file } => WorkbookRunStep::Reading { file_name: file.clone() },
-            RunStep::Connecting { connections } => WorkbookRunStep::Connecting { connection_ids: connections.clone() },
             RunStep::MountingAttachments => WorkbookRunStep::MountingAttachments,
             RunStep::MountingResults => WorkbookRunStep::MountingResults,
         }
@@ -243,8 +245,9 @@ pub enum WorkbookScriptRunEvent {
     Planned { follows: Vec<String> },
     /// The run reuses its stored result
     Cached { key: String, query_id: u64 },
-    /// It doesn't run: its connection can't run or could not be set up, or it follows a script that doesn't run
-    Skipped { reason: String },
+    /// It doesn't run: its connection can't run or can't be used, or it follows a script that doesn't run.
+    /// `needs_connection` is false if it wouldn't run with its connection either, e.g. a script on request.
+    Skipped { reason: String, needs_connection: bool },
     /// Its first statement started
     Started,
     /// Its statements are done: the key of its result if the key is reusable, the query of its last output
@@ -266,7 +269,9 @@ impl WorkbookScriptRunEvent {
             ScriptEvent::Reused { key, query_id } => {
                 WorkbookScriptRunEvent::Cached { key: key.clone(), query_id: *query_id }
             }
-            ScriptEvent::Skipped { reason, .. } => WorkbookScriptRunEvent::Skipped { reason: reason.clone() },
+            ScriptEvent::Skipped { reason, needs_connection } => {
+                WorkbookScriptRunEvent::Skipped { reason: reason.clone(), needs_connection: *needs_connection }
+            }
             ScriptEvent::Started => WorkbookScriptRunEvent::Started,
             ScriptEvent::Done { key, query_id } => {
                 WorkbookScriptRunEvent::Done { key: key.clone(), query_id: *query_id }

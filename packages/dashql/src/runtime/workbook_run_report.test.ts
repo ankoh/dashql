@@ -1,5 +1,5 @@
 // The events of a reported run (`runWorkbookReported`) on a runtime over the embedded Hyper of the tests
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { ConnectionParams } from '../platform/connections/connection_params.js';
 import { ConnectionHealth } from '../platform/connections/connection_state.js';
@@ -47,6 +47,32 @@ describe('a reported run of a workbook', () => {
         }, event => events.push(event));
         return events;
     }
+
+    it('reports a connection that the run can not use once, and why its scripts did not run', async () => {
+        const rt = await createTestRuntime({ computeDatabase: database = await openTestHyperDB('workbook_run_report_test') });
+        runtime = rt;
+        const connectionId = crypto.randomUUID();
+        const params = { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams;
+        await rt.addConnection({ connectionId, params, channel: { executeQuery: vi.fn() }, health: ConnectionHealth.ONLINE });
+        const workbook = rt.addWorkbook(connectionId, [['a.sql', 'select 1'], ['b.sql', 'select 2'], ['c.sql', '/** @manual */ select 3']], { name: 'report' });
+        const events: RunEvent[] = [];
+        const report = (scripts: string[]) => runWorkbookReported(rt, workbook, {
+            scripts,
+            refresh: false,
+            signal: new AbortController().signal,
+            rows: 0,
+            unusableConnections: new Map([[connectionId, 'not allowed']]),
+            onReportError: error => { throw error; },
+        }, event => events.push(event));
+        await report([]);
+        const failed = { type: 'connection_failed', connection: rt.core.runConnectionLabel(params), error: 'not allowed' };
+        const skipped = { type: 'script_not_run', reason: 'its connection could not be set up' };
+        expect(events.filter(event => event.type === 'connection_failed')).toEqual([failed]);
+        expect(events).toContainEqual({ ...skipped, script: 'a.sql' });
+        expect(events).toContainEqual({ ...skipped, script: 'b.sql' });
+        expect(events.indexOf(events.find(event => event.type === 'connection_failed')!)).toBe(1);
+        expect(events.at(-1)).toMatchObject({ type: 'run_finished', ok: 0, failed: 0, notRun: 3 });
+    });
 
     /// The script that such a run reports as done
     async function run(rows: number): Promise<Extract<RunEvent, { type: 'script_done' }>> {

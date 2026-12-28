@@ -8,8 +8,7 @@
 //! query but the SQLFrame queries of computations. It runs statements on the connections that were online when it
 //! started and stops when one of them drops. A change of inputs while the workbook is busy stops the run that holds it
 //! and waits: it starts once the workbook is free, with the inputs of every change since, or is dropped after a while.
-//! A run that prepares its connections (the command line tool) sets them up before its first statement through its
-//! listener and needs no compute database.
+//! The run of an agent names the connections that the agent can't use and runs on every other one.
 //!
 //! The statements of a run are queries of the histories of their connections on the executor of the runtime
 //! (`Connections::run_statement`). The files of a run, the stored results it reads, the results it materializes and
@@ -37,10 +36,9 @@ use dashql_core_runtime::workbook_run::{
     ScriptEvent, StatementRequest, StatementTrace, LOG_TARGET,
 };
 use dashql_core_storage::workbook_format::results::results_mount_path;
-use js_sys::{Array, Function, Promise, Reflect};
+use js_sys::{Array, Function, Reflect};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
-use wasm_bindgen_futures::JsFuture;
 
 use super::changes::{Read, Slice};
 use super::connections::Connections;
@@ -49,7 +47,7 @@ use super::queries::{QueryDescription, QueryOptions};
 use super::results;
 use super::telemetry::{RunTelemetry, Telemetry};
 use super::workbooks::{Changed, Workbooks};
-use crate::host::{host_error, JsPlatform};
+use crate::host::JsPlatform;
 use dashql_core_runtime::telemetry::telemetry_connector_name;
 use view::{
     RunOutcome, RunScriptOptions, RunWorkbookOptions, WorkbookRunState, WorkbookRunStep, WorkbookRunView,
@@ -62,8 +60,6 @@ const RUN_LISTENER: &str = r#"
 export interface RunListener {
     /** Something happened to a script of the run, a failure comes with what the platform failed with */
     script?(file: string, event: WorkbookScriptRunEvent, error: unknown): void;
-    /** Set up a connection that statements run on before the first statement, e.g. with the credentials of the command line tool. The scripts of a connection whose setup rejects are skipped. A run with it takes every connection of the workbook. */
-    prepareConnection?(connectionId: string): Promise<void>;
 }
 "#;
 
@@ -79,7 +75,7 @@ struct ActiveRun {
     /// The connections that the run takes, no other run of a workbook starts on them. A run of a script takes none.
     connections: Vec<String>,
     /// The connections that were online when the run started, it stops when one of them drops. None for a run of a
-    /// script or one that prepares its connections.
+    /// script or of an agent.
     online: Vec<String>,
     /// The inputs whose change the run applies, empty for another run
     inputs: Vec<String>,
@@ -301,9 +297,9 @@ impl Runs {
     }
 
     /// Why a run of a workbook can't start now, none if it can
-    fn blocker(&self, workbook_id: &str, connections: &[String], prepares: bool) -> Option<String> {
+    fn blocker(&self, workbook_id: &str, connections: &[String]) -> Option<String> {
         // The compute database reads the stored results, a run before its setup would fail or skip them
-        if !prepares && !self.platform.has_compute() {
+        if !self.platform.has_compute() {
             return Some("the compute database is not set up".into());
         }
         let entries = self.entries.borrow();
@@ -363,10 +359,8 @@ impl Runs {
     ) -> LocalFuture<RunResult> {
         let number = self.numbers.get() + 1;
         self.numbers.set(number);
-        let prepares = prepares_connections(listener.as_ref());
-        // An agent prepares the connections of its runs
         let trigger = match &options.kind {
-            _ if prepares => "agent",
+            _ if options.unusable_connections.is_some() => "agent",
             RunKind::Workbook | RunKind::Scripts(_) => "execute_all",
             RunKind::Inputs(_) => "input",
             RunKind::Script(_) => "script",
@@ -396,7 +390,6 @@ impl Runs {
             number,
             can_run,
             listener,
-            prepares,
             telemetry: telemetry.clone(),
         };
         let (handle, run) = match start_run(Rc::new(host), workbook.clone(), options) {
@@ -457,14 +450,12 @@ impl Runs {
         let Some(scope) = self.scope(workbook_id) else {
             return refused(&format!("no workbook registered with id {workbook_id}"));
         };
-        let prepares = prepares_connections(listener.as_ref());
-        // The app runs nothing in a workbook without scripts, the command line tool reports an empty run
-        if scope.empty && !prepares {
+        if scope.empty {
             return refused("the workbook has no scripts");
         }
         if let Some(changed) = &options.inputs {
             let pending = self.read(workbook_id, |entry| entry.is_some_and(|entry| entry.pending.is_some()));
-            let blocker = self.blocker(workbook_id, &scope.connections, prepares);
+            let blocker = self.blocker(workbook_id, &scope.connections);
             if pending || blocker.is_some() {
                 // The latest values win: the run that holds the workbook stops, the run starts once the workbook is free
                 let (merged, generation, handle) = self.update(workbook_id, |entry| {
@@ -493,7 +484,7 @@ impl Runs {
                 return refused("the change of inputs waits for the workbook");
             }
         }
-        if let Some(reason) = self.blocker(workbook_id, &scope.connections, prepares) {
+        if let Some(reason) = self.blocker(workbook_id, &scope.connections) {
             self.log(
                 LogLevel::Info,
                 "Not starting the run of a workbook",
@@ -501,9 +492,10 @@ impl Runs {
             );
             return refused(&reason);
         }
-        // A connection that comes online during the run doesn't join it. A run that prepares its connections runs on all.
-        let online = if prepares { Vec::new() } else { self.online(&scope.connections, false) };
-        let can_run = (!prepares).then(|| online.clone());
+        // A connection that comes online during the run doesn't join it. The run of an agent names the connections that it
+        // can't use instead.
+        let online = self.online(&scope.connections, false);
+        let can_run = options.unusable_connections.is_none().then(|| online.clone());
         let offline: Vec<String> = scope.connections.iter().filter(|id| !online.contains(id)).cloned().collect();
         let results = self.platform.has_results().to_string();
         let inputs = options.inputs.as_ref().map(|inputs| inputs.join(", ")).unwrap_or_default();
@@ -523,7 +515,11 @@ impl Runs {
             (None, Some(targets)) => RunKind::Scripts(targets),
             (None, None) => RunKind::Workbook,
         };
-        let options = RunOptions { kind, refresh: options.refresh.unwrap_or(false) };
+        let options = RunOptions {
+            kind,
+            refresh: options.refresh.unwrap_or(false),
+            unusable_connections: options.unusable_connections,
+        };
         let run = self.start(workbook_id, &scope.workbook, options, can_run, scope.connections, listener);
         Box::pin(async move { RunOutcome::of(&run.await) })
     }
@@ -578,7 +574,11 @@ impl Runs {
                 return refused(error.what());
             }
         }
-        let options = RunOptions { kind: RunKind::Script(index), refresh: options.refresh.unwrap_or(false) };
+        let options = RunOptions {
+            kind: RunKind::Script(index),
+            refresh: options.refresh.unwrap_or(false),
+            unusable_connections: None,
+        };
         let run = self.start(workbook_id, &scope.workbook, options, None, Vec::new(), None);
         Box::pin(async move { RunOutcome::of(&run.await) })
     }
@@ -652,7 +652,7 @@ impl Runs {
                 .unwrap_or_default();
             let reason = runs
                 .scope(&workbook_id)
-                .and_then(|scope| runs.blocker(&workbook_id, &scope.connections, false))
+                .and_then(|scope| runs.blocker(&workbook_id, &scope.connections))
                 .unwrap_or_default();
             runs.log(
                 LogLevel::Warn,
@@ -679,7 +679,7 @@ impl Runs {
                 self.update(&workbook_id, |entry| entry.pending = None);
                 continue;
             };
-            if self.blocker(&workbook_id, &scope.connections, false).is_some() {
+            if self.blocker(&workbook_id, &scope.connections).is_some() {
                 continue;
             }
             let Some(pending) = self.update(&workbook_id, |entry| entry.pending.take()) else { continue };
@@ -971,11 +971,6 @@ impl Runs {
     }
 }
 
-/// Does the listener of a run prepare its connections?
-fn prepares_connections(listener: Option<&JsValue>) -> bool {
-    listener.is_some_and(|listener| member_function(listener, "prepareConnection").is_some())
-}
-
 /// A function member of a JS object
 fn member_function(object: &JsValue, name: &str) -> Option<Function> {
     if !object.is_object() {
@@ -997,9 +992,8 @@ pub(crate) struct RuntimeRunHost {
     number: u64,
     /// The connections that statements run on, every connection without
     can_run: Option<Vec<String>>,
-    /// Hears the events of the scripts and prepares the connections
+    /// Hears the events of the scripts
     listener: Option<JsValue>,
-    prepares: bool,
     /// The telemetry events of the run, none without telemetry
     telemetry: Option<RunTelemetry>,
 }
@@ -1084,25 +1078,6 @@ impl RunHost for RuntimeRunHost {
 
     fn max_concurrent_queries(&self, connection_id: &str) -> usize {
         self.with_connection(connection_id, max_concurrent_queries).unwrap_or(1)
-    }
-
-    fn prepares_connections(&self) -> bool {
-        self.prepares
-    }
-
-    fn prepare_connection(&self, connection_id: &str) -> impl Future<Output = Result<(), HostError>> + 'static {
-        let call = match self
-            .listener
-            .as_ref()
-            .and_then(|listener| member_function(listener, "prepareConnection").map(|prepare| (listener, prepare)))
-        {
-            Some((listener, prepare)) => prepare.call1(listener, &JsValue::from_str(connection_id)).map_err(host_error),
-            None => Err(HostError::new("the run prepares no connections")),
-        };
-        async move {
-            JsFuture::from(Promise::resolve(&call?)).await.map_err(host_error)?;
-            Ok(())
-        }
     }
 
     fn has_results(&self) -> bool {

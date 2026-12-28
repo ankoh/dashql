@@ -239,7 +239,7 @@ impl Runs {
     /// Why a shown workbook can't run now, none if it can: a run holds it or its embedded Hyper
     fn open_blocker(&self, workbook_id: &str) -> Option<String> {
         let scope = self.scope(workbook_id)?;
-        self.blocker(workbook_id, &self.embedded(&scope.connections), false)
+        self.blocker(workbook_id, &self.embedded(&scope.connections))
     }
 
     /// Show a workbook: an Execute All that runs only on the embedded Hyper. The scripts of the other connections show
@@ -256,7 +256,7 @@ impl Runs {
             "Showing a workbook, running it on the embedded Hyper",
             &[("workbookId", workbook_id), ("online", &embedded.join(", "))],
         );
-        let options = RunOptions { kind: RunKind::Open, refresh: false };
+        let options = RunOptions { kind: RunKind::Open, refresh: false, unusable_connections: None };
         let run = self.start(workbook_id, &scope.workbook, options, Some(embedded.clone()), embedded, None);
         self.platform.spawn(Box::pin(async move {
             run.await;

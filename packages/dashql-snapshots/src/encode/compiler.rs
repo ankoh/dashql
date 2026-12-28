@@ -122,12 +122,6 @@ impl RunHost for RecordingHost {
     fn max_concurrent_queries(&self, _connection_id: &str) -> usize {
         1
     }
-    fn prepares_connections(&self) -> bool {
-        false
-    }
-    fn prepare_connection(&self, _connection_id: &str) -> impl Future<Output = Result<(), HostError>> + 'static {
-        std::future::ready(Ok(()))
-    }
     fn has_results(&self) -> bool {
         false
     }
@@ -268,7 +262,7 @@ pub fn complete(case: &mut Yaml) -> Result<(), String> {
     let workbook = Rc::new(RefCell::new(workbook));
     let host = Rc::new(RecordingHost::default());
     let kind = if fixture.inputs.is_empty() { RunKind::Workbook } else { RunKind::Inputs(changed) };
-    let options = RunOptions { kind, refresh: false };
+    let options = RunOptions { kind, refresh: false, unusable_connections: None };
     let (_handle, run) = start_run(host.clone(), workbook.clone(), options).map_err(|failure| failure.message)?;
     let result = Rc::new(RefCell::new(None));
     let slot = result.clone();

@@ -78,8 +78,6 @@ describe('WorkbookExecutionControls', () => {
         expect(status().textContent).toBe('Checking shadow_samples...');
         render(fakeExecution(runState('planning', { step: { type: 'reading', fileName: 'shadow_samples.sql' } })));
         expect(status().textContent).toBe('Reading shadow_samples...');
-        render(fakeExecution(runState('planning', { step: { type: 'connecting', connectionIds: ['trino'] } })));
-        expect(status().textContent).toBe('Connecting...');
         render(fakeExecution(runState('running', { step: { type: 'mountingResults' } })));
         expect(status().textContent).toBe('Mounting results...');
         render(fakeExecution(runState('planning')));

@@ -69,14 +69,13 @@ describe('Workbook status', () => {
         expect(status({ connections, queries, run: execution('running'), agent: agent() }, 2, failed)).toMatchObject({ detail: 'thinking', busy: true });
     });
 
-    it('tells the steps of a run before its statements run, with the names of the connections', () => {
+    it('tells the steps of a run before its statements run', () => {
         const step = (phase: WorkbookRunState['phase'], runStep: WorkbookRunState['step']) =>
             status({ run: execution(phase, { step: runStep }), connections: [connection(ConnectionHealth.ONLINE)] });
         expect(step('planning', null)).toEqual(running('Planning the run of all scripts'));
         expect(step('planning', { type: 'analyzing' })).toEqual(running('Analyzing the scripts'));
         expect(step('planning', { type: 'checking', fileName: '2_revenue.sql' })).toEqual(running('Looking up the stored result of 2_revenue'));
         expect(step('planning', { type: 'reading', fileName: '2_revenue.sql' })).toEqual(running('Reading the stored result of 2_revenue'));
-        expect(step('planning', { type: 'connecting', connectionIds: ['c1', 'c9'] })).toEqual(running('Connecting to Trino, c9'));
         expect(step('running', { type: 'mountingAttachments' })).toEqual(running('Mounting the attachments of the workbook', '1/3 · 2_revenue'));
         expect(step('stopping', null)).toEqual(running('Stopping the run of all scripts'));
     });

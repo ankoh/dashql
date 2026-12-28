@@ -73,10 +73,6 @@ struct HostState {
     gate_reads: bool,
     /// Are the stored results gone when they are read?
     missing: bool,
-    /// Does the host set up the connections of a run, the ones that fail, and a gate that the setups wait for
-    prepares: bool,
-    failing_setups: BTreeSet<String>,
-    prepare_gate: Option<Receiver<()>>,
     /// Gates that the next lookup of a stored result and the next pin wait for
     result_gate: Option<Receiver<()>>,
     pin_gate: Option<Receiver<()>>,
@@ -180,25 +176,6 @@ impl RunHost for FakeHost {
     }
     fn max_concurrent_queries(&self, _connection_id: &str) -> usize {
         self.concurrency
-    }
-    fn prepares_connections(&self) -> bool {
-        self.state.borrow().prepares
-    }
-    fn prepare_connection(&self, connection_id: &str) -> impl Future<Output = Result<(), HostError>> + 'static {
-        let mut state = self.state.borrow_mut();
-        state.calls.push(format!("prepare {connection_id}"));
-        let gate = state.prepare_gate.take();
-        let fails = state.failing_setups.contains(connection_id);
-        async move {
-            if let Some(gate) = gate {
-                gate.await;
-            }
-            if fails {
-                Err(HostError::new("the setup failed"))
-            } else {
-                Ok(())
-            }
-        }
     }
     fn has_results(&self) -> bool {
         !self.state.borrow().without_results
@@ -356,7 +333,7 @@ fn setup(auto: bool, mounts: Option<&str>, concurrency: usize) -> Setup {
 
 /// A run that reuses stored results
 fn run_of(kind: RunKind) -> RunOptions {
-    RunOptions { kind, refresh: false }
+    RunOptions { kind, refresh: false, unusable_connections: None }
 }
 
 fn workbook_run() -> RunOptions {
@@ -585,7 +562,7 @@ fn a_run_of_a_script_scans_the_stored_result_of_a_script_of_another_connection()
         state.stored.insert("foo.sql".into(), "imported".into());
         state.names.insert("foo.sql".into(), "foo.sql.imported.1.parquet".into());
     }
-    let run_bar = |refresh: bool| RunOptions { kind: RunKind::Script(1), refresh };
+    let run_bar = |refresh: bool| RunOptions { refresh, ..run_of(RunKind::Script(1)) };
     let result = s.run(&workbook, run_bar(false));
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // foo doesn't run on its connection, it shows its stored file and bar scans the file
@@ -872,7 +849,7 @@ fn a_new_result_of_a_script_is_a_new_key_of_the_scripts_downstream() {
     assert!(s.run(&workbook, workbook_run()).failure.is_none());
     assert!(stores(&s).is_empty());
     // A refresh of foo writes a new file of the same key
-    let refresh = RunOptions { kind: RunKind::Script(0), refresh: true };
+    let refresh = RunOptions { refresh: true, ..run_of(RunKind::Script(0)) };
     assert!(s.run(&workbook, refresh).failure.is_none());
     let [(_, refreshed_key, refreshed_file)] = <[_; 1]>::try_from(stores(&s)).unwrap();
     assert_eq!(refreshed_key, foo_key);
@@ -1330,7 +1307,7 @@ fn runs_a_script_with_the_queries_it_inlines() {
         ("bar.sql", "select count(*) from :foo", &main),
     ]);
     let s = setup(true, None, 1);
-    let options = RunOptions { kind: RunKind::Script(2), refresh: true };
+    let options = RunOptions { refresh: true, ..run_of(RunKind::Script(2)) };
     let result = s.run(&workbook, options);
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // The table that the inlined query reads is created first
@@ -1677,41 +1654,31 @@ fn fails_a_run_whose_scripts_change_while_it_reads_stored_results() {
 }
 
 #[test]
-fn cancels_a_run_that_sets_up_its_connections() {
-    let s = setup(true, None, 1);
-    let main = connection("main", false);
-    let workbook = workbook(&[("1_a.sql", "select 1", &main)]);
-    let (release, gate) = oneshot();
-    {
-        let mut state = s.state.borrow_mut();
-        state.prepares = true;
-        state.prepare_gate = Some(gate);
-    }
-    let (handle, result) = s.start(&workbook, workbook_run());
-    assert_eq!(s.state.borrow().calls, vec!["prepare main"]);
-    handle.cancel();
-    release.send(());
-    s.executor.run_until_stalled();
-    let result = result.borrow_mut().take().expect("the run ended");
-    assert_eq!(result.failure.map(|f| f.kind), Some(RunFailureKind::Cancelled));
-    assert!(s.texts().is_empty());
-}
-
-#[test]
-fn skips_the_scripts_of_a_connection_whose_setup_fails_during_a_run() {
+fn skips_the_scripts_of_unusable_connections_without_the_stored_result_of_their_key() {
     let (a, b) = (connection("a", false), connection("b", false));
-    let workbook = workbook(&[("1_a.sql", "select 1", &a), ("2_b.sql", "select 2", &b)]);
+    let workbook = workbook(&[("1_a.sql", "select 1", &a), ("2_b.sql", "select 2", &b), ("3_c.sql", "select 3", &b)]);
+    // A run stores the results of all scripts
     let s = setup(true, None, 1);
+    assert!(s.run(&workbook, workbook_run()).failure.is_none());
+    let key = |s: &Setup, text: &str| {
+        let state = s.state.borrow();
+        let statement = state.statements.iter().find(|s| s.request.text == text).expect("the statement ran");
+        key_of(&statement.request)
+    };
+    // The next one can't use the connection b: 2_b.sql has the stored result of its key, the one of 3_c.sql is outdated
+    let next = setup(true, None, 1);
     {
-        let mut state = s.state.borrow_mut();
-        state.prepares = true;
-        state.failing_setups.insert("b".into());
+        let mut state = next.state.borrow_mut();
+        state.stored.insert("2_b.sql".into(), key(&s, "select 2"));
+        state.stored.insert("3_c.sql".into(), "another-key".into());
     }
-    let result = s.run(&workbook, workbook_run());
+    let options = RunOptions { unusable_connections: Some(vec!["b".into()]), ..workbook_run() };
+    let result = next.run(&workbook, options);
     assert!(result.failure.is_none(), "{:?}", result.failure);
-    assert_eq!(s.texts(), vec!["select 1"]);
-    assert_eq!(s.events("2_b.sql"), vec!["planned", "skipped"]);
-    assert_eq!(s.last_state().skipped_files, vec!["2_b.sql".to_string()]);
+    assert_eq!(next.events("2_b.sql"), vec!["cached"]);
+    assert_eq!(next.events("3_c.sql"), vec!["skipped"]);
+    assert_eq!(next.last_state().skipped_files, vec!["3_c.sql".to_string()]);
+    assert!(!next.texts().contains(&"select 3".to_string()));
 }
 
 #[test]
