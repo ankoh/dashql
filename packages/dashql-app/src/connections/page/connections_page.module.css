@@ -102,16 +102,6 @@
     gap: 2px;
 }
 
-/* Without room the facts are cut first */
-.facts {
-    flex: 1 1000 0;
-    min-width: 0;
-    color: var(--color_fg_muted);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
 .actions {
     display: flex;
     flex-shrink: 0;
@@ -123,11 +113,13 @@
     display: grid;
     flex: 1;
     grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    grid-template-rows: minmax(0, 1fr);
+    /* A window too low for the cards scrolls the stage */
+    grid-template-rows: auto minmax(240px, 1fr);
     gap: 16px;
     min-height: 0;
     padding: 16px var(--page_gutter, 24px);
     background: var(--stage_background);
+    overflow: hidden auto;
 }
 
 /* Without a relation the catalog has the stage */
@@ -136,15 +128,51 @@
 }
 
 .stage > .notice {
+    grid-row: 1 / -1;
     grid-column: 1 / -1;
 }
 
+/* The details of the connection above its catalog, a label next to each value: two columns, one without the room */
+.stage > .details {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(auto-fit, minmax(max(240px, 40%), 1fr));
+    gap: 8px 32px;
+    margin: 0;
+    padding: 12px 16px;
+}
+
+.detail {
+    display: grid;
+    grid-template-columns: 80px minmax(0, 1fr);
+    align-items: baseline;
+    gap: 12px;
+}
+
+.detail_label {
+    color: var(--color_fg_muted);
+}
+
+.detail_value {
+    margin: 0;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
 .notice {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
     align-self: center;
+    gap: 12px;
     margin: 0;
     padding: 16px;
     color: var(--color_fg_muted);
     text-align: center;
+}
+
+.notice p {
+    margin: 0;
 }
 
 .card {
@@ -156,6 +184,17 @@
     border-radius: var(--border_radius);
     background: var(--color_bg_card);
     overflow: hidden;
+}
+
+/* The catalog and the relation are as high as their rows, these scroll once the card has the height of the stage */
+.catalog_card,
+.relation_card {
+    align-self: start;
+    max-height: 100%;
+}
+
+.catalog_card {
+    padding-bottom: 8px;
 }
 
 .card_header {
@@ -181,7 +220,7 @@
 .catalog_rows {
     position: relative;
     display: grid;
-    flex: 1;
+    flex: 0 1 auto;
     min-height: 0;
     overflow: hidden;
 }
@@ -227,10 +266,9 @@
     font-weight: 600;
 }
 
-/* The columns take the upper half, less when they need less */
 .columns {
     flex: 0 1 auto;
-    max-height: 50%;
+    min-height: 0;
     overflow: auto;
 }
 
@@ -246,7 +284,8 @@
 .columns .section_label {
     position: sticky;
     top: 0;
-    padding: 12px 12px 6px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color_border);
     background: var(--color_bg_card);
 }
 
@@ -275,32 +314,6 @@
     color: var(--color_fg_muted);
 }
 
-.preview {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-    min-height: 0;
-    border-top: 1px solid var(--color_border);
-}
-
-.preview_header {
-    display: flex;
-    flex-shrink: 0;
-    align-items: center;
-    justify-content: space-between;
-    box-sizing: border-box;
-    height: 33px;
-    padding: 0 8px 0 12px;
-    border-bottom: 1px solid var(--color_border);
-}
-
-.preview_body {
-    display: flex;
-    flex: 1;
-    min-height: 0;
-    background: var(--color_bg_subtle);
-}
-
 .preview_center {
     display: flex;
     flex: 1;
@@ -321,11 +334,6 @@
     overflow: auto;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
-}
-
-.preview_table {
-    flex: 1;
-    min-width: 0;
 }
 
 /* A compact window shows the list, a connection or a relation of it (docs/design/narrow_layouts.md). The others stay
@@ -360,10 +368,6 @@
         padding-left: 16px;
         background: var(--color_bg_pane);
     }
-    .bar {
-        flex-wrap: wrap;
-        border-bottom: none;
-    }
     .health {
         order: 1;
         padding: 0;
@@ -387,18 +391,9 @@
         box-shadow: none;
         --button_visual_gap: 0px;
     }
-    /* The facts are a line of their own below the bar */
-    .facts {
-        flex: 0 0 100%;
-        order: 3;
-        padding-bottom: 4px;
-    }
     /* The relation keeps the breadcrumbs only */
-    .page[data-level='relation'] .bar > :is(.health, .facts, .actions) {
+    .page[data-level='relation'] .bar > :is(.health, .actions) {
         display: none;
-    }
-    .page[data-level='relation'] .bar {
-        border-bottom: 1px solid var(--color_border);
     }
     .stage {
         grid-template-columns: minmax(0, 1fr);
@@ -407,7 +402,7 @@
         background: none;
     }
     .card {
-        grid-row: 1;
+        grid-row: 2;
         grid-column: 1;
         border: none;
         border-radius: 0;
@@ -419,6 +414,14 @@
     .card .filter {
         margin-inline: 16px;
     }
+    .stage > .details {
+        grid-row: 1;
+        border-bottom: 1px solid var(--color_border_muted);
+    }
+    /* The relation has the page to itself */
+    .page[data-level='relation'] .stage > .details {
+        display: none;
+    }
     /* The breadcrumbs name the catalog */
     .catalog_card > .card_header {
         display: none;
@@ -426,7 +429,7 @@
     .column {
         height: 36px;
     }
-    .preview_table {
+    .columns {
         padding-bottom: var(--safe_area_bottom, 0px);
     }
 }

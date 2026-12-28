@@ -9,11 +9,11 @@ import * as styles from './connections_page.module.css';
 
 interface Props {
     relation: core.RelationDescriptionView;
-    /// The preview of the rows below the columns
+    /// The button that previews the rows, at the end of the header
     preview: React.ReactNode;
 }
 
-/// A relation of a catalog: its name, its columns with their types, and the preview of its rows
+/// A relation of a catalog: its name, the button that previews its rows, and its columns with their types
 export function RelationCard(props: Props): React.ReactElement {
     const { relation } = props;
     return (
@@ -29,6 +29,7 @@ export function RelationCard(props: Props): React.ReactElement {
                     aria-label="Copy the name"
                     aria-labelledby=""
                 />
+                {props.preview}
             </header>
             <div className={styles.columns}>
                 <h3 className={styles.section_label}>Columns · {relation.columns.length.toLocaleString()}</h3>
@@ -41,7 +42,6 @@ export function RelationCard(props: Props): React.ReactElement {
                     ))}
                 </ul>
             </div>
-            {props.preview}
         </section>
     );
 }

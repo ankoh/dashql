@@ -313,7 +313,9 @@ async function testAppCatalogFollowsStatements(page, navigate) {
     await table.click({ timeout: 30_000 });
     await page.getByTestId('connection-relation').getByText('page_column', { exact: true }).waitFor();
     await page.getByTestId('relation-preview-run').click();
-    await page.getByText('Preview · first 100 rows').waitFor({ timeout: 30_000 });
+    const preview = page.getByTestId('result-table-overlay');
+    await preview.getByRole('grid').waitFor({ timeout: 30_000 });
+    await preview.getByTestId('result-table-overlay-close').click();
     await page.getByRole('button', { name: 'Workspace', exact: true }).click();
     await waitForComposerSend(page);
     await send('drop table page_catalog_workbook', 'drop table page_catalog_workbook');

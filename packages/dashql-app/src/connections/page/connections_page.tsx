@@ -27,12 +27,13 @@ import { renderWorkbookName } from '../../workbook/workbook_name.js';
 import { ATTACHABLE_CONNECTORS } from '../attached_connection.js';
 import { catalogTableCount, relationKey } from '../connection_catalog.js';
 import { isListedConnection } from '../connection_label.js';
-import { ConnectionList, connectionFacts } from '../connection_list.js';
+import { ConnectionList } from '../connection_list.js';
 import { useConnectionListActions } from '../connection_list_actions.js';
 import { ConnectionSettingsOverlay } from '../connection_settings_overlay.js';
 import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from '../connection_status.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../connector_icon.js';
 import { CatalogCard } from './catalog_card.js';
+import { ConnectionDetails, type ConnectionDetail } from './connection_details.js';
 import { RelationCard } from './relation_card.js';
 import { RelationPreview } from './relation_preview.js';
 import * as styles from './connections_page.module.css';
@@ -204,7 +205,7 @@ interface ConnectionViewProps {
     openSettings: OpenSettings;
 }
 
-/// A connection: the bar with its facts and commands over its catalog and the relation that the URL names
+/// A connection: the bar with its name and commands, its details, and its catalog next to the relation that the URL names
 function ConnectionView({ workbookId, connection, workbookCount, openSettings }: ConnectionViewProps): React.ReactElement {
     const runtime = useRuntime();
     const location = useLocation();
@@ -239,8 +240,15 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
         [runtime, connectionId, relation, catalog],
     );
 
-    const facts = connectionFacts(connection, tableCount);
-    if (workbookCount > 0) facts.push(`used by ${workbookCount} ${workbookCount === 1 ? 'workbook' : 'workbooks'}`);
+    // Every connection has the same values at the same places
+    const details: ConnectionDetail[] = [
+        { label: 'Connector', value: connectorInfoOf(connection).names.displayLong },
+        { label: 'Endpoint', value: connection.embedded ? 'In this window' : connection.location ?? '–' },
+        { label: 'Protocol', value: label.detail },
+        { label: 'User', value: connection.user ?? '–' },
+        { label: 'Tables', value: tableCount.toLocaleString() },
+        { label: 'Used by', value: `${workbookCount} ${workbookCount === 1 ? 'workbook' : 'workbooks'}` },
+    ];
     const refreshing = catalogUpdates.refreshRunning;
     const refreshVisual = refreshing ? <StatusIndicator status={IndicatorStatus.Running} width="16px" height="16px" />
         : catalogUpdates.outOfDate ? <AlertIcon size={16} /> : <SyncIcon size={16} />;
@@ -261,7 +269,6 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
                     <ConnectionHealthIcon health={connectionHealth} size={14} />
                     <span className={styles.health_name}>{CONNECTION_HEALTH_NAMES[connectionHealth]}</span>
                 </Tag>
-                <span className={styles.facts} title={facts.join(' · ')} data-testid="connection-facts">{facts.join(' · ')}</span>
                 <div className={styles.actions}>
                     <Button
                         className={styles.action}
@@ -289,6 +296,7 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
                 </div>
             </header>
             <div className={classNames(styles.stage, relation == null && styles.stage_single)}>
+                <ConnectionDetails details={details} />
                 {shownCatalog != null && <CatalogCard
                     catalog={shownCatalog}
                     tableCount={tableCount}

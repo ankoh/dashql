@@ -30,6 +30,7 @@ const COMPONENTS = [
     'src/app/breadcrumbs.tsx',
     'src/connections/connection_list.tsx',
     'src/connections/page/catalog_card.tsx',
+    'src/connections/page/connection_details.tsx',
     'src/connections/page/relation_card.tsx',
     'src/tools/unpacker/parquet_file_card.tsx',
     'src/tools/analyzer/analyzer_card.tsx',

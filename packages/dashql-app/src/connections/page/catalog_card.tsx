@@ -84,7 +84,8 @@ export function CatalogCard(props: Props): React.ReactElement {
                 value={props.filter}
                 onChange={event => props.onFilter(event.currentTarget.value)}
             />
-            <div ref={containerRef} className={styles.catalog_rows}>
+            {/* The card grows with the rows, the stylesheet limits it to the height of the stage */}
+            <div ref={containerRef} className={styles.catalog_rows} style={rows.length === 0 ? undefined : { height: rows.length * rowHeight }}>
                 {rows.length === 0
                     ? <div className={styles.notice}>{filtered ? 'No table matches the filter' : props.empty}</div>
                     : <>

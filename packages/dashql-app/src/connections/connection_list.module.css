@@ -19,15 +19,10 @@
 }
 
 .row:hover,
-.row:has(:focus-visible) {
+.row:has(:focus-visible),
+.row_selected {
     border-color: var(--color_border);
     background: var(--color_bg_hover);
-}
-
-.row_selected,
-.row_selected:hover {
-    border-color: var(--color_border);
-    background: var(--color_bg_selected);
 }
 
 .main {
@@ -57,6 +52,7 @@
     display: flex;
     flex: 1;
     flex-direction: column;
+    align-items: flex-start;
     gap: 2px;
     min-width: 0;
 }
@@ -105,6 +101,7 @@
     }
     .facts {
         display: block;
+        max-width: 100%;
         color: var(--color_fg_muted);
         font-size: var(--font_size_small);
         font-weight: 400;

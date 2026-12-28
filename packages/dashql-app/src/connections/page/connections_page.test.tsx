@@ -110,7 +110,10 @@ describe('ConnectionsPage', () => {
         expect(row('lake').getAttribute('aria-current')).toBe('page');
         // The route keeps the workbook that the other pages go back to
         expect((location.state as RouteContext).workbookId).toBe(WORKBOOK);
-        expect(byTestId('connection-facts')!.textContent).toBe('http://trino · ada');
+        const details = [...byTestId('connection-details')!.children].map(detail => [...detail.children].map(part => part.textContent));
+        expect(details).toContainEqual(['Endpoint', 'http://trino']);
+        expect(details).toContainEqual(['User', 'ada']);
+        expect(details).toContainEqual(['Used by', '0 workbooks']);
         expect(byTestId('connection-catalog')!.textContent).toContain('Connect to read the catalog');
     });
 
@@ -227,10 +230,14 @@ describe('ConnectionsPage', () => {
             expect(execute).toHaveBeenCalledOnce();
             expect(execute.mock.calls[0][0]).toBe('lake');
             expect(execute.mock.calls[0][1].query).toBe('select * from "hive"."sales"."orders" limit 100');
-            // Another table stops the query and offers its own preview
+            // The rows show in a card over the page, closing it stops the query
+            expect(byTestId('connection-relation')!.contains(document.querySelector('[data-testid="result-table-overlay"]'))).toBe(false);
+            act(() => document.querySelector<HTMLButtonElement>('[data-testid="result-table-overlay-close"]')!.click());
+            expect(document.querySelector('[data-testid="result-table-overlay"]')).toBeNull();
+            expect(cancel).toHaveBeenCalledWith(42);
+            // Another table reads no rows by itself
             act(() => tables().find(table => table.textContent!.startsWith('customers'))!.click());
             await waitForRender(() => expect(byTestId('connection-relation')!.getAttribute('aria-label')).toBe('hive.sales.customers'));
-            expect(cancel).toHaveBeenCalledWith(42);
             expect(byTestId('relation-preview-run')).not.toBeNull();
             expect(execute).toHaveBeenCalledOnce();
         });

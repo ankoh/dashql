@@ -68,14 +68,15 @@ behind the page.
 - **The list** has every connection of the app in one flat list with its health, and in the menu of a row the settings,
   the rename, the refresh, the shared link, the merge, the replacement and the deletion. The button above it creates a
   connection and opens its settings; no workbook uses the connection until a script runs on it.
-- **The bar** names the connection, its health and its facts: the endpoint, the user, the tables of the catalog and the
-  workbooks that use it. Refresh and Settings are at its end.
+- **The bar** names the connection and its health. Refresh and Settings are at its end.
+- **The details** (`ConnectionDetails`) are a card below the bar in two columns, one without the room: the connector, the
+  protocol, the endpoint, the user, the tables of the catalog and the workbooks that use the connection.
 - **The catalog** is a virtualized tree of the databases, the schemas and the tables, built from the flat catalog of the
   core (`connection_catalog.ts`). The filter runs in the core (`flattenMatching`) and keeps the tables whose qualified
   name contains the text.
-- **The relation** shows its columns, and below them its first 100 rows. The page never reads rows by itself: the
-  preview is empty until the user asks for it, and another relation starts empty again. The core writes the query
-  (`describeRelation`).
+- **The relation** shows its columns. The button Preview in its header reads its first 100 rows and shows them in a
+  card over the page (`ResultTableOverlay`), like the full result of a script. The page never reads rows by itself, and
+  the result goes when the card closes. The core writes the query (`describeRelation`).
 
 A compact window shows one level at a time, the list, the connection or the relation, with breadcrumbs that lead back
 up (`design/narrow_layouts.md`). The settings of a connection delete it as well (`ConnectionDeleteBar`), a connection
