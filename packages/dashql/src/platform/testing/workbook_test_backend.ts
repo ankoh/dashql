@@ -138,10 +138,3 @@ export function testWorkbook(overrides: Partial<WorkbookData> = {}): WorkbookDat
         ...overrides,
     };
 }
-
-/// The storage in memory under the name that `catalog_updates.integration.test.ts` creates it with
-export class WorkbookTestRegistry extends WorkbookTestBackend {
-    constructor(_core: core.DashQL) {
-        super();
-    }
-}

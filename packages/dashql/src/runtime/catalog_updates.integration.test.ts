@@ -10,7 +10,7 @@ import type { ConnectionParams } from '../platform/storage/storage_backend.js';
 import { STORAGE_CATALOG_RELATIONS } from '../platform/storage/storage_backend.js';
 import { TASK_UPDATE_SCHEDULER } from './store/update_scheduler.js';
 import { TestLogger } from '../platform/testing/test_logger.js';
-import { WorkbookTestRegistry } from '../platform/testing/workbook_test_backend.js';
+import { WorkbookTestBackend } from '../platform/testing/workbook_test_backend.js';
 import { EmbeddedDatabaseChannel } from '../platform/connections/embedded_database_channel.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -35,7 +35,7 @@ describe('the catalog of a connection follows statements', () => {
     let catalog: dashql.DashQLCatalog;
     let relations: number;
     let queries: string[];
-    let storage: WorkbookTestRegistry;
+    let storage: WorkbookTestBackend;
     /// The statements of the test, the other queries on the channel are the ones of the catalog loader
     const statements = new Set<string>();
 
@@ -76,7 +76,7 @@ describe('the catalog of a connection follows statements', () => {
         connection = await database.connect();
         // A Hyper server that a restored catalog describes: the loader only asks about the relations of statements
         const params = { protocol: 'V3_GRPC', endpoint: 'https://hyper.example.com' };
-        storage = new WorkbookTestRegistry(dql);
+        storage = new WorkbookTestBackend();
         storage.connections = [{ id: 'connection', params: { hyper: params } as ConnectionParams }];
         storage.connectionFiles.set(`connection/${STORAGE_CATALOG_RELATIONS}`, `-- DashQL Connection Relations.
 -- This file is auto-generated and can only be updated through a catalog refresh.
