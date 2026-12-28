@@ -23,7 +23,7 @@ import { useConnectionLabeler } from './connection_labels.js';
 import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
 import { useReplaceConnections } from './workbook_connection_replace.js';
 import { renderWorkbookName } from '../workbook_name.js';
-import { useOpenConnectionOverview, useWorkbookOverview } from '../views/workbook_overview.js';
+import { useOpenConnectionOverview, useConnectionOverview } from '../views/connection_overview.js';
 import * as actionMenuStyles from '../../app/action_menu.module.css';
 import * as styles from './workbook_connections_overlay.module.css';
 
@@ -197,7 +197,7 @@ interface OverlayProps {
 export function WorkbookConnectionsOverlay(props: OverlayProps & { side: AnchorSide; align: AnchorAlignment; anchorOffset?: number }): React.ReactElement | null {
     const [open, setOpen] = React.useState(false);
     const workbookScripts = useWorkbook(props.workbookId);
-    const [overview] = useWorkbookOverview();
+    const [overview] = useConnectionOverview();
     const openConnectionOverview = useOpenConnectionOverview(workbookScripts?.workbookId ?? null);
     const { mode, setMode } = useWorkbookViewMode();
     const openOverview = React.useCallback((connectionId: string) => {

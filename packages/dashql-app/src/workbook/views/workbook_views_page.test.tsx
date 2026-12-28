@@ -27,7 +27,7 @@ import { addTestConnection, pendingTestChannel } from '../../tests/test_connecti
 import { WorkbookPromptPlacement } from '../feed/workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 import { scriptSelectionOf } from '../scripts/script_selection.js';
-import { useWorkbookOverview, WorkbookOverviewProvider, type WorkbookOverview } from './workbook_overview.js';
+import { useConnectionOverview, ConnectionOverviewProvider, type ConnectionOverview } from './connection_overview.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -74,7 +74,7 @@ interface Captured {
     pathname: string;
     navigate: NavigateFunction;
     /// Open an overview like the overlay of the connections in the stripe
-    setOverview: (overview: WorkbookOverview | null) => void;
+    setOverview: (overview: ConnectionOverview | null) => void;
     /// A state of the test that it changes in a transition
     transitions: number;
     setTransitions: (next: number) => void;
@@ -89,7 +89,7 @@ function Capture(props: { into: Captured }) {
     const reconfigure = useAppReconfigure();
     const { pathname } = useLocation();
     const navigate = useNavigate();
-    const [, setOverview] = useWorkbookOverview();
+    const [, setOverview] = useConnectionOverview();
     const [transitions, setTransitions] = React.useState(0);
     const { into } = props;
     React.useEffect(() => {
@@ -109,10 +109,10 @@ function app(into: Captured, children: React.ReactNode) {
                         <EmbeddedDatabaseProvider setupDatabase={async () => ({ terminate: vi.fn() }) as unknown as EmbeddedComputeDatabase}>
                             <TestRuntime>
                                 <WorkbookViewModeProvider>
-                                    <WorkbookOverviewProvider>
+                                    <ConnectionOverviewProvider>
                                         <Capture into={into} />
                                         {children}
-                                    </WorkbookOverviewProvider>
+                                    </ConnectionOverviewProvider>
                                 </WorkbookViewModeProvider>
                             </TestRuntime>
                         </EmbeddedDatabaseProvider>

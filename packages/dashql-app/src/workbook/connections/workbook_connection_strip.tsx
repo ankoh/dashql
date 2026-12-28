@@ -11,7 +11,7 @@ import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from '../../connections
 import { ConnectionSettingsOverlay } from '../../connections/connection_settings_overlay.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { StageSection } from '../stage_section.js';
-import { useOpenConnectionOverview } from '../views/workbook_overview.js';
+import { useOpenConnectionOverview } from '../views/connection_overview.js';
 import { useConnectionLabeler } from './connection_labels.js';
 import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
 

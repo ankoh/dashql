@@ -14,7 +14,7 @@ import { Dashboard, type DashboardDependencies } from './dashboard.js';
 import type { ShownScript } from '../shown_script.js';
 import { DASHBOARD_COLLAPSED_WIDTH, DASHBOARD_GRID_GAP, DASHBOARD_ROW_HEIGHT } from './dashboard_layout.js';
 import { markdownTemplate } from './dashboard_source.js';
-import { WorkbookOverviewProvider } from '../views/workbook_overview.js';
+import { ConnectionOverviewProvider } from '../views/connection_overview.js';
 import { resultTableOf, WithResultTables } from '../../tests/result_tables.js';
 import { fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
@@ -155,14 +155,14 @@ describe('Dashboard', () => {
         shown = workbookScripts;
         act(() => root.render(
             <LoggerProvider>
-                <WorkbookOverviewProvider><WithResultTables runtime={runtime}><Dashboard
+                <ConnectionOverviewProvider><WithResultTables runtime={runtime}><Dashboard
                     workbookScripts={workbookScripts}
                     modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
                     scriptConnections={extra.scriptConnections ?? online}
                     shownScript={extra.shownScript}
                     onShown={extra.onShown}
                     dependencies={dependencies}
-                /></WithResultTables></WorkbookOverviewProvider>
+                /></WithResultTables></ConnectionOverviewProvider>
             </LoggerProvider>,
         ));
     }

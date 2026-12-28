@@ -18,7 +18,7 @@ import { useDeviceSymbol, useMacWindow } from './window_layout.js';
 import { useColorSchemeToggle } from '../config/color_scheme.js';
 import { useOpenGreeter } from '../workbook/workbook_creation.js';
 import { WorkbookConnectionsOverlay } from '../workbook/connections/workbook_connections_overlay.js';
-import { WorkbookOverviewProvider } from '../workbook/views/workbook_overview.js';
+import { ConnectionOverviewProvider } from '../workbook/views/connection_overview.js';
 
 const LOG_CTX = "navbar";
 
@@ -212,7 +212,7 @@ export function NavBarContainer(props: { children: React.ReactElement }) {
 
     // The overlay of the connections in the stripe opens the overview of a connection in place of the workbook
     return (
-        <WorkbookOverviewProvider>
+        <ConnectionOverviewProvider>
         <div className={railWide ? `${styles.container} ${styles.container_wide}` : styles.container}>
             <NavRail key={0} />
             <div key={1} className={styles.page_container}>
@@ -223,6 +223,6 @@ export function NavBarContainer(props: { children: React.ReactElement }) {
                 <NavBarActions workbookId={route.workbookId} />
             </header>
         </div>
-        </WorkbookOverviewProvider>
+        </ConnectionOverviewProvider>
     );
 }

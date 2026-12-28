@@ -26,7 +26,7 @@ import type { ShownScript } from '../shown_script.js';
 import { WorkbookViewMode, defaultViewOfViewMode, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
 import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hooks';
-import { useWorkbookOverview } from './workbook_overview.js';
+import { useConnectionOverview } from './connection_overview.js';
 import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './workbook_execution_controls.js';
 import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
 import { useAttachFiles } from '../feed/use_attach_files.js';
@@ -109,7 +109,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // The overview of a connection that takes the place of the workbook, held above the page: the overlay of the
     // connections in the stripe opens it too. Another workbook closes it.
     const workbookId = props.workbookScripts.workbookId;
-    const [overviewOf, setOverview] = useWorkbookOverview();
+    const [overviewOf, setOverview] = useConnectionOverview();
     React.useEffect(() => {
         if (overviewOf != null && overviewOf.workbookId !== workbookId) setOverview(null);
     }, [overviewOf, workbookId, setOverview]);
