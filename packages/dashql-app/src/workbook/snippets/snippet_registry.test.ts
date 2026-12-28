@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { SNIPPET_DATASETS_FOLDER, SNIPPET_ROOT_CONNECTORS } from './snippet.js';
-import { buildSnippetRegistry, bundledSnippetFiles, getBundledSnippets, snippetText, snippetsForConnector } from './snippet_registry.js';
+import { buildSnippetRegistry, bundledSnippetFiles, getBundledSnippets, searchSnippets, snippetText, snippetsForConnector } from './snippet_registry.js';
 import { createScriptFormatConfig, formatSqlText, formattingDialectForConnector } from '../scripts/script_format.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -167,5 +167,47 @@ describe('Snippet registry', () => {
         expect(ids(ConnectorType.TRINO)).toEqual(['dates/month', 'json/access']);
         expect(ids(ConnectorType.DBCOM)).toEqual(ids(ConnectorType.HYPER));
         expect(ids(ConnectorType.SALESFORCE_DATA_CLOUD)).toEqual(['profiles/recent']);
+    });
+});
+
+describe('Snippet search', () => {
+    function ids(connector: ConnectorType, text: string): string[] {
+        const registry = buildSnippetRegistry(core, {
+            'hyper/dates/month.sql': file("select date_trunc('month', current_date);", 'The first day of the month.'),
+            'trino/dates/month.sql': file("select date_trunc('month', current_date);", 'The first day of the month.'),
+            'hyper/json/access.sql': file(`select '{"a": 1}'::json->'a';`, 'Read a field of a JSON object.'),
+            'trino/strings/split.sql': file("select split('a,b', ',');", 'Split a text.'),
+            'hyper/strings/percent.sql': file("select 0.5 * 100 || '%';", 'Format a share as 100%.'),
+            'hyper/strings/like.sql': file("select 'a_b' like 'a\\_b';", 'Match names with an underscore.'),
+        });
+        expect(registry.errors).toEqual([]);
+        return searchSnippets(registry, connector, text).map(snippet => snippet.id);
+    }
+
+    it('finds the snippets with the text in their id or text with the description, ignoring case', () => {
+        expect(ids(ConnectorType.HYPER, 'json')).toEqual(['json/access']);
+        expect(ids(ConnectorType.HYPER, 'FIRST DAY')).toEqual(['dates/month']);
+        expect(ids(ConnectorType.HYPER, 'date_trunc')).toEqual(['dates/month']);
+        expect(ids(ConnectorType.HYPER, 'nothing like this')).toEqual([]);
+        // The words are one text, not searched one by one
+        expect(ids(ConnectorType.HYPER, 'day first')).toEqual([]);
+    });
+
+    it('finds only the snippets of the connector', () => {
+        expect(ids(ConnectorType.TRINO, 'split')).toEqual(['strings/split']);
+        expect(ids(ConnectorType.HYPER, 'split')).toEqual([]);
+        // Data Cloud has its own snippets
+        expect(ids(ConnectorType.DBCOM, 'json')).toEqual(['json/access']);
+        expect(ids(ConnectorType.SALESFORCE_DATA_CLOUD, 'json')).toEqual([]);
+    });
+
+    it('matches the wildcards of SQL literally', () => {
+        expect(ids(ConnectorType.HYPER, '100%')).toEqual(['strings/percent']);
+        expect(ids(ConnectorType.HYPER, "a_b'")).toEqual(['strings/like']);
+        expect(ids(ConnectorType.HYPER, "'%'")).toEqual(['strings/percent']);
+    });
+
+    it('matches every snippet of the connector with an empty text, in the order of the registry', () => {
+        expect(ids(ConnectorType.HYPER, '')).toEqual(['dates/month', 'json/access', 'strings/like', 'strings/percent']);
     });
 });

@@ -82,7 +82,7 @@ export interface EmbeddedExtensionFunction {
 export type EmbeddedClientContext = Record<string, unknown>;
 
 /// The databases of an embedded database instance by the alias they are attached as:
-/// the data frames of the computations, the database of the embedded Hyper connector, and the snippet search
+/// the data frames of the computations, the database of the embedded Hyper connector, and the snippet database, which nothing uses
 export type EmbeddedDatabaseAlias = '__dashql_compute' | 'hyper' | '__dashql_snippets';
 
 export interface EmbeddedConnectionOptions {

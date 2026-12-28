@@ -10,7 +10,6 @@ import { OverlaySize } from '@akohn/dashql-react/components/overlay';
 import { DatabaseIcon, FileDirectoryIcon, FileIcon, LibraryIcon, SearchIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { TextInput } from '@akohn/dashql-react/components/text_input';
 import { TreeEntry, TreeEntryName } from '@akohn/dashql-react/components/tree_entry';
-import { useEmbeddedDatabaseSetup } from '../../host/embedded_database_provider.js';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { useDashQLCoreSetup } from '../../host/core_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
@@ -20,8 +19,7 @@ import { createScriptFormatConfig, formattingDialectForConnector, getKeywordCase
 import { measureScriptFormatWidth } from '../editor/script_format_editor.js';
 import { useAppConfig } from '../../config/app_config.js';
 import { SNIPPET_DATASETS_FOLDER, type Snippet } from './snippet.js';
-import { getBundledSnippets, snippetText, snippetsForConnector, type SnippetRegistry } from './snippet_registry.js';
-import { getSnippetSearch } from './snippet_search.js';
+import { getBundledSnippets, searchSnippets, snippetText, type SnippetRegistry } from './snippet_registry.js';
 import * as styles from './snippets_overlay.module.css';
 
 export interface SnippetsOverlayProps {
@@ -154,44 +152,6 @@ function useBundledSnippets(): SnippetRegistry | null {
     return registry;
 }
 
-/// The snippets that contain a search text
-interface SnippetMatches {
-    /// The ids of the matching snippets, null without a text or before the first search finished
-    ids: ReadonlySet<string> | null;
-    /// The error of the search, null if it succeeded
-    error: string | null;
-}
-
-/// Search the snippets of a connector in the snippet database of the embedded Hyper.
-/// The matches of a text stay until the search of the next text finished.
-function useSnippetMatches(registry: SnippetRegistry, connector: ConnectorType, text: string): SnippetMatches {
-    const setupDatabase = useEmbeddedDatabaseSetup();
-    const [matches, setMatches] = React.useState<SnippetMatches>({ ids: null, error: null });
-    React.useEffect(() => {
-        if (text.length === 0) {
-            setMatches({ ids: null, error: null });
-            return;
-        }
-        // Without a provider of the embedded database, e.g. in tests of the browser alone
-        if (setupDatabase == null) {
-            setMatches({ ids: null, error: 'The search needs the embedded database.' });
-            return;
-        }
-        let cancelled = false;
-        setupDatabase('snippets')
-            .then(database => getSnippetSearch(database))
-            .then(search => search.search(registry, connector, text))
-            .then(
-                ids => { if (!cancelled) setMatches({ ids, error: null }); },
-                (error: unknown) => {
-                    if (!cancelled) setMatches({ ids: null, error: `The search failed: ${error instanceof Error ? error.message : String(error)}` });
-                },
-            );
-        return () => { cancelled = true; };
-    }, [setupDatabase, registry, connector, text]);
-    return text.length === 0 ? { ids: null, error: null } : matches;
-}
-
 /// A library button that opens a browser of SQL snippets, applying a snippet replaces the text of the script. Memoized, a
 /// header renders it with every keystroke in its script.
 export const SnippetsOverlay = React.memo(function SnippetsOverlay(props: SnippetsOverlayProps): React.ReactElement {
@@ -271,15 +231,11 @@ export function SnippetBrowser(props: SnippetBrowserProps): React.ReactElement {
     const [collapsed, setCollapsed] = React.useState<ReadonlySet<string>>(new Set());
     const [searchText, setSearchText] = React.useState('');
     const searchQuery = searchText.trim();
-    const matches = useSnippetMatches(registry, props.connectorType, searchQuery);
-
     // Only the snippets that run on the connection of the script and match the search
-    const snippets = React.useMemo(() => {
-        const all = snippetsForConnector(registry, props.connectorType);
-        return matches.ids == null ? all : all.filter(snippet => matches.ids!.has(snippet.id));
-    }, [registry, props.connectorType, matches.ids]);
+    const snippets = React.useMemo(() => searchSnippets(registry, props.connectorType, searchQuery),
+        [registry, props.connectorType, searchQuery]);
     // The folders with matches stay open while searching
-    const searching = matches.ids != null;
+    const searching = searchQuery.length > 0;
     const tree = React.useMemo(() => buildSnippetTree(snippets), [snippets]);
     // The keys move through the snippets of the expanded folders
     const isExpanded = React.useCallback((path: string) => searching || !collapsed.has(path), [searching, collapsed]);
@@ -412,9 +368,7 @@ export function SnippetBrowser(props: SnippetBrowserProps): React.ReactElement {
                         />
                     </div>
                     <div ref={props.listRef} className={styles.list} data-testid="snippet-list" tabIndex={-1} onKeyDown={event => onKeyDown(event, true)}>
-                        {matches.error != null ? (
-                            <div className={styles.empty} data-testid="snippets-search-error">{matches.error}</div>
-                        ) : snippets.length === 0 ? (
+                        {snippets.length === 0 ? (
                             <div className={styles.empty} data-testid="snippets-empty">
                                 {searching ? 'No snippets match the search.' : 'No snippets for this connection.'}
                             </div>

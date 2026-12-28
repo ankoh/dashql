@@ -115,3 +115,11 @@ export function snippetSupports(snippet: Snippet, connector: ConnectorType): boo
 export function snippetsForConnector(registry: SnippetRegistry, connector: ConnectorType): Snippet[] {
     return registry.snippets.filter(snippet => snippetSupports(snippet, connector));
 }
+
+/// The snippets that run on a connector and contain a text in their id or text, ignoring case, in the order of the
+/// registry. The text of a snippet includes its description. An empty text matches every snippet.
+export function searchSnippets(registry: SnippetRegistry, connector: ConnectorType, text: string): Snippet[] {
+    const searched = text.toLowerCase();
+    return snippetsForConnector(registry, connector).filter(snippet =>
+        snippet.id.toLowerCase().includes(searched) || snippet.bodies.get(connector)!.toLowerCase().includes(searched));
+}

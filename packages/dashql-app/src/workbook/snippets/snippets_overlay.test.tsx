@@ -2,12 +2,9 @@ import * as React from 'react';
 import * as dashql from '@akohn/dashql';
 import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EmbeddedDatabaseProvider } from '../../host/embedded_database_provider.js';
-import type { HyperDB } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import { LoggerProvider } from '../../host/logger_provider.js';
-import { createTestHyperDB, withoutTermination } from '../../tests/hyperdb_test_client.js';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 import { buildSnippetRegistry, getBundledSnippets, type SnippetRegistry } from './snippet_registry.js';
 import { PREVIEW_WIDTH_MIN, SnippetsOverlay } from './snippets_overlay.js';
@@ -37,11 +34,6 @@ describe('SnippetsOverlay', () => {
     let bundled: SnippetRegistry;
     let container: HTMLDivElement;
     let root: Root;
-    // The snippet database of the file, created once, the searches of the tests only query it
-    let database: HyperDB;
-    let disposeDatabase: (() => Promise<void>) | null = null;
-    // The provider terminates its database when it unmounts, the view of the file's database ignores that
-    let setupDatabase: () => Promise<HyperDB>;
     const onApply = vi.fn();
 
     beforeAll(async () => {
@@ -58,15 +50,7 @@ describe('SnippetsOverlay', () => {
         });
         expect(registry.errors).toEqual([]);
         bundled = getBundledSnippets(core);
-        ({ database, dispose: disposeDatabase } = await createTestHyperDB('dashql-snippets-overlay'));
-        // One view for all renders, the search keeps its connection per database instance
-        const view = withoutTermination(database);
-        setupDatabase = async () => view;
     }, 60_000);
-
-    afterAll(async () => {
-        await disposeDatabase?.();
-    });
 
     beforeEach(() => {
         onApply.mockReset();
@@ -85,15 +69,6 @@ describe('SnippetsOverlay', () => {
         act(() => root.render(
             <LoggerProvider>
                 <SnippetsOverlay scriptName="script" connectorType={connectorType} disabled={disabled} onApply={onApply} registry={snippets} />
-            </LoggerProvider>,
-        ));
-    }
-    function renderWithDatabase(connectorType: ConnectorType): void {
-        act(() => root.render(
-            <LoggerProvider>
-                <EmbeddedDatabaseProvider setupDatabase={setupDatabase}>
-                    <SnippetsOverlay scriptName="script" connectorType={connectorType} onApply={onApply} registry={registry} />
-                </EmbeddedDatabaseProvider>
             </LoggerProvider>,
         ));
     }
@@ -326,45 +301,38 @@ describe('SnippetsOverlay', () => {
         expect(onApply).toHaveBeenCalledOnce();
     });
 
-    it('searches the snippets of the connector in the snippet database', async () => {
-        renderWithDatabase(ConnectorType.HYPER);
+    it('searches the snippets of the connector', () => {
+        render(ConnectorType.HYPER);
         open();
         // The search field takes the focus when the overlay opens
         expect(document.activeElement).toBe(query('[data-testid="snippet-search"]'));
 
         search('LINEITEM');
-        await vi.waitFor(() => expect(snippetIds().sort()).toEqual(['aggregation/count', 'datasets/tpch_0_1']));
+        expect(snippetIds().sort()).toEqual(['aggregation/count', 'datasets/tpch_0_1']);
         // The text of the snippet matches as well, the Trino variant of json/access does not run on Hyper
         search('::json');
-        await vi.waitFor(() => expect(snippetIds()).toEqual(['json/access']));
+        expect(snippetIds()).toEqual(['json/access']);
         search('json_parse');
-        await vi.waitFor(() => expect(query('[data-testid="snippets-empty"]')).not.toBeNull());
+        expect(query('[data-testid="snippets-empty"]')).not.toBeNull();
 
         // Clearing the search shows all snippets again
         search(' ');
         expect(snippetIds().sort()).toEqual(['aggregation/count', 'datasets/tpch_0_1', 'dates/month', 'json/access', LONG_ID]);
     });
 
-    it('keeps the folders with matches open and applies a match with the keyboard', async () => {
-        renderWithDatabase(ConnectorType.TRINO);
+    it('keeps the folders with matches open and applies a match with the keyboard', () => {
+        render(ConnectorType.TRINO);
         open();
         const json = () => query<HTMLButtonElement>('[data-testid="snippet-folder"][data-folder="json"]')!;
         act(() => json().click());
         expect(snippetIds()).not.toContain('json/access');
 
         search('json');
-        await vi.waitFor(() => expect(snippetIds()).toEqual(['json/access']));
+        expect(snippetIds()).toEqual(['json/access']);
         const input = query<HTMLInputElement>('[data-testid="snippet-search"]')!;
         act(() => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
         expect(onApply).toHaveBeenCalledOnce();
         expect(onApply.mock.calls[0][0]).toContain('json_parse');
-    });
-
-    it('tells that the search needs the embedded database', async () => {
-        render(ConnectorType.HYPER);
-        open();
-        search('json');
-        await vi.waitFor(() => expect(query('[data-testid="snippets-search-error"]')?.textContent).toContain('embedded database'));
     });
 
     it('stays closed while disabled', () => {

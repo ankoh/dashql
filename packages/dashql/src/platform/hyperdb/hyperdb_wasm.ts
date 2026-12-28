@@ -60,7 +60,8 @@ export interface HyperDBOptions {
     computeDatabasePath?: string;
     /// The database attached as "hyper", created on startup and dropped on termination
     defaultDatabasePath?: string;
-    /// The database of the snippet search, attached as "__dashql_snippets", created on startup and dropped on termination
+    /// The snippet database, attached as "__dashql_snippets", created on startup and dropped on termination. Nothing
+    /// uses it.
     snippetsDatabasePath?: string;
     /// Terminate the engine with the database. Tests share one engine client between databases.
     terminateEngine?: boolean;

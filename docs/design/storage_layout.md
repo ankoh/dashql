@@ -34,7 +34,7 @@ startup (see Versions and migrations).
 ├── instances/<instance-id>/                   embedded database of one app window
 │   ├── compute.hyper                          data frames
 │   ├── user.hyper                             database of the embedded Hyper connector
-│   ├── snippets.hyper                         the snippets of the snippet search
+│   ├── snippets.hyper                         an empty database, nothing uses it
 │   └── logs/hyperd_<timestamp>.log            log files of its Hyper process
 └── exports/<export-id>/                       transient Parquet exports
 ```
@@ -162,9 +162,7 @@ Every app window runs one embedded hyperdb-wasm instance, `setupWebHyperDB` give
   Every compute connection attaches it.
 - `user.hyper`, attached as `hyper`, is the database of the embedded Hyper connector and the shell
   (`connect({ defaultDatabase: 'hyper' })`).
-- `snippets.hyper`, attached as `__dashql_snippets`, holds the `snippets` table of the snippet overlay, one row per
-  snippet and connector with the columns `id`, `category`, `connector`, `path` and `body`, the body includes the
-  description. `SnippetSearch` fills it on the first search and finds the snippets with `ILIKE`.
+- `snippets.hyper`, attached as `__dashql_snippets`, is empty, nothing in the app uses it.
 - `logs/` holds the log files of the Hyper process of the instance, the instance sets it as `log_file_path`. They
   are rotated by `log_file_size_limit` and `log_file_max_count` (`HYPERDB_WASM_ENGINE_SETTINGS`), and
   `hyper_log()` reads them.
