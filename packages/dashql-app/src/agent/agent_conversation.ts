@@ -2,7 +2,7 @@ import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_s
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 
 import type { AgentFollowTarget } from './tools/agent_tool.js';
-import type { AgentSessionState, AgentSessionTurn } from './agent_session_state.js';
+import type { AgentConversationState, AgentConversationTurn } from './agent_conversation_state.js';
 
 export type { AgentFollowTarget };
 
@@ -14,12 +14,12 @@ export interface AgentScript {
 }
 
 /// A question with the scripts that the agent wrote for it
-export type AgentTurn = AgentSessionTurn & { scripts: AgentScript[] };
+export type AgentTurn = AgentConversationTurn & { scripts: AgentScript[] };
 
 /// The conversation of the agent on a workbook, as the prompt of the workbook shows it. The desktop app runs a harness
 /// of the machine for every question, the agent works on the workbook through the `dashql` commands
 /// (docs/design/agent_integration.md).
-export interface AgentSession {
+export interface AgentConversation {
     workbookId: string;
     /// The harness of the latest question, e.g. claude or codex, null before the first
     harness: string | null;
@@ -40,16 +40,16 @@ export type AgentActivity =
     | { kind: 'thinking' };
 
 /// What the agent does for the question that it works on, idle without one
-export function agentActivity(session: { turns: readonly Pick<AgentSessionTurn, 'status' | 'steps'>[] }): AgentActivity {
-    const turn = [...session.turns].reverse().find(turn => turn.status != null);
+export function agentActivity(conversation: { turns: readonly Pick<AgentConversationTurn, 'status' | 'steps'>[] }): AgentActivity {
+    const turn = [...conversation.turns].reverse().find(turn => turn.status != null);
     if (turn == null) return { kind: 'idle' };
     const running = [...turn.steps].reverse().find(step => step.endedAt == null);
     return running != null ? { kind: 'tool', text: running.label } : { kind: 'thinking' };
 }
 
 /// Does the agent work on a question of the conversation?
-export function isAgentWorking(session: { turns: readonly Pick<AgentSessionTurn, 'status'>[] } | null | undefined): boolean {
-    return session != null && session.turns.some(turn => turn.status != null);
+export function isAgentWorking(conversation: { turns: readonly Pick<AgentConversationTurn, 'status'>[] } | null | undefined): boolean {
+    return conversation != null && conversation.turns.some(turn => turn.status != null);
 }
 
 /// A duration in a few characters: `0.4 s`, `12 s`, `2 min 5 s`
@@ -76,7 +76,7 @@ export function harnessLabel(harness: string | null): string {
 }
 
 /// The workbook that the conversation works on
-export interface AgentSessionArgs {
+export interface AgentConversationArgs {
     workbookScripts: WorkbookScripts;
     /// Follow the agent to a script, every time it edits or runs one
     followScript: (scriptKey: number, target: AgentFollowTarget) => void;
@@ -86,12 +86,12 @@ export interface AgentSessionArgs {
 
 /// The conversation as the prompt of a workbook shows it: the scripts that the agent changed are the scripts of the
 /// workbook with their names
-export function agentSessionOf(
+export function agentConversationOf(
     workbookId: string,
-    state: AgentSessionState,
+    state: AgentConversationState,
     workbookScripts: WorkbookScripts,
-    handlers: Pick<AgentSession, 'onReset' | 'onShowScript' | 'onStop'>,
-): AgentSession {
+    handlers: Pick<AgentConversation, 'onReset' | 'onShowScript' | 'onStop'>,
+): AgentConversation {
     const turns: AgentTurn[] = state.turns.map(turn => {
         const scripts: AgentScript[] = [];
         for (const fileName of turn.files) {

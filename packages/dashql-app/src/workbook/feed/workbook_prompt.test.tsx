@@ -13,7 +13,7 @@ import { LoggerProvider } from '../../host/logger_provider.js';
 import { WorkbookComposerVariant, type WorkbookComposerProps } from './workbook_composer.js';
 import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptDependencies, type WorkbookPromptFeed, type WorkbookPromptHandle } from './workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
-import type { AgentSession, AgentSessionArgs, AgentTurn } from '../../agent/agent_session.js';
+import type { AgentConversation, AgentConversationArgs, AgentTurn } from '../../agent/agent_conversation.js';
 import { ComposerMode, type AgentControls } from '../../agent/agent_provider.js';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
@@ -47,14 +47,14 @@ describe('Workbook prompt', () => {
         /// The workbook that the runtime holds after an action
         next: null as (WorkbookScripts & { scripts: ScriptDataMap }) | null,
         /// The conversation of the agent that the prompt gets, and what the prompt gave it
-        session: null as AgentSession | null,
+        conversation: null as AgentConversation | null,
         agent: null as AgentControls | null,
-        sessionArgs: null as AgentSessionArgs | null,
+        conversationArgs: null as AgentConversationArgs | null,
         submit: vi.fn(),
         view: null as ReturnType<typeof fakeView> | null,
     };
     const promptDependencies: WorkbookPromptDependencies = {
-        useAgentSession: (args: AgentSessionArgs) => { promptState.sessionArgs = args; return promptState.session; },
+        useAgentConversation: (args: AgentConversationArgs) => { promptState.conversationArgs = args; return promptState.conversation; },
         useAgentControls: () => promptState.agent,
         WorkbookComposer: (props: WorkbookComposerProps) => {
             promptState.composerProps = props;
@@ -109,7 +109,7 @@ describe('Workbook prompt', () => {
     }
 
     /// The conversation of Claude Code with its questions
-    function agentSession(turns: AgentTurn[] = []): AgentSession {
+    function agentConversation(turns: AgentTurn[] = []): AgentConversation {
         return { workbookId: 'workbook', harness: 'claude', turns, onReset: vi.fn(), onShowScript: vi.fn(), onStop: vi.fn() };
     }
     /// A question that the agent works on
@@ -130,9 +130,9 @@ describe('Workbook prompt', () => {
         promptState.barProps = null;
         promptState.runScript.mockReset();
         promptState.submit.mockReset();
-        promptState.session = null;
+        promptState.conversation = null;
         promptState.agent = null;
-        promptState.sessionArgs = null;
+        promptState.conversationArgs = null;
         promptState.next = null;
         promptState.view = fakeView('');
         attention = { active: false, request: vi.fn<Attention['request']>() };
@@ -307,34 +307,34 @@ describe('Workbook prompt', () => {
 
     it('passes the conversation of the agent to the bar and closes the greeting', async () => {
         render(workbook());
-        expect(promptState.barProps).toMatchObject({ workbookId: 'workbook', variant: 'prompt', session: null });
-        expect(promptState.composerProps?.session).toBeNull();
+        expect(promptState.barProps).toMatchObject({ workbookId: 'workbook', variant: 'prompt', conversation: null });
+        expect(promptState.composerProps?.conversation).toBeNull();
 
         // An empty workbook greets until the agent works on a question, then the composer docks
-        promptState.session = agentSession();
+        promptState.conversation = agentConversation();
         render(workbook());
         expect(greeting()).not.toBeNull();
-        expect(promptState.composerProps?.session).toBe(promptState.session);
-        promptState.session = agentSession([question(1)]);
+        expect(promptState.composerProps?.conversation).toBe(promptState.conversation);
+        promptState.conversation = agentConversation([question(1)]);
         render(workbook());
         expect(greeting()).toBeNull();
         expect(promptState.composerProps?.variant).toBe(WorkbookComposerVariant.Docked);
         expect(promptState.composerProps?.agentActivity).toBe('thinking');
-        expect(promptState.barProps?.session).toBe(promptState.session);
+        expect(promptState.barProps?.conversation).toBe(promptState.conversation);
     });
 
     it('hands the status of the workbook to the bar and tells what ends', () => {
-        promptState.session = agentSession([question(1)]);
+        promptState.conversation = agentConversation([question(1)]);
         render(workbook(['1_alpha.sql']));
         expect(promptState.barProps?.status).toMatchObject({ detail: 'thinking', busy: true });
         const offline = { ...onlineConn, connectionHealth: ConnectionHealth.FAILED };
-        promptState.session = agentSession([question(1, null)]);
+        promptState.conversation = agentConversation([question(1, null)]);
         render(workbook(['1_alpha.sql']), vi.fn(), offline);
         expect(promptState.barProps?.status).toMatchObject({ detail: 'the connection failed', busy: false });
         // The states of the first render are the baseline
         expect(onEvent.mock.calls.map(([workbookId, event]) => [workbookId, event.source])).toEqual([['workbook', 'connection'], ['workbook', 'agent']]);
         // Another workbook has a baseline of its own
-        promptState.session = null;
+        promptState.conversation = null;
         render({ ...workbook(['1_alpha.sql']), workbookId: 'other' });
         expect(onEvent).toHaveBeenCalledTimes(2);
         expect(promptState.barProps?.status).toBeNull();
@@ -360,21 +360,21 @@ describe('Workbook prompt', () => {
     });
 
     it('has the feed follow the agent for every new question and show the scripts the user picks', () => {
-        promptState.session = agentSession([question(1)]);
+        promptState.conversation = agentConversation([question(1)]);
         render(workbook(['1_alpha.sql']));
         expect(feed.followAgent).toHaveBeenCalledOnce();
         render(workbook(['1_alpha.sql']));
         expect(feed.followAgent).toHaveBeenCalledOnce();
-        promptState.session = agentSession([question(1, null), question(2)]);
+        promptState.conversation = agentConversation([question(1, null), question(2)]);
         render(workbook(['1_alpha.sql']));
         expect(feed.followAgent).toHaveBeenCalledTimes(2);
 
-        // The session follows and shows the scripts in the feed
-        expect(promptState.sessionArgs).toMatchObject({ followScript: feed.follow, showScript: feed.show });
+        // The conversation follows and shows the scripts in the feed
+        expect(promptState.conversationArgs).toMatchObject({ followScript: feed.follow, showScript: feed.show });
     });
 
     it('greets an empty workbook again once the prompt switches back to SQL', () => {
-        promptState.session = agentSession([question(1, null)]);
+        promptState.conversation = agentConversation([question(1, null)]);
         promptState.agent = { mode: ComposerMode.Ai } as AgentControls;
         render(workbook());
         expect(greeting()).toBeNull();
@@ -385,17 +385,17 @@ describe('Workbook prompt', () => {
         render(workbook());
         expect(greeting()).not.toBeNull();
         expect(promptState.composerProps?.variant).toBe(WorkbookComposerVariant.Hero);
-        expect(promptState.barProps?.session).toBe(promptState.session);
+        expect(promptState.barProps?.conversation).toBe(promptState.conversation);
     });
 
     it('shows the conversation above the editor until the user hides it, a new question shows it again', async () => {
         const setMode = vi.fn();
         promptState.agent = { mode: ComposerMode.Ai, setMode } as unknown as AgentControls;
         const onSizeChange = vi.fn();
-        promptState.session = agentSession([question(1, null)]);
+        promptState.conversation = agentConversation([question(1, null)]);
         render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Expanded, onSizeChange);
-        const conversation = () => promptState.composerProps?.conversation as React.ReactElement<{ session: AgentSession; onHide: () => void }> | undefined;
-        expect(conversation()?.props.session).toBe(promptState.session);
+        const conversation = () => promptState.composerProps?.conversationPanel as React.ReactElement<{ conversation: AgentConversation; onHide: () => void }> | undefined;
+        expect(conversation()?.props.conversation).toBe(promptState.conversation);
         act(() => conversation()!.props.onHide());
         expect(conversation()).toBeUndefined();
         // The agent at the right end of the bar shows it again, in AI
@@ -404,20 +404,20 @@ describe('Workbook prompt', () => {
         expect(conversation()).toBeDefined();
         expect(onSizeChange).not.toHaveBeenCalled();
         act(() => conversation()!.props.onHide());
-        promptState.session = agentSession([question(1, null), question(2)]);
+        promptState.conversation = agentConversation([question(1, null), question(2)]);
         expect(conversation()).toBeUndefined();
         render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Expanded, onSizeChange);
         // The effect of the new question shows it, its update renders after the scope of act
-        await waitForRender(() => expect(conversation()?.props.session).toBe(promptState.session));
+        await waitForRender(() => expect(conversation()?.props.conversation).toBe(promptState.conversation));
     });
 
     it('keeps the conversation hidden and the feed where the user left it when the view switches', async () => {
         promptState.agent = { mode: ComposerMode.Ai, setMode: vi.fn() } as unknown as AgentControls;
-        promptState.session = agentSession([question(1)]);
+        promptState.conversation = agentConversation([question(1)]);
         render(workbook(['1_alpha.sql']));
         const followed = feed.followAgent;
         expect(followed).toHaveBeenCalledOnce();
-        const conversation = () => promptState.composerProps?.conversation as React.ReactElement<{ onHide: () => void }> | undefined;
+        const conversation = () => promptState.composerProps?.conversationPanel as React.ReactElement<{ onHide: () => void }> | undefined;
         act(() => conversation()!.props.onHide());
         // The page passes another feed with every view
         feed = { follow: vi.fn(), show: vi.fn(), followAgent: vi.fn(), appended: vi.fn() };
@@ -428,7 +428,7 @@ describe('Workbook prompt', () => {
         expect(followed).toHaveBeenCalledOnce();
         expect(feed.followAgent).not.toHaveBeenCalled();
         // The next question follows the agent in the feed of the view
-        promptState.session = agentSession([question(1, null), question(2)]);
+        promptState.conversation = agentConversation([question(1, null), question(2)]);
         render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, WorkbookPromptSize.Expanded);
         await waitForRender(() => expect(conversation()).toBeDefined());
         expect(feed.followAgent).toHaveBeenCalledOnce();
@@ -436,7 +436,7 @@ describe('Workbook prompt', () => {
 
     it('grows the prompt out of the bar to show the conversation', () => {
         promptState.agent = { mode: ComposerMode.Sql, setMode: vi.fn() } as unknown as AgentControls;
-        promptState.session = agentSession([question(1, null)]);
+        promptState.conversation = agentConversation([question(1, null)]);
         const onSizeChange = vi.fn();
         render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Feed, WorkbookPromptSize.Bar, onSizeChange);
         act(() => promptState.barProps!.onShowAgent!());

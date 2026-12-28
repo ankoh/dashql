@@ -25,8 +25,8 @@ import { WorkbookConnectionAttentionContext } from '../connections/workbook_conn
 import { useLogger } from '../../host/logger_provider.js';
 import { WorkbookComposer, WorkbookComposerVariant, type WorkbookTableParameters } from './workbook_composer.js';
 import type { WorkbookFeedInsets } from './workbook_feed.js';
-import { agentActivity, type AgentFollowTarget } from '../../agent/agent_session.js';
-import { ComposerMode, useAgentControls, useAgentSession } from '../../agent/agent_provider.js';
+import { agentActivity, type AgentFollowTarget } from '../../agent/agent_conversation.js';
+import { ComposerMode, useAgentControls, useAgentConversation } from '../../agent/agent_provider.js';
 import { AgentConnectionsPicker } from '../../agent/agent_connections_picker.js';
 import { describeSqlDialect } from '../../agent/agent_prompt.js';
 import { WorkbookPromptSize, WorkbookStatusBar, WorkbookStatusBarVariant, type WorkbookStatusBarPrompt } from '../status/workbook_status_bar.js';
@@ -99,14 +99,14 @@ export interface WorkbookPromptProps {
 
 /// The parts of the prompt that tests replace: the conversation of the agent, the composer and the bar of Wobble
 export interface WorkbookPromptDependencies {
-    useAgentSession: typeof useAgentSession;
+    useAgentConversation: typeof useAgentConversation;
     useAgentControls: typeof useAgentControls;
     WorkbookComposer: typeof WorkbookComposer;
     WorkbookStatusBar: typeof WorkbookStatusBar;
 }
 
 const DEFAULT_DEPENDENCIES: WorkbookPromptDependencies = {
-    useAgentSession,
+    useAgentConversation,
     useAgentControls,
     WorkbookComposer,
     WorkbookStatusBar,
@@ -229,7 +229,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     }, [appendScript, runAppendedScript, logger]);
 
     // The agent answers questions in the scripts of the workbook, the feed follows it
-    const session = dependencies.useAgentSession({
+    const conversation = dependencies.useAgentConversation({
         workbookScripts: props.workbookScripts,
         followScript: feed.follow,
         showScript: feed.show,
@@ -238,9 +238,9 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     const handleAsk = React.useCallback((question: string) => {
         agentControls?.ask({ workbookId, question, dialect: describeSqlDialect(composerConnectorType), scriptNames });
     }, [agentControls, workbookId, composerConnectorType, scriptNames]);
-    // Every new question of the session follows the agent again and shows the conversation that the user hid. A switch of
-    // the view, which brings another feed, does neither.
-    const latestTurnId = session != null && session.turns.length > 0 ? session.turns[session.turns.length - 1].turnId : null;
+    // Every new question follows the agent again and shows the conversation that the user hid. A switch of the view, which
+    // brings another feed, does neither.
+    const latestTurnId = conversation != null && conversation.turns.length > 0 ? conversation.turns[conversation.turns.length - 1].turnId : null;
     const [conversationHidden, setConversationHidden] = React.useState(false);
     const followAgent = React.useEffectEvent(() => feed.followAgent());
     React.useEffect(() => {
@@ -252,7 +252,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
         workbookScripts: props.workbookScripts,
         connections,
         label: labeler,
-        agent: session,
+        agent: conversation,
         attachingFiles: props.attachingFiles,
         lastEvent: props.lastEvent,
         onEvent: props.onEvent,
@@ -270,7 +270,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     // An empty workbook greets the user with the composer in place of the feed, until the agent works on a question.
     // The questions of the agent dock the composer in AI only. The composer stays at the same position in the tree so it
     // keeps focus when the view docks it. The composer over another view is docked.
-    const agentTurns = agentControls?.mode === ComposerMode.Sql ? 0 : session?.turns.length ?? 0;
+    const agentTurns = agentControls?.mode === ComposerMode.Sql ? 0 : conversation?.turns.length ?? 0;
     const landing = overFeed && props.workbookScripts.scriptOrder.length === 0 && agentTurns === 0;
     // The composer shrinks into the bar of Wobble and the bar to Wobble, a click on the bar or its caret grows them out
     // again. The greeting shows the composer.
@@ -363,7 +363,7 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
             status={status}
             variant={variant}
             prompt={prompt}
-            session={session}
+            conversation={conversation}
             onShowAgent={showAgent}
             wobble={!landing}
             gaze={dockGaze}
@@ -408,14 +408,14 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
                         variant={landing ? WorkbookComposerVariant.Hero : WorkbookComposerVariant.Docked}
                         collapsed={collapsed}
                         keywordCase={keywordCase}
-                        agentActivity={session != null ? agentActivity(session).kind : 'idle'}
-                        session={session}
+                        agentActivity={conversation != null ? agentActivity(conversation).kind : 'idle'}
+                        conversation={conversation}
                         agent={agentControls}
                         onSend={handleSend}
                         onAsk={handleAsk}
                         bar={statusBar(WorkbookStatusBarVariant.Prompt, togglePrompt)}
-                        conversation={session != null && session.turns.length > 0 && !conversationHidden && !landing
-                            ? <AgentPromptPanel session={session} onHide={hideConversation} />
+                        conversationPanel={conversation != null && conversation.turns.length > 0 && !conversationHidden && !landing
+                            ? <AgentPromptPanel conversation={conversation} onHide={hideConversation} />
                             : undefined}
                         setView={setComposerView}
                         submitRef={submitRef}

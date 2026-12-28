@@ -2,7 +2,7 @@ import type { WorkbookRunState, WorkbookRunStep } from '@akohn/dashql';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import { QueryExecutionStatus, queryIsDone, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
-import { agentActivity, harnessLabel, type AgentSession } from '../../agent/agent_session.js';
+import { agentActivity, harnessLabel, type AgentConversation } from '../../agent/agent_conversation.js';
 import { getQueryStatusText } from '../script_status_model.js';
 import type { WorkbookEvent } from './workbook_events.js';
 
@@ -30,7 +30,7 @@ export interface WorkbookConnection {
 /// What the status of a workbook is made of
 export interface WorkbookActivity {
     /// The conversation with the agent
-    agent: AgentSession | null;
+    agent: AgentConversation | null;
     /// The run of all scripts, the one that runs or the last one
     run: WorkbookRunState | null;
     /// The latest queries of the scripts

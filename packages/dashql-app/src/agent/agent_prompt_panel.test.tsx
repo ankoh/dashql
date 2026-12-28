@@ -7,11 +7,11 @@ import * as dashql from '@akohn/dashql';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import { testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 import { AgentPromptPanel } from './agent_prompt_panel.js';
-import { agentActivity, formatAgentDuration, type AgentSession, type AgentTurn } from './agent_session.js';
+import { agentActivity, formatAgentDuration, type AgentConversation, type AgentTurn } from './agent_conversation.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-function agentSession(overrides: Partial<AgentSession> = {}): AgentSession {
+function agentConversation(overrides: Partial<AgentConversation> = {}): AgentConversation {
     return {
         workbookId: 'w1',
         harness: 'claude',
@@ -58,15 +58,15 @@ describe('Agent prompt panel', () => {
     ));
 
     it('counts the questions and leaves the harness to the bar of Wobble', () => {
-        render(<AgentPromptPanel session={agentSession({ turns: [answered(1, 'q', 'a')] })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ turns: [answered(1, 'q', 'a')] })} />);
         expect(detail()).toBe('1 question');
         expect(container.textContent).not.toContain('Claude Code');
-        render(<AgentPromptPanel session={agentSession({ harness: 'opencode', turns: [answered(1, 'q', 'a'), answered(2, 'q', 'a')] })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ harness: 'opencode', turns: [answered(1, 'q', 'a'), answered(2, 'q', 'a')] })} />);
         expect(detail()).toBe('2 questions');
     });
 
     it('shows what the agent does for a question and stops it', () => {
-        const agent = agentSession({
+        const agent = agentConversation({
             turns: [turnOf(3, 'how many orders', {
                 status: 'Check orders',
                 steps: [{ kind: 'tool', label: 'Check orders', toolUseId: null, startedAt: Date.now(), endedAt: null, failed: false }],
@@ -74,7 +74,7 @@ describe('Agent prompt panel', () => {
             })],
         });
         expect(agentActivity(agent).kind).toBe('tool');
-        render(<AgentPromptPanel session={agent} />);
+        render(<AgentPromptPanel conversation={agent} />);
         const turn = container.querySelector('[data-testid="composer-agent-turn"]')!;
         expect(turn.getAttribute('data-state')).toBe('working');
         expect(turn.textContent).toContain('how many orders');
@@ -89,29 +89,29 @@ describe('Agent prompt panel', () => {
 
     it('shows that the agent thinks between its steps', () => {
         const now = Date.now();
-        const agent = agentSession({
+        const agent = agentConversation({
             turns: [turnOf(1, 'q', {
                 status: 'working',
                 steps: [{ kind: 'tool', label: 'List the scripts', toolUseId: null, startedAt: now - 2000, endedAt: now - 1000, failed: false }],
             })],
         });
         expect(agentActivity(agent).kind).toBe('thinking');
-        render(<AgentPromptPanel session={agent} />);
+        render(<AgentPromptPanel conversation={agent} />);
         expect(container.querySelector('[data-testid="composer-agent-thinking"]')?.textContent).toBe('Thinking…');
     });
 
     it('shows a question that the user stopped and one that failed', () => {
-        render(<AgentPromptPanel session={agentSession({ turns: [turnOf(1, 'drop the table', { interrupted: true })] })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ turns: [turnOf(1, 'drop the table', { interrupted: true })] })} />);
         expect(container.querySelector<HTMLElement>('[data-testid="composer-agent-turn"]')!.dataset.state).toBe('interrupted');
         expect(container.querySelector('[role="note"]')!.textContent).toBe('Stopped without an answer');
-        render(<AgentPromptPanel session={agentSession({ turns: [turnOf(1, 'drop the table', { error: 'The harness exited with code 1: not logged in' })] })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ turns: [turnOf(1, 'drop the table', { error: 'The harness exited with code 1: not logged in' })] })} />);
         expect(container.querySelector<HTMLElement>('[data-testid="composer-agent-turn"]')!.dataset.state).toBe('failed');
         expect(container.querySelector('[data-testid="composer-agent-error"]')!.textContent).toContain('not logged in');
     });
 
     it('shows the steps and the texts of the agent, then its answer as Markdown', () => {
         const now = Date.now();
-        const agent = agentSession({
+        const agent = agentConversation({
             turns: [turnOf(3, 'how many orders', {
                 status: 'Run orders',
                 steps: [
@@ -122,7 +122,7 @@ describe('Agent prompt panel', () => {
                 ],
             })],
         });
-        render(<AgentPromptPanel session={agent} />);
+        render(<AgentPromptPanel conversation={agent} />);
         const steps = [...container.querySelectorAll('[data-testid="composer-agent-step"]')];
         expect(steps.map(step => step.getAttribute('data-state'))).toEqual(['done', 'text', 'failed', 'running']);
         expect(steps[0].querySelector('[data-testid="composer-agent-step-time"]')?.textContent).toBe(formatAgentDuration(400));
@@ -135,10 +135,10 @@ describe('Agent prompt panel', () => {
 
         // Once the agent answered, the steps stay with the answer
         const note = 'There are **42** orders:\n\n- 30 open\n- 12 shipped\n\n<script>alert(1)</script>![x](https://example.com/x.png)';
-        const done = agentSession({
+        const done = agentConversation({
             turns: [{ ...agent.turns[0], status: null, note, steps: agent.turns[0].steps.map(step => ({ ...step, endedAt: step.endedAt ?? now })) }],
         });
-        render(<AgentPromptPanel session={done} />);
+        render(<AgentPromptPanel conversation={done} />);
         const answer = answerOf(container)!;
         expect(answer.querySelector('strong')?.textContent).toBe('42');
         expect([...answer.querySelectorAll('li')].map(item => item.textContent)).toEqual(['30 open', '12 shipped']);
@@ -150,13 +150,13 @@ describe('Agent prompt panel', () => {
 
     it('starts a new conversation and hides the conversation', () => {
         const onHide = vi.fn();
-        const agent = agentSession({ turns: [answered(1, 'q', 'a')] });
-        render(<AgentPromptPanel session={agent} onHide={onHide} />);
+        const agent = agentConversation({ turns: [answered(1, 'q', 'a')] });
+        render(<AgentPromptPanel conversation={agent} onHide={onHide} />);
         act(() => container.querySelector<HTMLButtonElement>('[data-testid="composer-agent-reset"]')!.click());
         expect(agent.onReset).toHaveBeenCalledOnce();
         act(() => container.querySelector<HTMLButtonElement>('[data-testid="composer-agent-hide"]')!.click());
         expect(onHide).toHaveBeenCalledOnce();
-        render(<AgentPromptPanel session={agent} />);
+        render(<AgentPromptPanel conversation={agent} />);
         expect(container.querySelector('[data-testid="composer-agent-hide"]')).toBeNull();
     });
 
@@ -165,13 +165,13 @@ describe('Agent prompt panel', () => {
         const recap = '## Summary\n\nI wrote **top_customers** and ran it.\n\n'
             + Array.from({ length: 8 }, (_, i) => `- step ${i}: looked at the catalog and the scripts again`).join('\n');
         const longQuestion = 'which customers ordered the most in the last quarter, grouped by region and with the share of all orders';
-        const agent = agentSession({
+        const agent = agentConversation({
             turns: [
                 { ...answered(1, longQuestion, recap), scripts: [{ scriptKey: 4, scriptName: 'top_customers' }] },
                 answered(2, 'how many orders', 'There are 42 orders'),
             ],
         });
-        render(<AgentPromptPanel session={agent} />);
+        render(<AgentPromptPanel conversation={agent} />);
         const turns = container.querySelectorAll('[data-testid="composer-agent-turn"]');
         const toggle = turns[0].querySelector<HTMLButtonElement>('[data-testid="composer-agent-turn-toggle"]')!;
         // An older turn is collapsed to its question, the latest one is expanded
@@ -200,7 +200,7 @@ describe('Agent prompt panel', () => {
     });
 
     it('keeps the texts of a turn selectable', () => {
-        render(<AgentPromptPanel session={agentSession({ turns: [answered(1, 'how many customers', 'There are 7 customers'), answered(2, 'how many orders', 'There are 42 orders')] })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ turns: [answered(1, 'how many customers', 'There are 7 customers'), answered(2, 'how many orders', 'There are 42 orders')] })} />);
         const turns = container.querySelectorAll('[data-testid="composer-agent-turn"]');
         const question = turns[0].querySelector<HTMLElement>('[data-testid="composer-agent-turn-question"]')!;
         // The question is not a part of the button but names it
@@ -220,7 +220,7 @@ describe('Agent prompt panel', () => {
     it('scrolls to a new question and to the answer', () => {
         const turn = (turnId: number) => answered(turnId, `question ${turnId}`, 'answer\n\n'.repeat(12));
         const turns = Array.from({ length: 6 }, (_, i) => turn(i + 1));
-        render(<AgentPromptPanel session={agentSession({ turns })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ turns })} />);
         const list = container.querySelector<HTMLElement>('[aria-label="Questions"]')!;
         // The turns scroll within the height of the list
         expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
@@ -228,10 +228,10 @@ describe('Agent prompt panel', () => {
 
         act(() => { list.scrollTop = 0; });
         const asked = turnOf(7, 'question 7', { status: 'working' });
-        render(<AgentPromptPanel session={agentSession({ turns: [...turns, asked] })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ turns: [...turns, asked] })} />);
         expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(list.scrollHeight - 1);
         // The answer of the latest question scrolls into view while the user stays at the bottom
-        render(<AgentPromptPanel session={agentSession({ turns: [...turns, turn(7)] })} />);
+        render(<AgentPromptPanel conversation={agentConversation({ turns: [...turns, turn(7)] })} />);
         expect(list.scrollTop + list.clientHeight).toBeGreaterThanOrEqual(list.scrollHeight - 1);
     });
 });

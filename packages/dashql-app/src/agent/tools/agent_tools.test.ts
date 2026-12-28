@@ -6,14 +6,14 @@ import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 
-import type { AgentSessionEvent } from '../agent_session_state.js';
-import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type AgentCall, type AgentToolHost } from './agent_tool.js';
+import type { AgentConversationEvent } from '../agent_conversation_state.js';
+import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type AgentCall, type AgentToolPage } from './agent_tool.js';
 import { AGENT_COMMANDS, AGENT_TOOLS, runAgentStep, runAgentTool } from './agent_tools.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dql: dashql.DashQL;
 let runtime: Runtime;
-let host: AgentToolHost & { onEdited: Mock<AgentToolHost['onEdited']>; onFollow: Mock<AgentToolHost['onFollow']> };
+let page: AgentToolPage & { onEdited: Mock<AgentToolPage['onEdited']>; onFollow: Mock<AgentToolPage['onFollow']> };
 let workbookId: string;
 
 beforeAll(async () => {
@@ -24,13 +24,13 @@ beforeEach(() => {
     runtime.createConnection(newDefaultHyperWasmConnection(), 'embedded');
     workbookId = runtime.createWorkbook('embedded', 'Sales', false).workbookId;
     runtime.flush();
-    host = {
+    page = {
         runtime,
         results: null,
         isConnectionAllowed: (_workbook, connectionId) => connectionId === 'embedded',
         writeFile: async (_workbookId, kind, name) => `${kind === 'chart' ? 'charts' : 'results'}/${name}`,
-        onEdited: vi.fn<AgentToolHost['onEdited']>(),
-        onFollow: vi.fn<AgentToolHost['onFollow']>(),
+        onEdited: vi.fn<AgentToolPage['onEdited']>(),
+        onFollow: vi.fn<AgentToolPage['onFollow']>(),
         logger: new TestLogger(),
     };
 });
@@ -43,7 +43,7 @@ async function call(command: string, args: Record<string, unknown> = {}, input: 
     let out = '';
     let err = '';
     const request: AgentCall = { workbookId, command, args, input };
-    const exit = await runAgentTool(host, request, { out: text => { out += text; }, err: text => { err += text; } }, new AbortController().signal);
+    const exit = await runAgentTool(page, request, { out: text => { out += text; }, err: text => { err += text; } }, new AbortController().signal);
     return { exit, out, err };
 }
 
@@ -53,10 +53,10 @@ describe('the tools of the agent', () => {
     });
 
     it('tells the start and the end of a call as a step of the turn', async () => {
-        const events: AgentSessionEvent[] = [];
+        const events: AgentConversationEvent[] = [];
         const reply = { out: vi.fn(), err: vi.fn() };
         const run = (command: string, args: Record<string, unknown>) =>
-            runAgentStep(host, { workbookId, command, args, input: null }, 'call:1', reply, new AbortController().signal, event => events.push(event));
+            runAgentStep(page, { workbookId, command, args, input: null }, 'call:1', reply, new AbortController().signal, event => events.push(event));
         expect(await run('scripts', {})).toBe(EXIT_OK);
         expect(await run('teleport', {})).toBe(EXIT_USAGE);
         const step = (status: string) => ({ status, toolUseId: 'call:1' });
@@ -96,8 +96,8 @@ describe('the tools of the agent', () => {
         expect(created.exit).toBe(EXIT_OK);
         expect(created.out).toContain('Created orders on embedded');
         expect(created.out).toContain('orders: no diagnostics');
-        expect(host.onEdited).toHaveBeenCalledWith(workbookId, 'orders.sql');
-        expect(host.onFollow).toHaveBeenCalledWith(workbookId, expect.any(Number), 'script');
+        expect(page.onEdited).toHaveBeenCalledWith(workbookId, 'orders.sql');
+        expect(page.onFollow).toHaveBeenCalledWith(workbookId, expect.any(Number), 'script');
 
         expect(await call('script read', { script: 'orders.sql' })).toEqual({ exit: EXIT_OK, out: 'select 1 as one\n', err: '' });
         const changed = await call('script edit', { script: 'orders' }, 'select 2 as two');
@@ -181,11 +181,11 @@ describe('the tools of the agent', () => {
             const [type, ...content] = (await call('vis read', { script: 'sales' })).out.split('\n');
             return [type, JSON.parse(content.join('\n'))];
         };
-        host.onEdited.mockClear();
+        page.onEdited.mockClear();
         const edited = await edit(spec);
         expect([edited.exit, edited.err]).toEqual([EXIT_OK, '']);
         expect(edited.out).toContain('sales shows @vis vegalite');
-        expect(host.onEdited).toHaveBeenCalledWith(workbookId, 'sales.sql');
+        expect(page.onEdited).toHaveBeenCalledWith(workbookId, 'sales.sql');
         const text = (await call('script read', { script: 'sales' })).out;
         expect(text).toContain('Revenue per region');
         expect(text).toContain("select 'emea' as region, 10 as revenue");

@@ -16,7 +16,7 @@ import { WorkbookConnectionAttentionContext } from '../connections/workbook_conn
 
 type Attention = NonNullable<React.ContextType<typeof WorkbookConnectionAttentionContext>>;
 import { ComposerMode, type AgentControls, type AgentHarness } from '../../agent/agent_provider.js';
-import type { AgentActivity } from '../../agent/agent_session.js';
+import type { AgentActivity } from '../../agent/agent_conversation.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -362,14 +362,14 @@ describe('Workbook composer', () => {
     });
 
     describe('AI', () => {
-        type Session = React.ComponentProps<typeof WorkbookComposer>['session'];
+        type Conversation = React.ComponentProps<typeof WorkbookComposer>['conversation'];
         let onAsk: Mock;
         beforeEach(() => {
             onAsk = vi.fn();
         });
 
         /// The composer with the agent of a provider, of the desktop app or of the web app
-        const WithAgent: React.FC<{ initial: ComposerMode; available: boolean; session?: Session; pickers?: boolean; conversation?: React.ReactNode }> = ({ initial, available, session, pickers, conversation }) => {
+        const WithAgent: React.FC<{ initial: ComposerMode; available: boolean; conversation?: Conversation; pickers?: boolean; conversationPanel?: React.ReactNode }> = ({ initial, available, conversation, pickers, conversationPanel }) => {
             const [mode, setMode] = React.useState(initial);
             const [harness, setHarness] = React.useState<AgentHarness>('claude');
             const agent: AgentControls = {
@@ -382,15 +382,15 @@ describe('Workbook composer', () => {
                 isConnectionAllowed: () => true, toggleConnection: () => { }, ask: vi.fn(), stop: vi.fn(), reset: vi.fn(),
             };
             return (
-                <WorkbookComposer instance={dql} catalog={catalog} variant={WorkbookComposerVariant.Docked} session={session} agent={agent} conversation={conversation}
+                <WorkbookComposer instance={dql} catalog={catalog} variant={WorkbookComposerVariant.Docked} conversation={conversation} agent={agent} conversationPanel={conversationPanel}
                     connectionPicker={pickers ? <span data-testid="sql-picker" /> : undefined}
                     agentConnectionsPicker={pickers ? <span data-testid="agent-picker" /> : undefined}
                     snippetConnector={ConnectorType.HYPER} snippetRegistry={buildSnippetRegistry(dql, {})}
                     keywordCase={core.buffers.formatting.KeywordCase.LOWER} onSend={onSend} onAsk={onAsk} setView={v => { view = v; }} />
             );
         };
-        async function renderAgent(initial: ComposerMode, available = true, session?: Session, pickers = false, conversation?: React.ReactNode) {
-            act(() => root.render(<LoggerProvider><WithAgent initial={initial} available={available} session={session} pickers={pickers} conversation={conversation} /></LoggerProvider>));
+        async function renderAgent(initial: ComposerMode, available = true, conversation?: Conversation, pickers = false, conversationPanel?: React.ReactNode) {
+            act(() => root.render(<LoggerProvider><WithAgent initial={initial} available={available} conversation={conversation} pickers={pickers} conversationPanel={conversationPanel} /></LoggerProvider>));
             await vi.waitFor(() => expect(view).not.toBeNull());
             return view!;
         }
@@ -437,11 +437,11 @@ describe('Workbook composer', () => {
 
         it('stops the agent instead of asking while it works', async () => {
             const onStop = vi.fn();
-            const session: Session = {
+            const conversation: Conversation = {
                 workbookId: 'w1', harness: 'claude', onReset: vi.fn(), onShowScript: vi.fn(), onStop,
                 turns: [{ turnId: 1, question: 'q', status: 'working', interrupted: false, error: null, note: null, files: [], steps: [], scripts: [] }],
             };
-            const editor = await renderAgent(ComposerMode.Ai, true, session);
+            const editor = await renderAgent(ComposerMode.Ai, true, conversation);
             act(() => type(editor, 'next question'));
             act(() => press(editor, 'Enter'));
             expect(onAsk).not.toHaveBeenCalled();

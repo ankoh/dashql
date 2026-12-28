@@ -3,7 +3,7 @@ import * as styles from './agent_page.module.css';
 
 import { WorkbookAreaHeader } from '../../workbook/workbook_area_header.js';
 import { useAgentControls } from '../agent_provider.js';
-import { AGENT_HARNESSES } from '../agent_session.js';
+import { AGENT_HARNESSES } from '../agent_conversation.js';
 import { AgentGraph, type AgentModel } from './agent_graph.js';
 import { AGENT_COMMANDS } from '../tools/agent_tools.js';
 

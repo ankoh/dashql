@@ -47,7 +47,7 @@ flowchart LR
 
 1. The user writes a question in the prompt in AI and sends it. The page builds the prompt of the harness
    (`buildAgentPrompt` of `agent/agent_prompt.ts`: the question, the dialect of the connection of the next script, the
-   scripts that it references as `:name`), opens the turn of the question in the conversation (`UserPromptSubmit`) and
+   scripts that it references as `:name`), opens the turn of the question in the conversation (`Asked`) and
    calls `agent.ask({workbookId, harness, prompt})`. The prompt in AI takes no second question while the turn runs, a
    question that the main process refuses ends its turn with the error.
 2. The main process refuses a second question on a workbook while one runs. It prepares the folder of the workbook,
@@ -62,8 +62,8 @@ flowchart LR
    the live workbook and the answer goes back as text (see [The commands](#the-commands)). Every call is a step of the
    turn with a line of the page (`describe` of the tool: `Write orders`, `Run orders, customers`), failed when its exit
    code is not 0.
-5. The page folds the events into the conversation of the workbook (`reduceAgentSessionEvent` of
-   `agent/agent_session_state.ts`): the turns with their steps and texts, the scripts that the agent
+5. The page folds the events into the conversation of the workbook (`reduceAgentEvent` of
+   `agent/agent_conversation_state.ts`): the turns with their steps and texts, the scripts that the agent
    changed, the answer. The prompt shows them above its editor (see [The page](#the-page)), the feed follows the agent
    to the scripts that it edits and runs.
 
@@ -117,7 +117,7 @@ ticks more.
 ```
 session.json        the address and the token of the server of the main process, readable by the user only
 state.json          the session of every harness on the workbook, a follow-up question resumes it
-conversation.json   the conversation as the page shows it (`AgentSessionState`), the page reads it after a reload
+conversation.json   the conversation as the page shows it (`AgentConversationState`), the page reads it after a reload
 bin/dashql          the dashql of the agent: the bundled binary with --session <folder>/session.json
 AGENTS.md           the guide, for Codex and opencode
 CLAUDE.md           one line, Claude Code gets the guide in its system prompt
@@ -229,4 +229,4 @@ a command line from the page, a secret on disk besides the token of the session.
 | Main process | `//packages/dashql-native:test`: the readers of the three harnesses, the arguments, the server (token, 409, 413, cancel), the process group, the folder |
 | Tauri host | `//packages/dashql-tauri:agent_host_unit_test` (the readers, the server, the host) and `:agent_host_test` (the server, the harnesses and the host with a fake Claude Code and the real `dashql`), both on Linux too; `:agent_app_test` (macOS) asks in the real app through the bridge |
 | Harnesses | `//tests/agents`: real Claude Code and Codex with a fake model through the compiled host, a fake page that answers the calls, resume |
-| Page | `agent/tools/agent_tools.test.ts` on a test runtime, `agent_session_state.test.ts` (the conversation of a workbook), `agent_session.test.ts`, `agent_prompt_panel.test.tsx`, the composer and prompt tests; the page test `app_agent_web` (the notice of the web app) |
+| Page | `agent/tools/agent_tools.test.ts` on a test runtime, `agent_conversation_state.test.ts` (the conversation of a workbook), `agent_conversation.test.ts`, `agent_prompt_panel.test.tsx`, the composer and prompt tests; the page test `app_agent_web` (the notice of the web app) |

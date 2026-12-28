@@ -37,11 +37,11 @@ function visStatementOf(script: ScriptData): number | null {
 export const visReadTool: AgentTool = {
     name: 'vis read',
     describe: args => `Read the visualization of ${namedScript(args)}`,
-    async run(host, call, reply) {
-        const workbook = workbookOf(host.runtime, call.workbookId);
-        const { fileName, scriptKey } = scriptOf(host.runtime, workbook, stringArg(call.args, 'script'));
+    async run(page, call, reply) {
+        const workbook = workbookOf(page.runtime, call.workbookId);
+        const { fileName, scriptKey } = scriptOf(page.runtime, workbook, stringArg(call.args, 'script'));
         const name = scriptDisplayName(fileName);
-        const { script } = await scriptDiagnostics(host.runtime, call.workbookId, scriptKey);
+        const { script } = await scriptDiagnostics(page.runtime, call.workbookId, scriptKey);
         const statementId = visStatementOf(script);
         const tag = statementId == null ? null : script.scriptSession.readVisRenderer(statementId);
         if (tag == null) fail(`${name} has no visualization, add one with dashql vis edit ${name}`);
@@ -74,8 +74,8 @@ function visTagMessages(runtime: Runtime, text: string): string[] {
 export const visEditTool: AgentTool = {
     name: 'vis edit',
     describe: args => `Visualize ${namedScript(args)}`,
-    async run(host, call, reply) {
-        const { runtime } = host;
+    async run(page, call, reply) {
+        const { runtime } = page;
         const workbook = workbookOf(runtime, call.workbookId);
         const { fileName, scriptKey } = scriptOf(runtime, workbook, stringArg(call.args, 'script'));
         const name = scriptDisplayName(fileName);
@@ -106,8 +106,8 @@ export const visEditTool: AgentTool = {
 
         const outcome = runtime.dispatch({ workbook: call.workbookId }, { kind: 'setScriptText', value: { scriptKey, text } });
         if (!outcome.ok) fail(outcome.error ?? 'DashQL could not change the script');
-        host.onEdited(call.workbookId, fileName);
-        host.onFollow(call.workbookId, scriptKey, 'script');
+        page.onEdited(call.workbookId, fileName);
+        page.onFollow(call.workbookId, scriptKey, 'script');
         const analyzed = await scriptDiagnostics(runtime, call.workbookId, scriptKey);
         const hints = spec == null ? [] : chartSpecProblems(spec, null);
         reply.out(`${name} shows @vis ${type}, check it with dashql vis render ${name}\n${hints.map(hint => `  - ${hint}\n`).join('')}${diagnosticsText(name, analyzed.text, analyzed.diagnostics)}`);
@@ -119,8 +119,8 @@ export const visEditTool: AgentTool = {
 export const visRenderTool: AgentTool = {
     name: 'vis render',
     describe: args => `Check the visualization of ${namedScript(args)}`,
-    async run(host, call, reply, signal) {
-        const { runtime } = host;
+    async run(page, call, reply, signal) {
+        const { runtime } = page;
         const workbook = workbookOf(runtime, call.workbookId);
         const script = scriptOf(runtime, workbook, stringArg(call.args, 'script'));
         const { fileName } = script;
@@ -151,8 +151,8 @@ export const visRenderTool: AgentTool = {
         const failures: string[] = [];
         // The run reads the rows that the view reads: the first rows that a chart draws, the rows of a KPI card
         const rows = tag.spec != null ? CHART_ROWS : KPI_CARD_ROWS;
-        await runForAgent(host, workbook, [fileName], call.args.refresh === true, rows, signal, event => {
-            followRun(host, workbook, event);
+        await runForAgent(page, workbook, [fileName], call.args.refresh === true, rows, signal, event => {
+            followRun(page, workbook, event);
             switch (event.type) {
                 case 'script_done':
                     if (event.script === fileName) done = event;
@@ -202,7 +202,7 @@ export const visRenderTool: AgentTool = {
             try {
                 if (table == null) throw new Error('the result has no rows to draw');
                 const image = await renderVegaLitePng(vis.vegaLiteSpec, arrowTableToRows(table), { ...size, highlight: vis.highlightColumn });
-                const path = await host.writeFile(call.workbookId, 'chart', `${name}.png`, image.png);
+                const path = await page.writeFile(call.workbookId, 'chart', `${name}.png`, image.png);
                 wrote = `${path} (${image.width}x${image.height} pixels)`;
             } catch (error) {
                 problems.push(`DashQL did not render the chart: ${error instanceof Error ? error.message : stringifyError(error)}`);

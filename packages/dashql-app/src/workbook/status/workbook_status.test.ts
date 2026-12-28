@@ -5,7 +5,7 @@ import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_
 import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
-import { harnessLabel, type AgentSession, type AgentTurn } from '../../agent/agent_session.js';
+import { harnessLabel, type AgentConversation, type AgentTurn } from '../../agent/agent_conversation.js';
 import { logWorkbookEvent, workbookEvents, WORKBOOK_STATUS_LOG_TARGET, type WorkbookEvent } from './workbook_events.js';
 import { latestScriptQueries, workbookStatus, type ScriptQuery, type WorkbookActivity, type WorkbookConnection } from './workbook_status.js';
 
@@ -29,7 +29,7 @@ function connection(health: ConnectionHealth, extra: Partial<WorkbookConnection>
 }
 
 /// A conversation of Claude Code with one question
-function agent(turn: Partial<AgentTurn> = {}): AgentSession {
+function agent(turn: Partial<AgentTurn> = {}): AgentConversation {
     return {
         workbookId: 'w1',
         harness: 'claude',

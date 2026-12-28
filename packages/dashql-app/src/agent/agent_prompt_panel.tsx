@@ -6,8 +6,8 @@ import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components
 import { ChevronDownIcon, ChevronRightIcon, SquareFillIcon, SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { MarkdownText } from '@akohn/dashql-react/components/visualization/markdown_view';
 import { useRuntime } from '@akohn/dashql-react/hooks';
-import { formatAgentDuration, type AgentSession, type AgentTurn } from './agent_session.js';
-import type { AgentSessionStep } from './agent_session_state.js';
+import { formatAgentDuration, type AgentConversation, type AgentTurn } from './agent_conversation.js';
+import type { AgentConversationStep } from './agent_conversation_state.js';
 
 const SparklesFillIcon = SymbolIcon('sparkles_fill_16');
 
@@ -33,7 +33,7 @@ const AgentMarkdown: React.FC<{ text: string; className: string; testId?: string
 };
 
 /// The steps of a turn: what every tool did and how long it took, and what the agent said between its tools
-const AgentSteps: React.FC<{ steps: AgentSessionStep[] }> = ({ steps }) => {
+const AgentSteps: React.FC<{ steps: AgentConversationStep[] }> = ({ steps }) => {
     const now = useNow(steps.some(step => step.endedAt == null));
     return (
         <ol className={styles.steps} aria-label="Steps" data-testid="composer-agent-steps">
@@ -68,7 +68,7 @@ const AgentSteps: React.FC<{ steps: AgentSessionStep[] }> = ({ steps }) => {
 /// A question of the workbook with the answer of the agent.
 /// A collapsed turn shows the question in one line. An expanded turn shows the question, the steps of the agent and the
 /// answer in full.
-const AgentTurnItem: React.FC<{ turn: AgentTurn; session: AgentSession; expanded: boolean; onToggle: () => void }> = ({ turn, session, expanded, onToggle }) => {
+const AgentTurnItem: React.FC<{ turn: AgentTurn; conversation: AgentConversation; expanded: boolean; onToggle: () => void }> = ({ turn, conversation, expanded, onToggle }) => {
     const working = turn.status != null;
     const indicator = working ? IndicatorStatus.Running
         : turn.error != null ? IndicatorStatus.Failed
@@ -114,7 +114,7 @@ const AgentTurnItem: React.FC<{ turn: AgentTurn; session: AgentSession; expanded
                         className={styles.turn_script}
                         aria-label={`Show the script ${script.scriptName}`}
                         data-testid="composer-agent-script"
-                        onClick={() => session.onShowScript(script.scriptKey)}
+                        onClick={() => conversation.onShowScript(script.scriptKey)}
                     >
                         {script.scriptName}
                     </button>
@@ -125,7 +125,7 @@ const AgentTurnItem: React.FC<{ turn: AgentTurn; session: AgentSession; expanded
                         size={ButtonSize.Small}
                         aria-label="Stop the agent"
                         data-testid="question-stop"
-                        onClick={session.onStop}
+                        onClick={conversation.onStop}
                     >
                         <SquareFillIcon size={12} />
                     </IconButton>
@@ -157,7 +157,7 @@ function isTurnExpandedByDefault(turn: AgentTurn, index: number, turns: readonly
 /// of the agent, its texts between the steps, its answers, errors and the scripts it wrote. The feed holds only the
 /// scripts. The questions scroll within a fixed height, each one expands and collapses. A new conversation forgets the
 /// questions and the session of the harness.
-export const AgentPromptPanel: React.FC<{ session: AgentSession; onHide?: () => void }> = ({ session, onHide }) => {
+export const AgentPromptPanel: React.FC<{ conversation: AgentConversation; onHide?: () => void }> = ({ conversation, onHide }) => {
     // The turns that the user expanded or collapsed
     const [toggled, setToggled] = React.useState<ReadonlyMap<number, boolean>>(() => new Map());
     const toggle = React.useCallback((turnId: number, expanded: boolean) => {
@@ -167,7 +167,7 @@ export const AgentPromptPanel: React.FC<{ session: AgentSession; onHide?: () => 
     // latest question while the user stays at the bottom
     const turnsRef = React.useRef<HTMLUListElement>(null);
     const atBottomRef = React.useRef(true);
-    const latestTurn = session.turns.length > 0 ? session.turns[session.turns.length - 1] : null;
+    const latestTurn = conversation.turns.length > 0 ? conversation.turns[conversation.turns.length - 1] : null;
     const latestTurnId = latestTurn?.turnId ?? null;
     const latestSteps = latestTurn?.steps.length ?? 0;
     const latestDone = latestTurn?.status == null;
@@ -191,14 +191,14 @@ export const AgentPromptPanel: React.FC<{ session: AgentSession; onHide?: () => 
                 <SparklesFillIcon size={12} className={styles.header_icon} />
                 <span className={styles.header_title}>Conversation</span>
                 <span className={styles.header_detail} data-testid="composer-agent-detail">
-                    {session.turns.length === 1 ? '1 question' : `${session.turns.length} questions`}
+                    {conversation.turns.length === 1 ? '1 question' : `${conversation.turns.length} questions`}
                 </span>
                 <Button
                     className={styles.header_action}
                     variant={ButtonVariant.Invisible}
                     size={ButtonSize.Small}
                     data-testid="composer-agent-reset"
-                    onClick={session.onReset}
+                    onClick={conversation.onReset}
                 >
                     New conversation
                 </Button>
@@ -215,13 +215,13 @@ export const AgentPromptPanel: React.FC<{ session: AgentSession; onHide?: () => 
                 )}
             </div>
             <ul ref={turnsRef} className={styles.turns} aria-label="Questions" onScroll={onTurnsScroll}>
-                {session.turns.map((turn, index, turns) => {
+                {conversation.turns.map((turn, index, turns) => {
                     const expanded = toggled.get(turn.turnId) ?? isTurnExpandedByDefault(turn, index, turns);
                     return (
                         <AgentTurnItem
                             key={turn.turnId}
                             turn={turn}
-                            session={session}
+                            conversation={conversation}
                             expanded={expanded}
                             onToggle={() => toggle(turn.turnId, !expanded)}
                         />

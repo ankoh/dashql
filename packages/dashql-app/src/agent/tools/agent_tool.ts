@@ -29,7 +29,7 @@ export interface AgentCall {
 export type AgentFollowTarget = 'script' | 'result';
 
 /// What the commands need of the page, the tests pass their own
-export interface AgentToolHost {
+export interface AgentToolPage {
     runtime: Runtime;
     /// The stored results of the workbooks, null without them
     results: WorkbookResultFiles | null;
@@ -57,7 +57,7 @@ export interface AgentTool {
     /// What a call does, in one line for the steps of the turn
     describe: (args: Record<string, unknown>) => string;
     /// Answer a call: the text goes to `reply`, returns the exit code
-    run: (host: AgentToolHost, call: AgentCall, reply: AgentReplyStream, signal: AbortSignal) => number | Promise<number>;
+    run: (page: AgentToolPage, call: AgentCall, reply: AgentReplyStream, signal: AbortSignal) => number | Promise<number>;
 }
 
 /// A failure of a command with its exit code
@@ -118,18 +118,18 @@ export function scriptOf(runtime: Runtime, workbook: WorkbookScripts, name: stri
 }
 
 /// The connections that the agent may use on a workbook, with their labels
-export function allowedConnections(host: AgentToolHost, workbook: WorkbookScripts): AgentConnection[] {
-    const { runtime } = host;
+export function allowedConnections(page: AgentToolPage, workbook: WorkbookScripts): AgentConnection[] {
+    const { runtime } = page;
     return agentConnections(
         runtime.store.all('connection'),
         runtime.store.get('connectionList', 'root'),
-        connectionId => host.isConnectionAllowed(workbook, connectionId),
+        connectionId => page.isConnectionAllowed(workbook, connectionId),
     ).allowed;
 }
 
 /// A connection in a line: its name, id, connector and whether it is set up
-export function connectionLine(host: AgentToolHost, connection: AgentConnection): string {
-    const state = host.runtime.store.get('connection', connection.connectionId);
+export function connectionLine(page: AgentToolPage, connection: AgentConnection): string {
+    const state = page.runtime.store.get('connection', connection.connectionId);
     const notes = [
         connection.embedded === true ? 'the embedded Hyper' : (state == null ? null : connectorInfoOf(state).names.displayShort),
         state?.connectionHealth === ConnectionHealth.ONLINE ? 'online' : 'not set up, the user has to connect it',

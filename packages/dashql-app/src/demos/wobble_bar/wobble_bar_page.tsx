@@ -5,7 +5,7 @@ import { WORKBOOK_STATUS_LOG_TARGET, type WorkbookEvent } from '../../workbook/s
 import { workbookStatus, type WorkbookStatus } from '../../workbook/status/workbook_status.js';
 import { LogLevel, type LogRecord } from '@akohn/dashql/platform/logger/log_buffer';
 import { useLogger } from '../../host/logger_provider.js';
-import { agentActivity, type AgentSession, type AgentTurn } from '../../agent/agent_session.js';
+import { agentActivity, type AgentConversation, type AgentTurn } from '../../agent/agent_conversation.js';
 import { AgentPromptPanel } from '../../agent/agent_prompt_panel.js';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { SegmentedControl, SegmentedControlSize } from '@akohn/dashql-react/components/segmented_control';
@@ -17,7 +17,7 @@ const SURFACES = ['light', 'dark'] as const;
 const WORKBOOK_ID = 'demo';
 
 /// The conversation of Claude Code as the prompt hands it to the bar
-function fakeSession(turns: AgentTurn[]): AgentSession {
+function fakeConversation(turns: AgentTurn[]): AgentConversation {
     return {
         workbookId: WORKBOOK_ID,
         harness: 'claude',
@@ -119,7 +119,7 @@ interface Situation {
     title: string;
     description: string;
     /// The conversation of the agent on the workbook
-    session: AgentSession | null;
+    conversation: AgentConversation | null;
     /// What runs or what needs the user, besides the agent
     status?: WorkbookStatus;
     /// What happened last, the end of the log
@@ -141,83 +141,83 @@ const SITUATIONS: Situation[] = [
         id: 'ready',
         title: 'Nothing happened yet',
         description: 'A workbook that was just opened, no agent works on it.',
-        session: null,
+        conversation: null,
     },
     {
         id: 'query',
         title: 'A query runs',
         description: 'The script and its statement. The dot on Wobble pulses while anything runs.',
-        session: null,
+        conversation: null,
         status: running('Running 2_region_growth', 'statement 2/3'),
     },
     {
         id: 'ran',
         title: 'A query ran',
         description: 'Without anything running, Wobble tells what happened last.',
-        session: null,
+        conversation: null,
         lastEvent: { source: 'query', text: '2_region_growth ran', detail: 'in 1.24 s', scriptKey: 2 },
     },
     {
         id: 'failed',
         title: 'A query failed',
         description: 'A failed line in red, the log jumps to the script.',
-        session: null,
+        conversation: null,
         lastEvent: { source: 'query', text: '2_region_growth failed', detail: 'division by zero', failed: true, scriptKey: 2 },
     },
     {
         id: 'execute_all',
         title: 'Execute All',
         description: 'The progress of the run and the script it runs, instead of the queries of the run.',
-        session: null,
+        conversation: null,
         status: running('Running all scripts', '3/5 · 3_revenue'),
     },
     {
         id: 'connection',
         title: 'A connection is not connected',
         description: 'What needs the user comes after what runs and before what happened.',
-        session: null,
+        conversation: null,
         status: { text: 'Trino is not connected', detail: 'the connection failed', busy: false, failed: false },
     },
     {
         id: 'files',
         title: 'Files',
         description: 'Attaching files.',
-        session: null,
+        conversation: null,
         status: running('Attaching 2 files'),
     },
     {
         id: 'working',
         title: 'The agent works',
         description: 'The agent leads what runs, a click on Wobble shows its question in the log.',
-        session: fakeSession([WORKING]),
+        conversation: fakeConversation([WORKING]),
         lastEvent: { source: 'agent', text: 'Asked the agent: Which regions grew the most last quarter?' },
     },
     {
         id: 'failed',
         title: 'The agent failed',
         description: 'The harness exited with an error, the log tells why.',
-        session: fakeSession([FAILED]),
+        conversation: fakeConversation([FAILED]),
         lastEvent: { source: 'agent', text: 'The agent failed: Which regions grew the most last quarter?', detail: 'The harness exited with code 1: Invalid API key, run /login', failed: true },
     },
     {
         id: 'answered',
         title: 'The agent answered',
         description: 'The answer is a line of the log, the log shows the questions above the lines.',
-        session: fakeSession([ANSWERED]),
+        conversation: fakeConversation([ANSWERED]),
         lastEvent: { source: 'agent', text: 'The agent answered', detail: 'Which regions grew the most last quarter?', scriptKey: 2 },
     },
     {
         id: 'narrow',
         title: 'Narrow',
         description: 'A long status is cut off with an ellipsis.',
-        session: fakeSession([LONG_STATUS]),
+        conversation: fakeConversation([LONG_STATUS]),
         width: 440,
     },
     {
         id: 'standalone',
         title: 'Without the prompt',
         description: 'The bar of its own at the bottom of the dashboard, the dataflow and a read-only workbook.',
-        session: null,
+        conversation: null,
         status: running('Running all scripts', '2/5 · 2_region_growth'),
         standalone: true,
     },
@@ -225,7 +225,7 @@ const SITUATIONS: Situation[] = [
         id: 'landing',
         title: 'Landing view',
         description: 'The prompt of an empty workbook. The greeting is Wobble, the bar leaves its own Wobble out.',
-        session: null,
+        conversation: null,
         landing: true,
     },
 ];
@@ -262,11 +262,11 @@ function situationWorkbookId(situation: Situation): string {
 /// The prompt of the feed with the real bar of the agent, built from the classes of the composer
 function DemoPrompt(props: { situation: Situation }) {
     const { situation } = props;
-    const session = situation.session;
-    const activity = session != null ? agentActivity(session).kind : 'idle';
+    const conversation = situation.conversation;
+    const activity = conversation != null ? agentActivity(conversation).kind : 'idle';
     useSituationLog(situation);
     const status = situation.status
-        ?? workbookStatus({ agent: session, run: null, queries: [], connections: [] }, 0, situation.lastEvent ?? null);
+        ?? workbookStatus({ agent: conversation, run: null, queries: [], connections: [] }, 0, situation.lastEvent ?? null);
     if (situation.standalone) {
         return <WorkbookStatusBar workbookId={situationWorkbookId(situation)} status={status} variant={WorkbookStatusBarVariant.Standalone} gaze={{ pointer: true }} />;
     }
@@ -275,12 +275,12 @@ function DemoPrompt(props: { situation: Situation }) {
             data-agent={activity === 'idle' ? undefined : 'working'}>
             <div className={composerStyles.composer_bar}>
                 <WorkbookStatusBar workbookId={situationWorkbookId(situation)} status={status} variant={WorkbookStatusBarVariant.Prompt}
-                    session={session} wobble={!situation.landing} gaze={{ pointer: true }} />
+                    conversation={conversation} wobble={!situation.landing} gaze={{ pointer: true }} />
             </div>
-            {session != null && session.turns.length > 0 && <AgentPromptPanel session={session} onHide={() => { }} />}
+            {conversation != null && conversation.turns.length > 0 && <AgentPromptPanel conversation={conversation} onHide={() => { }} />}
             <div className={composerStyles.composer_prompt}>
                 <div className={`${composerStyles.composer_editor} ${styles.editor}`}>
-                    <span className={styles.editor_placeholder}>{session != null ? 'Ask the agent about this workbook, press Enter to send it' : 'Write a query, press Enter to run it and Shift+Enter for a new line'}</span>
+                    <span className={styles.editor_placeholder}>{conversation != null ? 'Ask the agent about this workbook, press Enter to send it' : 'Write a query, press Enter to run it and Shift+Enter for a new line'}</span>
                 </div>
                 <div className={composerStyles.composer_action_bar}>
                     <div className={composerStyles.composer_trailing_actions}>
@@ -317,7 +317,7 @@ function WobbleBarPage(): React.ReactElement {
                         <h2 id={`situation-${situation.id}`} className={styles.situation_title}>{situation.title}</h2>
                         <p className={styles.situation_description}>{situation.description}</p>
                         {/* The log stands above the prompt, the stage keeps room for it */}
-                        <div className={styles.stage} data-log={(situation.session?.turns.length ?? 0) > 0 ? '' : undefined} data-standalone={situation.standalone ? '' : undefined}>
+                        <div className={styles.stage} data-log={(situation.conversation?.turns.length ?? 0) > 0 ? '' : undefined} data-standalone={situation.standalone ? '' : undefined}>
                             <div className={styles.prompt_slot} style={situation.width != null ? { width: situation.width } : undefined}>
                                 <DemoPrompt situation={situation} />
                             </div>

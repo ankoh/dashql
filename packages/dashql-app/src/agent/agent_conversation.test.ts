@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { agentActivity, agentSessionOf, formatAgentDuration, harnessLabel, isAgentWorking } from './agent_session.js';
-import { createAgentSessionState, type AgentSessionTurn } from './agent_session_state.js';
+import { agentActivity, agentConversationOf, formatAgentDuration, harnessLabel, isAgentWorking } from './agent_conversation.js';
+import { createAgentConversationState, type AgentConversationTurn } from './agent_conversation_state.js';
 
 const workbook = {
     scriptRefs: { 'orders.sql': { scriptId: 7, fileName: 'orders.sql' } },
@@ -11,7 +11,7 @@ const workbook = {
 describe('the conversation of the agent in the bar of a workbook', () => {
     it('names the scripts that the agent changed', () => {
         const state = {
-            ...createAgentSessionState(),
+            ...createAgentConversationState(),
             harness: 'codex',
             turns: [
                 { turnId: 1, question: 'q1', status: null, interrupted: false, error: null, note: 'done', files: [], steps: [] },
@@ -22,11 +22,11 @@ describe('the conversation of the agent in the bar of a workbook', () => {
             ],
         };
         const handlers = { onReset: vi.fn(), onShowScript: vi.fn(), onStop: vi.fn() };
-        const session = agentSessionOf('w1', state, workbook, handlers);
-        expect(session).toMatchObject({ workbookId: 'w1', harness: 'codex' });
-        expect(session.turns.map(turn => turn.turnId)).toEqual([1, 2]);
-        expect(session.turns[1]).toEqual({ ...state.turns[1], scripts: [{ scriptKey: 7, scriptName: 'orders' }] });
-        session.onStop();
+        const conversation = agentConversationOf('w1', state, workbook, handlers);
+        expect(conversation).toMatchObject({ workbookId: 'w1', harness: 'codex' });
+        expect(conversation.turns.map(turn => turn.turnId)).toEqual([1, 2]);
+        expect(conversation.turns[1]).toEqual({ ...state.turns[1], scripts: [{ scriptKey: 7, scriptName: 'orders' }] });
+        conversation.onStop();
         expect(handlers.onStop).toHaveBeenCalled();
     });
 
@@ -39,9 +39,9 @@ describe('the conversation of the agent in the bar of a workbook', () => {
     });
 
     it('tells what the agent does: a tool runs, it thinks, or nothing', () => {
-        const turn: AgentSessionTurn = { turnId: 1, question: 'q', status: 'dashql script edit a', interrupted: false, error: null, note: null, files: [], steps: [] };
+        const turn: AgentConversationTurn = { turnId: 1, question: 'q', status: 'dashql script edit a', interrupted: false, error: null, note: null, files: [], steps: [] };
         const step = (endedAt: number | null) => ({ kind: 'tool' as const, label: 'dashql script edit a', toolUseId: null, startedAt: 1, endedAt, failed: false });
-        const activity = (t: AgentSessionTurn) => agentActivity({ turns: [t] });
+        const activity = (t: AgentConversationTurn) => agentActivity({ turns: [t] });
         expect(activity(turn)).toEqual({ kind: 'thinking' });
         expect(activity({ ...turn, steps: [step(2)] })).toEqual({ kind: 'thinking' });
         expect(activity({ ...turn, steps: [step(2), step(null)] })).toEqual({ kind: 'tool', text: 'dashql script edit a' });

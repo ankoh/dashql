@@ -4,7 +4,7 @@ import type { ConnectionState } from '@akohn/dashql/platform/connections/connect
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
-import type { AgentSession } from '../../agent/agent_session.js';
+import type { AgentConversation } from '../../agent/agent_conversation.js';
 import type { ConnectionLabelParts } from '../../connections/connection_label.js';
 import { workbookEvents, type ReportWorkbookEvent, type WorkbookEvent } from './workbook_events.js';
 import { latestScriptQueries, workbookStatus, type ScriptQuery, type WorkbookActivity, type WorkbookStatus } from './workbook_status.js';
@@ -44,7 +44,7 @@ export interface WorkbookStatusArgs {
     connections: ReadonlyMap<string, ConnectionState>;
     label: (connection: ConnectionState) => ConnectionLabelParts;
     /// The conversation with the agent
-    agent: AgentSession | null;
+    agent: AgentConversation | null;
     /// How many files are being attached
     attachingFiles: number;
     /// What happened last in the workbook

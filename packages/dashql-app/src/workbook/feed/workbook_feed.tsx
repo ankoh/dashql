@@ -52,7 +52,7 @@ import {
     type ScriptConnectionView,
 } from '../scripts/script_connection_picker.js';
 import { useConnectionLabeler } from '../connections/connection_labels.js';
-import type { AgentFollowTarget } from '../../agent/agent_session.js';
+import type { AgentFollowTarget } from '../../agent/agent_conversation.js';
 import type { ShownScript } from '../shown_script.js';
 import type { WorkbookPromptHandle } from './workbook_prompt.js';
 import { ScriptEditorDialog } from '../scripts/script_editor_dialog.js';

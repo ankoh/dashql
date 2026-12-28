@@ -13,7 +13,7 @@ import { PromptEditor } from '../editor/prompt_editor.js';
 import { DashQLCompletionAbortEffect, DashQLCompletionDisabled } from '../editor/completion/dashql_completion_update.js';
 import { insertMentionAtCursor } from '../editor/editor_focus.js';
 import { SCRIPT_REFERENCE_PREFIX } from './script_references.js';
-import { AGENT_HARNESSES, isAgentWorking, type AgentActivity, type AgentSession } from '../../agent/agent_session.js';
+import { AGENT_HARNESSES, isAgentWorking, type AgentActivity, type AgentConversation } from '../../agent/agent_conversation.js';
 import { SnippetsOverlay } from '../snippets/snippets_overlay.js';
 import { ExecuteConnectionGuard, WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 import { WorkbookInputFilter } from '../inputs/workbook_input_filter.js';
@@ -63,7 +63,7 @@ export interface WorkbookComposerProps {
     /// Is the agent working on a question of the workbook? The frame turns in the gradient of the agent then.
     agentActivity?: AgentActivity['kind'];
     /// The conversation of the agent on the workbook
-    session?: AgentSession | null;
+    conversation?: AgentConversation | null;
     /// The mode of the prompt and the agent, no switch to AI without
     agent?: AgentControls | null;
     /// Called with a SQL draft when the user sends it, the draft is cleared before
@@ -74,7 +74,7 @@ export interface WorkbookComposerProps {
     /// while it is empty.
     bar?: React.ReactNode;
     /// The conversation with the agent, between the bar and the editor in AI. It collapses with the prompt.
-    conversation?: React.ReactNode;
+    conversationPanel?: React.ReactNode;
     /// Receives the editor view once it is mounted
     setView?: (view: EditorView | null) => void;
     /// Receives the send function of the composer, e.g. for global key bindings
@@ -190,7 +190,7 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
     const agent = props.agent ?? null;
     const ai = agent?.mode === ComposerMode.Ai;
     const askable = ai && agent?.available === true;
-    const working = isAgentWorking(props.session ?? null);
+    const working = isAgentWorking(props.conversation ?? null);
     const { onAsk } = props;
     const send = React.useCallback(() => {
         if (view == null) return;
@@ -307,7 +307,7 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
             aria-label="Stop the agent"
             data-testid="composer-stop"
             tooltipDirection="n"
-            onClick={props.session?.onStop}
+            onClick={props.conversation?.onStop}
         >
             <SquareFillIcon />
         </IconButton>
@@ -346,7 +346,7 @@ export const WorkbookComposer: React.FC<WorkbookComposerProps> = (props) => {
             {/* The prompt shrinks into the bar while another view shows */}
             <div className={styles.composer_collapse} inert={props.collapsed} data-testid="composer-prompt">
                 <div className={styles.composer_collapse_body}>
-                    {ai && props.conversation}
+                    {ai && props.conversationPanel}
                     <div
                         className={styles.composer_prompt}
                         data-notice={ai && !askable ? '' : undefined}

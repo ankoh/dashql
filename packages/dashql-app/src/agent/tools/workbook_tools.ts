@@ -8,14 +8,14 @@ import { allowedConnections, connectionLine, EXIT_OK, fail, optionalString, work
 export const scriptsTool: AgentTool = {
     name: 'scripts',
     describe: () => 'List the scripts',
-    run(host, call, reply) {
-        const { runtime } = host;
+    run(page, call, reply) {
+        const { runtime } = page;
         const workbook = workbookOf(runtime, call.workbookId);
-        const connections = allowedConnections(host, workbook);
+        const connections = allowedConnections(page, workbook);
         let out = `Workbook "${workbook.name ?? 'Untitled'}"\n`;
         out += connections.length === 0
             ? 'Connections: DashQL lets you use none, run runs no script. The user can allow them in the prompt.\n'
-            : `Connections that you may use:\n${connections.map(connection => `  ${connectionLine(host, connection)}`).join('\n')}\n`;
+            : `Connections that you may use:\n${connections.map(connection => `  ${connectionLine(page, connection)}`).join('\n')}\n`;
         out += workbook.scriptOrder.length === 0 ? 'Scripts: none\n' : 'Scripts, in the order of the feed:\n';
         for (const fileName of workbook.scriptOrder) {
             const script = runtime.store.get('script', workbook.scriptRefs[fileName].scriptId);
@@ -39,11 +39,11 @@ const MAX_CATALOG_CHARS = 100_000;
 export const catalogTool: AgentTool = {
     name: 'catalog',
     describe: ({ connection }) => typeof connection === 'string' && connection.length > 0 ? `Look up the tables of ${connection}` : 'Look up the tables',
-    run(host, call, reply) {
-        const { runtime } = host;
+    run(page, call, reply) {
+        const { runtime } = page;
         const workbook = workbookOf(runtime, call.workbookId);
         const wanted = optionalString(call.args, 'connection');
-        const connections = allowedConnections(host, workbook);
+        const connections = allowedConnections(page, workbook);
         const shown = wanted == null ? connections : connections.filter(connection => connection.connectionId === wanted || connection.name.toLowerCase() === wanted.toLowerCase());
         if (shown.length === 0) {
             fail(wanted == null
@@ -53,7 +53,7 @@ export const catalogTool: AgentTool = {
         const sections = shown.map(connection => {
             const relations = (runtime.catalogRelationsFile(connection.connectionId) ?? '').trim();
             const tables = (relations.match(/^\s*create\s+table\b/gim) ?? []).length;
-            const lines = [`-- ${connectionLine(host, connection)}, ${countOf(tables, 'table')}`];
+            const lines = [`-- ${connectionLine(page, connection)}, ${countOf(tables, 'table')}`];
             if (relations.length === 0) lines.push('-- No tables known yet: DashQL learns the catalog of a connection once it is set up and ran a statement');
             else if (relations.length > MAX_CATALOG_CHARS) {
                 const end = relations.lastIndexOf('\n', MAX_CATALOG_CHARS);

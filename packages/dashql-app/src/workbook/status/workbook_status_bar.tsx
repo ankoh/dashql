@@ -2,7 +2,7 @@ import * as React from 'react';
 import * as styles from './workbook_status_bar.module.css';
 
 import { Wobble, WobbleMode, type WobbleGaze, type WobbleTuning } from '../../agent/wobble.js';
-import { agentActivity, harnessLabel, type AgentActivity, type AgentSession } from '../../agent/agent_session.js';
+import { agentActivity, harnessLabel, type AgentActivity, type AgentConversation } from '../../agent/agent_conversation.js';
 import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ChevronDownIcon, ChevronUpIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { IndicatorStatus, StatusDot } from '@akohn/dashql-react/components/status_indicator';
@@ -28,7 +28,7 @@ export interface WorkbookStatusBarProps {
     status: WorkbookStatus | null;
     variant: WorkbookStatusBarVariant;
     /// The conversation of the agent on the workbook, only the feed has it. Without, the bar shows no agent.
-    session?: AgentSession | null;
+    conversation?: AgentConversation | null;
     /// Show the conversation with the agent in the prompt, a click on the agent at the right end does
     onShowAgent?: () => void;
     /// Show Wobble with the log? The landing view greets with its own Wobble, the bar only tells the status then.
@@ -81,25 +81,25 @@ export interface WorkbookStatusBarPrompt {
 const BAR_CONTROLS = 'button, a, input, select, textarea, [role="button"]';
 
 /// The agent at the right end of the bar: the harness of the latest question, a click shows the conversation
-function AgentState(props: { session: AgentSession; activity: AgentActivity['kind']; onShow?: () => void }) {
-    const { session } = props;
+function AgentState(props: { conversation: AgentConversation; activity: AgentActivity['kind']; onShow?: () => void }) {
+    const { conversation } = props;
     const working = props.activity !== 'idle';
     const content = (
         <>
             <StatusDot className={styles.indicator} status={working ? IndicatorStatus.Running : IndicatorStatus.None} />
-            {harnessLabel(session.harness)}
+            {harnessLabel(conversation.harness)}
         </>
     );
     if (props.onShow == null) {
         return (
-            <span className={styles.agent} title={harnessLabel(session.harness)}
+            <span className={styles.agent} title={harnessLabel(conversation.harness)}
                 data-testid="workbook-agent-state" data-state={working ? 'working' : 'idle'}>
                 {content}
             </span>
         );
     }
     return (
-        <button type="button" className={styles.agent} aria-label={`Show the conversation with ${harnessLabel(session.harness)}`}
+        <button type="button" className={styles.agent} aria-label={`Show the conversation with ${harnessLabel(conversation.harness)}`}
             data-testid="workbook-agent-state" data-state={working ? 'working' : 'idle'} onClick={props.onShow}>
             {content}
         </button>
@@ -111,18 +111,18 @@ const ANSWER_JOY_MS = 1200;
 
 /// The time of the latest answer of the agent on the clock of `performance.now()`, null before one. A question that
 /// failed or that the user stopped is no answer.
-function useAgentAnsweredAt(session: AgentSession | null): () => number | null {
+function useAgentAnsweredAt(conversation: AgentConversation | null): () => number | null {
     const answeredAt = React.useRef<number | null>(null);
     const working = React.useRef(new Set<number>());
     React.useEffect(() => {
         const before = working.current;
         const now = new Set<number>();
-        for (const turn of session?.turns ?? []) {
+        for (const turn of conversation?.turns ?? []) {
             if (turn.status != null) now.add(turn.turnId);
             else if (before.has(turn.turnId) && turn.error == null && !turn.interrupted) answeredAt.current = performance.now();
         }
         working.current = now;
-    }, [session]);
+    }, [conversation]);
     return React.useCallback(() => answeredAt.current, []);
 }
 
@@ -154,9 +154,9 @@ const WOBBLE_AGENT_WORKING: Partial<WobbleTuning> = { wobble: 0.04, wobbleSpeed:
 /// the agent at the right end shows it. Wobble reads along while the agent works and is happy when it answered.
 /// A dot pulses at the top right of Wobble while anything runs.
 export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactElement {
-    const session = props.session ?? null;
+    const conversation = props.conversation ?? null;
     // Wobble is happy while the user types and when the agent answered
-    const answeredAt = useAgentAnsweredAt(session);
+    const answeredAt = useAgentAnsweredAt(conversation);
     const { lastInput } = props;
     const wobbleInput = React.useCallback(() => {
         const input = lastInput?.() ?? null;
@@ -167,7 +167,7 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
     }, [lastInput, answeredAt]);
     const wobble = props.wobble ?? true;
     const { status } = props;
-    const activity = session != null ? agentActivity(session).kind : 'idle';
+    const activity = conversation != null ? agentActivity(conversation).kind : 'idle';
     const agentWorking = activity !== 'idle';
     const [open, setOpen] = React.useState(false);
     const bubbleId = React.useId();
@@ -222,9 +222,9 @@ export function WorkbookStatusBar(props: WorkbookStatusBarProps): React.ReactEle
                     {status?.detail != null && <span className={styles.detail}> {status.detail}</span>}
                 </span>
             </span>
-            {session != null && (
+            {conversation != null && (
                 <div className={styles.agent_controls}>
-                    <AgentState session={session} activity={activity} onShow={props.onShowAgent} />
+                    <AgentState conversation={conversation} activity={activity} onShow={props.onShowAgent} />
                 </div>
             )}
             {prompt != null && (

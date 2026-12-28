@@ -1,15 +1,15 @@
 /// An event of a turn of a harness that the desktop app runs for a question on a workbook, in the order of the turn
-/// (docs/design/agent_integration.md): the page opens the turn with UserPromptSubmit when it asks, the main process
-/// tells the events of the harness, Stop last. UserPromptSubmit names the harness that the question goes to. Edited
+/// (docs/design/agent_integration.md): the page opens the turn with Asked when it asks, the main process
+/// tells the events of the harness, Stop last. Asked names the harness that the question goes to. Edited
 /// names the scripts that a `dashql` command of the agent changed, by their file names.
-export type AgentSessionEvent =
+export type AgentConversationEvent =
     | DashQLAgentEvent
-    | { event: 'UserPromptSubmit'; prompt: string; harness: string }
+    | { event: 'Asked'; question: string; harness: string }
     | { event: 'Edited'; files: string[] };
 
 /// A step of a turn: a use of a tool, which PreToolUse starts and PostToolUse ends, or a text of the agent, which ends
 /// as it starts
-export interface AgentSessionStep {
+export interface AgentConversationStep {
     kind: 'tool' | 'text';
     /// What the tool does, in one line, or the text of the agent
     label: string;
@@ -24,7 +24,7 @@ export interface AgentSessionStep {
 }
 
 /// A question on a workbook and what the agent did for it
-export interface AgentSessionTurn {
+export interface AgentConversationTurn {
     turnId: number;
     /// The question
     question: string;
@@ -38,42 +38,42 @@ export interface AgentSessionTurn {
     note: string | null;
     /// The scripts that the agent changed, by their file names, in the order of their first change
     files: string[];
-    /// The uses of tools and the texts of the agent, oldest first, the latest MAX_AGENT_SESSION_STEPS
-    steps: AgentSessionStep[];
+    /// The uses of tools and the texts of the agent, oldest first, the latest MAX_AGENT_CONVERSATION_STEPS
+    steps: AgentConversationStep[];
 }
 
 /// The conversation of the agent on a workbook as the page keeps it, plain JSON in the folder of the workbook
-export interface AgentSessionState {
+export interface AgentConversationState {
     /// The harness of the latest turn, null before the first
     harness: string | null;
     /// The turns, oldest first
-    turns: AgentSessionTurn[];
+    turns: AgentConversationTurn[];
 }
 
 /// The turns that a conversation keeps, the oldest go first
-export const MAX_AGENT_SESSION_TURNS = 50;
+export const MAX_AGENT_CONVERSATION_TURNS = 50;
 /// The steps that a turn keeps, the oldest go first
-export const MAX_AGENT_SESSION_STEPS = 60;
+export const MAX_AGENT_CONVERSATION_STEPS = 60;
 /// The longest text of the agent that a step keeps
-export const MAX_AGENT_SESSION_TEXT = 4000;
+export const MAX_AGENT_CONVERSATION_TEXT = 4000;
 
-export function createAgentSessionState(): AgentSessionState {
+export function createAgentConversationState(): AgentConversationState {
     return { harness: null, turns: [] };
 }
 
 /// A turn of a question
-function newTurn(state: AgentSessionState, question: string): AgentSessionTurn {
+function newTurn(state: AgentConversationState, question: string): AgentConversationTurn {
     const last = state.turns[state.turns.length - 1];
     return { turnId: (last?.turnId ?? 0) + 1, question, status: 'working', interrupted: false, error: null, note: null, files: [], steps: [] };
 }
 
 /// The steps of a turn with the open ones ended
-function endSteps(steps: readonly AgentSessionStep[], now: number): AgentSessionStep[] {
+function endSteps(steps: readonly AgentConversationStep[], now: number): AgentConversationStep[] {
     return steps.map(step => step.endedAt == null ? { ...step, endedAt: now } : step);
 }
 
 /// The index of the open step that a PostToolUse ends: the one of its id, else the oldest one of its label, -1 if none
-function openStepOf(steps: readonly AgentSessionStep[], toolUseId: string | null, label: string): number {
+function openStepOf(steps: readonly AgentConversationStep[], toolUseId: string | null, label: string): number {
     if (toolUseId != null) {
         const index = steps.findIndex(step => step.endedAt == null && step.toolUseId === toolUseId);
         if (index >= 0) return index;
@@ -88,17 +88,17 @@ function isTextOf(text: string, label: string): boolean {
 }
 
 /// Apply an event of a turn of a harness to the conversation of a workbook, at the time of the page
-export function reduceAgentSessionEvent(state: AgentSessionState, event: AgentSessionEvent, now: number = Date.now()): AgentSessionState {
+export function reduceAgentEvent(state: AgentConversationState, event: AgentConversationEvent, now: number = Date.now()): AgentConversationState {
     let harness = state.harness;
     let turns = state.turns;
     const last = turns[turns.length - 1];
     const open = last != null && last.status != null ? last : null;
     // A turn that is still open ended without its Stop
-    const closed = (turn: AgentSessionTurn): AgentSessionTurn => ({ ...turn, status: null, interrupted: true, steps: endSteps(turn.steps, now) });
+    const closed = (turn: AgentConversationTurn): AgentConversationTurn => ({ ...turn, status: null, interrupted: true, steps: endSteps(turn.steps, now) });
     switch (event.event) {
-        case 'UserPromptSubmit': {
+        case 'Asked': {
             const before = open != null ? [...turns.slice(0, -1), closed(open)] : turns;
-            turns = [...before, newTurn({ ...state, turns: before }, event.prompt)];
+            turns = [...before, newTurn({ ...state, turns: before }, event.question)];
             harness = event.harness;
             break;
         }
@@ -124,15 +124,15 @@ export function reduceAgentSessionEvent(state: AgentSessionState, event: AgentSe
                 if (index >= 0) steps[index] = { ...steps[index], endedAt: now, failed };
                 else steps.push({ kind: 'tool', label, toolUseId, startedAt: now, endedAt: now, failed });
             }
-            turns = [...turns.slice(0, -1), { ...open, status: event.status, steps: steps.slice(-MAX_AGENT_SESSION_STEPS) }];
+            turns = [...turns.slice(0, -1), { ...open, status: event.status, steps: steps.slice(-MAX_AGENT_CONVERSATION_STEPS) }];
             break;
         }
         case 'Say': {
             const text = event.text.trim();
             if (open == null || text.length === 0) break;
-            const label = text.length > MAX_AGENT_SESSION_TEXT ? `${text.slice(0, MAX_AGENT_SESSION_TEXT - 1)}…` : text;
+            const label = text.length > MAX_AGENT_CONVERSATION_TEXT ? `${text.slice(0, MAX_AGENT_CONVERSATION_TEXT - 1)}…` : text;
             const steps = [...open.steps, { kind: 'text' as const, label, toolUseId: null, startedAt: now, endedAt: now, failed: false }];
-            turns = [...turns.slice(0, -1), { ...open, steps: steps.slice(-MAX_AGENT_SESSION_STEPS) }];
+            turns = [...turns.slice(0, -1), { ...open, steps: steps.slice(-MAX_AGENT_CONVERSATION_STEPS) }];
             break;
         }
         case 'Stop':
@@ -153,7 +153,7 @@ export function reduceAgentSessionEvent(state: AgentSessionState, event: AgentSe
             }
             break;
     }
-    return { harness, turns: turns.slice(-MAX_AGENT_SESSION_TURNS) };
+    return { harness, turns: turns.slice(-MAX_AGENT_CONVERSATION_TURNS) };
 }
 
 function isString(value: unknown): value is string {
@@ -164,7 +164,7 @@ function isTime(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
 }
 
-function parseStep(value: unknown): AgentSessionStep | null {
+function parseStep(value: unknown): AgentConversationStep | null {
     if (value == null || typeof value !== 'object') return null;
     const step = value as Record<string, unknown>;
     if (!isString(step.label) || !isTime(step.startedAt)) return null;
@@ -179,7 +179,7 @@ function parseStep(value: unknown): AgentSessionStep | null {
     };
 }
 
-function parseTurn(value: unknown): AgentSessionTurn | null {
+function parseTurn(value: unknown): AgentConversationTurn | null {
     if (value == null || typeof value !== 'object') return null;
     const turn = value as Record<string, unknown>;
     if (!isTime(turn.turnId) || !isString(turn.question)) return null;
@@ -193,16 +193,16 @@ function parseTurn(value: unknown): AgentSessionTurn | null {
         error: isString(turn.error) ? turn.error : null,
         note: isString(turn.note) ? turn.note : null,
         files: Array.isArray(turn.files) ? turn.files.filter(isString) : [],
-        steps: Array.isArray(turn.steps) ? turn.steps.map(parseStep).filter((step): step is AgentSessionStep => step != null).slice(-MAX_AGENT_SESSION_STEPS) : [],
+        steps: Array.isArray(turn.steps) ? turn.steps.map(parseStep).filter((step): step is AgentConversationStep => step != null).slice(-MAX_AGENT_CONVERSATION_STEPS) : [],
     };
 }
 
 /// Read a conversation that the app kept, null if it is none. Turns that still ran end as stopped, broken turns and
 /// steps are left out.
-export function parseAgentSessionFile(value: unknown): AgentSessionState | null {
+export function parseAgentConversation(value: unknown): AgentConversationState | null {
     if (value == null || typeof value !== 'object') return null;
     const file = value as Record<string, unknown>;
     if (!Array.isArray(file.turns)) return null;
-    const turns = file.turns.map(parseTurn).filter((turn): turn is AgentSessionTurn => turn != null).slice(-MAX_AGENT_SESSION_TURNS);
+    const turns = file.turns.map(parseTurn).filter((turn): turn is AgentConversationTurn => turn != null).slice(-MAX_AGENT_CONVERSATION_TURNS);
     return { harness: isString(file.harness) ? file.harness : null, turns };
 }

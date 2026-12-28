@@ -5,13 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { WorkbookPromptSize, WorkbookStatusBar, WorkbookStatusBarVariant } from './workbook_status_bar.js';
 import type { WorkbookStatus } from './workbook_status.js';
-import type { AgentSession, AgentTurn } from '../../agent/agent_session.js';
+import type { AgentConversation, AgentTurn } from '../../agent/agent_conversation.js';
 import { getGlobalLogger, LoggerProvider } from '../../host/logger_provider.js';
 import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-function agentSession(turns: AgentTurn[] = []): AgentSession {
+function agentConversation(turns: AgentTurn[] = []): AgentConversation {
     return {
         workbookId: 'w1',
         harness: 'claude',
@@ -67,7 +67,7 @@ describe('Workbook status bar', () => {
         expect(container.querySelector('[data-testid="workbook-status-bar"]')!.firstElementChild).toBe(wobble());
         expect(statusLine().textContent).toBe('Ready');
         expect(busyDot()).toBeNull();
-        // Without the session of an agent, the bar shows no agent
+        // Without the conversation of an agent, the bar shows no agent
         expect(agentState()).toBeNull();
     });
 
@@ -115,26 +115,26 @@ describe('Workbook status bar', () => {
     });
 
     it('leaves the bubble closed while the agent works and keeps the conversation out of the log', () => {
-        render({ session: agentSession() });
+        render({ conversation: agentConversation() });
         expect(bubble()).toBeNull();
         expect(agentState()!.dataset.state).toBe('idle');
         expect(agentState()!.textContent).toBe('Claude Code');
-        render({ session: agentSession([working]) });
+        render({ conversation: agentConversation([working]) });
         expect(bubble()).toBeNull();
         expect(agentState()!.dataset.state).toBe('working');
         // The log is only the log, the conversation is in the prompt
         act(() => wobble().click());
         expect(bubble()).not.toBeNull();
         expect(container.querySelector('[data-testid="composer-agent"]')).toBeNull();
-        render({ session: agentSession([answered]) });
+        render({ conversation: agentConversation([answered]) });
         expect(bubble()).not.toBeNull();
     });
 
     it('shows the conversation on a click on the agent', () => {
         const onShowAgent = vi.fn();
-        render({ session: agentSession([answered]) });
+        render({ conversation: agentConversation([answered]) });
         expect(agentState()!.tagName).toBe('SPAN');
-        render({ session: agentSession([answered]), onShowAgent });
+        render({ conversation: agentConversation([answered]), onShowAgent });
         expect(agentState()!.tagName).toBe('BUTTON');
         act(() => agentState()!.click());
         expect(onShowAgent).toHaveBeenCalledOnce();

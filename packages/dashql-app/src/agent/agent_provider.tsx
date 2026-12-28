@@ -7,17 +7,17 @@ import { useRuntime } from '@akohn/dashql-react/hooks';
 import { Store } from '../utils/store.js';
 import { useLogger } from '../host/logger_provider.js';
 import { useWorkbookResults } from '../storage/workbook_results_provider.js';
-import { AGENT_HARNESSES, agentSessionOf, isAgentWorking, type AgentSession, type AgentSessionArgs } from './agent_session.js';
-import { createAgentSessionState, parseAgentSessionFile, reduceAgentSessionEvent, type AgentSessionEvent, type AgentSessionState } from './agent_session_state.js';
+import { AGENT_HARNESSES, agentConversationOf, isAgentWorking, type AgentConversation, type AgentConversationArgs } from './agent_conversation.js';
+import { createAgentConversationState, parseAgentConversation, reduceAgentEvent, type AgentConversationEvent, type AgentConversationState } from './agent_conversation_state.js';
 import { isAgentConnectionAllowed, type AgentConnectionChoices } from './agent_connections.js';
-import type { AgentFollowTarget, AgentToolHost } from './tools/agent_tool.js';
+import type { AgentFollowTarget, AgentToolPage } from './tools/agent_tool.js';
 import { runAgentStep } from './tools/agent_tools.js';
 import { buildAgentPrompt } from './agent_prompt.js';
 import { collectReferencedScripts } from './agent_script_references.js';
 
 const LOG_CTX = 'agent';
-/// How long the page waits after a change of a conversation before it keeps it, the changes of a step come in bursts
-const KEEP_DELAY_MS = 300;
+/// How long the page waits after a change of a conversation before it saves it, the changes of a step come in bursts
+const SAVE_DELAY_MS = 300;
 
 /// What the prompt of a workbook takes: SQL that runs, or a question for the agent
 export enum ComposerMode {
@@ -100,7 +100,7 @@ export interface AgentControls {
 }
 
 /// The conversations of the workbooks by workbook id
-type Conversations = ReadonlyMap<string, AgentSessionState>;
+type Conversations = ReadonlyMap<string, AgentConversationState>;
 
 /// What the page shows of a workbook: the feed follows the agent through it
 interface ShownWorkbook {
@@ -139,53 +139,53 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
             return next;
         });
     }, []);
-    const reduce = React.useCallback((workbookId: string, event: AgentSessionEvent) => {
+    const reduce = React.useCallback((workbookId: string, event: AgentConversationEvent) => {
         conversations.update(prev => {
             const next = new Map(prev);
-            next.set(workbookId, reduceAgentSessionEvent(prev.get(workbookId) ?? createAgentSessionState(), event));
+            next.set(workbookId, reduceAgentEvent(prev.get(workbookId) ?? createAgentConversationState(), event));
             return next;
         });
     }, [conversations]);
 
     // The desktop app keeps the conversation of a workbook in its folder: the page reads it when it first shows the
-    // workbook and keeps every change, a reload shows the conversation that the next question resumes
-    const loads = React.useRef(new Map<string, Promise<void>>());
-    const kept = React.useRef(new Map<string, AgentSessionState>());
-    const keepTimers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
-    const load = React.useCallback((workbookId: string) => {
-        if (bridge == null || loads.current.has(workbookId)) return;
-        loads.current.set(workbookId, bridge.readConversation(workbookId).then(value => {
-            const read = parseAgentSessionFile(value);
+    // workbook and saves every change, a reload shows the conversation that the next question resumes
+    const conversationReads = React.useRef(new Map<string, Promise<void>>());
+    const savedConversations = React.useRef(new Map<string, AgentConversationState>());
+    const saveTimers = React.useRef(new Map<string, ReturnType<typeof setTimeout>>());
+    const readConversation = React.useCallback((workbookId: string) => {
+        if (bridge == null || conversationReads.current.has(workbookId)) return;
+        conversationReads.current.set(workbookId, bridge.readConversation(workbookId).then(value => {
+            const read = parseAgentConversation(value);
             if (read == null || read.turns.length === 0) return;
-            kept.current.set(workbookId, read);
+            savedConversations.current.set(workbookId, read);
             // A question that started before the read keeps the conversation that the page shows
             conversations.update(prev => prev.has(workbookId) ? prev : new Map(prev).set(workbookId, read));
         }).catch(error => logger.warn('Cannot read the conversation of the agent', { workbookId, error: stringifyError(error) }, LOG_CTX)));
     }, [bridge, conversations, logger]);
     React.useEffect(() => {
         if (bridge == null) return;
-        const timers = keepTimers.current;
-        const keep = (workbookId: string) => {
+        const timers = saveTimers.current;
+        const save = (workbookId: string) => {
             timers.delete(workbookId);
             const state = conversations.current.get(workbookId);
-            if (state == null || state === kept.current.get(workbookId) || state.turns.length === 0) return;
-            kept.current.set(workbookId, state);
+            if (state == null || state === savedConversations.current.get(workbookId) || state.turns.length === 0) return;
+            savedConversations.current.set(workbookId, state);
             bridge.writeConversation(workbookId, state)
-                .catch(error => logger.warn('Cannot keep the conversation of the agent', { workbookId, error: stringifyError(error) }, LOG_CTX));
+                .catch(error => logger.warn('Cannot save the conversation of the agent', { workbookId, error: stringifyError(error) }, LOG_CTX));
         };
         const off = conversations.subscribe(() => {
             for (const [workbookId, state] of conversations.current) {
-                // A conversation is kept once the page read the kept one, it would replace it else
-                const read = loads.current.get(workbookId);
-                if (read == null || state === kept.current.get(workbookId) || timers.has(workbookId)) continue;
-                timers.set(workbookId, setTimeout(() => void read.then(() => keep(workbookId)), KEEP_DELAY_MS));
+                // A conversation is saved once the page read the saved one, it would replace it else
+                const read = conversationReads.current.get(workbookId);
+                if (read == null || state === savedConversations.current.get(workbookId) || timers.has(workbookId)) continue;
+                timers.set(workbookId, setTimeout(() => void read.then(() => save(workbookId)), SAVE_DELAY_MS));
             }
         });
         return () => {
             off();
             for (const [workbookId, timer] of timers) {
                 clearTimeout(timer);
-                keep(workbookId);
+                save(workbookId);
             }
         };
     }, [bridge, conversations, logger]);
@@ -204,14 +204,14 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     // The workbooks that the page shows, the feed of each follows the agent
     const shown = React.useRef(new Map<string, ShownWorkbook[]>());
     const show = React.useCallback((workbookId: string, entry: ShownWorkbook) => {
-        load(workbookId);
+        readConversation(workbookId);
         shown.current.set(workbookId, [...(shown.current.get(workbookId) ?? []), entry]);
         return () => {
             const rest = (shown.current.get(workbookId) ?? []).filter(other => other !== entry);
             if (rest.length > 0) shown.current.set(workbookId, rest);
             else shown.current.delete(workbookId);
         };
-    }, [load]);
+    }, [readConversation]);
 
     // The connections that the agent may use on a workbook, what the user ticked or the defaults of the workbook
     const [choices, setChoices] = React.useState<AgentConnectionChoices>(readTabChoices);
@@ -234,7 +234,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     // The events of the turns and the calls of the `dashql` commands of the agents
     React.useEffect(() => {
         if (bridge == null) return;
-        const host: AgentToolHost = {
+        const page: AgentToolPage = {
             runtime,
             results,
             isConnectionAllowed: (workbook, connectionId) => isConnectionAllowedRef.current(workbook, connectionId),
@@ -255,7 +255,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
                 err: (text: string) => bridge.reply({ callId: call.callId, err: text }),
             };
             // The call is a step of the turn, the page tells it better than the shell command that ran it
-            void runAgentStep(host, call, `call:${call.callId}`, reply, controller.signal, event => reduce(call.workbookId, event)).then(exit => {
+            void runAgentStep(page, call, `call:${call.callId}`, reply, controller.signal, event => reduce(call.workbookId, event)).then(exit => {
                 calls.delete(call.callId);
                 bridge.reply({ callId: call.callId, exit });
             });
@@ -274,7 +274,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
         const harness = prompt.harness;
         // One question at a time: the page opens the turn itself, a second Ask before the harness started is no question
         if (bridge == null || isAgentWorking(conversations.current.get(workbookId))) return;
-        reduce(workbookId, { event: 'UserPromptSubmit', prompt: question, harness });
+        reduce(workbookId, { event: 'Asked', question, harness });
         const agentPrompt = buildAgentPrompt({
             question,
             dialect: request.dialect,
@@ -289,11 +289,11 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     const stop = React.useCallback((workbookId: string) => {
         bridge?.stop(workbookId).catch(error => logger.warn('Cannot stop the agent', { workbookId, error: stringifyError(error) }, LOG_CTX));
     }, [bridge, logger]);
-    // The page drops its copy of the conversation of a workbook: the shown, the kept one and a keep that waits
+    // The page drops its copy of the conversation of a workbook: the shown one, the saved one and a save that waits
     const forget = React.useCallback((workbookId: string) => {
-        clearTimeout(keepTimers.current.get(workbookId));
-        keepTimers.current.delete(workbookId);
-        kept.current.delete(workbookId);
+        clearTimeout(saveTimers.current.get(workbookId));
+        saveTimers.current.delete(workbookId);
+        savedConversations.current.delete(workbookId);
         conversations.update(prev => {
             if (!prev.has(workbookId)) return prev;
             const next = new Map(prev);
@@ -325,7 +325,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
             for (const workbookId of deleted) {
                 if (!conversations.current.has(workbookId)) continue;
                 // A workbook with the same id reads its conversation again
-                loads.current.delete(workbookId);
+                conversationReads.current.delete(workbookId);
                 forget(workbookId);
                 void bridge.forget(workbookId).catch(() => { });
             }
@@ -388,7 +388,7 @@ export function useAgentHasControl(workbookId: string | null): boolean {
 
 /// The conversation of the agent on a workbook for its prompt, null before the first question. The commands of the
 /// agent follow it in the feed to the scripts that they edit and run.
-export function useAgentSession(args: AgentSessionArgs): AgentSession | null {
+export function useAgentConversation(args: AgentConversationArgs): AgentConversation | null {
     const context = React.useContext(AGENT_CTX);
     const conversations = useConversations();
     const workbookId = args.workbookScripts.workbookId;
@@ -408,7 +408,7 @@ export function useAgentSession(args: AgentSessionArgs): AgentSession | null {
         onStop: () => stop?.(workbookId),
     }), [workbookId, showScript, stop, reset]);
     return React.useMemo(
-        () => state == null || state.turns.length === 0 ? null : agentSessionOf(workbookId, state, args.workbookScripts, handlers),
+        () => state == null || state.turns.length === 0 ? null : agentConversationOf(workbookId, state, args.workbookScripts, handlers),
         [workbookId, state, args.workbookScripts, handlers],
     );
 }

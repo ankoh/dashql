@@ -16,9 +16,9 @@ import {
 export const scriptReadTool: AgentTool = {
     name: 'script read',
     describe: args => `Read ${namedScript(args)}`,
-    run(host, call, reply) {
-        const workbook = workbookOf(host.runtime, call.workbookId);
-        const script = scriptOf(host.runtime, workbook, stringArg(call.args, 'script'));
+    run(page, call, reply) {
+        const workbook = workbookOf(page.runtime, call.workbookId);
+        const script = scriptOf(page.runtime, workbook, stringArg(call.args, 'script'));
         const text = script.scriptSession.getText();
         reply.out(text.endsWith('\n') || text.length === 0 ? text : `${text}\n`);
         return EXIT_OK;
@@ -29,8 +29,8 @@ export const scriptReadTool: AgentTool = {
 export const scriptEditTool: AgentTool = {
     name: 'script edit',
     describe: args => `Write ${namedScript(args)}`,
-    async run(host, call, reply) {
-        const { runtime } = host;
+    async run(page, call, reply) {
+        const { runtime } = page;
         const workbook = workbookOf(runtime, call.workbookId);
         // The script of the name as `scriptOf` finds it, or the name of a new script
         const { selected, unknown } = runScriptsOf(runtime.core, workbook, [stringArg(call.args, 'script')]);
@@ -41,7 +41,7 @@ export const scriptEditTool: AgentTool = {
         const text = call.input;
         if (text == null) usage('missing input, the text of the script');
         if (connectionId != null) {
-            const allowed = allowedConnections(host, workbook);
+            const allowed = allowedConnections(page, workbook);
             if (!allowed.some(connection => connection.connectionId === connectionId)) {
                 fail(`you may not use the connection ${connectionId}, the connections that you may use are ${allowed.map(connection => connection.connectionId).join(', ') || 'none'}`);
             }
@@ -67,8 +67,8 @@ export const scriptEditTool: AgentTool = {
         }
         // The workbook names a new script uniquely, its name may differ from the one of the agent
         const name = Object.entries(runtime.store.get('workbook', call.workbookId)?.scriptRefs ?? {}).find(([, r]) => r.scriptId === scriptKey)?.[0] ?? ref?.fileName ?? base;
-        host.onEdited(call.workbookId, name);
-        host.onFollow(call.workbookId, scriptKey, 'script');
+        page.onEdited(call.workbookId, name);
+        page.onFollow(call.workbookId, scriptKey, 'script');
         const analyzed = await scriptDiagnostics(runtime, call.workbookId, scriptKey);
         const connection = runtime.store.get('script', scriptKey)?.connectionId ?? '?';
         let out = `${created ? 'Created' : 'Changed'} ${scriptDisplayName(name)} on ${connection}`;
@@ -82,8 +82,8 @@ export const scriptEditTool: AgentTool = {
 export const scriptMoveTool: AgentTool = {
     name: 'script move',
     describe: args => `Move ${namedScript(args)}`,
-    run(host, call, reply) {
-        const { runtime } = host;
+    run(page, call, reply) {
+        const { runtime } = page;
         const workbook = workbookOf(runtime, call.workbookId);
         const fileName = scriptOf(runtime, workbook, stringArg(call.args, 'script')).fileName;
         const before = optionalString(call.args, 'before');
@@ -111,10 +111,10 @@ export const scriptMoveTool: AgentTool = {
 export const scriptLintTool: AgentTool = {
     name: 'script lint',
     describe: args => `Check ${namedScript(args)}`,
-    async run(host, call, reply) {
-        const workbook = workbookOf(host.runtime, call.workbookId);
-        const script = scriptOf(host.runtime, workbook, stringArg(call.args, 'script'));
-        const analyzed = await scriptDiagnostics(host.runtime, call.workbookId, script.scriptKey);
+    async run(page, call, reply) {
+        const workbook = workbookOf(page.runtime, call.workbookId);
+        const script = scriptOf(page.runtime, workbook, stringArg(call.args, 'script'));
+        const analyzed = await scriptDiagnostics(page.runtime, call.workbookId, script.scriptKey);
         reply.out(diagnosticsText(scriptDisplayName(script.fileName), analyzed.text, analyzed.diagnostics));
         return analyzed.diagnostics.some(diagnostic => diagnostic.severity === 'error') ? EXIT_FAILED : EXIT_OK;
     },
@@ -124,8 +124,8 @@ export const scriptLintTool: AgentTool = {
 export const scriptFormatTool: AgentTool = {
     name: 'script format',
     describe: args => `Format ${namedScript(args)}`,
-    run(host, call, reply) {
-        const { runtime } = host;
+    run(page, call, reply) {
+        const { runtime } = page;
         const workbook = workbookOf(runtime, call.workbookId);
         const script = scriptOf(runtime, workbook, stringArg(call.args, 'script'));
         const connectorType = runtime.store.get('connection', script.connectionId)?.connectorType as ConnectorType | undefined;
@@ -140,8 +140,8 @@ export const scriptFormatTool: AgentTool = {
         }
         const outcome = runtime.dispatch({ workbook: call.workbookId }, { kind: 'setScriptText', value: { scriptKey: script.scriptKey, text: formatted } });
         if (!outcome.ok) fail(outcome.error ?? 'DashQL could not change the script');
-        host.onEdited(call.workbookId, script.fileName);
-        host.onFollow(call.workbookId, script.scriptKey, 'script');
+        page.onEdited(call.workbookId, script.fileName);
+        page.onFollow(call.workbookId, script.scriptKey, 'script');
         reply.out(`Formatted ${name}, read it again before you edit it\n`);
         return EXIT_OK;
     },
