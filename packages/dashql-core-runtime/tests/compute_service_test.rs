@@ -17,10 +17,10 @@ use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions;
 use dashql_core_runtime::compute::tasks::result_table::ResultTable;
 use dashql_core_runtime::compute::types::OrderByConstraint;
 use dashql_core_runtime::compute::types::{
-    ColumnAggregate, ColumnGroup, ColumnSummaryAnalysis, ComputationTask, DataSearchColumn, DataSearchTask, FilterOp,
-    RowFilter, ScalarFilter, TableFilteringTask, TaskStatus,
+    ColumnAggregate, ColumnGroup, ColumnSummaryAnalysis, ComputationTask, DataFrameId, DataSearchColumn,
+    DataSearchTask, FilterOp, RowFilter, ScalarFilter, TableFilteringTask, TaskStatus,
 };
-use dashql_core_runtime::compute::{ComputationAction, ComputationOutcome, SearchKind};
+use dashql_core_runtime::compute::{ComputationAction, ComputationOutcome, SearchKind, TableComputation};
 use dashql_core_runtime::handles::HandleEffect;
 use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
@@ -66,6 +66,8 @@ struct Database {
     parsed: Vec<String>,
     /// The next handle
     next_handle: u32,
+    /// The tables of data frames that the service dropped
+    dropped: BTreeSet<String>,
 }
 
 impl Database {
@@ -84,13 +86,22 @@ impl Database {
         handle
     }
 
-    /// Release the handles of effects, like the host
+    /// Release the handles of effects, like the host. The runtime releases a handle once.
     fn release(&mut self, effects: &[HandleEffect]) {
         for effect in effects {
             if let HandleEffect::Release { handle } = effect {
-                self.handles.remove(handle);
+                assert!(self.handles.remove(handle), "the handle {handle} is released twice");
                 self.objects.remove(handle);
             }
+        }
+    }
+
+    /// The tables of data frames that a query reads are there
+    fn check_tables(&self, sql: &str) -> std::result::Result<(), HostError> {
+        let names = sql.split('"').filter(|name| name.starts_with("__df_"));
+        match names.into_iter().find(|name| !self.tables.contains_key(*name)) {
+            Some(name) => Err(HostError::new(format!("no table {name}"))),
+            None => Ok(()),
         }
     }
 }
@@ -172,6 +183,7 @@ impl ComputeHost for FakeHost {
     ) -> std::result::Result<(), HostError> {
         self.database.borrow_mut().calls.push(format!("create {table_name} ({})", context.title));
         self.database.borrow_mut().runs.push(context.run);
+        self.database.borrow().check_tables(sql)?;
         let gate = self.database.borrow_mut().gates.remove(context.title);
         if let Some(gate) = gate {
             gate.await;
@@ -179,6 +191,8 @@ impl ComputeHost for FakeHost {
         if self.database.borrow().cancels.contains(context.title) {
             return Err(HostError::cancelled());
         }
+        // The tables that a query reads stay as long as it runs
+        self.database.borrow().check_tables(sql)?;
         let table = (self.answer)(context.title, sql).map_err(HostError::new)?;
         self.database.borrow_mut().tables.insert(table_name.to_string(), table);
         Ok(())
@@ -225,6 +239,7 @@ impl ComputeHost for FakeHost {
     async fn drop_table(&self, table_name: &str) -> std::result::Result<(), HostError> {
         let mut database = self.database.borrow_mut();
         database.calls.push(format!("drop {table_name}"));
+        assert!(database.dropped.insert(table_name.to_string()), "the table {table_name} is dropped twice");
         database.tables.remove(table_name);
         Ok(())
     }
@@ -351,6 +366,61 @@ fn setup(answer: impl Fn(&str, &str) -> std::result::Result<ResultTable, String>
 }
 
 impl Setup {
+    /// Hold the next creation or import of a table of a title until the returned sender releases it
+    fn hold(&self, title: &'static str) -> Sender<()> {
+        let (release, gate): (Sender<()>, Receiver<()>) = oneshot();
+        self.database.borrow_mut().gates.insert(title, gate);
+        release
+    }
+
+    /// Hold the next query of a title until the returned sender releases it
+    fn hold_query(&self, title: &'static str) -> Sender<()> {
+        let (release, gate): (Sender<()>, Receiver<()>) = oneshot();
+        self.database.borrow_mut().query_gates.insert(title, gate);
+        release
+    }
+
+    /// Release what a test held and run what waited for it
+    fn release(&self, held: Sender<()>) {
+        held.send(());
+        self.executor.run_until_stalled();
+    }
+
+    /// Take the outcome of a request of the app like the bindings and run its tasks, returns whether it changed
+    fn request(&self, outcome: Result<ComputationOutcome>) -> bool {
+        let outcome = outcome.unwrap();
+        self.database.borrow_mut().release(&outcome.effects);
+        self.executor.run_until_stalled();
+        outcome.changed
+    }
+
+    /// Select bins of the histogram of the score
+    fn select_bins(&self, first: f64, last: f64) {
+        assert!(self.request(self.service.histogram_filter(1, 1, Some((first, last)))));
+    }
+
+    /// Search the data
+    fn search(&self, pattern: &str) {
+        assert!(self.request(self.service.set_search_pattern(1, SearchKind::Data, pattern.into())));
+    }
+
+    /// Read the computation of the tests
+    fn computation<R>(&self, read: impl FnOnce(&TableComputation) -> R) -> R {
+        self.service.read(|state| read(state.computation(1).expect("a computation")))
+    }
+
+    /// Does the host keep the table of a data frame?
+    fn has_data_frame(&self, data_frame: DataFrameId) -> bool {
+        self.database.borrow().tables.contains_key(&format!("__df_{data_frame}"))
+    }
+
+    /// Delete the computation: the host keeps no table and no handle of it
+    fn delete(&self) {
+        assert!(self.request(self.service.delete_computation(1)));
+        assert_eq!(self.data_frame_tables(), BTreeSet::new());
+        assert_eq!(self.database.borrow().handles, BTreeSet::new());
+    }
+
     /// Run a future on the executor until it stalls, returns its output if it finished
     fn run<T: 'static>(&self, future: impl Future<Output = T> + 'static) -> Rc<RefCell<Option<T>>> {
         let output = Rc::new(RefCell::new(None));
@@ -1303,4 +1373,337 @@ fn keeps_the_numbered_result_and_reads_no_rows_of_the_system_columns() {
     assert_eq!(database.objects.len(), 1, "the numbered result is the one table of the host");
     // The analysis reads the statistics and the summaries, no rows of the system columns
     assert!(!database.queries.iter().any(|sql| sql.contains("_rownum")), "{:?}", database.queries);
+}
+
+// What the host keeps: a table goes with its last holder, once
+
+/// The table of the filter of the computation: its data frame and its handle
+fn filter_of(setup: &Setup) -> (DataFrameId, u32) {
+    setup.computation(|computation| {
+        let filter = computation.filter_table.as_ref().expect("a filter");
+        (filter.data_frame, filter.table.id)
+    })
+}
+
+#[test]
+fn a_running_task_keeps_the_tables_that_its_computation_let_go_of() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    setup.select_bins(0.0, 1.0);
+    let (data_frame, handle) = filter_of(&setup);
+
+    // The summary over the selected rows reads the table of the filter, the computation and the task share it
+    let held = setup.hold("Filtered column aggregation");
+    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.executor.run_until_stalled();
+    assert!(setup.request(setup.service.clear_cross_filters(1)));
+    assert!(setup.computation(|computation| computation.filter_table.is_none()));
+    assert!(setup.has_data_frame(data_frame), "the task that runs reads the filter");
+    assert!(setup.database.borrow().handles.contains(&handle));
+
+    // The task computed the summary for a filter that is gone: it is dropped with its tables
+    setup.release(held);
+    setup.computation(|computation| {
+        assert!(computation.filtered_column_aggregate(1).is_none());
+        assert!(!computation.filtered_column_aggregate_outdated(1));
+    });
+    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    assert_eq!(setup.database.borrow().handles, setup.service.read(|state| state.arrow_tables()));
+    setup.delete();
+}
+
+#[test]
+fn a_computation_keeps_the_tables_that_a_task_read() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    setup.select_bins(0.0, 1.0);
+    let (data_frame, handle) = filter_of(&setup);
+    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.executor.run_until_stalled();
+    assert!(setup.computation(|computation| computation.filtered_column_aggregate(1).is_some()));
+    // The task ended, the filter is the one of the computation
+    assert!(setup.has_data_frame(data_frame));
+    assert!(setup.database.borrow().handles.contains(&handle));
+    setup.delete();
+}
+
+#[test]
+fn deleting_a_computation_while_tasks_run_releases_everything() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    setup.select_bins(0.0, 1.0);
+    let _summary = setup.hold("Filtered column aggregation");
+    let _search = setup.hold("Data search");
+    let _columns = setup.hold_query("Column search");
+    let _rows = setup.hold_query("Result rows");
+    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.search("a");
+    assert!(setup.request(setup.service.set_search_pattern(1, SearchKind::Columns, "nam".into())));
+    let read = setup.run(setup.service.read_rows(1, 0, 10));
+    setup.delete();
+    assert_eq!(setup.database.borrow().cancelled.len(), 4);
+    let error = read.borrow_mut().take().expect("the read ended").unwrap_err();
+    assert!(error.to_string().contains("cancelled"), "{error}");
+    // Nothing comes back
+    assert!(!setup.request(setup.service.delete_computation(1)));
+    assert!(setup.service.read(|state| state.computation(1).is_none()));
+}
+
+#[test]
+fn deleting_a_computation_during_its_import_releases_the_result() {
+    let setup = setup(analysis_answer);
+    let _held = setup.hold("Table import");
+    let analysis = setup.run(setup.start_analysis(&CancellationToken::new()));
+    assert!(analysis.borrow().is_none());
+    setup.delete();
+    assert!(analysis.borrow().as_ref().is_some_and(|analysis| analysis.is_err()));
+}
+
+#[test]
+fn a_later_result_of_a_table_replaces_the_computation_with_its_tasks() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    let held = setup.hold("Table filtering");
+    setup.select_bins(0.0, 1.0);
+    // The filtering of the first result ends in the same turn as the second result arrives
+    held.send(());
+    let analysis = setup.run(setup.start_analysis(&CancellationToken::new()));
+    assert!(analysis.borrow().as_ref().is_some_and(|analysis| analysis.is_ok()));
+    setup.computation(|computation| {
+        assert!(computation.filter_table.is_none());
+        assert!(computation.cross_filters.column_filters.is_empty());
+    });
+    assert_eq!(setup.database.borrow().cancelled.len(), 1);
+    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    assert_eq!(setup.database.borrow().handles, setup.service.read(|state| state.arrow_tables()));
+    setup.delete();
+}
+
+// Results that arrive late, and the order in which results show
+
+#[test]
+fn an_ordering_of_an_older_filter_version_is_dropped() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    let held = setup.hold("Table ordering");
+    assert!(setup.request(setup.service.order_by(1, score_ascending())));
+    let outdated = setup.database.borrow().calls.iter().rev().find_map(|call| data_frame_of(call)).unwrap();
+    // The filter arrives first, the rows are ordered again for it
+    setup.select_bins(0.0, 1.0);
+    setup.release(held);
+    assert_eq!(created(&setup, "Table ordering"), 2);
+    setup.computation(|computation| {
+        let ordering = computation.ordering_table.as_ref().expect("an ordering");
+        assert_ne!(ordering.data_frame, outdated);
+        assert!(ordering.version.filter_matches(computation.version));
+        assert_eq!(computation.tasks.ordering.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
+    });
+    assert!(!setup.has_data_frame(outdated));
+    assert_eq!(setup.database.borrow().handles, setup.service.read(|state| state.arrow_tables()));
+    setup.delete();
+}
+
+#[test]
+fn a_newer_filter_replaces_the_one_that_shows_once_it_is_there() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    setup.request(setup.service.order_by(1, score_ascending()));
+    setup.select_bins(0.0, 1.0);
+    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.executor.run_until_stalled();
+    let (first, _) = filter_of(&setup);
+
+    // While the next filtering runs the rows, their order and the summaries of the last one show
+    let held = setup.hold("Table filtering");
+    setup.select_bins(1.0, 2.0);
+    let shows = |setup: &Setup| {
+        setup.computation(|computation| {
+            (
+                computation.filter_table.as_ref().map(|filter| filter.data_frame),
+                computation.ordering_table.is_some(),
+                computation.filtered_column_aggregate(1).is_some(),
+                computation.filtered_column_aggregate_outdated(1),
+            )
+        })
+    };
+    assert_eq!(shows(&setup), (Some(first), true, true, false));
+    assert_eq!(setup.computation(|c| c.tasks.filtering.as_ref().unwrap().progress.status), TaskStatus::Running);
+    let read = setup.run(setup.service.read_rows(1, 0, 10));
+    assert!(read.borrow_mut().take().expect("the read finished").is_ok());
+
+    // Selections that change while the filtering runs wait for it, the last one is filtered then
+    setup.select_bins(2.0, 3.0);
+    setup.select_bins(3.0, 4.0);
+    let ordering = setup.hold("Table ordering");
+    let latest = setup.hold("Table filtering");
+    setup.release(held);
+    let (second, _) = filter_of(&setup);
+    assert_ne!(first, second, "the filter that ran shows although a newer one is computed");
+    assert_eq!(shows(&setup), (Some(second), false, true, true));
+    setup.release(latest);
+    setup.release(ordering);
+    assert_eq!(created(&setup, "Table filtering"), 3);
+    let (third, _) = filter_of(&setup);
+    assert_eq!(shows(&setup), (Some(third), true, true, true));
+    assert!(!setup.has_data_frame(second));
+    setup.delete();
+}
+
+#[test]
+fn a_superseded_data_search_changes_nothing() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    setup.search("a");
+    let held = setup.hold("Data search");
+    setup.search("b");
+    // The matches of the applied search show while the next one runs
+    let search = |setup: &Setup| {
+        setup.computation(|computation| {
+            let search = &computation.data_search;
+            assert_eq!(search.error, None);
+            (search.applied_pattern.clone(), search.pending, computation.data_search_table.as_ref().unwrap().request_id)
+        })
+    };
+    assert_eq!(search(&setup), ("a".to_string(), true, 1));
+    // The search ends in the same turn as the next one is requested
+    held.send(());
+    let latest = setup.hold("Data search");
+    setup.search("c");
+    assert_eq!(setup.database.borrow().cancelled.len(), 1);
+    assert_eq!(search(&setup), ("a".to_string(), true, 1));
+    setup.release(latest);
+    assert_eq!(search(&setup), ("c".to_string(), false, 3));
+    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.delete();
+}
+
+#[test]
+fn a_superseded_column_search_changes_nothing() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    let _held = setup.hold_query("Column search");
+    let search = |pattern: &str| setup.service.set_search_pattern(1, SearchKind::Columns, pattern.into());
+    assert!(setup.request(search("na")));
+    let latest = setup.hold_query("Column search");
+    assert!(setup.request(search("nam")));
+    assert_eq!(setup.database.borrow().cancelled.len(), 1);
+    setup.computation(|computation| {
+        assert!(computation.column_search.pending);
+        assert_eq!(computation.column_search.error, None);
+    });
+    setup.release(latest);
+    setup.computation(|computation| {
+        assert_eq!(computation.column_search.applied_pattern, "nam");
+        assert_eq!(computation.column_search.matching_column_groups, Some(vec![2]));
+    });
+    setup.delete();
+}
+
+#[test]
+fn the_results_of_an_analysis_show_as_they_arrive() {
+    let setup = setup(analysis_answer);
+    let import = setup.hold("Table import");
+    let _analysis = setup.run(setup.start_analysis(&CancellationToken::new()));
+    let arrived = |setup: &Setup| {
+        setup.computation(|computation| {
+            (
+                computation.data_frame.is_some(),
+                computation.table_aggregation.is_some(),
+                computation.row_number_column_group.is_some(),
+                computation.column_aggregates.iter().flatten().count(),
+            )
+        })
+    };
+    assert_eq!(arrived(&setup), (false, false, false, 0));
+    let statistics = setup.hold("Table aggregation");
+    setup.release(import);
+    assert_eq!(arrived(&setup), (true, false, false, 0));
+    let system_columns = setup.hold("System column computation");
+    setup.release(statistics);
+    assert_eq!(arrived(&setup), (true, true, false, 0));
+    let summary = setup.hold("Column aggregation");
+    setup.release(system_columns);
+    assert_eq!(arrived(&setup), (true, true, true, 0));
+    let status = setup.computation(|c| c.tasks.column_aggregation[1].as_ref().map(|task| task.progress.status));
+    assert_eq!(status, Some(TaskStatus::Running));
+    setup.release(summary);
+    assert_eq!(arrived(&setup), (true, true, true, 2));
+    setup.delete();
+}
+
+// Errors
+
+#[test]
+fn a_failed_filtering_shows_its_error_and_keeps_the_rows() {
+    // Hyper fails the filtering of the bins from 2
+    let setup = setup(|title, sql| match title {
+        "Table filtering" if sql.contains(">= 2") => Err("out of memory".into()),
+        _ => analysis_answer(title, sql),
+    });
+    setup.analyze().unwrap();
+    setup.select_bins(0.0, 1.0);
+    let filter = filter_of(&setup);
+    setup.select_bins(2.0, 3.0);
+    setup.computation(|computation| {
+        let progress = &computation.tasks.filtering.as_ref().unwrap().progress;
+        assert_eq!(progress.status, TaskStatus::Failed);
+        assert_eq!(progress.failed_with_error.as_deref(), Some("Failed to filter table: out of memory"));
+        assert!(progress.failed_at.is_some() && progress.completed_at.is_none());
+    });
+    assert_eq!(filter_of(&setup), filter);
+    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    // The failed filtering doesn't run again on its own, the next selection does
+    assert_eq!(created(&setup, "Table filtering"), 2);
+    setup.select_bins(1.0, 2.0);
+    assert_ne!(filter_of(&setup), filter);
+    let status = setup.computation(|computation| computation.tasks.filtering.as_ref().unwrap().progress.status);
+    assert_eq!(status, TaskStatus::Succeeded);
+    setup.delete();
+}
+
+#[test]
+fn a_failed_search_shows_its_error_and_drops_the_matches() {
+    let setup = setup(|title, sql| match title {
+        "Data search" if sql.contains("%b%") => Err("out of memory".into()),
+        _ => analysis_answer(title, sql),
+    });
+    setup.analyze().unwrap();
+    setup.search("a");
+    setup.search("b");
+    setup.computation(|computation| {
+        assert_eq!(computation.data_search.error.as_deref(), Some("Failed to search table data: out of memory"));
+        assert!(!computation.data_search.pending);
+        assert!(computation.data_search_table.is_none());
+        assert_eq!(computation.tasks.data_search.as_ref().unwrap().progress.status, TaskStatus::Failed);
+    });
+    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+
+    setup.database.borrow_mut().query_failures.insert("Column search", "bad pattern".into());
+    assert!(setup.request(setup.service.set_search_pattern(1, SearchKind::Columns, "nam".into())));
+    setup.computation(|computation| {
+        assert_eq!(computation.column_search.error.as_deref(), Some("the column search failed: bad pattern"));
+        assert!(!computation.column_search.pending);
+    });
+    setup.delete();
+}
+
+#[test]
+fn a_filtering_that_the_host_cancelled_runs_again_for_the_next_selection() {
+    let setup = setup(analysis_answer);
+    setup.analyze().unwrap();
+    let _held = setup.hold("Table filtering");
+    setup.select_bins(0.0, 1.0);
+    let run = *setup.database.borrow().runs.last().unwrap();
+    assert!(setup.service.cancel_run(run));
+    setup.executor.run_until_stalled();
+    setup.computation(|computation| {
+        let progress = &computation.tasks.filtering.as_ref().unwrap().progress;
+        assert_eq!(progress.status, TaskStatus::Cancelled);
+        assert_eq!(progress.failed_with_error.as_deref(), Some("Table filtering was cancelled"));
+        assert!(computation.filter_table.is_none());
+    });
+    assert_eq!(created(&setup, "Table filtering"), 1);
+    setup.select_bins(1.0, 2.0);
+    assert!(setup.computation(|computation| computation.filter_table.is_some()));
+    setup.delete();
 }
