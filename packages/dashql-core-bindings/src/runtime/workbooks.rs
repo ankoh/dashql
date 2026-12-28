@@ -10,7 +10,7 @@
 
 pub(crate) mod view;
 
-use std::cell::{Cell, OnceCell, RefCell};
+use std::cell::{BorrowError, Cell, OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::{Rc, Weak};
 
@@ -27,7 +27,7 @@ use dashql_core_storage::storage::{WriteResult, WriteTask};
 use dashql_core_storage::workbook_format::data::DriveLink;
 use serde_json::{json, Map, Value};
 
-use super::changes::{Read, Slice};
+use super::changes::Slice;
 use super::connections::Connections;
 use super::persistence::{CreatedWorkbook, Persistence};
 use super::results;
@@ -42,13 +42,13 @@ const LOG_TARGET: &str = "workbook_scripts";
 
 impl ScriptAnalyses for Workbooks {
     fn outdated(&self, key: u32) -> bool {
-        let Some((_, workbook)) = self.of_script(key).value() else { return false };
+        let Ok(Some((_, workbook))) = self.of_script(key) else { return false };
         let Ok(workbook) = workbook.try_borrow() else { return false };
         workbook.script(key).is_some_and(Script::is_analysis_outdated)
     }
 
     fn analyze(&self, key: u32) {
-        let Some((workbook_id, _)) = self.of_script(key).value() else { return };
+        let Ok(Some((workbook_id, _))) = self.of_script(key) else { return };
         if let Err(error) = self.analyze_outdated_script(&workbook_id, key) {
             self.log(
                 LogLevel::Warn,
@@ -203,41 +203,23 @@ impl Workbooks {
         self.entries.borrow().iter().find(|entry| entry.id == workbook_id).map(|entry| entry.workbook.clone())
     }
 
-    /// A workbook by id, busy while the workbooks are borrowed
-    pub fn try_get(&self, workbook_id: &str) -> Read<Rc<RefCell<Workbook>>> {
-        let Ok(entries) = self.entries.try_borrow() else { return Read::Busy };
-        entries
-            .iter()
-            .find(|entry| entry.id == workbook_id)
-            .map_or(Read::Gone, |entry| Read::Value(entry.workbook.clone()))
+    /// The workbook that holds a script, by the index of the scripts
+    pub fn of_script(&self, key: u32) -> std::result::Result<Option<(String, Rc<RefCell<Workbook>>)>, BorrowError> {
+        let entries = self.entries.try_borrow()?;
+        let indexed = self.script_index.borrow().get(&key).cloned();
+        // The indexed workbook first, a script that it no longer holds is searched in all
+        for entry in entries.iter().filter(|entry| indexed.as_ref() == Some(&entry.id)).chain(entries.iter()) {
+            if entry.workbook.try_borrow()?.script(key).is_some() {
+                self.script_index.borrow_mut().insert(key, entry.id.clone());
+                return Ok(Some((entry.id.clone(), entry.workbook.clone())));
+            }
+        }
+        Ok(None)
     }
 
-    /// The workbook that holds a script, by the index of the scripts. Busy if no free workbook holds it but one is
-    /// borrowed.
-    pub fn of_script(&self, key: u32) -> Read<(String, Rc<RefCell<Workbook>>)> {
-        let Ok(entries) = self.entries.try_borrow() else { return Read::Busy };
-        let holds =
-            |entry: &WorkbookEntry| entry.workbook.try_borrow().is_ok_and(|workbook| workbook.script(key).is_some());
-        let indexed = self.script_index.try_borrow().ok().and_then(|index| index.get(&key).cloned());
-        if let Some(entry) =
-            indexed.and_then(|id| entries.iter().find(|entry| entry.id == id)).filter(|entry| holds(entry))
-        {
-            return Read::Value((entry.id.clone(), entry.workbook.clone()));
-        }
-        let Some(entry) = entries.iter().find(|entry| holds(entry)) else {
-            // A script of a busy workbook is found once the workbook is free
-            let busy = entries.iter().any(|entry| entry.workbook.try_borrow().is_err());
-            return if busy { Read::Busy } else { Read::Gone };
-        };
-        if let Ok(mut index) = self.script_index.try_borrow_mut() {
-            index.insert(key, entry.id.clone());
-        }
-        Read::Value((entry.id.clone(), entry.workbook.clone()))
-    }
-
-    /// Index the scripts of a workbook by their keys. The index is a cache, a busy one stays as it is.
+    /// Index the scripts of a workbook by their keys
     pub fn index_scripts(&self, workbook_id: &str, workbook: &Workbook) {
-        let Ok(mut index) = self.script_index.try_borrow_mut() else { return };
+        let mut index = self.script_index.borrow_mut();
         for script in workbook.scripts() {
             if index.get(&script.key()).is_none_or(|held| held != workbook_id) {
                 index.insert(script.key(), workbook_id.to_string());
@@ -804,21 +786,21 @@ impl Workbooks {
         }
     }
 
-    /// The view of a workbook, busy while the workbook is borrowed
-    pub fn view(&self, workbook_id: &str) -> Read<WorkbookView> {
-        let Ok(entries) = self.entries.try_borrow() else { return Read::Busy };
-        let Some(entry) = entries.iter().find(|entry| entry.id == workbook_id) else { return Read::Gone };
-        let Ok(workbook) = entry.workbook.try_borrow() else { return Read::Busy };
-        Read::Value(workbook_view(entry, &workbook))
+    /// The view of a workbook, none without it
+    pub fn view(&self, workbook_id: &str) -> std::result::Result<Option<WorkbookView>, BorrowError> {
+        let entries = self.entries.try_borrow()?;
+        let Some(entry) = entries.iter().find(|entry| entry.id == workbook_id) else { return Ok(None) };
+        let workbook = entry.workbook.try_borrow()?;
+        Ok(Some(workbook_view(entry, &workbook)))
     }
 
-    /// The view of the list of the workbooks, busy while a workbook is borrowed
-    pub fn list_view(&self) -> Read<WorkbookListView> {
-        let Ok(entries) = self.entries.try_borrow() else { return Read::Busy };
+    /// The view of the list of the workbooks
+    pub fn list_view(&self) -> std::result::Result<WorkbookListView, BorrowError> {
+        let entries = self.entries.try_borrow()?;
         let mut workbooks = Vec::with_capacity(entries.len());
         let mut names = Vec::new();
         for entry in entries.iter() {
-            let Ok(workbook) = entry.workbook.try_borrow() else { return Read::Busy };
+            let workbook = entry.workbook.try_borrow()?;
             if !workbook.ephemeral() {
                 names.extend(workbook.name().map(str::to_string));
             }
@@ -828,9 +810,9 @@ impl Workbooks {
                 ephemeral: workbook.ephemeral(),
             });
         }
-        let Ok(invalid) = self.invalid.try_borrow() else { return Read::Busy };
         let next_workbook_name = free_workbook_name(names.iter().map(String::as_str));
-        Read::Value(WorkbookListView { workbooks, invalid_workbooks: invalid.clone(), next_workbook_name })
+        let invalid_workbooks = self.invalid.try_borrow()?.clone();
+        Ok(WorkbookListView { workbooks, invalid_workbooks, next_workbook_name })
     }
 }
 

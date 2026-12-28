@@ -71,10 +71,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
     };
 
     // A query as the runtime holds it now
-    const queryOf = (queryId: number) => {
-        const view = runtime.module.views('query', [queryId])[0] ?? null;
-        return view === 'busy' ? null : view;
-    };
+    const queryOf = (queryId: number) => runtime.module.views('query', [queryId])[0] ?? null;
 
     // The outcomes of the scripts in the order of their events, the core sums them up
     const outcomes: core.ReportedScript[] = [];

@@ -6,7 +6,7 @@
 //! one workbook uses it, the embedded Hyper is never deleted. The workbooks that use a connection come from the host
 //! (`set_references`), the workbooks of the runtime set them.
 
-use std::cell::RefCell;
+use std::cell::{BorrowError, RefCell};
 use std::rc::Rc;
 
 use dashql_core::error::{Error, Result};
@@ -228,12 +228,13 @@ impl ConnectionRegistry {
         changed
     }
 
-    /// The connections of the list, in the order of registration. None while the state of a connection is borrowed.
-    pub fn list(&self) -> Option<Vec<ListedConnection>> {
+    /// The connections of the list, in the order of registration. Fails while the state of a connection is
+    /// borrowed.
+    pub fn list(&self) -> std::result::Result<Vec<ListedConnection>, BorrowError> {
         self.connections()
             .map(|(id, connection)| {
-                let state = connection.state.try_borrow().ok()?;
-                Some(ListedConnection {
+                let state = connection.state.try_borrow()?;
+                Ok(ListedConnection {
                     connection_id: id.to_string(),
                     connector_type: state.connector_type(),
                     active: state.active(),

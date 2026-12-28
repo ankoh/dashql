@@ -5,8 +5,7 @@ import * as dashql from './index.js';
 import { loadCoreWasm, MemoryStorage, testPlatform } from './testing/test_fixture.js';
 
 // The changes of the runtime (`changes.rs` of the core module): the services mark the slices they change, the host takes
-// only the marked ones. These tests check that a slice whose view changed is always named by the changes, that a busy
-// workbook is never reported as gone, and that the host can ask for slices again.
+// only the marked ones. These tests check that a slice whose view changed is always named by the changes.
 
 let dql: dashql.DashQL | null = null;
 beforeAll(async () => {
@@ -164,125 +163,6 @@ describe('The changes of the runtime', () => {
         runtime.free();
     });
 
-    it('report a slice that was busy with the next changes instead of reporting it gone', () => {
-        const platform = testPlatform();
-        const runtime = dql!.createRuntime(platform.platform);
-        runtime.runCatalogLoader(false);
-        runtime.dispatch('app', { kind: 'createConnection', value: { connectionId: 'main', connectorType: dashql.ConnectorType.HYPER, setupParams: { protocol: 'WASM', endpoint: '' } } });
-        runtime.dispatch('app', { kind: 'createWorkbook', value: { workbookId: 'w', connectionId: 'main' } });
-        runtime.dispatch({ workbook: 'w' }, { kind: 'createScript', value: { text: 'select 1', base: 'alpha' } });
-        runtime.takeChanges();
-        const [key] = viewOf(runtime, 'workbook', 'w')!.scriptKeys;
-        runtime.dispatch({ workbook: 'w' }, { kind: 'renameWorkbook', value: { name: 'Busy' } });
-        runtime.dispatch({ workbook: 'w' }, { kind: 'setScriptText', value: { scriptKey: key, text: 'select 2' } });
-
-        // A task holds the workbook while the host takes the changes and reads the views
-        let held: dashql.ChangeSet | null = null;
-        let views: unknown[] = [];
-        runtime.testHold('workbook:w', () => {
-            held = runtime.takeChanges();
-            views = [viewOf(runtime, 'workbook', 'w'), viewOf(runtime, 'script', key, [NONE]), viewOf(runtime, 'workbookDerived', 'w')];
-        });
-        // Nothing of the workbook is reported, least of all as gone, and its views read as busy
-        const ofWorkbook = (changes: dashql.ChangeSet) => changes.changes.filter(change => ['workbook', 'script', 'workbookDerived'].includes(change.kind));
-        expect(ofWorkbook(held!)).toEqual([]);
-        expect(views).toEqual(['busy', 'busy', 'busy']);
-
-        // Once the workbook is free its slices follow
-        const next = ofWorkbook(runtime.takeChanges()).map(change => `${change.kind}:${change.id}${change.revision == null ? ' gone' : ''}`);
-        expect(next).toEqual(expect.arrayContaining(['workbook:w', `script:${key}`]));
-        expect(next.some(change => change.endsWith(' gone'))).toBe(false);
-        expect(viewOf(runtime, 'workbook', 'w')!.name).toBe('Busy');
-        runtime.free();
-    });
-
-    it('move a slice again that the host asks for, also if its view is the same', () => {
-        const platform = testPlatform();
-        const runtime = dql!.createRuntime(platform.platform);
-        runtime.runCatalogLoader(false);
-        runtime.dispatch('app', { kind: 'createConnection', value: { connectionId: 'main', connectorType: dashql.ConnectorType.HYPER, setupParams: { protocol: 'WASM', endpoint: '' } } });
-        runtime.dispatch('app', { kind: 'createWorkbook', value: { workbookId: 'w', connectionId: 'main' } });
-        runtime.dispatch({ workbook: 'w' }, { kind: 'createScript', value: { text: 'select 1', base: 'alpha' } });
-        const first = runtime.takeChanges().changes;
-        const [key] = viewOf(runtime, 'workbook', 'w')!.scriptKeys;
-        expect(runtime.takeChanges().changes).toEqual([]);
-        runtime.resync('workbook', ['w']);
-        runtime.resync('script', [key]);
-        runtime.resync('connection', ['main']);
-        runtime.resync('workbookDerived', ['w']);
-        const again = runtime.takeChanges().changes.map(change => `${change.kind}:${change.id}`);
-        expect(again).toEqual(expect.arrayContaining(['connection:main', 'workbook:w', `script:${key}`, 'workbookDerived:w']));
-        // The script keeps its revision, the others move
-        const revision = (changes: dashql.SliceChange[], kind: string) => changes.find(change => change.kind === kind)?.revision;
-        expect(revision(first, 'script')).toBeDefined();
-        expect(runtime.takeChanges().changes).toEqual([]);
-        runtime.free();
-    });
-
-    it('read every kind while a task holds a part of the state, the busy slices follow', () => {
-        const platform = testPlatform();
-        const runtime = dql!.createRuntime(platform.platform);
-        runtime.runCatalogLoader(false);
-        runtime.dispatch('app', { kind: 'createConnection', value: { connectionId: 'main', connectorType: dashql.ConnectorType.HYPER, setupParams: { protocol: 'WASM', endpoint: '' } } });
-        runtime.dispatch('app', { kind: 'createWorkbook', value: { workbookId: 'w', connectionId: 'main' } });
-        runtime.dispatch({ workbook: 'w' }, { kind: 'createScript', value: { text: 'select 1', base: 'alpha' } });
-        const execute = () => runtime.executeQuery('main', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, new Error('the plan failed'), null).queryId;
-        let queryId = execute();
-        // A change of inputs waits for the compute database in the run slice of the workbook
-        void runtime.runWorkbook('w', { inputs: ['limit'] }, null);
-        runtime.takeChanges();
-        const [key] = (viewOf(runtime, 'workbook', 'w') as dashql.WorkbookView).scriptKeys;
-
-        const all = () => ({
-            computation: runtime.views('computation', [1]),
-            connectionList: runtime.views('connectionList', ['root']),
-            connection: runtime.views('connection', ['main']),
-            query: runtime.views('query', [queryId]),
-            workbookList: runtime.views('workbookList', ['root']),
-            workbook: runtime.views('workbook', ['w']),
-            script: runtime.views('script', [key], [NONE]),
-            workbookDerived: runtime.views('workbookDerived', ['w']),
-            run: runtime.views('run', ['w']),
-            storage: runtime.views('storage', ['root']),
-        });
-        type Kind = keyof ReturnType<typeof all>;
-        const parts: [string, Kind[]][] = [
-            ['connection:main', ['connectionList', 'connection']],
-            ['queries:main', ['connection', 'query']],
-            ['registry', ['connectionList', 'connection', 'query']],
-            ['workbooks', ['workbookList', 'workbook', 'script', 'workbookDerived']],
-            ['scriptIndex', []],
-            ['computations', ['computation']],
-            ['runs', ['run']],
-            ['storage', ['storage']],
-        ];
-        for (const [part, busy] of parts) {
-            // Every kind is marked, the take reads what it can while the part is held
-            runtime.dispatch({ connection: 'main' }, { kind: 'rename', value: { name: part } });
-            // A new query of the connection, its plan failed
-            queryId = execute();
-            runtime.dispatch({ workbook: 'w' }, { kind: 'setScriptText', value: { scriptKey: key, text: `select '${part}'` } });
-            runtime.resync('computation', [1]);
-            runtime.resync('run', ['w']);
-            runtime.resync('storage', ['root']);
-            let taken: dashql.ChangeSet | null = null;
-            let views: ReturnType<typeof all> | null = null;
-            runtime.testHold(part, () => {
-                taken = runtime.takeChanges();
-                views = all();
-            });
-            const busyKinds = Object.entries(views!).filter(([, read]) => read.includes('busy')).map(([kind]) => kind);
-            expect({ part, busy: busyKinds }).toEqual({ part, busy });
-            expect(taken!.changes.filter(change => change.revision == null)).toEqual([]);
-            // Once the part is free the busy slices follow and read again
-            const next = runtime.takeChanges().changes.map(change => change.kind);
-            for (const kind of busy.filter(kind => kind !== 'computation')) expect({ part, kind, moved: next.includes(kind) }).toEqual({ part, kind, moved: true });
-            expect(Object.values(all()).flat().includes('busy')).toBe(false);
-        }
-        expect(viewOf(runtime, 'run', 'w')).toMatchObject({ pendingInputs: ['limit'] });
-        runtime.free();
-    });
-
     it('drop the run slice of a workbook that is deleted, also when a workbook of the same id comes back', async () => {
         const platform = testPlatform();
         const runtime = dql!.createRuntime(platform.platform);
@@ -312,7 +192,7 @@ describe('The changes of the runtime', () => {
         runtime.free();
     });
 
-    it('move only the query that changed, and keep the releases while a slice is busy', async () => {
+    it('move only the query that changed, and release its table with it', async () => {
         const platform = testPlatform();
         // A channel of the host whose messages the test sends, the result is a table of the handle table
         const handles = platform.platform.handles;
@@ -352,20 +232,11 @@ describe('The changes of the runtime', () => {
         const table = (viewOf(runtime, 'query', queryId) as dashql.QueryView).resultTable!.id;
         runtime.takeChanges();
 
-        // The query goes with the reset of its connection while a task holds the workbook: the release of its table
-        // waits for the workbook, since a view of the last flush may still name it
-        runtime.dispatch({ workbook: 'w' }, { kind: 'renameWorkbook', value: { name: 'Busy' } });
+        // The query goes with the reset of its connection, its table with it
         runtime.dispatch({ connection: 'main' }, { kind: 'resetConnection' });
-        let held: dashql.ChangeSet | null = null;
-        runtime.testHold('workbook:w', () => {
-            held = runtime.takeChanges();
-        });
-        const releases = (changes: dashql.ChangeSet) => changes.effects.filter(effect => effect.type === 'release').map(effect => effect.handle);
-        expect(held!.changes.map(change => `${change.kind}:${change.id}`)).toEqual(expect.arrayContaining(['connection:main', `query:${queryId}`]));
-        expect(releases(held!)).toEqual([]);
         const next = runtime.takeChanges();
-        expect(next.changes.map(change => `${change.kind}:${change.id}`)).toContain('workbook:w');
-        expect(releases(next)).toEqual([table]);
+        expect(next.changes.map(change => `${change.kind}:${change.id}`)).toEqual(expect.arrayContaining(['connection:main', `query:${queryId}`]));
+        expect(next.effects).toContainEqual({ type: 'release', handle: table });
         runtime.free();
     });
 

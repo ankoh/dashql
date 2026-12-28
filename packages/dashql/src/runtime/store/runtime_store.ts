@@ -10,13 +10,8 @@ import type { UpdateScheduler } from './update_scheduler.js';
 /// What the store reads: the runtime of the module
 export interface RuntimeViewSource {
     takeChanges(): core.ChangeSet;
-    views<K extends core.ViewKind>(kind: K, ids: core.ViewId<K>[], known?: core.KnownKeys<K>): (core.ViewOf<K> | core.BusyView | null)[];
-    /// The store failed to project slices, they move with the next changes
-    resync(kind: core.ViewKind, ids: core.ViewId<core.ViewKind>[]): void;
+    views<K extends core.ViewKind>(kind: K, ids: core.ViewId<K>[], known?: core.KnownKeys<K>): (core.ViewOf<K> | null)[];
 }
-
-/// How often a slice whose projection fails is asked for again before the store drops it until it changes
-export const RESYNC_ATTEMPTS = 3;
 
 /// What the store keeps of a slice of a kind: the view as it is, shared with the previous one, or what a projection
 /// builds from it, e.g. a script with its payloads read
@@ -52,12 +47,10 @@ type Projections = { [K in core.ViewKind]?: ViewProjection<K, StoreView<K>> };
 /// view while its revision doesn't move. Reads never cross into the module.
 ///
 /// A flush is all or nothing per slice: a kind whose views can't be read and a slice whose projection throws keep
-/// their previous views, and the runtime is asked for them again (`resync`), at most `RESYNC_ATTEMPTS` times in a
-/// row; then the store drops the slice until it changes. A slice that reads as busy keeps its view, the runtime
-/// reports it again. A view that reads as null is gone.
+/// their previous views until they change again, the logger hears why. A view that reads as null is gone.
 ///
-/// No view of the store names a released handle: the releases, and the handles of closed objects, are forgotten after
-/// the views of the flush, and wait while a slice keeps an older view, busy or asked for again.
+/// The released handles, and the handles of closed objects, are forgotten after the views of the flush, which no longer
+/// name them. A handle that a slice still names after such a failure resolves to nothing.
 export class RuntimeStore {
     private source: RuntimeViewSource | null = null;
     /// The projections of the kinds
@@ -73,10 +66,6 @@ export class RuntimeStore {
     /// The scheduled flush
     private scheduled: { type: 'task' } | { type: 'frame'; handle: unknown } | null = null;
     private disposed = false;
-    /// The failed projections of slices in a row
-    private readonly failures = new Map<string, number>();
-    /// The handles to forget once no view of the store names them
-    private releases: number[] = [];
     /// Those who wait for the next flush (`afterFlush`)
     private waiting: (() => void)[] = [];
 
@@ -137,10 +126,8 @@ export class RuntimeStore {
         if (source == null || this.disposed) return;
         // The runtime derives the views of the planner of the workbooks that changed in the take
         const changes = perfMarks.measure('store:takeChanges', () => source.takeChanges());
-        // Closes apply at once, the handles are forgotten once no view names them
-        this.releases.push(...this.handles.apply(changes.effects));
-        // Does a slice keep an older view after the flush?
-        let behind = false;
+        // Closes apply at once, the handles are forgotten after the views
+        const releases = this.handles.apply(changes.effects);
 
         // The changes by kind, in the order of the changes
         const byKind = new Map<core.ViewKind, core.SliceChange[]>();
@@ -169,24 +156,17 @@ export class RuntimeStore {
             const present = list.filter(change => change.revision != null);
             const projection = this.projections[kind] as ViewProjection<typeof kind, unknown> | undefined;
             const ids = present.map(change => change.id) as core.ViewId<typeof kind>[];
-            const failed: core.ViewId<typeof kind>[] = [];
-            let views: (core.ViewOf<typeof kind> | core.BusyView | null)[] = [];
+            let views: (core.ViewOf<typeof kind> | null)[] = [];
             try {
                 const known = projection?.known?.(ids, ids.map(id => cache.peek(id) ?? null));
                 views = present.length === 0 ? [] : source.views(kind, ids, known);
             } catch (e) {
                 // The slices of the kind keep their views
                 this.logger?.(`the views of ${kind} failed: ${String(e)}`);
-                failed.push(...ids);
                 present.length = 0;
             }
             present.forEach((change, i) => {
                 const view = views[i] ?? null;
-                if (view === 'busy') {
-                    // The runtime reports the slice again
-                    behind = true;
-                    return;
-                }
                 if (view == null) {
                     this.drop(kind, change.id);
                     changed(kind, change.id);
@@ -194,21 +174,11 @@ export class RuntimeStore {
                 }
                 try {
                     cache.get(change.id, change.revision!, prev => projection == null ? share(prev, view) : projection.project(change.id, prev, view));
-                    this.failures.delete(sliceKey(kind, change.id));
                     changed(kind, change.id);
                 } catch (e) {
-                    failed.push(change.id);
                     this.logger?.(`the projection of the slice ${sliceKey(kind, change.id)} failed: ${String(e)}`);
                 }
             });
-            if (failed.length > 0) {
-                const again = this.failed(source, kind, failed);
-                behind ||= again.length > 0;
-                for (const id of failed.filter(id => !again.includes(id))) {
-                    this.drop(kind, id);
-                    changed(kind, id);
-                }
-            }
             for (const change of list) {
                 if (change.revision != null) continue;
                 this.drop(kind, change.id);
@@ -216,11 +186,7 @@ export class RuntimeStore {
             }
             perfMarks.end('store:views', viewsStarted, () => `${kind} ×${list.length}`);
         }
-        if (!behind) {
-            const releases = this.releases;
-            this.releases = [];
-            for (const handle of releases) this.handles.release(handle);
-        }
+        for (const handle of releases) this.handles.release(handle);
         const notifyStarted = perfMarks.start();
         for (const key of notify) {
             for (const listener of [...(this.listeners.get(key) ?? [])]) listener();
@@ -231,27 +197,8 @@ export class RuntimeStore {
         perfMarks.end('store:notify', notifyStarted, () => `${notify.length} slices`);
     }
 
-    /// Slices that the store failed to project keep their views, the runtime is asked for them again a few times.
-    /// Returns the slices that were asked for again.
-    private failed(source: RuntimeViewSource, kind: core.ViewKind, ids: core.ViewId<core.ViewKind>[]): core.ViewId<core.ViewKind>[] {
-        const again = ids.filter(id => {
-            const key = sliceKey(kind, id);
-            const attempts = (this.failures.get(key) ?? 0) + 1;
-            this.failures.set(key, attempts);
-            return attempts <= RESYNC_ATTEMPTS;
-        });
-        if (again.length === 0) return again;
-        try {
-            source.resync(kind, again);
-        } catch (e) {
-            this.logger?.(`the runtime can't report ${kind} again: ${String(e)}`);
-        }
-        return again;
-    }
-
-    /// Forget the view of a slice, one that is gone or that the store failed to project too often
+    /// Forget the view of a slice that is gone
     private drop(kind: core.ViewKind, id: core.ViewId<core.ViewKind>): void {
-        this.failures.delete(sliceKey(kind, id));
         const cache = this.caches.get(kind);
         const prev = cache?.peek(id);
         if (prev === undefined) return;

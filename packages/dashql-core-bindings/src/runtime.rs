@@ -37,7 +37,7 @@ pub(crate) mod storage;
 pub(crate) mod telemetry;
 pub(crate) mod workbooks;
 
-use std::cell::RefCell;
+use std::cell::{BorrowError, RefCell};
 use std::rc::Rc;
 
 use dashql_core::error::Error;
@@ -69,7 +69,7 @@ use crate::runtime::connections::view::{
 };
 use crate::views::{from_js, to_js, FlatBufferBytes, JsonValue};
 use crate::{js_error, Catalog, ScriptSession, SharedCatalog, WorkbookScriptSession};
-use changes::{Read, Slice, Taken};
+use changes::{SentToHost, Slice};
 use computation::{AnalyzeTableOptions, ComputationView};
 use compute_tracking::ComputeTracker;
 use connections::{Connections, NewConnection};
@@ -82,10 +82,10 @@ use runs::Runs;
 use setups::{listener, SetupOptions, SetupOutcome};
 use storage::restore_view::{RestoreOutcome, RestoreProgress as RestoreProgressView, RestoredInvalidWorkbook};
 use storage::view::{StorageHoldReason, StorageKeyStatistics, StorageWriteStatistics};
-use storage::{error_value, JsStorage, StorageCommand, StorageState, StorageView};
+use storage::{error_value, JsStorage, StorageCommand, StorageState};
 use workbooks::view::{
-    DriveFileState, EditorEventOutcome, WorkbookDerivedView, WorkbookDriveLink, WorkbookListView, WorkbookScriptKeys,
-    WorkbookScriptView, WorkbookView,
+    DriveFileState, EditorEventOutcome, WorkbookDerivedView, WorkbookDriveLink, WorkbookScriptKeys, WorkbookScriptView,
+    WorkbookView,
 };
 use workbooks::{Applied, NewWorkbook, Workbooks};
 
@@ -112,8 +112,6 @@ export type ViewId<K extends ViewKind> = RuntimeViews[K]['id'];
 export type ViewOf<K extends ViewKind> = RuntimeViews[K]['view'];
 /** The keys of the payloads that the host holds, they don't cross again */
 export type KnownKeys<K extends ViewKind> = RuntimeViews[K]['known'];
-/** The read of a slice that a task of the runtime holds: it moves with the next changes, the host keeps its view */
-export type BusyView = 'busy';
 /** Every action of the runtime, the union of the actions of the targets */
 export type RuntimeAction = ComputationAction | ConnectionAction | WorkbookAction | AppAction;
 /** The actions of a target: `dispatch` reads an action with the union of its target */
@@ -124,8 +122,8 @@ export type ActionOf<T extends Target> =
     : T extends { computation: number } ? ComputationAction
     : never;
 export interface Runtime {
-    /** The views of the slices of a kind, null for a slice that is gone, `'busy'` for one that a task holds. One crossing per kind and flush. */
-    views<K extends ViewKind>(kind: K, ids: ViewId<K>[], known?: KnownKeys<K>): (ViewOf<K> | BusyView | null)[];
+    /** The views of the slices of a kind, null for a slice that is gone. One crossing per kind and flush. */
+    views<K extends ViewKind>(kind: K, ids: ViewId<K>[], known?: KnownKeys<K>): (ViewOf<K> | null)[];
 }
 "#;
 
@@ -241,7 +239,7 @@ pub struct Runtime {
     external: Rc<external::ExternalChanges>,
     storage: Rc<StorageState>,
     sessions: sessions::HostSessions,
-    taken: RefCell<Taken>,
+    sent: RefCell<SentToHost>,
     /// The telemetry events of the instance, none on a platform without `telemetry`
     telemetry: Option<Rc<telemetry::Telemetry>>,
 }
@@ -306,182 +304,6 @@ impl Runtime {
         match outcome {
             Ok(outcome) => DispatchOutcome::changed(outcome.changed),
             Err(error) => DispatchOutcome::failed(error_text(error)),
-        }
-    }
-
-    /// The views of slices of a kind, see `Read` for how they cross. The ids of the busy ones go to `busy`.
-    fn read_views(
-        &self,
-        kind: &str,
-        ids: JsValue,
-        known: JsValue,
-        busy: &mut Vec<JsValue>,
-    ) -> Result<JsValue, JsError> {
-        /// Note the id of a busy slice
-        fn noted<T>(read: Read<T>, id: JsValue, busy: &mut Vec<JsValue>) -> Read<T> {
-            if matches!(read, Read::Busy) {
-                busy.push(id);
-            }
-            read
-        }
-        /// Every slice of a kind is busy
-        fn all_busy(ids: Vec<JsValue>, busy: &mut Vec<JsValue>) -> Result<JsValue, JsError> {
-            let reads: Vec<Read<()>> = ids.iter().map(|_| Read::Busy).collect();
-            busy.extend(ids);
-            views_to_js(&reads)
-        }
-        /// The read of the one slice of a kind, e.g. a list: gone for any other id
-        fn root<'a, T>(read: &'a Read<T>, id: &str, busy: &mut Vec<JsValue>) -> Read<&'a T> {
-            match read {
-                _ if id != ROOT => Read::Gone,
-                Read::Value(view) => Read::Value(view),
-                Read::Gone => Read::Gone,
-                Read::Busy => noted(Read::Busy, JsValue::from_str(id), busy),
-            }
-        }
-        let text = |id: &str| JsValue::from_str(id);
-        let number = |id: u64| JsValue::from_f64(id as f64);
-        match kind {
-            COMPUTATION => {
-                let ids = Self::number_ids(&ids, "id of a computation")?;
-                let reads: Option<Vec<Read<ComputationView>>> = self.computations.try_read(|state| {
-                    ids.iter()
-                        .map(|id| {
-                            state
-                                .computation(*id)
-                                .map_or(Read::Gone, |computation| Read::Value(ComputationView::from(computation)))
-                        })
-                        .collect()
-                });
-                match reads {
-                    Some(reads) => views_to_js(&reads),
-                    None => all_busy(ids.into_iter().map(number).collect(), busy),
-                }
-            }
-            CONNECTION_LIST => {
-                let ids = Self::text_ids(&ids, "connection list")?;
-                let list = match self.connections.registry.try_borrow().ok().and_then(|registry| registry.list()) {
-                    Some(list) => Read::Value(ConnectionListView::of(&list)),
-                    None => Read::Busy,
-                };
-                let reads: Vec<Read<&ConnectionListView>> = ids.iter().map(|id| root(&list, id, busy)).collect();
-                views_to_js(&reads)
-            }
-            CONNECTION => {
-                let ids = Self::text_ids(&ids, "connection")?;
-                let Ok(registry) = self.connections.registry.try_borrow() else {
-                    return all_busy(ids.iter().map(|id| text(id)).collect(), busy);
-                };
-                let reads: Vec<Read<ConnectionView>> =
-                    ids.iter().map(|id| noted(self.connections.view(&registry, id), text(id), busy)).collect();
-                views_to_js(&reads)
-            }
-            QUERY => {
-                let ids = Self::number_ids(&ids, "id of a query")?;
-                let known: Vec<Option<QueryProfileKeys>> = if known.is_undefined() || known.is_null() {
-                    Vec::new()
-                } else {
-                    serde_wasm_bindgen::from_value(known)
-                        .map_err(|e| JsError::new(&format!("the known keys of the queries: {e}")))?
-                };
-                let Ok(registry) = self.connections.registry.try_borrow() else {
-                    return all_busy(ids.iter().map(|id| number(*id)).collect(), busy);
-                };
-                let reads: Vec<Read<QueryView>> = ids
-                    .iter()
-                    .enumerate()
-                    .map(|(i, id)| {
-                        let read = read_query(&registry, *id, |connection_id, query| {
-                            let known = known.get(i).copied().flatten().unwrap_or_default();
-                            QueryView::of(query, connection_id, known)
-                        });
-                        noted(read, number(*id), busy)
-                    })
-                    .collect();
-                views_to_js(&reads)
-            }
-            WORKBOOK_LIST => {
-                let ids = Self::text_ids(&ids, "workbook list")?;
-                let list = self.workbooks.list_view();
-                let reads: Vec<Read<&WorkbookListView>> = ids.iter().map(|id| root(&list, id, busy)).collect();
-                views_to_js(&reads)
-            }
-            WORKBOOK => {
-                let ids = Self::text_ids(&ids, "workbook")?;
-                let reads: Vec<Read<WorkbookView>> =
-                    ids.iter().map(|id| noted(self.workbooks.view(id), text(id), busy)).collect();
-                views_to_js(&reads)
-            }
-            SCRIPT => {
-                let ids = Self::number_ids(&ids, "key of a script")?;
-                let known: Vec<Option<WorkbookScriptKeys>> = if known.is_undefined() || known.is_null() {
-                    Vec::new()
-                } else {
-                    serde_wasm_bindgen::from_value(known)
-                        .map_err(|e| JsError::new(&format!("the known keys of the scripts: {e}")))?
-                };
-                let reads: Vec<Read<WorkbookScriptView>> = ids
-                    .iter()
-                    .enumerate()
-                    .map(|(i, key)| {
-                        let Ok(script_key) = u32::try_from(*key) else { return Read::Gone };
-                        let read = match self.workbooks.of_script(script_key) {
-                            Read::Gone => Read::Gone,
-                            Read::Busy => Read::Busy,
-                            Read::Value((workbook_id, workbook)) => match workbook.try_borrow() {
-                                Err(_) => Read::Busy,
-                                Ok(workbook) => match workbook.script(script_key) {
-                                    None => Read::Gone,
-                                    Some(script) => {
-                                        let known = known.get(i).cloned().flatten().unwrap_or_default();
-                                        Read::Value(WorkbookScriptView::new(&workbook_id, script, &known))
-                                    }
-                                },
-                            },
-                        };
-                        noted(read, number(*key), busy)
-                    })
-                    .collect();
-                views_to_js(&reads)
-            }
-            WORKBOOK_DERIVED => {
-                let ids = Self::text_ids(&ids, "workbook")?;
-                let reads: Vec<Read<WorkbookDerivedView>> = ids
-                    .iter()
-                    .map(|id| match noted(self.derived_parts(id), text(id), busy) {
-                        Read::Value(parts) => {
-                            let [references, dataflow, inputs] = &parts.buffers;
-                            Read::Value(WorkbookDerivedView {
-                                workbook_id: id.clone(),
-                                script_keys: parts.script_keys.clone(),
-                                script_files: parts.script_files.clone(),
-                                attachments: parts.attachments.clone(),
-                                colliding_attachments: parts.colliding_attachments.clone(),
-                                references: FlatBufferBytes(references.clone()),
-                                dataflow: FlatBufferBytes(dataflow.clone()),
-                                inputs: FlatBufferBytes(inputs.clone()),
-                                hashes: parts.hashes.map(|hash| format!("{hash:016x}")),
-                            })
-                        }
-                        Read::Gone => Read::Gone,
-                        Read::Busy => Read::Busy,
-                    })
-                    .collect();
-                views_to_js(&reads)
-            }
-            RUN => {
-                let ids = Self::text_ids(&ids, "workbook")?;
-                let reads: Vec<Read<WorkbookRunView>> =
-                    ids.iter().map(|id| noted(self.runs.view(id), text(id), busy)).collect();
-                views_to_js(&reads)
-            }
-            STORAGE => {
-                let ids = Self::text_ids(&ids, "storage")?;
-                let view = self.storage.view();
-                let reads: Vec<Read<&StorageView>> = ids.iter().map(|id| root(&view, id, busy)).collect();
-                views_to_js(&reads)
-            }
-            _ => Err(JsError::new(&format!("the runtime has no views of the kind {kind}"))),
         }
     }
 
@@ -866,55 +688,126 @@ impl Runtime {
             storage,
             platform,
             sessions: Default::default(),
-            taken: RefCell::new(Taken::default()),
+            sent: RefCell::new(SentToHost::default()),
             telemetry,
         })
     }
 
     /// The slices that changed and the effects on handles since the last call: the slices that the services marked,
-    /// see `changes.rs`. A slice that is busy is never reported as gone, it follows with the next changes. Changes that
-    /// fail to cross come again with the next call.
+    /// see `changes.rs`
     #[wasm_bindgen(js_name = takeChanges)]
     pub fn take_changes(&self) -> Result<Ts<ChangeSet>, JsError> {
-        let changes = self.take();
-        match to_js(&changes) {
-            Ok(changes) => Ok(changes),
-            Err(error) => {
-                self.keep_unsent(changes);
-                Err(error)
-            }
-        }
+        to_js(&self.take()?)
     }
 
-    /// The host failed to project slices of a kind, e.g. a projection threw: they move with the next changes, also if
-    /// their views didn't change, and the host is told
-    pub fn resync(
-        &self,
-        #[wasm_bindgen(unchecked_param_type = "ViewKind")] kind: &str,
-        #[wasm_bindgen(unchecked_param_type = "(string | number)[]")] ids: JsValue,
-    ) -> Result<(), JsError> {
-        let ids = Self::ids(&ids)?;
-        self.resync_slices(kind, &ids)
-    }
-
-    /// The views of slices, see the declaration of `views` in `RuntimeViews`. A slice that is busy reads as `'busy'` and
-    /// moves with the next changes, the host keeps its previous view.
+    /// The views of slices of a kind, null for a slice that is gone, see the declaration of `views` in `RuntimeViews`.
+    /// Fails if a task holds the state.
     #[wasm_bindgen(skip_typescript)]
     pub fn views(&self, kind: &str, ids: JsValue, known: JsValue) -> Result<JsValue, JsError> {
-        let mut busy: Vec<JsValue> = Vec::new();
-        let views = self.read_views(kind, ids, known, &mut busy)?;
-        if !busy.is_empty() {
-            let details = [("kind", kind), ("slices", &busy.len().to_string())];
-            self.platform.log_on(
-                LogLevel::Warn,
-                "Slices were busy when the host read their views, they follow with the next changes",
-                &details,
-                "runtime",
-            );
-            // The take that follows runs after the borrow ended
-            let _ = self.resync_slices(kind, &busy);
+        /// The keys of the payloads that the host holds, by the position of the slice
+        fn known_keys<K: serde::de::DeserializeOwned>(known: JsValue, what: &str) -> Result<Vec<Option<K>>, JsError> {
+            if known.is_undefined() || known.is_null() {
+                return Ok(Vec::new());
+            }
+            serde_wasm_bindgen::from_value(known)
+                .map_err(|e| JsError::new(&format!("the known keys of the {what}: {e}")))
         }
-        Ok(views)
+        /// The view of the one slice of a kind, e.g. a list
+        fn root<T: Serialize>(ids: Vec<String>, view: T) -> Result<JsValue, JsError> {
+            views_to_js(&ids.iter().map(|id| (id == ROOT).then_some(&view)).collect::<Vec<_>>())
+        }
+        match kind {
+            COMPUTATION => {
+                let ids = Self::number_ids(&ids, "id of a computation")?;
+                let views: Vec<Option<ComputationView>> = self.computations.try_read(|state| {
+                    ids.iter().map(|id| state.computation(*id).map(ComputationView::from)).collect()
+                })?;
+                views_to_js(&views)
+            }
+            CONNECTION_LIST => {
+                let ids = Self::text_ids(&ids, "connection list")?;
+                root(ids, ConnectionListView::of(&self.connections.registry.try_borrow()?.list()?))
+            }
+            CONNECTION => {
+                let ids = Self::text_ids(&ids, "connection")?;
+                let registry = self.connections.registry.try_borrow()?;
+                let views: Result<Vec<Option<ConnectionView>>, _> =
+                    ids.iter().map(|id| self.connections.view(&registry, id)).collect();
+                views_to_js(&views?)
+            }
+            QUERY => {
+                let ids = Self::number_ids(&ids, "id of a query")?;
+                let known: Vec<Option<QueryProfileKeys>> = known_keys(known, "queries")?;
+                let registry = self.connections.registry.try_borrow()?;
+                let views: Result<Vec<Option<QueryView>>, _> = ids
+                    .iter()
+                    .enumerate()
+                    .map(|(i, id)| {
+                        read_query(&registry, *id, |connection_id, query| {
+                            let known = known.get(i).copied().flatten().unwrap_or_default();
+                            QueryView::of(query, connection_id, known)
+                        })
+                    })
+                    .collect();
+                views_to_js(&views?)
+            }
+            WORKBOOK_LIST => root(Self::text_ids(&ids, "workbook list")?, self.workbooks.list_view()?),
+            WORKBOOK => {
+                let ids = Self::text_ids(&ids, "workbook")?;
+                let views: Result<Vec<Option<WorkbookView>>, _> =
+                    ids.iter().map(|id| self.workbooks.view(id)).collect();
+                views_to_js(&views?)
+            }
+            SCRIPT => {
+                let ids = Self::number_ids(&ids, "key of a script")?;
+                let known: Vec<Option<WorkbookScriptKeys>> = known_keys(known, "scripts")?;
+                let mut views: Vec<Option<WorkbookScriptView>> = Vec::with_capacity(ids.len());
+                for (i, key) in ids.into_iter().enumerate() {
+                    let Ok(key) = u32::try_from(key) else {
+                        views.push(None);
+                        continue;
+                    };
+                    let Some((workbook_id, workbook)) = self.workbooks.of_script(key)? else {
+                        views.push(None);
+                        continue;
+                    };
+                    let known = known.get(i).cloned().flatten().unwrap_or_default();
+                    let workbook = workbook.try_borrow()?;
+                    views
+                        .push(workbook.script(key).map(|script| WorkbookScriptView::new(&workbook_id, script, &known)));
+                }
+                views_to_js(&views)
+            }
+            WORKBOOK_DERIVED => {
+                let ids = Self::text_ids(&ids, "workbook")?;
+                let views: Result<Vec<Option<WorkbookDerivedView>>, BorrowError> = ids
+                    .into_iter()
+                    .map(|workbook_id| {
+                        let Some(parts) = self.derived_parts(&workbook_id)? else { return Ok(None) };
+                        let [references, dataflow, inputs] = &parts.buffers;
+                        Ok(Some(WorkbookDerivedView {
+                            workbook_id,
+                            script_keys: parts.script_keys.clone(),
+                            script_files: parts.script_files.clone(),
+                            attachments: parts.attachments.clone(),
+                            colliding_attachments: parts.colliding_attachments.clone(),
+                            references: FlatBufferBytes(references.clone()),
+                            dataflow: FlatBufferBytes(dataflow.clone()),
+                            inputs: FlatBufferBytes(inputs.clone()),
+                            hashes: parts.hashes.map(|hash| format!("{hash:016x}")),
+                        }))
+                    })
+                    .collect();
+                views_to_js(&views?)
+            }
+            RUN => {
+                let ids = Self::text_ids(&ids, "workbook")?;
+                let views: Result<Vec<Option<WorkbookRunView>>, _> = ids.iter().map(|id| self.runs.view(id)).collect();
+                views_to_js(&views?)
+            }
+            STORAGE => root(Self::text_ids(&ids, "storage")?, self.storage.view()?),
+            _ => Err(JsError::new(&format!("the runtime has no views of the kind {kind}"))),
+        }
     }
 
     /// Apply an action to a slice, read with the union of the actions of its target (`ActionOf`). Never throws: a
@@ -1570,69 +1463,16 @@ impl Runtime {
     /// None for an unknown script.
     #[wasm_bindgen(js_name = scriptSession)]
     pub fn script_session(&self, script_key: u32) -> Option<WorkbookScriptSession> {
-        let (_, workbook) = self.workbooks.of_script(script_key).value()?;
+        let (_, workbook) = self.workbooks.of_script(script_key).ok()??;
         let workbook = workbook.try_borrow().ok()?;
         let script = workbook.script(script_key)?;
         Some(WorkbookScriptSession::new(SharedCatalog(script.connection().catalog.clone()), script.session().clone()))
     }
 
-    /// Tests of the seam: call a function while a part of the state is borrowed, as a task of the runtime would hold it.
-    /// The function may take the changes and read the views. The parts: `workbook:<id>`, `connection:<id>` (its state),
-    /// `queries:<connection id>` (its history), `registry`, `workbooks`, `scriptIndex`, `computations`, `runs`,
-    /// `storage`.
-    #[wasm_bindgen(js_name = testHold)]
-    pub fn test_hold(&self, part: &str, f: &Function) -> Result<JsValue, JsError> {
-        let call = || f.call0(&JsValue::NULL).map_err(|error| JsError::new(&crate::host::message_of(&error)));
-        let busy = || JsError::new("the part is busy");
-        let (name, id) = part.split_once(':').unwrap_or((part, ""));
-        match name {
-            "workbook" => {
-                let workbook =
-                    self.workbooks.get(id).ok_or_else(|| JsError::new("no workbook registered with the id"))?;
-                let _held = workbook.try_borrow_mut().map_err(|_| busy())?;
-                call()
-            }
-            "connection" => {
-                let state = self
-                    .connections
-                    .registry
-                    .try_borrow()
-                    .map_err(|_| busy())?
-                    .get(id)
-                    .map(|connection| connection.state.clone());
-                let state = state.ok_or_else(|| JsError::new("no connection registered with the id"))?;
-                let _held = state.try_borrow_mut().map_err(|_| busy())?;
-                call()
-            }
-            "queries" => {
-                let history = self.connections.registry.try_borrow().map_err(|_| busy())?.history(id);
-                let history = history.ok_or_else(|| JsError::new("no connection registered with the id"))?;
-                let _held = history.try_borrow_mut().map_err(|_| busy())?;
-                call()
-            }
-            "registry" => {
-                let _held = self.connections.registry.try_borrow_mut().map_err(|_| busy())?;
-                call()
-            }
-            "workbooks" => {
-                let _held = self.workbooks.entries.try_borrow_mut().map_err(|_| busy())?;
-                call()
-            }
-            "scriptIndex" => {
-                let _held = self.workbooks.script_index.try_borrow_mut().map_err(|_| busy())?;
-                call()
-            }
-            "computations" => self.computations.hold(call).ok_or_else(busy)?,
-            "runs" => self.runs.hold(call).ok_or_else(busy)?,
-            "storage" => self.storage.hold(call).ok_or_else(busy)?,
-            _ => Err(JsError::new(&format!("no part {part} to hold"))),
-        }
-    }
-
     /// Is the analysis of a script outdated, also by a change that the workbook missed?
     #[wasm_bindgen(js_name = isAnalysisOutdated)]
     pub fn is_analysis_outdated(&self, script_key: u32) -> bool {
-        let Some((_, workbook)) = self.workbooks.of_script(script_key).value() else { return false };
+        let Ok(Some((_, workbook))) = self.workbooks.of_script(script_key) else { return false };
         workbook
             .try_borrow()
             .ok()
@@ -2423,28 +2263,18 @@ fn adopt_restored(connections: &Rc<Connections>, workbooks: &Rc<Workbooks>, stat
     }
 }
 
-/// Read a query of the histories of the connections of a registry: gone if no history holds it, busy if none does but
-/// one is borrowed
+/// Read a query of the histories of the connections of a registry, none if no history holds it
 fn read_query<T>(
     registry: &ConnectionRegistry,
     query_id: QueryId,
     read: impl FnOnce(&str, &QueryExecutionState) -> T,
-) -> Read<T> {
-    let mut busy = false;
+) -> Result<Option<T>, BorrowError> {
     for (connection_id, connection) in registry.connections() {
-        let Ok(history) = connection.queries.try_borrow() else {
-            busy = true;
-            continue;
-        };
-        if let Some(query) = history.query(query_id) {
-            return Read::Value(read(connection_id, query));
+        if let Some(query) = connection.queries.try_borrow()?.query(query_id) {
+            return Ok(Some(read(connection_id, query)));
         }
     }
-    if busy {
-        Read::Busy
-    } else {
-        Read::Gone
-    }
+    Ok(None)
 }
 
 /// How a run ended as `{ outcome, error }`, with what the platform failed with
@@ -2460,8 +2290,8 @@ fn setup_outcome(outcome: SetupOutcome) -> Result<JsValue, JsValue> {
     views_to_js(&outcome).map_err(JsValue::from)
 }
 
-/// The error of a read of a state that a task holds. The seam never panics on a borrow: a view of a busy slice reads as
-/// `'busy'` and follows with the next changes, a read for a command fails with this error.
+/// The error of a read of a state that a task holds. The seam never panics on a borrow, a read for a command fails
+/// with this error.
 fn busy() -> JsError {
     JsError::new("the state is busy, a task of the runtime holds it")
 }

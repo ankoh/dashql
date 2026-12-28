@@ -88,7 +88,7 @@ export class ScriptProjection implements ViewProjection<'script', ScriptData> {
         });
         if (view.statistics.some(entry => entry.statistics == null && !held.has(entry.key))) {
             const again = this.runtime.views('script', [key], [this.keysOf(key, false)])[0] ?? null;
-            if (again != null && again !== 'busy') view = again;
+            if (again != null) view = again;
         }
 
         // The payloads keep their objects while their keys don't move, the update of an editor event is held as it is

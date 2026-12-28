@@ -11,7 +11,7 @@
 
 pub(crate) mod view;
 
-use std::cell::{Cell, OnceCell, RefCell};
+use std::cell::{BorrowError, Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
@@ -38,7 +38,7 @@ use serde_json::{json, Value};
 use wasm_bindgen::prelude::*;
 
 use super::catalog::{CatalogLoader, LoaderHost};
-use super::changes::{Read, Slice};
+use super::changes::Slice;
 use super::compute_tracking::ComputeTracker;
 use super::queries::{QueryHost, QueryRun};
 use super::runs::Runs;
@@ -274,23 +274,19 @@ impl Connections {
         id
     }
 
-    /// The view of a connection, busy if the connection or its history is borrowed
-    pub fn view(&self, registry: &ConnectionRegistry, connection_id: &str) -> Read<ConnectionView> {
-        let Some(connection) = registry.get(connection_id) else { return Read::Gone };
-        let (Ok(state), Ok(queries)) = (connection.state.try_borrow(), connection.queries.try_borrow()) else {
-            return Read::Busy;
-        };
-        let free = self.saves.try_borrow().is_ok()
-            && self.setups.try_borrow().is_ok()
-            && self.catalog_ids.try_borrow_mut().is_ok();
-        if !free {
-            return Read::Busy;
-        }
+    /// The view of a connection, none without it
+    pub fn view(
+        &self,
+        registry: &ConnectionRegistry,
+        connection_id: &str,
+    ) -> std::result::Result<Option<ConnectionView>, BorrowError> {
+        let Some(connection) = registry.get(connection_id) else { return Ok(None) };
+        let (state, queries) = (connection.state.try_borrow()?, connection.queries.try_borrow()?);
         let mut view =
             ConnectionView::of(&state, &queries, registry.workbooks_of(connection_id), self.save_view(connection_id));
         view.setup_running = self.setup_running(connection_id);
         view.catalog_id = self.catalog_id(connection_id, state.catalog());
-        Read::Value(view)
+        Ok(Some(view))
     }
 
     /// Schedule a write if the runtime has a writer

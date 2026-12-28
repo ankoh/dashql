@@ -500,8 +500,9 @@ The module runs on one thread and a panic kills it. The runtime crates follow th
   platform. What the host is told (writes, statistics, notifications, the log) is
   collected while the state is borrowed and passed on after the guard is dropped, a value that comes from the
   platform (the clock, a token) is read before the borrow. The platform may then call the runtime again from any of
-  its members. A slice whose state a task holds reads as `'busy'` (`try_borrow`) instead of failing, a command on it
-  fails with an error.
+  its members, also to read the views. The one exception is the recorder of the perf marks, which only calls
+  `performance.measure` and never the runtime. A read or a command that meets a held state fails with an error, never
+  with a panic.
 - **No panics.** Actions return `Result`, a failed action leaves the state unchanged, input is never indexed or
   unwrapped, a value of JavaScript is converted with a checked conversion. `dispatch` never throws.
 
@@ -531,7 +532,7 @@ missing, which happens only when an invariant of the layout breaks. The crates o
 Clippy doesn't see a borrow held across a synchronous call into JavaScript, `await_holding_refcell_ref` only catches
 one across an await; the rule above is kept by review. A `disallowed_methods` ban of `RefCell::borrow` and
 `borrow_mut` in favour of `try_borrow` was weighed and not taken: about 190 sites in the runtime of the module would
-each need a busy path of their own. A new crate of the module takes the same `lint_config` and a `rust_safety_test`;
+each need an error path of their own. A new crate of the module takes the same `lint_config` and a `rust_safety_test`;
 the tests are part of `//packages/...`, the commands are in "Clippy" of
 [build_bazel_targets.md](../agents/build_bazel_targets.md).
 

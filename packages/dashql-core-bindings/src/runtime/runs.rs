@@ -19,8 +19,8 @@ mod planned_statement;
 mod stored_results;
 pub(crate) mod view;
 
-use std::cell::{Cell, RefCell};
-use std::collections::BTreeSet;
+use std::cell::{BorrowError, Cell, RefCell};
+use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::rc::{Rc, Weak};
 
@@ -40,7 +40,7 @@ use js_sys::{Array, Function, Reflect};
 use wasm_bindgen::prelude::*;
 use wasm_bindgen::JsCast;
 
-use super::changes::{Read, Slice};
+use super::changes::Slice;
 use super::connections::Connections;
 use super::persistence::attachments_value;
 use super::queries::{QueryDescription, QueryOptions};
@@ -808,16 +808,15 @@ impl Runs {
         }
     }
 
-    /// The revisions of the slices of the runs by workbook, none while a task holds them
-    pub fn revisions(&self) -> Option<Vec<(String, u64)>> {
-        let entries = self.entries.try_borrow().ok()?;
-        Some(entries.iter().map(|entry| (entry.workbook_id.clone(), entry.revision)).collect())
+    /// The revisions of the slices of the runs by workbook
+    pub fn revisions(&self) -> Result<BTreeMap<String, u64>, BorrowError> {
+        Ok(self.entries.try_borrow()?.iter().map(|entry| (entry.workbook_id.clone(), entry.revision)).collect())
     }
 
-    /// The view of the runs of a workbook
-    pub fn view(&self, workbook_id: &str) -> Read<WorkbookRunView> {
-        let Ok(entries) = self.entries.try_borrow() else { return Read::Busy };
-        let Some(entry) = entries.iter().find(|entry| entry.workbook_id == workbook_id) else { return Read::Gone };
+    /// The view of the runs of a workbook, none without one
+    pub fn view(&self, workbook_id: &str) -> Result<Option<WorkbookRunView>, BorrowError> {
+        let entries = self.entries.try_borrow()?;
+        let Some(entry) = entries.iter().find(|entry| entry.workbook_id == workbook_id) else { return Ok(None) };
         let pending_inputs = entry.pending.as_ref().map(|pending| pending.inputs.clone()).unwrap_or_default();
         // A change of inputs that waits stops the run that holds the workbook and runs next, its inputs are busy until
         // that run ended
@@ -827,19 +826,13 @@ impl Runs {
                 busy_inputs.push(input.clone());
             }
         }
-        Read::Value(WorkbookRunView {
+        Ok(Some(WorkbookRunView {
             workbook_id: entry.workbook_id.clone(),
             active: entry.active.is_some(),
             state: entry.state.clone(),
             pending_inputs,
             busy_inputs,
-        })
-    }
-
-    /// Tests of the seam: call a function while the runs are borrowed. None if they are borrowed already.
-    pub fn hold<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
-        let _held = self.entries.try_borrow_mut().ok()?;
-        Some(f())
+        }))
     }
 
     /// Read the columns of the Parquet attachments without columns once per file and stamp, with the compute database.

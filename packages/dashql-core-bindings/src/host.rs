@@ -728,11 +728,6 @@ impl JsPlatform {
         self.inner.pending.borrow_mut().dirty.mark(slice);
     }
 
-    /// Mark the slices of a set again, e.g. the ones that were busy when the host took the changes
-    pub fn mark_all(&self, dirty: Dirty) {
-        self.inner.pending.borrow_mut().dirty.merge(dirty);
-    }
-
     /// Take the marked slices
     pub fn take_dirty(&self) -> Dirty {
         std::mem::take(&mut self.inner.pending.borrow_mut().dirty)
@@ -809,15 +804,7 @@ impl JsPlatform {
             }
             (_, effect) => effect,
         });
-        let left = left.collect();
-        self.requeue_effects(left);
-    }
-
-    /// Queue effects on handles again before the ones that wait, e.g. the releases that wait while a slice is busy
-    pub fn requeue_effects(&self, mut effects: Vec<HandleEffect>) {
-        if effects.is_empty() {
-            return;
-        }
+        let mut effects: Vec<HandleEffect> = left.collect();
         let mut pending = self.inner.pending.borrow_mut();
         effects.append(&mut pending.effects);
         pending.effects = effects;

@@ -2,19 +2,17 @@ import { describe, expect, it, vi } from 'vitest';
 
 import type * as core from '../../core/index.js';
 import { HandleTable } from './handles.js';
-import { RESYNC_ATTEMPTS, RuntimeStore, type RuntimeViewSource, type ViewProjection } from './runtime_store.js';
+import { RuntimeStore, type RuntimeViewSource, type ViewProjection } from './runtime_store.js';
 import type { UpdateScheduler } from './update_scheduler.js';
 
 /// A scheduler that flushes only when the test says so
 const MANUAL: UpdateScheduler = { afterTask: () => { }, beforeFrame: () => 0, cancelFrame: () => { } };
 
-/// A runtime that hands out the changes and the views that the test sets, and hears the slices that the store asks for
-/// again
+/// A runtime that hands out the changes and the views that the test sets
 class FakeSource implements RuntimeViewSource {
     changes: core.SliceChange[] = [];
     effects: core.HandleEffect[] = [];
     readonly views_ = new Map<string, unknown>();
-    readonly resynced: string[] = [];
     readonly reads: string[] = [];
 
     takeChanges(): core.ChangeSet {
@@ -25,13 +23,9 @@ class FakeSource implements RuntimeViewSource {
         return { changes, effects };
     }
 
-    views<K extends core.ViewKind>(kind: K, ids: core.ViewId<K>[]): (core.ViewOf<K> | core.BusyView | null)[] {
+    views<K extends core.ViewKind>(kind: K, ids: core.ViewId<K>[]): (core.ViewOf<K> | null)[] {
         this.reads.push(kind);
-        return ids.map(id => (this.views_.get(`${kind}:${String(id)}`) ?? null) as core.ViewOf<K> | core.BusyView | null);
-    }
-
-    resync(kind: core.ViewKind, ids: core.ViewId<core.ViewKind>[]): void {
-        for (const id of ids) this.resynced.push(`${kind}:${String(id)}`);
+        return ids.map(id => (this.views_.get(`${kind}:${String(id)}`) ?? null) as core.ViewOf<K> | null);
     }
 
     /// A slice moves to a view
@@ -80,7 +74,7 @@ describe('RuntimeStore', () => {
         await pending;
     });
 
-    it('keeps the view of a slice whose projection throws and asks the runtime for it again', () => {
+    it('keeps the view of a slice whose projection throws until the slice changes again', () => {
         const source = new FakeSource();
         const errors: string[] = [];
         const store = new RuntimeStore(new HandleTable(), MANUAL, message => errors.push(message));
@@ -103,34 +97,18 @@ describe('RuntimeStore', () => {
         store.flush();
         expect(store.get('connection', 'a')).toEqual({ name: 'a1' });
         expect(store.get('workbook', 'w')).toEqual({ name: 'w2' });
-        expect(source.resynced).toEqual(['connection:a']);
         expect(errors).toHaveLength(1);
 
-        // The runtime reports the slice again, it comes back
         fail = false;
-        source.set('connection', 'a', 2, { name: 'a2' });
+        source.set('connection', 'a', 3, { name: 'a3' });
         store.flush();
-        expect(store.get('connection', 'a')).toEqual({ name: 'a2' });
-
-        // A slice that keeps failing is asked for a few times, then the store drops it until its next change
-        fail = true;
-        let revision = 3;
-        for (let attempt = 0; attempt <= RESYNC_ATTEMPTS; ++attempt, ++revision) {
-            source.set('connection', 'b', revision, { name: `b${revision}` });
-            store.flush();
-            if (attempt < RESYNC_ATTEMPTS) expect(store.get('connection', 'b')).toEqual({ name: 'b1' });
-        }
-        expect(source.resynced.filter(slice => slice === 'connection:b')).toHaveLength(RESYNC_ATTEMPTS);
-        expect(store.get('connection', 'b')).toBeNull();
-        fail = false;
-        source.set('connection', 'b', revision, { name: 'fixed' });
-        store.flush();
-        expect(store.get('connection', 'b')).toEqual({ name: 'fixed' });
+        expect(store.get('connection', 'a')).toEqual({ name: 'a3' });
     });
 
     it('keeps the views of a kind whose read throws', () => {
         const source = new FakeSource();
-        const store = new RuntimeStore(new HandleTable(), MANUAL, () => { });
+        const errors: string[] = [];
+        const store = new RuntimeStore(new HandleTable(), MANUAL, message => errors.push(message));
         store.attach(source);
         source.set('workbook', 'w', 1, { name: 'w1' });
         store.flush();
@@ -139,24 +117,20 @@ describe('RuntimeStore', () => {
         source.set('workbook', 'w', 2, { name: 'w2' });
         store.flush();
         expect(store.get('workbook', 'w')).toEqual({ name: 'w1' });
-        expect(source.resynced).toEqual(['workbook:w']);
+        expect(errors).toHaveLength(1);
         source.views = views;
-        source.set('workbook', 'w', 2, { name: 'w2' });
+        source.set('workbook', 'w', 3, { name: 'w2' });
         store.flush();
         expect(store.get('workbook', 'w')).toEqual({ name: 'w2' });
     });
 
-    it('keeps the view of a slice that reads as busy, and drops a slice that went or reads as null', () => {
+    it('drops a slice that went or reads as null', () => {
         const source = new FakeSource();
         const store = new RuntimeStore(new HandleTable(), MANUAL);
         store.attach(source);
         source.set('workbook', 'w', 1, { name: 'w1' });
         source.set('workbook', 'v', 1, { name: 'v1' });
         store.flush();
-        // Busy: the slice moved but a task holds it, the runtime reports it again
-        source.set('workbook', 'w', 2, 'busy');
-        store.flush();
-        expect(store.get('workbook', 'w')).toEqual({ name: 'w1' });
         // Gone: the change says so, or the view is null
         source.changes.push({ kind: 'workbook', id: 'w', revision: null });
         source.views_.delete('workbook:v');
@@ -167,50 +141,33 @@ describe('RuntimeStore', () => {
         expect(store.ids('workbook')).toEqual([]);
     });
 
-    it('closes at once and forgets a handle only once no view of the store names it', () => {
+    it('closes at once and forgets a handle after the views of the flush, before the subscribers hear of them', () => {
         const source = new FakeSource();
         const handles = new HandleTable();
-        const store = new RuntimeStore(handles, MANUAL, () => { });
-        let fail = false;
+        const store = new RuntimeStore(handles, MANUAL);
+        const channel = { close: vi.fn() };
+        const handle = handles.register(channel);
+        const table = handles.register('a table');
+        const projected: unknown[] = [];
         const projection: ViewProjection<'connection', unknown> = {
             project: (_id, _prev, view) => {
-                if (fail) throw new Error('the projection failed');
+                projected.push(handles.get(table));
                 return view;
             },
         };
         store.attach(source, { connection: projection } as never);
-        const channel = { close: vi.fn() };
-        const handle = handles.register(channel);
-        const table = handles.register('a table');
-        source.set('connection', 'c', 1, { channel: handle });
-        source.set('connection', 'd', 1, { table });
+        source.set('connection', 'c', 1, { channel: handle, table });
         store.flush();
+        expect(handles.get(handle)).toBe(channel);
 
-        // The connection drops its channel while its slice is busy: the channel closes, the handle stays
-        source.set('connection', 'c', 2, 'busy');
-        source.effects.push({ type: 'close', handle });
+        const heard = vi.fn(() => expect(handles.size).toBe(0));
+        store.subscribe('connection', 'c', heard);
+        source.set('connection', 'c', 2, { channel: null, table: null });
+        source.effects.push({ type: 'close', handle }, { type: 'release', handle: table });
         store.flush();
         expect(channel.close).toHaveBeenCalledTimes(1);
-        expect(store.get('connection', 'c')).toEqual({ channel: handle });
-        expect(handles.get(handle)).toBe(channel);
-
-        // A projection that fails keeps the view with the table, its release waits as well
-        fail = true;
-        source.set('connection', 'c', 3, { channel: null });
-        source.set('connection', 'd', 2, { table: null });
-        source.effects.push({ type: 'release', handle: table });
-        store.flush();
-        expect(handles.get(handle)).toBe(channel);
-        expect(handles.get(table)).toBe('a table');
-
-        // Once every view is current the handles go
-        fail = false;
-        source.set('connection', 'c', 3, { channel: null });
-        source.set('connection', 'd', 2, { table: null });
-        store.flush();
-        expect(store.get('connection', 'c')).toEqual({ channel: null });
-        expect(handles.get(handle)).toBeUndefined();
-        expect(handles.get(table)).toBeUndefined();
+        expect(projected).toEqual(['a table', 'a table']);
+        expect(heard).toHaveBeenCalledTimes(1);
         expect(handles.size).toBe(0);
     });
 });

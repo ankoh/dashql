@@ -31,10 +31,7 @@ function deferred() {
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));
 
 /// A query as the runtime holds it now
-const queryView = (runtime: Runtime, queryId: number) => {
-    const view = runtime.module.views('query', [queryId])[0] ?? null;
-    return view === 'busy' ? null : view;
-};
+const queryView = (runtime: Runtime, queryId: number) => runtime.module.views('query', [queryId])[0] ?? null;
 
 /// A workbook with a script of two commands on a connection of its own. The runtime creates both when the test opens
 /// the workbook.

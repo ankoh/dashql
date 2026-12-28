@@ -390,11 +390,10 @@ export class Runtime {
     }
 
     /// A connection as the runtime holds it now, not as the store saw it at the last flush, e.g. for a service that
-    /// reads it right after an action. A connection that a task holds reads as the store saw it.
+    /// reads it right after an action
     connection(connectionId: string): ConnectionState | null {
         if (this.freed) return null;
-        const view = this.module.views('connection', [connectionId])[0] ?? null;
-        return (view === 'busy' ? this.store.get('connection', connectionId) : view) as ConnectionState | null;
+        return (this.module.views('connection', [connectionId])[0] ?? null) as ConnectionState | null;
     }
 
     /// A new id from the counter of the queries, e.g. the first query that a view of a history shows. Throws once the

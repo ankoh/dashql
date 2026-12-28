@@ -238,8 +238,7 @@ A parent lists the ids of its children, not their revisions: a keystroke changes
    urgent. Not urgent are the events of a query other than its registration, `Sending` and its end (succeeded,
    failed, cancelled), so its progress, its batches and its result wait for the frame; the steps of the tasks of a
    computation; the progress of a run and its steps but the analysis and the planning, which the run lets the host
-   paint before it works without a break; a refreshed token of a connection; the releases of handles; and the slices
-   that were busy or that the host asked for again. Everything else is urgent: actions, setups, workbooks, the runs (a
+   paint before it works without a break; a refreshed token of a connection; and the releases of handles. Everything else is urgent: actions, setups, workbooks, the runs (a
    new phase, e.g. the start and the end of a run, their holds and waiting inputs), the storage.
 2. The store flushes at the end of the task when urgent, before the next frame otherwise (`RuntimeStore.changed` over
    the `UpdateScheduler`). `flush()` flushes at once, e.g. for the commands of an agent and the tests.
@@ -252,20 +251,17 @@ A parent lists the ids of its children, not their revisions: a keystroke changes
    changed is named. The queries are marked one by one: the progress of a query moves only that query, its connection
    or history moves when a query starts or finishes.
 4. The store closes at once, then reads the views of each changed kind with one `views(kind, ids, known)`
-   call, in the order of the changes. The order of the kinds is the one of `Changes` in `changes.rs`; no projection
-   reads another slice.
+   call, in the order of the changes. No projection reads another slice, so the order of the kinds has no meaning.
 5. A slice keeps its object while its revision doesn't move. A fresh view is shared with the previous one (`share` of
    `store/projection.ts`), so unchanged parts keep their identity, or built by the projection of its kind.
 6. The store forgets the released handles, then notifies the subscribers of the changed slices, then those of their
    kinds.
 
-A view reads as null only for a slice that is gone. A slice that a task holds borrowed is busy: the take leaves it
-marked, its view reads as `'busy'` (`BusyView`), and the runtime reports it again with the next changes; the store keeps
-the previous view. Every read of the take and of `views` borrows with `try_borrow`, so a platform that calls back into
-the runtime while a task holds its state gets busy slices, never a panic. A projection that throws, or a kind whose views
-can't be read, keeps the previous views, and the store asks for the slices again (`resync(kind, ids)`), at most three
-times in a row; then it drops the slice until it changes. Changes that fail to cross to the host come again with the
-next `takeChanges`.
+A view reads as null only for a slice that is gone. No task holds a state while the host runs (The rules of
+`dashql_core.md`), so the take and `views` can always read. They borrow with `try_borrow` all the same: a borrow that
+failed is logged as an error and the store keeps the views that it has, it is no panic and nothing is read again. The
+same holds for a projection that throws and a kind whose views can't be read: the store logs the error and keeps the
+previous views until the slices change again.
 
 Actions apply at once, views follow with the flush: a read right after a dispatch sees the last flush, a read after its
 `settled` sees the action. The commands of the facade that wait for the state of the module flush the store once they
@@ -301,11 +297,10 @@ A new view kind:
 
 1. The view, a Rust struct with `Serialize` and `Tsify` next to the bindings of its domain.
 2. The kind in `runtime.rs`: a constant, an entry of `RuntimeViews` in the TypeScript section (id, view, known keys)
-   and an arm of `read_views` that reads with `try_borrow` and returns `Read::Busy` for a borrowed state.
-3. The marks in `runtime/changes.rs`: a `Slice` variant with its field in `Dirty` (`mark`, `merge`, `is_empty`), a
-   field of `Changes` at its place in the order of the kinds (`of`, `into_vec`), what the host took in `Taken`, a take
-   that compares the revisions of the objects or moves the slice with a new revision, and an arm of
-   `resync_slices`. Every change of the state marks the slice.
+   and an arm of `views` that borrows with `try_borrow()?`.
+3. The marks in `runtime/changes.rs`: a `Slice` variant with its field in `Dirty` and its arm of `mark`, what the host
+   has in `SentToHost`, and a take that compares the revisions of the objects (`report`) or moves the slice with a new
+   revision. Every change of the state marks the slice.
 4. Optionally a `ViewProjection` (`store/runtime_store.ts`: `project`, `known`, `release`) passed to `store.attach`
    in `runtime.ts`, with its type in `ProjectedViews`. Without one the store shares the view with the previous one.
 5. A hook in `packages/dashql-react/src/hooks.ts`, a line over `useView(kind, id)` of `use_view.ts`, which stays inside the package.
@@ -409,10 +404,8 @@ of results and computations, archives and files of imports and exports. A handle
 
 The runtime lets go of a handle with an effect (`HandleEffect` of `handles.rs` in the core runtime): `release` (forget)
 or `close` (close the object, e.g. a channel, and forget it). A close applies at once, the runtime calls the handle
-table in a task of its own; a closed object keeps its handle until the flush. No view of the store names a
-handle that is gone: the store forgets the released and closed handles after it read the views of the flush, and keeps
-them while a slice holds an older view, busy or asked for again; the runtime keeps the releases while a slice was busy
-when the store took the changes. Every effect tells the host. `HandleTable.apply` runs every effect even if one throws.
+table in a task of its own; a closed object keeps its handle until the flush: the store forgets the released and closed handles after it read the views of the flush. A handle that a
+slice still names since its projection failed resolves to nothing. Every effect tells the host. `HandleTable.apply` runs every effect even if one throws.
 
 ### Errors
 

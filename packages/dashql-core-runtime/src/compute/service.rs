@@ -21,7 +21,7 @@
 //! The state sits behind a `RefCell` that no task borrows across an await. A task tells the host after its actions
 //! that the state changed.
 
-use std::cell::RefCell;
+use std::cell::{BorrowError, RefCell};
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::rc::Rc;
@@ -191,15 +191,9 @@ impl<H: ComputeHost> ComputeService<H> {
         read(&self.shared.inner.borrow().state)
     }
 
-    /// Read the state, none while a task holds it
-    pub fn try_read<R>(&self, read: impl FnOnce(&ComputationState) -> R) -> Option<R> {
-        self.shared.inner.try_borrow().ok().map(|inner| read(&inner.state))
-    }
-
-    /// Tests of a host: call a function while the state is borrowed, as a task would hold it. None if it is held.
-    pub fn hold<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
-        let _held = self.shared.inner.try_borrow_mut().ok()?;
-        Some(f())
+    /// Read the state for the host, an error while a task holds it
+    pub fn try_read<R>(&self, read: impl FnOnce(&ComputationState) -> R) -> std::result::Result<R, BorrowError> {
+        self.shared.inner.try_borrow().map(|inner| read(&inner.state))
     }
 
     /// Apply an action of the host. The service drops the data frames that the state released and cancels the runs

@@ -13,7 +13,7 @@
 pub(crate) mod restore_view;
 pub(crate) mod view;
 
-use std::cell::{Cell, RefCell};
+use std::cell::{BorrowError, Cell, RefCell};
 use std::future::Future;
 use std::rc::Rc;
 
@@ -38,7 +38,6 @@ use wasm_bindgen::JsCast;
 
 use crate::host::{call_method, field, message_of, string_field, text, JsPlatform};
 use crate::runtime::archives::items;
-use crate::runtime::changes::Read;
 use crate::runtime::migrations::migrate_workbook_folder;
 use crate::runtime::workbooks::view::WorkbookDataFile;
 use crate::views::{to_js, JsonValue};
@@ -168,22 +167,14 @@ impl StorageState {
         self.revision.get()
     }
 
-    /// The view of the storage, busy while a task holds it
-    pub fn view(&self) -> Read<StorageView> {
-        let (Ok(status), Ok(questions)) = (self.status.try_borrow(), self.questions.try_borrow()) else {
-            return Read::Busy;
-        };
-        Read::Value(StorageView {
+    /// The view of the storage
+    pub fn view(&self) -> Result<StorageView, BorrowError> {
+        let (status, questions) = (self.status.try_borrow()?, self.questions.try_borrow()?);
+        Ok(StorageView {
             holds: status.holds.iter().map(StorageHoldView::from).collect(),
             failed_writes: status.failed.iter().map(FailedStorageWriteView::from).collect(),
             external_changes: questions.clone(),
         })
-    }
-
-    /// Tests of the seam: call a function while the storage view is borrowed. None if it is held.
-    pub fn hold<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
-        let _held = self.status.try_borrow_mut().ok()?;
-        Some(f())
     }
 
     /// Ask about a workbook that changed outside the app, a question about it replaces the one before
