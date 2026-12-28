@@ -25,7 +25,7 @@ use crate::executor::{HostValue, QueryFailure, QueryId, ResultRequest, StoredFil
 use crate::host::{Host, HostError, LocalFuture};
 use crate::workbook::{ScriptKey, WorkbookEffect};
 pub use engine::{start_run, RunHandle};
-pub use plan::{PlanRun, PlannedStatement};
+pub use plan::PlannedStatement;
 pub use result_key::ResultKey;
 
 /// The target of the log messages of the runs
@@ -289,25 +289,37 @@ pub enum ScriptEvent {
     Cancelled,
 }
 
-/// What a run runs
+/// What a run runs, the scripts by their indexes in feed order
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RunKind {
+    /// Every script, Execute All. A script that can't be planned fails on its own.
+    Workbook,
+    /// These scripts with what they need, Execute of the console and `dashql run foo bar`
+    Scripts(Vec<u32>),
+    /// The scripts that a change of these inputs affects with what they need (docs/design/workbook_inputs.md)
+    Inputs(Vec<String>),
+    /// One script with what it needs, Run of its card. Unlike `Scripts`, it runs no query on another connection for the
+    /// script: the script scans the stored results there, whatever their keys. It reports no state of the run.
+    Script(u32),
+    /// The workbook was opened (docs/design/workbook_results.md): the scripts of the embedded Hyper run, the only
+    /// connection that the host lets run. A script that doesn't run or that the run didn't finish shows its stored
+    /// result, whatever its key, if it shows no result yet.
+    Open,
+}
+
+impl RunKind {
+    /// Does the run name its scripts? It fails if it can't plan one of them, another run goes on without the script.
+    pub fn names_scripts(&self) -> bool {
+        matches!(self, RunKind::Scripts(_) | RunKind::Script(_))
+    }
+}
+
+/// The options of a run
 #[derive(Clone, Debug)]
 pub struct RunOptions {
-    /// A run of the workbook or of a script
-    pub run: PlanRun,
-    /// The scripts of the plan with what they need, by their indexes in feed order, every script without
-    pub targets: Option<Vec<u32>>,
-    /// Run the scripts that a change of these inputs affects instead (docs/design/workbook_inputs.md)
-    pub inputs: Option<Vec<String>>,
+    pub kind: RunKind,
     /// Reuse no stored results: the scripts run and their results replace the stored ones
     pub refresh: bool,
-    /// Show the workbook: run only on the connections that the host can run, the embedded Hyper. The plan is
-    /// tolerant, a script that can't be planned leaves the others alone. A script that doesn't run reads its stored
-    /// result whatever its key if it shows no result yet, and is no skip that needs a connection, so does a script
-    /// that the run didn't finish once it failed or stopped. A workbook that is shown for the first time runs so
-    /// (docs/design/workbook_results.md).
-    pub local: bool,
-    /// Report the state of the run to the host
-    pub reports_state: bool,
 }
 
 /// How a run ended

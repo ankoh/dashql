@@ -82,7 +82,7 @@ export function useScriptModel(workbookId: string, scriptKey: number | null | un
     const script = useScript(scriptKey);
     const query = useQueryModel(script?.latestQueryId ?? null);
     // Only whether a run holds the workbook, not the steps of the run
-    const runActive = useView('run', workbookId, run => run?.state?.busy === true || run?.held != null);
+    const runActive = useView('run', workbookId, run => run?.active ?? false);
     const fileName = script?.fileName ?? null;
     const waiting = useView('run', workbookId, run => run?.state?.busy === true && fileName != null
         && run.state.waitingFiles.includes(fileName));

@@ -226,7 +226,7 @@ view belongs to a slice, a kind and an id (`RuntimeViews` in `runtime.rs`):
 | `script` | script key | The fields of a script, its editor update, staged diff, visualization and statistics as FlatBuffers by key, `storedResult` |
 | `workbookDerived` | workbook id | The checked references, the dataflow and the inputs as FlatBuffers, with the hash of each |
 | `storage` | `'root'` | Holds, held workbooks, failed writes, questions about external changes |
-| `run` | workbook id | `held`, the state of the last run of the whole workbook, the inputs that wait |
+| `run` | workbook id | Whether a run is `active`, the state of the last run of the whole workbook, the inputs that wait |
 
 A parent lists the ids of its children, not their revisions: a keystroke changes the `script` slice and leaves the
 `workbook` slice alone.

@@ -33,8 +33,8 @@ use dashql_core_runtime::query::{QueryError, QueryExecutionAction, QueryExecutio
 use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::result_key::stored_result_keys;
 use dashql_core_runtime::workbook_run::{
-    start_run, PlanRun, ResultKey, RetainedFile, RunFailureKind, RunHandle, RunHost, RunOptions, RunState, ScriptEvent,
-    StatementRequest, StatementTrace, LOG_TARGET,
+    start_run, ResultKey, RetainedFile, RunFailureKind, RunHandle, RunHost, RunKind, RunOptions, RunResult, RunState,
+    ScriptEvent, StatementRequest, StatementTrace, LOG_TARGET,
 };
 use dashql_core_storage::workbook_format::results::results_mount_path;
 use js_sys::{Array, Function, Promise, Reflect};
@@ -52,8 +52,8 @@ use super::workbooks::{Changed, Workbooks};
 use crate::host::{host_error, JsPlatform};
 use dashql_core_runtime::telemetry::telemetry_connector_name;
 use view::{
-    RunOutcome, RunScriptOptions, RunWorkbookOptions, WorkbookRunKind, WorkbookRunState, WorkbookRunStep,
-    WorkbookRunView, WorkbookScriptRunEvent,
+    RunOutcome, RunScriptOptions, RunWorkbookOptions, WorkbookRunState, WorkbookRunStep, WorkbookRunView,
+    WorkbookScriptRunEvent,
 };
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -71,17 +71,17 @@ export interface RunListener {
 const PENDING_INPUTS_MS: f64 = 5_000.0;
 
 /// The run that holds a workbook
-struct HeldRun {
-    kind: WorkbookRunKind,
+struct ActiveRun {
     /// The number of the run, a run changes the entry only while it holds it
     number: u64,
     /// Stops the run
     handle: Rc<RunHandle<RuntimeRunHost>>,
-    /// The connections that the run of the workbook takes, no other run of a workbook starts on them
+    /// The connections that the run takes, no other run of a workbook starts on them. A run of a script takes none.
     connections: Vec<String>,
-    /// The connections that were online when the run of the workbook started, it stops when one of them drops
+    /// The connections that were online when the run started, it stops when one of them drops. None for a run of a
+    /// script or one that prepares its connections.
     online: Vec<String>,
-    /// The inputs whose change the run applies, empty for a run of the whole workbook or of a script
+    /// The inputs whose change the run applies, empty for another run
     inputs: Vec<String>,
     /// The telemetry events of the run, none without telemetry
     telemetry: Option<RunTelemetry>,
@@ -97,7 +97,8 @@ struct PendingInputs {
 /// The runs of a workbook
 struct RunEntry {
     workbook_id: String,
-    held: Option<HeldRun>,
+    /// The run that holds the workbook, it starts no other run until that one ended
+    active: Option<ActiveRun>,
     /// The state of the last run of the whole workbook
     state: Option<WorkbookRunState>,
     pending: Option<PendingInputs>,
@@ -219,7 +220,7 @@ impl Runs {
             } else {
                 let mut entry = RunEntry {
                     workbook_id: workbook_id.to_string(),
-                    held: None,
+                    active: None,
                     state: None,
                     pending: None,
                     revision: next_revision(),
@@ -235,7 +236,7 @@ impl Runs {
 
     /// Change the entry of a workbook while a run of a number holds it, none otherwise: the run of a workbook that was
     /// deleted or replaced changes nothing
-    fn update_held<R>(
+    fn update_active<R>(
         &self,
         workbook_id: &str,
         number: u64,
@@ -243,7 +244,7 @@ impl Runs {
         change: impl FnOnce(&mut RunEntry) -> R,
     ) -> Option<R> {
         let holds = self.read(workbook_id, |entry| {
-            entry.and_then(|entry| entry.held.as_ref()).is_some_and(|held| held.number == number)
+            entry.and_then(|entry| entry.active.as_ref()).is_some_and(|run| run.number == number)
         });
         holds.then(|| self.update_marked(workbook_id, urgent, change))
     }
@@ -265,8 +266,8 @@ impl Runs {
             position.map(|position| entries.remove(position))
         };
         if let Some(removed) = removed {
-            if let Some(held) = removed.held {
-                held.handle.cancel();
+            if let Some(run) = removed.active {
+                run.handle.cancel();
             }
             self.platform.changed(Slice::Runs, true);
         }
@@ -333,7 +334,7 @@ impl Runs {
             return Some("the compute database is not set up".into());
         }
         let entries = self.entries.borrow();
-        if entries.iter().any(|entry| entry.workbook_id == workbook_id && entry.held.is_some()) {
+        if entries.iter().any(|entry| entry.workbook_id == workbook_id && entry.active.is_some()) {
             return Some("a run holds the workbook".into());
         }
         let registry = self.connections.registry.borrow();
@@ -343,7 +344,7 @@ impl Runs {
             };
             if entries
                 .iter()
-                .any(|entry| entry.held.as_ref().is_some_and(|held| held.connections.contains(connection_id)))
+                .any(|entry| entry.active.as_ref().is_some_and(|run| run.connections.contains(connection_id)))
             {
                 return Some(format!("a run holds the connection {connection_id}"));
             }
@@ -375,36 +376,86 @@ impl Runs {
             .collect()
     }
 
-    /// The host of a new run
-    fn host(
+    /// Start a run of a workbook, the workbook has no other run until it ended. The statements run on the connections of
+    /// `can_run`, on every connection without. The run takes `connections`. Resolves once the older files of the scripts
+    /// are gone.
+    fn start(
         self: &Rc<Self>,
-        scope: &WorkbookScope,
         workbook_id: &str,
+        workbook: &Rc<RefCell<Workbook>>,
+        options: RunOptions,
         can_run: Option<Vec<String>>,
+        connections: Vec<String>,
         listener: Option<JsValue>,
-        telemetry: Option<RunTelemetry>,
-    ) -> RuntimeRunHost {
+    ) -> LocalFuture<RunResult> {
         let number = self.numbers.get() + 1;
         self.numbers.set(number);
-        let prepares = listener.as_ref().and_then(|listener| member_function(listener, "prepareConnection")).is_some();
-        RuntimeRunHost {
+        let prepares = prepares_connections(listener.as_ref());
+        // An agent prepares the connections of its runs
+        let trigger = match &options.kind {
+            _ if prepares => "agent",
+            RunKind::Workbook | RunKind::Scripts(_) => "execute_all",
+            RunKind::Inputs(_) => "input",
+            RunKind::Script(_) => "script",
+            RunKind::Open => "open",
+        };
+        let telemetry = self.telemetry.as_ref().map(|telemetry| RunTelemetry::begin(telemetry, workbook_id, trigger));
+        // The script of a run of one script with its connection, it shows why the run failed
+        let script = match options.kind {
+            RunKind::Script(index) => workbook.try_borrow().ok().and_then(|workbook| {
+                let script = workbook.scripts().get(index as usize)?;
+                Some((script.key(), script.connection().connection_id.clone()))
+            }),
+            _ => None,
+        };
+        let inputs = match &options.kind {
+            RunKind::Inputs(inputs) => inputs.clone(),
+            _ => Vec::new(),
+        };
+        let online = can_run.clone().unwrap_or_default();
+        let host = RuntimeRunHost {
             runs: Rc::downgrade(self),
             platform: self.platform.clone(),
             connections: self.connections.clone(),
             workbooks: Rc::downgrade(&self.workbooks),
-            workbook: Rc::downgrade(&scope.workbook),
+            workbook: Rc::downgrade(workbook),
             workbook_id: workbook_id.to_string(),
             number,
             can_run,
             listener,
             prepares,
-            telemetry,
-        }
-    }
-
-    /// The telemetry events of a run that begins now, none without telemetry
-    fn run_telemetry(&self, workbook_id: &str, trigger: &'static str) -> Option<RunTelemetry> {
-        self.telemetry.as_ref().map(|telemetry| RunTelemetry::begin(telemetry, workbook_id, trigger))
+            telemetry: telemetry.clone(),
+        };
+        let (handle, run) = start_run(Rc::new(host), workbook.clone(), options);
+        let handle = Rc::new(handle);
+        self.update(workbook_id, |entry| {
+            entry.active =
+                Some(ActiveRun { number, handle, connections, online, inputs, telemetry: telemetry.clone() });
+        });
+        let runs = self.clone();
+        let workbook_id = workbook_id.to_string();
+        Box::pin(async move {
+            let result = run.await;
+            if let Some(telemetry) = &telemetry {
+                telemetry.finish(&result);
+            }
+            if let Some(failure) = result.failure.as_ref().filter(|failure| failure.kind != RunFailureKind::Cancelled) {
+                runs.log(
+                    LogLevel::Info,
+                    "The run of a workbook failed",
+                    &[("workbookId", &workbook_id), ("trigger", trigger), ("error", &failure.message)],
+                );
+                // The script shows why it can't be planned or run where it shows the error of a failed statement
+                if let Some((key, connection_id)) = &script {
+                    if failure.kind == RunFailureKind::Plan || !result.launched {
+                        runs.record_failure(&workbook_id, *key, connection_id, &failure.message);
+                    }
+                }
+            }
+            runs.release(&workbook_id, number);
+            runs.vacuum(&workbook_id).await;
+            result
+        })
     }
 
     /// Run the scripts of a workbook, or queue a change of inputs until the workbook is free. Resolves with how the run
@@ -424,12 +475,11 @@ impl Runs {
         let Some(scope) = self.scope(workbook_id) else {
             return refused(&format!("no workbook registered with id {workbook_id}"));
         };
-        let prepares = listener.as_ref().and_then(|listener| member_function(listener, "prepareConnection")).is_some();
+        let prepares = prepares_connections(listener.as_ref());
         // The app runs nothing in a workbook without scripts, the command line tool reports an empty run
         if scope.empty && !prepares {
             return refused("the workbook has no scripts");
         }
-        let mut inputs = options.inputs.clone();
         if let Some(changed) = &options.inputs {
             let pending = self.read(workbook_id, |entry| entry.is_some_and(|entry| entry.pending.is_some()));
             let blocker = self.blocker(workbook_id, &scope.connections, prepares);
@@ -443,7 +493,7 @@ impl Runs {
                             pending.inputs.push(input.clone());
                         }
                     }
-                    (pending.inputs.clone(), pending.generation, entry.held.as_ref().map(|held| held.handle.clone()))
+                    (pending.inputs.clone(), pending.generation, entry.active.as_ref().map(|run| run.handle.clone()))
                 });
                 if let Some(handle) = handle {
                     handle.cancel();
@@ -460,7 +510,6 @@ impl Runs {
                 }
                 return refused("the change of inputs waits for the workbook");
             }
-            inputs = Some(changed.clone());
         }
         if let Some(reason) = self.blocker(workbook_id, &scope.connections, prepares) {
             self.log(
@@ -475,70 +524,26 @@ impl Runs {
         let can_run = (!prepares).then(|| online.clone());
         let offline: Vec<String> = scope.connections.iter().filter(|id| !online.contains(id)).cloned().collect();
         let results = self.platform.has_results().to_string();
-        let inputs_text = inputs.as_ref().map(|inputs| inputs.join(", ")).unwrap_or_default();
+        let inputs = options.inputs.as_ref().map(|inputs| inputs.join(", ")).unwrap_or_default();
         self.log(
             LogLevel::Info,
             "Starting the run of a workbook",
             &[
                 ("workbookId", workbook_id),
-                ("inputs", &inputs_text),
+                ("inputs", &inputs),
                 ("online", &online.join(", ")),
                 ("offline", &offline.join(", ")),
                 ("results", &results),
             ],
         );
-        // An agent prepares the connections of its runs, a change of inputs runs the scripts that read them
-        let trigger = if prepares {
-            "agent"
-        } else if inputs.is_some() {
-            "input"
-        } else {
-            "execute_all"
+        let kind = match (options.inputs, options.targets) {
+            (Some(inputs), _) => RunKind::Inputs(inputs),
+            (None, Some(targets)) => RunKind::Scripts(targets),
+            (None, None) => RunKind::Workbook,
         };
-        let telemetry = self.run_telemetry(workbook_id, trigger);
-        let host = self.host(&scope, workbook_id, can_run, listener, telemetry.clone());
-        let number = host.number;
-        let held_inputs = inputs.clone().unwrap_or_default();
-        let run_options = RunOptions {
-            run: PlanRun::Workbook,
-            targets: options.targets,
-            inputs,
-            refresh: options.refresh.unwrap_or(false),
-            local: false,
-            reports_state: true,
-        };
-        let (handle, run) = start_run(Rc::new(host), scope.workbook.clone(), run_options);
-        let connections = scope.connections.clone();
-        self.update(workbook_id, |entry| {
-            entry.held = Some(HeldRun {
-                kind: WorkbookRunKind::Workbook,
-                number,
-                handle: Rc::new(handle),
-                connections,
-                online,
-                inputs: held_inputs,
-                telemetry: telemetry.clone(),
-            });
-        });
-        let runs = self.clone();
-        let workbook_id = workbook_id.to_string();
-        Box::pin(async move {
-            let result = run.await;
-            if let Some(telemetry) = &telemetry {
-                telemetry.finish(&result);
-            }
-            if let Some(failure) = result.failure.as_ref().filter(|failure| failure.kind != RunFailureKind::Cancelled) {
-                runs.log(
-                    LogLevel::Info,
-                    "The run of a workbook failed",
-                    &[("workbookId", &workbook_id), ("error", &failure.message)],
-                );
-            }
-            runs.release(&workbook_id, number);
-            // The run resolves once the older files of its scripts are gone
-            runs.vacuum(&workbook_id).await;
-            RunOutcome::of(&result)
-        })
+        let options = RunOptions { kind, refresh: options.refresh.unwrap_or(false) };
+        let run = self.start(workbook_id, &scope.workbook, options, can_run, scope.connections, listener);
+        Box::pin(async move { RunOutcome::of(&run.await) })
     }
 
     /// Run a script with the scripts it references. An outdated analysis of the script is analyzed first. A plan that
@@ -559,20 +564,15 @@ impl Runs {
         let Some(scope) = self.scope(workbook_id) else {
             return refused(&format!("no workbook registered with id {workbook_id}"));
         };
-        if self.read(workbook_id, |entry| entry.is_some_and(|entry| entry.held.is_some())) {
+        if self.read(workbook_id, |entry| entry.is_some_and(|entry| entry.active.is_some())) {
             return refused("a run holds the workbook");
         }
         let script = scope.workbook.try_borrow().ok().and_then(|workbook| {
             let index = workbook.scripts().iter().position(|script| script.key() == script_key)?;
             let script = workbook.scripts().get(index)?;
-            Some((
-                index as u32,
-                script.file_name().to_string(),
-                script.connection().connection_id.clone(),
-                script.is_analysis_outdated(),
-            ))
+            Some((index as u32, script.connection().connection_id.clone(), script.is_analysis_outdated()))
         });
-        let Some((index, file, connection_id, outdated)) = script else {
+        let Some((index, connection_id, outdated)) = script else {
             return refused(&format!("the workbook has no script {script_key}"));
         };
         let key = script_key.to_string();
@@ -596,52 +596,9 @@ impl Runs {
                 return refused(error.what());
             }
         }
-        let telemetry = self.run_telemetry(workbook_id, "script");
-        let host = self.host(&scope, workbook_id, None, None, telemetry.clone());
-        let number = host.number;
-        let run_options = RunOptions {
-            run: PlanRun::Script(file),
-            targets: Some(vec![index]),
-            inputs: None,
-            refresh: options.refresh.unwrap_or(false),
-            local: false,
-            reports_state: false,
-        };
-        let (handle, run) = start_run(Rc::new(host), scope.workbook.clone(), run_options);
-        self.update(workbook_id, |entry| {
-            entry.held = Some(HeldRun {
-                kind: WorkbookRunKind::Script,
-                number,
-                handle: Rc::new(handle),
-                connections: Vec::new(),
-                online: Vec::new(),
-                inputs: Vec::new(),
-                telemetry: telemetry.clone(),
-            });
-        });
-        let runs = self.clone();
-        let workbook_id = workbook_id.to_string();
-        Box::pin(async move {
-            let result = run.await;
-            if let Some(telemetry) = &telemetry {
-                telemetry.finish(&result);
-            }
-            if let Some(failure) = result.failure.as_ref().filter(|failure| failure.kind != RunFailureKind::Cancelled) {
-                // The script shows why it can't be planned or run where it shows the error of a failed statement
-                if failure.kind == RunFailureKind::Plan || !result.launched {
-                    runs.record_failure(&workbook_id, script_key, &connection_id, &failure.message);
-                }
-                runs.log(
-                    LogLevel::Warn,
-                    "Workbook script run failed",
-                    &[("workbookId", &workbook_id), ("scriptKey", &key), ("error", &failure.message)],
-                );
-            }
-            runs.release(&workbook_id, number);
-            // The run resolves once the older files of its scripts are gone
-            runs.vacuum(&workbook_id).await;
-            RunOutcome::of(&result)
-        })
+        let options = RunOptions { kind: RunKind::Script(index), refresh: options.refresh.unwrap_or(false) };
+        let run = self.start(workbook_id, &scope.workbook, options, None, Vec::new(), None);
+        Box::pin(async move { RunOutcome::of(&run.await) })
     }
 
     /// Record an error of a run before its statements as a failed query of the script
@@ -692,7 +649,7 @@ impl Runs {
 
     /// A run ended: it releases the workbook, a change of inputs that waits may start
     fn release(self: &Rc<Self>, workbook_id: &str, number: u64) {
-        self.update_held(workbook_id, number, true, |entry| entry.held = None);
+        self.update_active(workbook_id, number, true, |entry| entry.active = None);
         self.start_pending();
         // The run wrote the results of its scripts, a workbook that was shown meanwhile shows its results
         self.check_stored_results(&[workbook_id.to_string()]);
@@ -738,7 +695,7 @@ impl Runs {
             .entries
             .borrow()
             .iter()
-            .filter(|entry| entry.pending.is_some() && entry.held.is_none())
+            .filter(|entry| entry.pending.is_some() && entry.active.is_none())
             .map(|entry| entry.workbook_id.clone())
             .collect();
         for workbook_id in waiting {
@@ -770,8 +727,8 @@ impl Runs {
             let entries = self.entries.borrow();
             let registry = self.connections.registry.borrow();
             for entry in entries.iter() {
-                let Some(held) = &entry.held else { continue };
-                let handle = &held.handle;
+                let Some(run) = &entry.active else { continue };
+                let handle = &run.handle;
                 if self.workbooks.get(&entry.workbook_id).is_none() {
                     stops.push((
                         handle.clone(),
@@ -785,7 +742,7 @@ impl Runs {
                         .get(id)
                         .and_then(|connection| connection.state.try_borrow().ok().map(|state| state.health()))
                 };
-                if let Some(dropped) = held.online.iter().find(|id| health(id) != Some(ConnectionHealth::Online)) {
+                if let Some(dropped) = run.online.iter().find(|id| health(id) != Some(ConnectionHealth::Online)) {
                     let health = health(dropped).map(|health| format!("{health:?}")).unwrap_or_else(|| "gone".into());
                     let details = vec![
                         ("workbookId", entry.workbook_id.clone()),
@@ -809,7 +766,7 @@ impl Runs {
         let gone = {
             let mut entries = self.entries.borrow_mut();
             let before = entries.len();
-            entries.retain(|entry| entry.held.is_some() || self.workbooks.get(&entry.workbook_id).is_some());
+            entries.retain(|entry| entry.active.is_some() || self.workbooks.get(&entry.workbook_id).is_some());
             before != entries.len()
         };
         if gone {
@@ -823,7 +780,7 @@ impl Runs {
     /// Stop the run that holds a workbook. Returns whether there is one, also one that stops already.
     pub fn stop(&self, workbook_id: &str) -> bool {
         let handle =
-            self.read(workbook_id, |entry| entry.and_then(|entry| entry.held.as_ref()).map(|held| held.handle.clone()));
+            self.read(workbook_id, |entry| entry.and_then(|entry| entry.active.as_ref()).map(|run| run.handle.clone()));
         if let Some(handle) = &handle {
             handle.cancel();
         }
@@ -844,7 +801,7 @@ impl Runs {
             }
             let handles: Vec<(Rc<RunHandle<RuntimeRunHost>>, Option<RunTelemetry>)> = entries
                 .iter()
-                .filter_map(|entry| entry.held.as_ref().map(|held| (held.handle.clone(), held.telemetry.clone())))
+                .filter_map(|entry| entry.active.as_ref().map(|run| (run.handle.clone(), run.telemetry.clone())))
                 .collect();
             (handles, dropped)
         };
@@ -871,7 +828,7 @@ impl Runs {
             (current != Some(&state), stepped || current.map(|current| current.phase) != Some(state.phase))
         });
         if changed {
-            self.update_held(workbook_id, number, urgent, |entry| entry.state = Some(state));
+            self.update_active(workbook_id, number, urgent, |entry| entry.state = Some(state));
         }
     }
 
@@ -888,7 +845,7 @@ impl Runs {
         let pending_inputs = entry.pending.as_ref().map(|pending| pending.inputs.clone()).unwrap_or_default();
         // A change of inputs that waits stops the run that holds the workbook and runs next, its inputs are busy until
         // that run ended
-        let mut busy_inputs = entry.held.as_ref().map(|held| held.inputs.clone()).unwrap_or_default();
+        let mut busy_inputs = entry.active.as_ref().map(|run| run.inputs.clone()).unwrap_or_default();
         for input in &pending_inputs {
             if !busy_inputs.contains(input) {
                 busy_inputs.push(input.clone());
@@ -896,7 +853,7 @@ impl Runs {
         }
         Read::Value(WorkbookRunView {
             workbook_id: entry.workbook_id.clone(),
-            held: entry.held.as_ref().map(|held| held.kind),
+            active: entry.active.is_some(),
             state: entry.state.clone(),
             pending_inputs,
             busy_inputs,
@@ -1036,6 +993,11 @@ impl Runs {
             stored_result_keys(&graph, can_run, &files).await
         }))
     }
+}
+
+/// Does the listener of a run prepare its connections?
+fn prepares_connections(listener: Option<&JsValue>) -> bool {
+    listener.is_some_and(|listener| member_function(listener, "prepareConnection").is_some())
 }
 
 /// A function member of a JS object

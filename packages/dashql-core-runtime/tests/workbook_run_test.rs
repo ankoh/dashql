@@ -17,7 +17,7 @@ use dashql_core_runtime::workbook::{
 };
 use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, ResultKey, UNMATCHED_RESULT_KEY};
 use dashql_core_runtime::workbook_run::{
-    start_run, PlanRun, RetainedFile, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep,
+    start_run, RetainedFile, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep,
     ScriptEvent, ScriptFailure, StatementRequest, StatementTrace,
 };
 
@@ -357,15 +357,13 @@ fn setup(auto: bool, mounts: Option<&str>, concurrency: usize) -> Setup {
     Setup { executor, state, host }
 }
 
+/// A run that reuses stored results
+fn run_of(kind: RunKind) -> RunOptions {
+    RunOptions { kind, refresh: false }
+}
+
 fn workbook_run() -> RunOptions {
-    RunOptions {
-        run: PlanRun::Workbook,
-        targets: None,
-        inputs: None,
-        refresh: false,
-        local: false,
-        reports_state: true,
-    }
+    run_of(RunKind::Workbook)
 }
 
 impl Setup {
@@ -575,7 +573,7 @@ fn execute_all_fails_the_scripts_it_can_not_plan_and_runs_the_others() {
     assert_eq!(state.failed.iter().map(|f| f.file.as_str()).collect::<Vec<_>>(), vec!["broken.sql"]);
     assert_eq!((state.completed_scripts, state.skipped_scripts), (2, 0));
     // A run of the script itself still needs all of its plan
-    let script = RunOptions { run: PlanRun::Script("broken.sql".into()), targets: Some(vec![1]), ..workbook_run() };
+    let script = run_of(RunKind::Script(1));
     let failure = s.run(&workbook, script).failure.expect("a failure");
     assert_eq!(failure.kind, RunFailureKind::Plan);
 }
@@ -591,12 +589,7 @@ fn a_run_of_a_script_scans_the_stored_result_of_a_script_of_another_connection()
         state.stored.insert("foo.sql".into(), "imported".into());
         state.names.insert("foo.sql".into(), "foo.sql.imported.1.parquet".into());
     }
-    let run_bar = |refresh: bool| RunOptions {
-        run: PlanRun::Script("bar.sql".into()),
-        targets: Some(vec![1]),
-        refresh,
-        ..workbook_run()
-    };
+    let run_bar = |refresh: bool| RunOptions { kind: RunKind::Script(1), refresh };
     let result = s.run(&workbook, run_bar(false));
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // foo doesn't run on its connection, it shows its stored file and bar scans the file
@@ -734,7 +727,7 @@ fn a_change_of_inputs_waits_only_for_the_scripts_that_it_runs() {
         ("2_b.sql", "select 2", &main),
     ]);
     let s = setup(false, None, 1);
-    let options = RunOptions { inputs: Some(vec!["min".into()]), ..workbook_run() };
+    let options = run_of(RunKind::Inputs(vec!["min".into()]));
     let (handle, _result) = s.start(&workbook, options);
     assert!(s.state.borrow().states.iter().all(|state| !state.waiting_files.contains(&"2_b.sql".to_string())));
     assert_eq!(s.last_state().waiting_files, vec!["1_a.sql"]);
@@ -864,8 +857,7 @@ fn a_new_result_of_a_script_is_a_new_key_of_the_scripts_downstream() {
     assert!(s.run(&workbook, workbook_run()).failure.is_none());
     assert!(stores(&s).is_empty());
     // A refresh of foo writes a new file of the same key
-    let refresh =
-        RunOptions { run: PlanRun::Script("foo.sql".into()), targets: Some(vec![0]), refresh: true, ..workbook_run() };
+    let refresh = RunOptions { kind: RunKind::Script(0), refresh: true };
     assert!(s.run(&workbook, refresh).failure.is_none());
     let [(_, refreshed_key, refreshed_file)] = <[_; 1]>::try_from(stores(&s)).unwrap();
     assert_eq!(refreshed_key, foo_key);
@@ -914,7 +906,7 @@ fn a_shown_workbook_reads_the_stored_results_of_every_key_of_the_connections_tha
         // Only the embedded Hyper runs
         state.offline.insert("main".into());
     }
-    let result = s.run(&workbook, RunOptions { local: true, ..workbook_run() });
+    let result = s.run(&workbook, run_of(RunKind::Open));
     assert!(result.failure.is_none(), "{:?}", result.failure);
     let statements = &s.state.borrow().statements;
     assert_eq!(statements.len(), 3);
@@ -946,7 +938,7 @@ fn a_shown_workbook_runs_on_the_embedded_hyper() {
         state.stored.insert("remote.sql".into(), "imported".into());
         state.names.insert("remote.sql".into(), "remote.sql.imported.1.parquet".into());
     }
-    let result = s.run(&workbook, RunOptions { local: true, ..workbook_run() });
+    let result = s.run(&workbook, run_of(RunKind::Open));
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // The remote script shows its imported result, the embedded Hyper post-processes it and stores its result
     assert_eq!(s.events("remote.sql"), vec!["cached"]);
@@ -963,7 +955,7 @@ fn a_shown_workbook_runs_no_script_that_runs_only_on_request() {
     let workbook = workbook(&[("manual.sql", "/* @manual */\nselect 1", &local), ("auto.sql", "select 2", &local)]);
     let s = setup(true, Some("/mnt/cache"), 1);
     s.state.borrow_mut().stored.insert("manual.sql".into(), "earlier".into());
-    let result = s.run(&workbook, RunOptions { local: true, ..workbook_run() });
+    let result = s.run(&workbook, run_of(RunKind::Open));
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // The manual script shows its stored result, the other one runs
     assert_eq!(s.events("manual.sql"), vec!["skipped"]);
@@ -1017,7 +1009,7 @@ fn a_shown_workbook_whose_run_fails_shows_the_stored_results_of_the_scripts_it_d
         // Results of earlier texts, the scripts run
         s.state.borrow_mut().stored.insert(script.into(), "earlier".into());
     }
-    let (_handle, result) = s.start(&workbook, RunOptions { local: true, ..workbook_run() });
+    let (_handle, result) = s.start(&workbook, run_of(RunKind::Open));
     s.end("select 1", Ok(true));
     s.end("select 2 as x", Err(failed("boom")));
     let result = result.borrow_mut().take().expect("the run ended");
@@ -1043,7 +1035,7 @@ fn a_shown_workbook_that_is_stopped_shows_the_stored_results_of_the_scripts_it_d
     for script in ["a.sql", "b.sql"] {
         s.state.borrow_mut().stored.insert(script.into(), "earlier".into());
     }
-    let (handle, result) = s.start(&workbook, RunOptions { local: true, ..workbook_run() });
+    let (handle, result) = s.start(&workbook, run_of(RunKind::Open));
     assert_eq!(s.texts(), vec!["select 1"]);
     handle.cancel();
     s.executor.run_until_stalled();
@@ -1066,7 +1058,7 @@ fn a_shown_workbook_whose_read_of_a_stored_result_fails_shows_the_stored_results
         // The file of the manual script is broken, its read fails before auto runs
         state.failing.push("select 1".into());
     }
-    let result = s.run(&workbook, RunOptions { local: true, ..workbook_run() });
+    let result = s.run(&workbook, run_of(RunKind::Open));
     let failure = result.failure.expect("a failure");
     assert!(failure.message.ends_with("select 1 failed"), "{}", failure.message);
     // The manual script shows its error and is read once, auto shows its stored result
@@ -1156,7 +1148,7 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
         state.names.insert("orders.sql".into(), orders.name.clone());
     }
     // The run of the shown workbook computes top over the file of orders
-    let result = s.run(&workbook, RunOptions { local: true, ..workbook_run() });
+    let result = s.run(&workbook, run_of(RunKind::Open));
     assert!(result.failure.is_none(), "{:?}", result.failure);
     let [(script, top_key, top_name)] = <[_; 1]>::try_from(stores(&s)).unwrap();
     assert_eq!(script, "top.sql");
@@ -1183,7 +1175,7 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     s.state.borrow_mut().stored.insert("top.sql".into(), top.key.clone());
     s.state.borrow_mut().names.insert("top.sql".into(), top.name.clone());
     s.state.borrow_mut().statements.clear();
-    let run = RunOptions { run: PlanRun::Script("top.sql".into()), targets: Some(vec![1]), ..workbook_run() };
+    let run = run_of(RunKind::Script(1));
     assert!(s.run(&workbook, run).failure.is_none());
     assert_eq!(s.events("top.sql").last().map(String::as_str), Some("cached"));
     assert!(stores(&s).is_empty(), "{:?}", stores(&s));
@@ -1309,19 +1301,19 @@ fn runs_targets_with_the_scripts_that_write_the_tables_they_read() {
     ]);
     let s = setup(true, None, 1);
     // A run of the script runs the table that it reads first, the script that runs on request stays back
-    let script = RunOptions { run: PlanRun::Script("4_query.sql".into()), targets: Some(vec![3]), ..workbook_run() };
+    let script = run_of(RunKind::Script(3));
     let result = s.run(&workbook, script);
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(s.texts(), vec!["create table items (id int)", "select id from items"]);
     // A run of the workbook with targets runs the same
     s.state.borrow_mut().statements.clear();
-    let targets = RunOptions { targets: Some(vec![3]), ..workbook_run() };
+    let targets = run_of(RunKind::Scripts(vec![3]));
     let result = s.run(&workbook, targets);
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(s.texts(), vec!["create table items (id int)", "select id from items"]);
     // A target that runs on request runs, with the table that it writes
     s.state.borrow_mut().statements.clear();
-    let insert = RunOptions { run: PlanRun::Script("3_insert.sql".into()), targets: Some(vec![2]), ..workbook_run() };
+    let insert = run_of(RunKind::Script(2));
     let result = s.run(&workbook, insert);
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(s.texts(), vec!["create table items (id int)", "insert into items values (1)"]);
@@ -1336,14 +1328,7 @@ fn runs_a_script_with_the_queries_it_inlines() {
         ("bar.sql", "select count(*) from :foo", &main),
     ]);
     let s = setup(true, None, 1);
-    let options = RunOptions {
-        run: PlanRun::Script("bar.sql".into()),
-        targets: Some(vec![2]),
-        inputs: None,
-        refresh: true,
-        local: false,
-        reports_state: false,
-    };
+    let options = RunOptions { kind: RunKind::Script(2), refresh: true };
     let result = s.run(&workbook, options);
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // The table that the inlined query reads is created first
@@ -1356,7 +1341,7 @@ fn runs_a_script_with_the_queries_it_inlines() {
     assert!(s.state.borrow().states.is_empty());
     // A script of the run that holds no statement fails the plan
     workbook.borrow_mut().add_stored_script("empty.sql", "", main.clone(), None).unwrap();
-    let options = RunOptions { run: PlanRun::Script("empty.sql".into()), targets: Some(vec![3]), ..workbook_run() };
+    let options = run_of(RunKind::Script(3));
     let result = s.run(&workbook, options);
     let failure = result.failure.unwrap();
     assert_eq!((failure.kind, failure.message.as_str()), (RunFailureKind::Plan, "empty.sql holds no statement"));
@@ -1369,14 +1354,14 @@ fn a_change_of_inputs_runs_the_scripts_it_affects() {
     let workbook =
         workbook(&[("a.sql", "/* @param :min = 3 */\nselect 1 where 2 > :min", &main), ("b.sql", "select 2", &main)]);
     let s = setup(true, None, 1);
-    let options = RunOptions { inputs: Some(vec!["min".into()]), ..workbook_run() };
+    let options = run_of(RunKind::Inputs(vec!["min".into()]));
     let result = s.run(&workbook, options);
     assert!(result.failure.is_none(), "{:?}", result.failure);
     assert_eq!(s.texts(), vec!["select 1 where 2 > 3"]);
     assert_eq!(s.last_state().total_scripts, 1);
     // A change that no script reads runs nothing
     let s = setup(true, None, 1);
-    let options = RunOptions { inputs: Some(vec!["other".into()]), ..workbook_run() };
+    let options = run_of(RunKind::Inputs(vec!["other".into()]));
     assert!(s.run(&workbook, options).failure.is_none());
     assert!(s.texts().is_empty());
 }

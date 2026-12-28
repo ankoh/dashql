@@ -21,7 +21,7 @@ use dashql_core_runtime::planner::session_inputs::{collect_session_inputs, Input
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{new_catalog, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::{
-    start_run, PlanRun, RetainedFile, RunHost, RunOptions, RunState, ScriptEvent, StatementRequest, StatementTrace,
+    start_run, RetainedFile, RunHost, RunKind, RunOptions, RunState, ScriptEvent, StatementRequest, StatementTrace,
 };
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -279,14 +279,8 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
     // The run
     let workbook = Rc::new(RefCell::new(workbook));
     let host = Rc::new(RecordingHost::default());
-    let options = RunOptions {
-        run: PlanRun::Workbook,
-        targets: None,
-        inputs: (!fixture.inputs.is_empty()).then_some(changed),
-        refresh: false,
-        local: false,
-        reports_state: false,
-    };
+    let kind = if fixture.inputs.is_empty() { RunKind::Workbook } else { RunKind::Inputs(changed) };
+    let options = RunOptions { kind, refresh: false };
     let (_handle, run) = start_run(host.clone(), workbook.clone(), options);
     let result = Rc::new(RefCell::new(None));
     let slot = result.clone();

@@ -39,17 +39,6 @@ pub struct RunScriptOptions {
     pub refresh: Option<bool>,
 }
 
-/// The run that holds a workbook: a run of the whole workbook or of one of its scripts
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-pub enum WorkbookRunKind {
-    Workbook,
-    Script,
-    /// The workbook was shown the first time: it runs on the embedded Hyper, the other scripts show their stored
-    /// results
-    Open,
-}
-
 /// The phase of a run
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
@@ -183,8 +172,9 @@ impl From<&RunState> for WorkbookRunState {
 #[tsify(missing_as_null)]
 pub struct WorkbookRunView {
     pub workbook_id: String,
-    /// The run that holds the workbook, null while none does. The workbook starts no other run then.
-    pub held: Option<WorkbookRunKind>,
+    /// Does a run hold the workbook, a run of the workbook or of one of its scripts? The workbook starts no other run
+    /// then.
+    pub active: bool,
     /// The state of the last run of the whole workbook, also of the run when the workbook is first shown, it stays once
     /// the run ended
     pub state: Option<WorkbookRunState>,

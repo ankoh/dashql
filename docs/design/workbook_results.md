@@ -215,8 +215,8 @@ the run of the query owns the table that it read, then the query ends as cancell
 
 Loading a workbook doesn't read its results. Showing it does: the feed page tells the runtime that it shows a
 workbook (`showWorkbook(workbookId)`), and the first time a workbook is shown, the runtime runs it on the embedded
-Hyper. The run is an Execute All that runs only on the connections of the embedded Hyper that are online (`local` of
-the run options, `open` of `runs/stored_results.rs`): the scripts of every other
+Hyper. The run is an Execute All that runs only on the connections of the embedded Hyper that are online (`RunKind::Open`,
+`open` of `runs/stored_results.rs`): the scripts of every other
 connection, e.g. Trino, never run, so the dashboard of a workbook renders from the results of its last run without a
 query on the remote backends. An imported workbook shows its imported results the same way.
 
@@ -241,7 +241,7 @@ current analysis, is left out and leaves the others alone. Each read is a query 
 only reads the file: the card shows the result like the result of a run, marked as stored. A script whose key differs
 from the key in the name of its file is marked as outdated; running it computes a new result.
 
-The run holds the workbook (`held` of the run slice is `open`) and the connections of the embedded Hyper that it runs
+The run holds the workbook (`active` of the run slice) and the connections of the embedded Hyper that it runs
 on, and reports its state like Execute All (`state` of the run slice). The scripts that it doesn't run count as
 completed, they are no skips that need a connection: the status names none and the connections don't pulse. The bar
 shows its progress and its Stop, and the status logs its end like the end of every run of the workbook. A workbook

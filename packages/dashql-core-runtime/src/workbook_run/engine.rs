@@ -15,12 +15,12 @@ use futures_util::stream::{FuturesUnordered, StreamExt};
 
 use super::plan::{
     affected_scripts, describe_plan_errors, edges, file_of, materialization_path, nodes, planned_statements,
-    required_scripts, script_follows, skipped_nodes, visualization_is_valid, PlanRun, PlannedStatement,
+    required_scripts, run_name, script_follows, skipped_nodes, visualization_is_valid, PlannedStatement,
 };
 use super::result_key::{result_keys, ResultKey};
 use super::{
-    RetainedFile, RunFailure, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep, ScriptEvent,
-    ScriptFailure, StatementRequest, StatementTrace,
+    RetainedFile, RunFailure, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep,
+    ScriptEvent, ScriptFailure, StatementRequest, StatementTrace,
 };
 use crate::executor::{FailureKind, QueryFailure, QueryId, ResultRequest, StoredFile};
 use crate::host::{HostError, LocalFuture, LogLevel};
@@ -336,7 +336,7 @@ impl<H: RunHost> Run<H> {
 
     /// Change the state and report it
     fn emit(&self, change: impl FnOnce(&mut RunState)) {
-        if !self.options.reports_state {
+        if matches!(self.options.kind, RunKind::Script(_)) {
             return;
         }
         let state = {
@@ -365,27 +365,20 @@ impl<H: RunHost> Run<H> {
         self.connections.get(script as usize).map(String::as_str).unwrap_or_default()
     }
 
-    /// Does the run plan tolerantly? A run of the workbook, also of a shown one, plans what it can: a script that can't
-    /// be planned fails on its own and leaves the others alone. A run of targets, e.g. of a script or of a change of
-    /// inputs, needs all of its plan.
-    fn tolerant(&self) -> bool {
-        self.options.local || (matches!(self.options.run, PlanRun::Workbook) && self.options.targets.is_none())
+    /// The file of the script of a run of one script
+    fn target_file(&self) -> Option<&str> {
+        match self.options.kind {
+            RunKind::Script(target) => self.files.get(target as usize).map(String::as_str),
+            _ => None,
+        }
     }
 
     /// Does a script stand in with its stored result whatever its key? A script of a connection that can't run does,
-    /// and so does a script of another connection than the targets of a run of a script: the targets scan its file,
-    /// a run of a script doesn't run a query on another connection for them unless it refreshes.
+    /// and so does a script of another connection than the one of a run of one script.
     fn stands_in(&self, script: u32) -> bool {
         let connection = self.connection_of(script);
-        if !self.host.can_run(connection) {
-            return true;
-        }
-        match (&self.options.run, self.options.targets.as_deref()) {
-            (PlanRun::Script(_), Some(targets)) => {
-                !targets.contains(&script) && targets.iter().all(|target| self.connection_of(*target) != connection)
-            }
-            _ => false,
-        }
+        !self.host.can_run(connection)
+            || matches!(self.options.kind, RunKind::Script(target) if self.connection_of(target) != connection)
     }
 
     /// The query of the result that a script shows if that result is the stored file of a name: it was read from the
@@ -537,8 +530,8 @@ impl<H: RunHost> Run<H> {
         if analyzed {
             self.host.workbook_changed(Vec::new(), true);
         }
-        // A run of the workbook plans what it can, a script that can't be planned leaves the others alone
-        let tolerant = self.tolerant() && targets.is_none();
+        // A plan of every script plans what it can, a script that can't be planned leaves the others alone
+        let tolerant = targets.is_none();
         let request =
             RunPlanRequest { targets, materialized: provided, mount_prefix, materialization_files: files, tolerant };
         let graph = self.workbook.try_borrow().map_err(|_| busy())?.plan_run(&request);
@@ -549,11 +542,11 @@ impl<H: RunHost> Run<H> {
     }
 
     /// The visualizations of the outputs of a plan, by node, and the scripts with a visualization that doesn't decode.
-    /// They must decode, also those of outputs that the run discards, a run of the workbook holds back or fails the
-    /// scripts whose visualizations don't decode instead. A run decodes them once per plan.
+    /// A run that names its scripts fails if one doesn't decode, also of an output that the run discards, the other runs
+    /// go on without these scripts. A run decodes them once per plan.
     fn visualizations(&self, graph: &ExecutionGraphT) -> Result<DecodedVisualizations, RunFailure> {
         let decoded = Self::decoded_visualizations(graph);
-        if !decoded.1.is_empty() && !self.tolerant() {
+        if !decoded.1.is_empty() && self.options.kind.names_scripts() {
             return Err(RunFailure::error("Invalid captured visualization metadata"));
         }
         Ok(decoded)
@@ -628,7 +621,7 @@ impl<H: RunHost> Run<H> {
         held: &BTreeSet<u32>,
     ) -> Result<(Vec<Option<ResultKey>>, Settled), RunFailure> {
         let count = self.files.len();
-        let statements = planned_statements(graph, &self.files, &self.options.run);
+        let statements = planned_statements(graph, &self.files, self.target_file());
         let follows = script_follows(graph, count);
         // A script of a connection that can't run doesn't run, nor does a script that is held back, the scripts that
         // follow it reuse their stored results: the script can't change what they read during the run
@@ -769,9 +762,9 @@ impl<H: RunHost> Run<H> {
         let outcome = match result {
             Ok(outputs) => {
                 // The run of a script shows the last output of the script
-                if let (PlanRun::Script(_), Some([target])) = (&self.options.run, self.options.targets.as_deref()) {
+                if let RunKind::Script(target) = self.options.kind {
                     if let (Some(Some(query_id)), Some(key)) =
-                        (outputs.get(*target as usize), self.keys.get(*target as usize))
+                        (outputs.get(target as usize), self.keys.get(target as usize))
                     {
                         if let Err(failure) = self.change(|workbook| workbook.register_query(*key, *query_id as u32)) {
                             self.log(
@@ -875,8 +868,8 @@ impl<H: RunHost> Run<H> {
     async fn plan_and_run(self: &Rc<Self>) -> Result<Vec<Option<QueryId>>, RunFailure> {
         let host = self.host.clone();
         let count = self.files.len();
-        // A run of the whole workbook replaces every result, a change of inputs or a run of targets only what it plans
-        let whole = self.options.inputs.is_none() && self.options.targets.is_none();
+        // The runs of every script replace every result, the others only what they plan
+        let whole = matches!(self.options.kind, RunKind::Workbook | RunKind::Open);
         self.emit(|state| {
             state.total_scripts = count;
             state.step = Some(RunStep::Analyzing);
@@ -915,57 +908,59 @@ impl<H: RunHost> Run<H> {
         if prepared != Ok(false) {
             host.workbook_changed(Vec::new(), true);
         }
-        // A run of the workbook leaves a script that doesn't analyze out of its plan, the script fails on its own
-        if !self.tolerant() {
+        // The other runs go on without a script that doesn't analyze
+        if self.options.kind.names_scripts() {
             prepared.map_err(RunFailure::error)?;
         }
         self.emit(|state| state.step = Some(RunStep::Planning));
         self.cooperate().await?;
 
-        // A change of inputs runs the scripts that it affects, with what they read. A run of targets runs them with the
-        // scripts that create or write the relations they read, a run of the workbook targets every script.
-        let mut targets = self.options.targets.clone();
-        if let Some(inputs) = &self.options.inputs {
-            let dataflow =
-                self.workbook.try_borrow().map_err(|_| RunFailure::error("The workbook is busy"))?.dataflow();
-            let affected = affected_scripts(&dataflow, inputs);
-            let total = affected.len();
-            self.emit(|state| state.total_scripts = total);
-            if affected.is_empty() {
-                return Ok(vec![None; count]);
+        // The scripts that the run targets, none for every script. The scripts that it names run with the scripts that
+        // create or write the relations they read.
+        let dataflow = || {
+            let workbook = self.workbook.try_borrow().map_err(|_| RunFailure::error("The workbook is busy"))?;
+            Ok::<_, RunFailure>(workbook.dataflow())
+        };
+        let mut targets = match &self.options.kind {
+            RunKind::Workbook | RunKind::Open => None,
+            RunKind::Scripts(scripts) => Some(required_scripts(&dataflow()?, scripts)),
+            RunKind::Script(script) => Some(required_scripts(&dataflow()?, &[*script])),
+            RunKind::Inputs(inputs) => {
+                let affected = affected_scripts(&dataflow()?, inputs);
+                let total = affected.len();
+                self.emit(|state| state.total_scripts = total);
+                if affected.is_empty() {
+                    return Ok(vec![None; count]);
+                }
+                Some(affected)
             }
-            targets = Some(affected);
-        } else if let Some(given) = &self.options.targets {
-            let dataflow =
-                self.workbook.try_borrow().map_err(|_| RunFailure::error("The workbook is busy"))?.dataflow();
-            targets = Some(required_scripts(&dataflow, given));
-        }
+        };
         // Without the mounts of the results, a plan with a materialization that would run fails
         let mount_prefix = host.mount_prefix().unwrap_or_default();
         // The plan of the targets checks the workbook and gives the result keys
         let mut graph = self.plan(targets.as_deref(), &[], &[], &mount_prefix)?;
-        if self.options.local {
+        let opens = self.options.kind == RunKind::Open;
+        if opens {
             *self.shown.borrow_mut() = Some(graph.clone());
         }
         let mut decoded = self.visualizations(&graph)?;
-        // The scripts that the run leaves out. A run of the workbook holds back the scripts that run only on request
-        // (`@manual`), its tolerant plan has them. A run of a shown workbook also holds back the scripts whose
-        // visualizations don't decode. A run of the workbook that isn't a shown one refuses the scripts that it can't
-        // plan, those whose analysis or references fail and those whose visualizations don't decode, and runs the
-        // others.
+        // The scripts that the run leaves out. A run of every script holds back the scripts that run only on request
+        // (`@manual`). The scripts that can't be planned, those whose analysis or references fail and those whose
+        // visualizations don't decode, fail on their own; a run that opens the workbook shows their stored results
+        // instead. A run that names its scripts failed above.
         let mut excluded: BTreeMap<u32, Exclusion> = BTreeMap::new();
-        if self.options.local {
+        if opens {
             let undecodable = "its visualization doesn't decode";
             excluded.extend(decoded.1.iter().map(|script| (*script, Exclusion::Held(undecodable))));
         }
-        if self.options.local || (self.tolerant() && targets.is_none()) {
+        if targets.is_none() {
             for (script, session) in self.sessions.iter().enumerate() {
                 if has_manual_tag(session.borrow().script()) {
                     excluded.insert(script as u32, Exclusion::Held("runs only on request"));
                 }
             }
         }
-        if !self.options.local && self.tolerant() {
+        if !opens && !self.options.kind.names_scripts() {
             for diagnostic in graph.diagnostics.iter().flatten().filter(|d| d.error && d.script != NONE) {
                 let message = diagnostic.message.clone().unwrap_or_else(|| "The script can't be planned".to_string());
                 excluded.entry(diagnostic.script).or_insert(Exclusion::Refused(message));
@@ -993,7 +988,7 @@ impl<H: RunHost> Run<H> {
         .map(|script| self.file(script))
         .collect();
         self.emit(|state| state.waiting_files = waiting);
-        if let (PlanRun::Script(target), Some(targets)) = (&self.options.run, targets.as_deref()) {
+        if let (Some(target), Some(targets)) = (self.target_file(), targets.as_deref()) {
             if targets.iter().all(|t| !nodes(&graph).iter().any(|node| node.script == *t)) {
                 return Err(RunFailure::plan(format!("{target} holds no statement")));
             }
@@ -1165,7 +1160,6 @@ impl<H: RunHost> Run<H> {
             }
         }
         if !skipped.is_empty() {
-            let local = self.options.local;
             // The scripts that a run of a shown workbook leaves out are done, they need no connection. So are the
             // scripts that a run holds back and those that follow them.
             let held_back: BTreeSet<u32> = skipped_nodes(&graph, &connection_ids, &held, |_| true)
@@ -1173,7 +1167,7 @@ impl<H: RunHost> Run<H> {
                 .filter_map(|node| nodes(&graph).get(*node as usize).map(|node| node.script))
                 .collect();
             let (done, need_connection): (Vec<u32>, Vec<u32>) =
-                skipped.iter().partition(|script| local || held_back.contains(script));
+                skipped.iter().partition(|script| opens || held_back.contains(script));
             let skipped_files: Vec<String> = need_connection.iter().map(|index| self.file(*index)).collect();
             self.emit(|state| {
                 state.completed_scripts += done.len();
@@ -1200,7 +1194,7 @@ impl<H: RunHost> Run<H> {
             };
             let described: Vec<String> =
                 skipped.iter().map(|index| format!("{} ({})", self.file(*index), reason(*index))).collect();
-            let message = if local {
+            let message = if opens {
                 "Showing the stored results of the scripts that don't run"
             } else {
                 "Skipping the scripts that don't run"
@@ -1214,7 +1208,7 @@ impl<H: RunHost> Run<H> {
                 self.script_event(&self.file(*index), &ScriptEvent::Skipped { reason: reason(*index) });
             }
             // A script that a run of a shown workbook leaves out shows its stored result
-            if local {
+            if opens {
                 self.read_stored(&graph, &decoded, &skipped, true).await?;
             }
         }
@@ -1248,7 +1242,7 @@ impl<H: RunHost> Run<H> {
             }
         }
         self.validate(graph, true)?;
-        let statements = planned_statements(graph, &self.files, &self.options.run);
+        let statements = planned_statements(graph, &self.files, self.target_file());
         for (script, node) in reads {
             // The file stays pinned until the run released its files
             let retained = self.retain_stored(script).await;
@@ -1369,7 +1363,7 @@ impl<H: RunHost> Run<H> {
         skip: BTreeSet<u32>,
     ) -> PlanContext {
         let count = self.files.len();
-        let statements = planned_statements(&graph, &self.files, &self.options.run);
+        let statements = planned_statements(&graph, &self.files, self.target_file());
         let mut nodes_of_script: Vec<Vec<usize>> = vec![Vec::new(); count];
         let mut output_nodes: Vec<Option<usize>> = vec![None; count];
         for (index, node) in nodes(&graph).iter().enumerate() {
@@ -1836,7 +1830,7 @@ impl<H: RunHost> Run<H> {
             "Running a plan of workbook scripts",
             vec![
                 detail("workbookId", self.workbook_id.clone()),
-                detail("run", self.options.run.name()),
+                detail("run", run_name(self.target_file())),
                 detail("scripts", planned.to_string()),
                 detail("nodes", nodes(graph).len().to_string()),
                 detail("edges", edges(graph).len().to_string()),

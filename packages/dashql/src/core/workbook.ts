@@ -39,7 +39,6 @@ export type {
     RunWorkbookOptions,
     WorkbookRunFailure,
     WorkbookRunFailureKind,
-    WorkbookRunKind,
     WorkbookRunPhase,
     WorkbookRunState,
     WorkbookRunStep,

@@ -100,7 +100,7 @@ interface Execution {
     readonly state: core.WorkbookRunState | null;
     readonly busy: boolean;
     /// Does a run hold the workbook?
-    readonly held: boolean;
+    readonly active: boolean;
     start(options?: { inputs?: string[] }): Promise<RunResult>;
     stop(): void;
 }
@@ -138,7 +138,7 @@ describe('the runs of workbooks of the runtime', () => {
         return {
             get state() { return core.store.get('run', workbookId)?.state ?? null; },
             get busy() { return core.store.get('run', workbookId)?.state?.busy ?? false; },
-            get held() { return core.store.get('run', workbookId)?.held != null; },
+            get active() { return core.store.get('run', workbookId)?.active ?? false; },
             start: options => core.runWorkbook(workbookId, { inputs: options?.inputs }),
             stop: () => core.module.stopRun(workbookId),
         };
@@ -196,7 +196,7 @@ describe('the runs of workbooks of the runtime', () => {
             expect(current.state?.phase).toBe('running');
         });
         expect(current.busy).toBe(true);
-        expect(current.held).toBe(true);
+        expect(current.active).toBe(true);
     }
 
     it('starts no run without the compute database that reads the cached results', async () => {
@@ -205,7 +205,7 @@ describe('the runs of workbooks of the runtime', () => {
         const run = await current.start();
         expect(run.outcome.refused).toBe('the compute database is not set up');
         expect(current.state).toBeNull();
-        expect(current.held).toBe(false);
+        expect(current.active).toBe(false);
     });
 
     it('stops every run when the runtime is destroyed', async () => {
@@ -234,7 +234,7 @@ describe('the runs of workbooks of the runtime', () => {
         fixtures[0].execution.resolve();
         expect((await first).outcome).toMatchObject({ refused: null, failure: null });
         expect(current.state?.phase).toBe('succeeded');
-        expect(current.held).toBe(false);
+        expect(current.active).toBe(false);
     });
 
     it.each(['execution', 'cancellation'] as const)('keeps stopping busy until both promises drain, with %s settling first', async first => {
@@ -265,7 +265,7 @@ describe('the runs of workbooks of the runtime', () => {
         expect((await run).outcome.failure?.kind).toBe('cancelled');
         expect(current.state?.phase).toBe('cancelled');
         expect(current.busy).toBe(false);
-        expect(current.held).toBe(false);
+        expect(current.active).toBe(false);
         expect(f.executeQuery).toHaveBeenCalledTimes(1);
 
         expect((await current.start()).outcome.failure).toBeNull();
@@ -391,7 +391,7 @@ describe('the runs of workbooks of the runtime', () => {
         // Once the stopped run drained, the change runs, no script reads the input
         f.execution.resolve();
         f.cancellation.resolve();
-        await vi.waitFor(() => expect(view()?.held).toBeNull());
+        await vi.waitFor(() => expect(view()?.active).toBe(false));
         expect(view()).toMatchObject({ pendingInputs: [], busyInputs: [], state: { phase: 'succeeded' } });
     });
 
@@ -481,7 +481,7 @@ describe('the runs of scripts of the runtime', () => {
         expect(query.status).toBe(QueryExecutionStatus.SUCCEEDED);
         expect(query.queryMetadata).toMatchObject({ queryType: QueryType.USER_PROVIDED, workbookId: f.workbookId, issuer: expect.any(String) });
         expect(f.core.table(query.resultTable?.id)?.numRows).toBe(1);
-        expect(f.core.store.get('run', f.workbookId)?.held).toBeNull();
+        expect(f.core.store.get('run', f.workbookId)?.active).toBe(false);
         // The script has a trace of its own, the card of the script shows the log messages of its statements under it
         expect(query.traceId).toBeGreaterThan(0);
         const traceLogs = f.core.logger.buffer.collectTraceLogs(query.traceId);
@@ -794,7 +794,7 @@ describe('the runs of scripts of the runtime', () => {
         expect(f.executeQuery).not.toHaveBeenCalled();
         // The read reports its progress like a run of the workbook, over the scripts that it looked at
         await vi.waitFor(() => expect(f.core.store.get('run', f.workbookId)).toMatchObject({
-            held: null, state: { phase: 'succeeded', busy: false, completedScripts: 2, totalScripts: 2, skippedScripts: 0 },
+            active: false, state: { phase: 'succeeded', busy: false, completedScripts: 2, totalScripts: 2, skippedScripts: 0 },
         }));
         await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ name, current: false }));
         // Showing it again reads nothing, a run computes the result of the outdated key anew

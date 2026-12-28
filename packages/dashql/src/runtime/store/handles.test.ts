@@ -136,7 +136,7 @@ describe('The handles of a runtime', () => {
         const run = await rt.runWorkbook(workbook.workbookId);
         expect(run.outcome.refused).toBeNull();
         expect(stream.read).toHaveBeenCalled();
-        expect(rt.store.get('run', workbook.workbookId)?.held).toBeNull();
+        expect(rt.store.get('run', workbook.workbookId)?.active).toBe(false);
         expect(rt.connection(connectionId).queriesFinishedOrdered.length).toBeGreaterThan(0);
 
         // A query that finished and one that stays active, on the query executor of the runtime

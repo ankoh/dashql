@@ -31,25 +31,6 @@ pub(super) fn file_of(files: &[String], index: u32) -> String {
     files.get(index as usize).cloned().unwrap_or_else(|| format!("script {index}"))
 }
 
-/// The run of a plan: of the whole workbook or of a target script
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum PlanRun {
-    /// A run of the workbook, of every script or of the scripts that a change of inputs affects
-    Workbook,
-    /// A run of a script, the file of the target
-    Script(String),
-}
-
-impl PlanRun {
-    /// The run as the log names it
-    pub fn name(&self) -> String {
-        match self {
-            PlanRun::Workbook => "workbook".to_string(),
-            PlanRun::Script(target) => format!("script {target}"),
-        }
-    }
-}
-
 /// A scan of a materialized result by a statement
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StatementScan {
@@ -64,8 +45,8 @@ pub struct StatementScan {
 /// Where a statement of a plan comes from
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedStatement {
-    /// The run of the plan
-    pub run: PlanRun,
+    /// The file of the script that a run of one script runs, none for a run of the workbook
+    pub target: Option<String>,
     /// The node of the plan
     pub node: u32,
     /// The file of the script of the statement
@@ -120,10 +101,7 @@ impl PlannedStatement {
         if self.result {
             first.push_str(", the result of the script");
         }
-        match &self.run {
-            PlanRun::Workbook => first.push_str(", run of the workbook"),
-            PlanRun::Script(target) => first.push_str(&format!(", run of {target}")),
-        }
+        first.push_str(&format!(", run of {}", self.target.as_deref().unwrap_or("the workbook")));
         let mut parts = vec![first];
         if self.cached {
             parts.push("reads the stored result of the script".to_string());
@@ -152,9 +130,9 @@ impl PlannedStatement {
 
     /// Who issued the statement, the history shows it
     pub fn issuer(&self) -> String {
-        match &self.run {
-            PlanRun::Workbook => "Workbook run".to_string(),
-            PlanRun::Script(target) => format!("Run of {target}"),
+        match &self.target {
+            Some(target) => format!("Run of {target}"),
+            None => "Workbook run".to_string(),
         }
     }
 
@@ -167,7 +145,7 @@ impl PlannedStatement {
             .collect();
         let after: Vec<String> = self.after.iter().map(|(node, reason)| format!("{node} {reason}")).collect();
         vec![
-            ("run".to_string(), self.run.name()),
+            ("run".to_string(), run_name(self.target.as_deref())),
             ("node".to_string(), self.node.to_string()),
             ("script".to_string(), self.script.clone()),
             ("statement".to_string(), format!("{}/{}", self.statement, self.statements)),
@@ -182,8 +160,13 @@ impl PlannedStatement {
     }
 }
 
-/// Where the statements of a plan come from, one per node
-pub fn planned_statements(graph: &ExecutionGraphT, files: &[String], run: &PlanRun) -> Vec<PlannedStatement> {
+/// A run as the log names it, by the file of its script if it runs only one
+pub(super) fn run_name(target: Option<&str>) -> String {
+    target.map_or("workbook".to_string(), |target| format!("script {target}"))
+}
+
+/// Where the statements of a plan come from, one per node. `target` is the file of the script of a run of one script.
+pub fn planned_statements(graph: &ExecutionGraphT, files: &[String], target: Option<&str>) -> Vec<PlannedStatement> {
     let nodes = nodes(graph);
     let mut statements_of: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for (index, node) in nodes.iter().enumerate() {
@@ -217,7 +200,7 @@ pub fn planned_statements(graph: &ExecutionGraphT, files: &[String], run: &PlanR
                 })
                 .collect();
             PlannedStatement {
-                run: run.clone(),
+                target: target.map(str::to_string),
                 node: index as u32,
                 script: file_of(files, node.script),
                 statement: position as u32 + 1,

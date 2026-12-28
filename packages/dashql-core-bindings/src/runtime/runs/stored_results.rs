@@ -19,10 +19,9 @@ use dashql_core_runtime::connections::label::is_hyper_wasm_connection;
 use dashql_core_runtime::executor::StoredFile;
 use dashql_core_runtime::host::{Host, LocalFuture, LogLevel};
 use dashql_core_runtime::workbook::{ScriptStoredResult, WorkbookScript};
-use dashql_core_runtime::workbook_run::{start_run, PlanRun, RunOptions};
+use dashql_core_runtime::workbook_run::{RunKind, RunOptions};
 
-use super::view::WorkbookRunKind;
-use super::{HeldRun, Runs};
+use super::Runs;
 use crate::runtime::results;
 use crate::runtime::workbooks::Changed;
 
@@ -108,10 +107,10 @@ impl Runs {
             };
             // A run of the workbook uses its mount, removing files would make the next use refresh it while the queries
             // of the run use the compute database. The run removes the garbage once it ended (`vacuum`).
-            let held = runs
+            let active = runs
                 .upgrade()
-                .is_none_or(|runs| runs.read(&workbook_id, |entry| entry.is_some_and(|entry| entry.held.is_some())));
-            if let (Some(listing), false) = (&listing, held) {
+                .is_none_or(|runs| runs.read(&workbook_id, |entry| entry.is_some_and(|entry| entry.active.is_some())));
+            if let (Some(listing), false) = (&listing, active) {
                 results::remove_garbage(&platform, &workbook_id, listing).await;
             }
             let file =
@@ -257,46 +256,10 @@ impl Runs {
             "Showing a workbook, running it on the embedded Hyper",
             &[("workbookId", workbook_id), ("online", &embedded.join(", "))],
         );
-        let telemetry = self.run_telemetry(workbook_id, "open");
-        let host = self.host(&scope, workbook_id, Some(embedded.clone()), None, telemetry.clone());
-        let number = host.number;
-        let options = RunOptions {
-            run: PlanRun::Workbook,
-            targets: None,
-            inputs: None,
-            refresh: false,
-            local: true,
-            reports_state: true,
-        };
-        let (handle, run) = start_run(Rc::new(host), scope.workbook.clone(), options);
-        self.update(workbook_id, |entry| {
-            entry.held = Some(HeldRun {
-                kind: WorkbookRunKind::Open,
-                number,
-                handle: Rc::new(handle),
-                connections: embedded.clone(),
-                online: embedded,
-                inputs: Vec::new(),
-                telemetry: telemetry.clone(),
-            });
-        });
-        let runs = self.clone();
-        let workbook_id = workbook_id.to_string();
+        let options = RunOptions { kind: RunKind::Open, refresh: false };
+        let run = self.start(workbook_id, &scope.workbook, options, Some(embedded.clone()), embedded, None);
         self.platform.spawn(Box::pin(async move {
-            let result = run.await;
-            if let Some(telemetry) = &telemetry {
-                telemetry.finish(&result);
-            }
-            if let Some(failure) = &result.failure {
-                runs.log(
-                    LogLevel::Info,
-                    "Showing a workbook failed",
-                    &[("workbookId", &workbook_id), ("error", &failure.message)],
-                );
-            }
-            runs.release(&workbook_id, number);
-            // The scripts that ran replaced their stored results
-            runs.vacuum(&workbook_id).await;
+            run.await;
         }));
     }
 

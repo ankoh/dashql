@@ -370,14 +370,14 @@ export function useWorkbookExecution(workbookId: string | null) {
     const run = useWorkbookRun(workbookId);
     const ready = useComputeReady();
     const state = run?.state ?? null;
-    const held = run?.held != null;
+    const runActive = run?.active ?? false;
     return React.useMemo(() => {
         const busy = state?.busy ?? false;
         return {
             state,
             busy,
             ready,
-            runActive: busy || held,
+            runActive,
             start: (options?: WorkbookExecutionOptions) => {
                 if (workbookId == null) return;
                 // A failed statement and a failed plan show on their scripts, a run that fails otherwise shows as an error
@@ -392,7 +392,7 @@ export function useWorkbookExecution(workbookId: string | null) {
             },
             stop: () => { if (workbookId != null) runtime.stopRun(workbookId); },
         };
-    }, [state, held, runtime, workbookId, ready]);
+    }, [state, runActive, runtime, workbookId, ready]);
 }
 
 /// Run a script of a workbook with the scripts it references, a refresh reads no cached results. Resolves once the run
