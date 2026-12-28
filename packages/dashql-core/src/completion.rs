@@ -2,8 +2,7 @@
 //!
 //! Completion collects candidates from the expected grammar symbols at the cursor (probed through
 //! the LR automaton), the name search indexes of the script and the catalog, and the name scopes
-//! around the cursor. Candidates are scored by tags and the top k are selected by score, ties are ranked
-//! by name.
+//! around the cursor. The top k are selected by their `Rank`, ties by name.
 
 // Bison names some symbol kinds in mixed case (S_Op)
 #![allow(non_upper_case_globals)]
@@ -30,42 +29,14 @@ use dashql_parser::parser::probe::{self, PrefixSnapshot};
 use dashql_parser::scanner::Symbol;
 use dashql_parser::symbol_kind::*;
 use dashql_parser::SymbolKind;
-use std::cmp::Ordering;
+use std::cmp::{Ordering, Reverse};
 use std::sync::Arc;
-
-/// A score value
-pub type Score = u32;
-
-// Keyword prevalence modifiers: "se" should suggest "select" before "set". Other keywords have none.
-const KEYWORD_A: Score = 4;
-const KEYWORD_B: Score = 3;
-const KEYWORD_C: Score = 2;
-
-// Base score of a name: is it what the strategy looks for?
-const NAME_UNLIKELY: Score = 10;
-const NAME_LIKELY: Score = 20;
-
-// Fine-granular score modifiers
-const SUBSTRING_SCORE_MODIFIER: Score = 30;
-const PREFIX_SCORE_MODIFIER: Score = 5;
-const EXACT_MATCH_SCORE_MODIFIER: Score = 15;
-const KEYWORD_SUBSTRING_BONUS: Score = 17;
-const THROUGH_CATALOG_SCORE_MODIFIER: Score = 2;
-const RESOLVING_TABLE_SCORE_MODIFIER: Score = 5;
-const UNRESOLVED_PEER_SCORE_MODIFIER: Score = 1;
-const DOT_RESOLUTION_SCORE_MODIFIER: Score = 2;
-const IN_NAME_SCOPE_SCORE_MODIFIER: Score = 10;
-
-// Suffix-probe modifiers
-const SUFFIX_INCOMPATIBLE_PENALTY: Score = 15;
-const SUFFIX_DEPTH_MANY_BONUS: Score = 1;
-
-// Identity candidate scores
-const IDENTITY_SCORE_TABLE_REF: Score = 50;
-const IDENTITY_SCORE_COLUMN_REF: Score = 59;
 
 /// Longer identity candidates are dropped (e.g. an unterminated delimited identifier)
 const MAX_IDENTITY_LENGTH: usize = 64;
+
+/// The catalog objects that a candidate shows at most
+const MAX_CANDIDATE_OBJECTS: usize = 24;
 
 /// The candidate tags, a bitset of `CandidateTag`
 pub type CandidateTags = u32;
@@ -74,31 +45,86 @@ fn has(tags: CandidateTags, tag: CandidateTag) -> bool {
     tags & tag.0 != 0
 }
 
-/// The score of the tags of a candidate
-fn compute_candidate_score(tags: CandidateTags) -> Score {
-    let mut score: Score = 0;
-    let add = |score: &mut Score, tag: CandidateTag, value: Score| {
-        if has(tags, tag) {
-            *score += value;
+/// What a candidate is, the last comes first
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum CandidateKind {
+    /// A name that the strategy doesn't look for
+    #[default]
+    UnlikelyName,
+    Keyword,
+    /// A name that the strategy looks for
+    LikelyName,
+}
+
+/// What orders the candidates: true comes before false, the first field that differs decides. See
+/// docs/design/core_completion_ranking.md.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Rank {
+    /// The text of the user, where it comes before everything else
+    keeps_text: bool,
+    /// The candidate contains the typed text
+    matches: bool,
+    /// The candidate is the typed text
+    exact: bool,
+    /// The token after the cursor can follow the candidate
+    fits: bool,
+    /// A name of the name scopes at the cursor
+    in_scope: bool,
+    kind: CandidateKind,
+    /// The candidate begins with the typed text
+    prefix: bool,
+    /// The text of the user, where it competes with the others
+    typed: bool,
+    /// A table that has a column which the script misses
+    resolves_column: bool,
+    /// A column of such a table
+    unresolved_peer: bool,
+    /// How common a keyword is, 0 for the others
+    prevalence: u8,
+    /// A name of the catalog, not only of the script
+    through_catalog: bool,
+    /// More than one token after the cursor can follow the keyword
+    fits_deep: bool,
+}
+
+impl Rank {
+    fn new(kind: CandidateKind, tags: CandidateTags) -> Self {
+        Self {
+            matches: has(tags, CandidateTag::SUBSTRING_MATCH),
+            exact: has(tags, CandidateTag::EXACT_MATCH),
+            fits: !has(tags, CandidateTag::SUFFIX_INCOMPATIBLE),
+            in_scope: has(tags, CandidateTag::IN_NAME_SCOPE),
+            kind,
+            prefix: has(tags, CandidateTag::PREFIX_MATCH),
+            resolves_column: has(tags, CandidateTag::RESOLVING_TABLE),
+            unresolved_peer: has(tags, CandidateTag::UNRESOLVED_PEER),
+            through_catalog: has(tags, CandidateTag::THROUGH_CATALOG),
+            fits_deep: has(tags, CandidateTag::SUFFIX_DEPTH_MANY),
+            ..Self::default()
         }
-    };
-    add(&mut score, CandidateTag::KEYWORD_C, KEYWORD_C);
-    add(&mut score, CandidateTag::KEYWORD_B, KEYWORD_B);
-    add(&mut score, CandidateTag::KEYWORD_A, KEYWORD_A);
-    add(&mut score, CandidateTag::SUBSTRING_MATCH, SUBSTRING_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::PREFIX_MATCH, PREFIX_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::EXACT_MATCH, EXACT_MATCH_SCORE_MODIFIER);
-    if has(tags, CandidateTag::EXPECTED_PARSER_SYMBOL) && has(tags, CandidateTag::SUBSTRING_MATCH) {
-        score += KEYWORD_SUBSTRING_BONUS;
     }
-    add(&mut score, CandidateTag::THROUGH_CATALOG, THROUGH_CATALOG_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::RESOLVING_TABLE, RESOLVING_TABLE_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::UNRESOLVED_PEER, UNRESOLVED_PEER_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::DOT_RESOLUTION, DOT_RESOLUTION_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::IN_NAME_SCOPE, IN_NAME_SCOPE_SCORE_MODIFIER);
-    add(&mut score, CandidateTag::SUFFIX_DEPTH_MANY, SUFFIX_DEPTH_MANY_BONUS);
-    let penalty = if has(tags, CandidateTag::SUFFIX_INCOMPATIBLE) { SUFFIX_INCOMPATIBLE_PENALTY } else { 0 };
-    score.saturating_sub(penalty)
+
+    /// The rank of a keyword. How common it is says nothing about one that neither matches nor fits.
+    fn of_keyword(keyword: SymbolKind, tags: CandidateTags) -> Self {
+        let rank = Self::new(CandidateKind::Keyword, tags);
+        let prevalence = if rank.matches || rank.fits { keyword_prevalence(keyword) } else { 0 };
+        Self { prevalence, ..rank }
+    }
+
+    /// The rank of the text that the user typed. It stays first where the user names something and where anything can
+    /// stand. In a column reference only names in scope and exact matches come before it. In a table reference all
+    /// tables that match do, and the keywords that begin with it.
+    fn of_typed_text(strategy: CompletionStrategy, at_definition: bool) -> Self {
+        let typed = Self { matches: true, fits: true, typed: true, ..Self::default() };
+        match strategy {
+            _ if at_definition => Self { keeps_text: true, ..typed },
+            CompletionStrategy::COLUMN_REF => Self { kind: CandidateKind::LikelyName, prefix: true, ..typed },
+            CompletionStrategy::TABLE_REF | CompletionStrategy::TABLE_REF_ALIAS => {
+                Self { kind: CandidateKind::Keyword, ..typed }
+            }
+            _ => Self { keeps_text: true, ..typed },
+        }
+    }
 }
 
 /// The kinds of names that a strategy looks for, a bitset of `NameTag`
@@ -110,15 +136,15 @@ fn likely_name_kinds(strategy: CompletionStrategy) -> u8 {
     }
 }
 
-/// The prevalence of a keyword
-fn keyword_prevalence(keyword: SymbolKind) -> CandidateTag {
+/// How common a keyword is: "se" should suggest "select" before "set"
+fn keyword_prevalence(keyword: SymbolKind) -> u8 {
     match Keyword::base(keyword) {
-        S_SELECT | S_FROM | S_WHERE => CandidateTag::KEYWORD_A,
-        S_AND | S_GROUP_P | S_ORDER => CandidateTag::KEYWORD_B,
+        S_SELECT | S_FROM | S_WHERE => 3,
+        S_AND | S_GROUP_P | S_ORDER => 2,
         // Not END, it also begins a statement and would come before SET and WITH there
         S_AS | S_ASC_P | S_BY | S_CASE | S_CAST | S_DESC_P | S_LIKE | S_LIMIT | S_OFFSET | S_OR | S_SET | S_THEN
-        | S_WHEN | S_WITH => CandidateTag::KEYWORD_C,
-        _ => CandidateTag::NONE,
+        | S_WHEN | S_WITH => 1,
+        _ => 0,
     }
 }
 
@@ -324,8 +350,8 @@ pub struct Candidate {
     pub target_location_qualified: SymbolSpan,
     /// The catalog objects (indices into the candidate objects)
     pub catalog_objects: Vec<usize>,
-    /// The score, higher is better
-    pub score: Score,
+    /// The rank, greater is better
+    pub rank: Rank,
     /// The keyword symbol of keyword candidates
     pub keyword_symbol: Option<SymbolKind>,
     /// The keyword continuation (e.g. "by")
@@ -348,19 +374,19 @@ impl Candidate {
             target_location: location,
             target_location_qualified: qualified,
             catalog_objects: Vec::new(),
-            score: 0,
+            rank: Rank::default(),
             keyword_symbol: None,
             keyword_continuation: None,
         }
     }
 }
 
-/// The rank of candidates, greater is better: higher scores, then smaller names in case-insensitive order, then in
+/// The order of candidates, greater is better: their rank, then smaller names in case-insensitive order, then in
 /// byte order. Names are unique among the candidates of the name indexes, but a keyword or the identity candidate
 /// may spell the same; keywords rank before names, the rest by their tags.
 fn candidate_cmp(l: &Candidate, r: &Candidate) -> Ordering {
-    l.score
-        .cmp(&r.score)
+    l.rank
+        .cmp(&r.rank)
         .then_with(|| ci_cmp(r.completion_text.as_bytes(), l.completion_text.as_bytes()))
         .then_with(|| r.completion_text.cmp(&l.completion_text))
         .then_with(|| l.keyword_symbol.is_some().cmp(&r.keyword_symbol.is_some()))
@@ -891,22 +917,11 @@ impl<'c, 'a> Completion<'c, 'a> {
                     symbol_text = &[];
                 }
                 if !symbol_text.is_empty() {
-                    let identity_score = if completion.at_definition {
-                        Score::MAX
-                    } else {
-                        match completion.strategy {
-                            CompletionStrategy::TABLE_REF | CompletionStrategy::TABLE_REF_ALIAS => {
-                                IDENTITY_SCORE_TABLE_REF
-                            }
-                            CompletionStrategy::COLUMN_REF => IDENTITY_SCORE_COLUMN_REF,
-                            _ => Score::MAX,
-                        }
-                    };
                     let location = Self::symbol_location(&sym);
                     let mut identity =
                         Candidate::new(text_arc(symbol_text), 0, CandidateTag::IDENTITY.0, location, location);
                     identity.completion_text_is_verbatim = true;
-                    identity.score = identity_score;
+                    identity.rank = Rank::of_typed_text(completion.strategy, completion.at_definition);
                     completion.candidate_heap.insert(identity);
                 }
             }
@@ -987,22 +1002,15 @@ impl<'c, 'a> Completion<'c, 'a> {
             let symbol_prefix = target.text_offset.max(symbol_ofs) - symbol_ofs;
             trim_double_quotes(self.text_at(symbol_ofs, symbol_prefix))
         };
-        let keyword_tags = |keyword: SymbolKind, text: &str| -> CandidateTags {
-            let mut tags = CandidateTag::EXPECTED_PARSER_SYMBOL.0 | keyword_prevalence(keyword).0;
-            match target.relative_pos {
+        let keyword_tags = |text: &str| -> CandidateTags {
+            let at_symbol = matches!(
+                target.relative_pos,
                 RelativeSymbolPosition::BEGIN_OF_SYMBOL
-                | RelativeSymbolPosition::MID_OF_SYMBOL
-                | RelativeSymbolPosition::END_OF_SYMBOL => {
-                    let typed = typed_text;
-                    if !typed.is_empty() {
-                        if let Some(t) = match_tags(text.as_bytes(), typed) {
-                            tags |= t;
-                        }
-                    }
-                    tags
-                }
-                _ => tags,
-            }
+                    | RelativeSymbolPosition::MID_OF_SYMBOL
+                    | RelativeSymbolPosition::END_OF_SYMBOL
+            );
+            let tags = if at_symbol && !typed_text.is_empty() { match_tags(text.as_bytes(), typed_text) } else { None };
+            tags.unwrap_or(CandidateTag::NONE.0)
         };
 
         let target_loc = if self.between_symbols {
@@ -1051,7 +1059,7 @@ impl<'c, 'a> Completion<'c, 'a> {
         }
 
         for (i, &(expected, name)) in keywords.iter().enumerate() {
-            let mut tags = keyword_tags(expected, name);
+            let mut tags = keyword_tags(name);
             // A leading FROM is no proactive suggestion outside of a SELECT
             if expected == S_FROM && !inside_select && !has(tags, CandidateTag::SUBSTRING_MATCH) {
                 continue;
@@ -1064,7 +1072,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                 }
             }
             let mut candidate = Candidate::new(Arc::from(name), 0, tags, target_loc, target_loc);
-            candidate.score = compute_candidate_score(tags);
+            candidate.rank = Rank::of_keyword(expected, tags);
             candidate.keyword_symbol = Some(expected);
             self.candidate_heap.insert(candidate);
         }
@@ -1639,10 +1647,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                     self.resolve_schema_tables(analyzed, a, &mut tables);
                     for (loc, through_catalog) in tables {
                         let Some(table) = self.table(loc) else { continue };
-                        let mut tags = CandidateTag::DOT_RESOLUTION.0;
-                        if through_catalog {
-                            tags |= CandidateTag::THROUGH_CATALOG.0;
-                        }
+                        let tags = if through_catalog { CandidateTag::THROUGH_CATALOG.0 } else { CandidateTag::NONE.0 };
                         dot_candidates.push(DotCandidate {
                             name: table.table_name.table_name.text.clone(),
                             candidate_tags: tags,
@@ -1651,10 +1656,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                         });
                     }
                     for (name, schema_id, through_catalog) in self.resolve_database_schemas(analyzed, a) {
-                        let mut tags = CandidateTag::DOT_RESOLUTION.0;
-                        if through_catalog {
-                            tags |= CandidateTag::THROUGH_CATALOG.0;
-                        }
+                        let tags = if through_catalog { CandidateTag::THROUGH_CATALOG.0 } else { CandidateTag::NONE.0 };
                         dot_candidates.push(DotCandidate {
                             name,
                             candidate_tags: tags,
@@ -1670,10 +1672,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                     self.resolve_qualified_schema_tables(analyzed, a, b, &mut tables);
                     for (loc, through_catalog) in tables {
                         let Some(table) = self.table(loc) else { continue };
-                        let mut tags = CandidateTag::DOT_RESOLUTION.0;
-                        if through_catalog {
-                            tags |= CandidateTag::THROUGH_CATALOG.0;
-                        }
+                        let tags = if through_catalog { CandidateTag::THROUGH_CATALOG.0 } else { CandidateTag::NONE.0 };
                         dot_candidates.push(DotCandidate {
                             name: table.table_name.table_name.text.clone(),
                             candidate_tags: tags,
@@ -1685,7 +1684,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                 _ => {}
             },
             CursorContext::ColumnRef { .. } | CursorContext::AliasDot => {
-                let local_tags = CandidateTag::DOT_RESOLUTION.0 | CandidateTag::IN_NAME_SCOPE.0;
+                let local_tags = CandidateTag::IN_NAME_SCOPE.0;
                 // The columns of a FROM item
                 let add_source =
                     |completion: &mut Self, dots: &mut Vec<DotCandidate>, source: &ScopeSource| match &source.table {
@@ -1865,10 +1864,11 @@ impl<'c, 'a> Completion<'c, 'a> {
     fn column_dot_candidate(&self, analyzed: &AnalyzedScript, name: &Arc<str>, loc: ColumnLoc) -> Option<DotCandidate> {
         let decl = self.table(loc.table)?;
         decl.table_columns.get(loc.column as usize)?;
-        let mut tags = CandidateTag::DOT_RESOLUTION.0;
-        if decl.table_id.origin != analyzed.catalog_entry_id() {
-            tags |= CandidateTag::THROUGH_CATALOG.0;
-        }
+        let tags = if decl.table_id.origin != analyzed.catalog_entry_id() {
+            CandidateTag::THROUGH_CATALOG.0
+        } else {
+            CandidateTag::NONE.0
+        };
         Some(DotCandidate {
             name: name.clone(),
             candidate_tags: tags,
@@ -1877,34 +1877,24 @@ impl<'c, 'a> Completion<'c, 'a> {
         })
     }
 
-    /// Score all candidates and select the top k
+    /// Rank all candidates and select the top k
     fn select_top_candidates(&mut self) {
         let likely_kinds = likely_name_kinds(self.strategy);
-        // Objects with higher scores first, then in the order they were found
-        let mut object_heap =
-            TopKHeap::new(24, |l: &(usize, Score), r: &(usize, Score)| l.1.cmp(&r.1).then(r.0.cmp(&l.0)));
         for candidate in &mut self.candidates {
-            let base_score = match candidate.name_kinds {
-                0 => 0,
-                kinds if kinds & likely_kinds != 0 => NAME_LIKELY,
-                _ => NAME_UNLIKELY,
-            };
-            // The top catalog objects
-            object_heap.clear();
-            for &co in &candidate.catalog_objects {
-                let Some(object) = self.candidate_objects.get(co) else { continue };
-                object_heap.insert((co, compute_candidate_score(object.candidate_tags)));
-            }
-            let objects: Vec<(usize, Score)> = object_heap.finish().clone();
-            candidate.catalog_objects = objects.iter().map(|&(co, _)| co).collect();
-            // The score of the last, i.e. the lowest, of the top objects (see docs/design/core_quirks.md)
-            let object_score = match objects.last() {
-                Some(&(_, score)) => score,
-                None => compute_candidate_score(candidate.candidate_tags),
-            };
-            candidate.score = base_score + object_score;
-            let candidate = candidate.clone();
-            self.candidate_heap.insert(candidate);
+            let likely = candidate.name_kinds & likely_kinds != 0;
+            let kind = if likely { CandidateKind::LikelyName } else { CandidateKind::UnlikelyName };
+            // The best objects first, otherwise in the order they were found
+            let mut objects: Vec<(Rank, usize)> = candidate
+                .catalog_objects
+                .iter()
+                .filter_map(|&co| Some((Rank::new(kind, self.candidate_objects.get(co)?.candidate_tags), co)))
+                .collect();
+            objects.sort_by_key(|&(rank, _)| Reverse(rank));
+            objects.truncate(MAX_CANDIDATE_OBJECTS);
+            candidate.catalog_objects = objects.iter().map(|&(_, co)| co).collect();
+            // A name is as good as its worst object (see docs/design/core_quirks.md)
+            candidate.rank = objects.last().map_or(Rank::new(kind, candidate.candidate_tags), |&(rank, _)| rank);
+            self.candidate_heap.insert(candidate.clone());
         }
         self.candidate_heap.finish();
         self.top_candidates = self.candidate_heap.take_entries();

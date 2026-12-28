@@ -35,22 +35,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: cardinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -91,22 +91,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: cardinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -147,22 +147,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: cardinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -207,22 +207,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: cardinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -255,22 +255,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: natural
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: binary
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -307,22 +307,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: natural
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -355,22 +355,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: natural
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: binary
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -405,22 +405,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: cardinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -455,22 +455,22 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: cardinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []

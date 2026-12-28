@@ -30,26 +30,26 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "y."
           objects:
             - type: column
               id: "256.65536.1:1.0"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: y.a
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · u"
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "y."
           objects:
             - type: column
               id: "256.65536.1:1.1"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: y.c
               qualified-idx: 1
               prefer-qualified: 1
@@ -86,13 +86,13 @@ completion-snapshots:
       entries:
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
           location: "c"
           location-qualified: "y.c"
           objects:
             - type: column
               id: "256.65536.1:1.1"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG,IN_NAME_SCOPE,EXACT_MATCH]
               qualified: y.c
               qualified-idx: 1
               prefer-qualified: 1
@@ -145,17 +145,17 @@ completion-snapshots:
           location-qualified: "c"
           objects: []
         - value: case
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "c"
           location-qualified: "c"
           objects: []
         - value: cast
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "c"
           location-qualified: "c"
           objects: []
         - value: cache
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "c"
           location-qualified: "c"
           objects: []
@@ -184,38 +184,31 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: like
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: between
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: glob
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: ilike
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: in
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: null
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: similar
           keyword-continuation: to
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -245,29 +238,26 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: not
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "no"
           location-qualified: "no"
           objects: []
         - value: notnull
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "no"
           location-qualified: "no"
           objects: []
         - value: and
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "no"
           location-qualified: "no"
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "no"
           location-qualified: "no"
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "no"
           location-qualified: "no"
           objects: []
@@ -297,27 +287,23 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: between
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "bet"
           location-qualified: "bet"
           objects: []
         - value: like
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "bet"
           location-qualified: "bet"
           objects: []
         - value: glob
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: "bet"
           location-qualified: "bet"
           objects: []
         - value: ilike
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: "bet"
           location-qualified: "bet"
           objects: []
         - value: in
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: "bet"
           location-qualified: "bet"
           objects: []
@@ -367,17 +353,17 @@ completion-snapshots:
           location-qualified: "myc"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "myc"
           location-qualified: "myc"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "myc"
           location-qualified: "myc"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "myc"
           location-qualified: "myc"
           objects: []
@@ -437,17 +423,17 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "integer · myv"
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "myc"
           location-qualified: "myc"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "myc"
           location-qualified: "myc"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "myc"
           location-qualified: "myc"
           objects: []
@@ -491,17 +477,14 @@ completion-snapshots:
           location-qualified: "tot"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "tot"
           location-qualified: "tot"
           objects: []
         - value: case
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "tot"
           location-qualified: "tot"
           objects: []
         - value: cast
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "tot"
           location-qualified: "tot"
           objects: []
@@ -547,17 +530,14 @@ completion-snapshots:
           location-qualified: "tot"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "tot"
           location-qualified: "tot"
           objects: []
         - value: case
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "tot"
           location-qualified: "tot"
           objects: []
         - value: cast
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "tot"
           location-qualified: "tot"
           objects: []
@@ -610,17 +590,17 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "text · t"
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -656,52 +636,52 @@ completion-snapshots:
       entries:
         - value: a
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "j."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.a
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
         - value: b
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "j."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.b
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
         - value: c
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "j."
           objects:
             - type: column
               id: "256.65536.1:1.1"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.c
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · u"
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "j."
           objects:
             - type: column
               id: "256.65536.1:0.2"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: j.name
               qualified-idx: 1
               prefer-qualified: 1
@@ -747,12 +727,12 @@ completion-snapshots:
               columns: ["id integer","amount integer"]
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
         - value: ordinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
@@ -762,7 +742,7 @@ completion-snapshots:
           location-qualified: "ord"
           objects: []
         - value: password
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
@@ -804,26 +784,26 @@ completion-snapshots:
       entries:
         - value: id
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "excluded."
           objects:
             - type: column
               id: "256.65536.1:0.0"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: excluded.id
               qualified-idx: 1
               prefer-qualified: 1
               detail: "integer · t"
         - value: name
           name-tags: [COLUMN_NAME]
-          candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+          candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
           location: ""
           location-qualified: "excluded."
           objects:
             - type: column
               id: "256.65536.1:0.1"
-              candidate-tags: [DOT_RESOLUTION,THROUGH_CATALOG,IN_NAME_SCOPE]
+              candidate-tags: [THROUGH_CATALOG,IN_NAME_SCOPE]
               qualified: excluded.name
               qualified-idx: 1
               prefer-qualified: 1

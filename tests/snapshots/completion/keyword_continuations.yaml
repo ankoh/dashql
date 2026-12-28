@@ -20,17 +20,17 @@ completion-snapshots:
       entries:
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "gro"
           location-qualified: "gro"
           objects: []
         - value: grouping
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "gro"
           location-qualified: "gro"
           objects: []
         - value: groups
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "gro"
           location-qualified: "gro"
           objects: []
@@ -40,7 +40,6 @@ completion-snapshots:
           location-qualified: "gro"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "gro"
           location-qualified: "gro"
           objects: []
@@ -66,12 +65,12 @@ completion-snapshots:
       entries:
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
         - value: ordinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
@@ -81,12 +80,11 @@ completion-snapshots:
           location-qualified: "ord"
           objects: []
         - value: password
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "ord"
           location-qualified: "ord"
           objects: []
@@ -114,24 +112,22 @@ completion-snapshots:
           location-qualified: "part"
           objects: []
         - value: partial
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "part"
           location-qualified: "part"
           objects: []
         - value: partition
           keyword-continuation: by
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "part"
           location-qualified: "part"
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "part"
           location-qualified: "part"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "part"
           location-qualified: "part"
           objects: []
@@ -157,7 +153,7 @@ completion-snapshots:
       entries:
         - value: inner
           keyword-continuation: join
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "inn"
           location-qualified: "inn"
           objects: []
@@ -167,19 +163,16 @@ completion-snapshots:
           location-qualified: "inn"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "inn"
           location-qualified: "inn"
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "inn"
           location-qualified: "inn"
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "inn"
           location-qualified: "inn"
           objects: []
@@ -205,7 +198,7 @@ completion-snapshots:
       entries:
         - value: left
           keyword-continuation: outer
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "lef"
           location-qualified: "lef"
           objects: []
@@ -215,19 +208,16 @@ completion-snapshots:
           location-qualified: "lef"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "lef"
           location-qualified: "lef"
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "lef"
           location-qualified: "lef"
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "lef"
           location-qualified: "lef"
           objects: []
@@ -249,27 +239,23 @@ completion-snapshots:
       entries:
         - value: insert
           keyword-continuation: into
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "inser"
           location-qualified: "inser"
           objects: []
         - value: select
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "inser"
           location-qualified: "inser"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "inser"
           location-qualified: "inser"
           objects: []
         - value: with
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "inser"
           location-qualified: "inser"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: "inser"
           location-qualified: "inser"
           objects: []
@@ -291,27 +277,23 @@ completion-snapshots:
       entries:
         - value: create
           keyword-continuation: table
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "creat"
           location-qualified: "creat"
           objects: []
         - value: select
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "creat"
           location-qualified: "creat"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "creat"
           location-qualified: "creat"
           objects: []
         - value: with
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "creat"
           location-qualified: "creat"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: "creat"
           location-qualified: "creat"
           objects: []
@@ -338,22 +320,21 @@ completion-snapshots:
           objects: []
         - value: foreign
           keyword-continuation: key
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fore"
           location-qualified: "fore"
           objects: []
         - value: before
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [SUBSTRING_MATCH]
           location: "fore"
           location-qualified: "fore"
           objects: []
         - value: xmlforest
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [SUBSTRING_MATCH]
           location: "fore"
           location-qualified: "fore"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "fore"
           location-qualified: "fore"
           objects: []
@@ -399,19 +380,19 @@ completion-snapshots:
               columns: ["a integer"]
         - value: following
           keyword-continuation: as
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fo"
           location-qualified: "fo"
           objects: []
         - value: force
           keyword-continuation: as
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fo"
           location-qualified: "fo"
           objects: []
         - value: forcefully
           keyword-continuation: as
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fo"
           location-qualified: "fo"
           objects: []
@@ -432,27 +413,23 @@ completion-snapshots:
       strategy: DEFAULT
       entries:
         - value: fetch
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fetc"
           location-qualified: "fetc"
           objects: []
         - value: select
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "fetc"
           location-qualified: "fetc"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "fetc"
           location-qualified: "fetc"
           objects: []
         - value: with
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "fetc"
           location-qualified: "fetc"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: "fetc"
           location-qualified: "fetc"
           objects: []
@@ -498,17 +475,17 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "integer · foo"
         - value: backward
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ba"
           location-qualified: "ba"
           objects: []
         - value: database
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [SUBSTRING_MATCH]
           location: "ba"
           location-qualified: "ba"
           objects: []
         - value: global
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [SUBSTRING_MATCH]
           location: "ba"
           location-qualified: "ba"
           objects: []

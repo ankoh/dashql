@@ -26,27 +26,26 @@ completion-snapshots:
       relative: BEGIN_OF_SYMBOL
       entries:
         - value: select
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "select"
           location-qualified: "select"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "select"
           location-qualified: "select"
           objects: []
         - value: with
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: "select"
           location-qualified: "select"
           objects: []
         - value: copy
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "select"
           location-qualified: "select"
           objects: []
         - value: revoke
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "select"
           location-qualified: "select"
           objects: []
@@ -77,29 +76,24 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: as
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: limit
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -130,28 +124,23 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: select
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: with
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: alter
           keyword-continuation: table
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -201,17 +190,17 @@ completion-snapshots:
           location-qualified: "nxme"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "n"
           location-qualified: "n"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "n"
           location-qualified: "n"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "n"
           location-qualified: "n"
           objects: []
@@ -248,22 +237,22 @@ completion-snapshots:
           location-qualified: "where"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "where"
           location-qualified: "where"
           objects: []
         - value: while
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_INCOMPATIBLE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_INCOMPATIBLE]
           location: "wh"
           location-qualified: "wh"
           objects: []
         - value: whitespace
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_INCOMPATIBLE]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_INCOMPATIBLE]
           location: "wh"
           location-qualified: "wh"
           objects: []
         - value: limit
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "wh"
           location-qualified: "wh"
           objects: []
@@ -321,17 +310,17 @@ completion-snapshots:
       relative: END_OF_SYMBOL
       entries:
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "wh"
           location-qualified: "wh"
           objects: []
         - value: while
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "wh"
           location-qualified: "wh"
           objects: []
         - value: whitespace
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "wh"
           location-qualified: "wh"
           objects: []
@@ -342,7 +331,6 @@ completion-snapshots:
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "wh"
           location-qualified: "wh"
           objects: []
@@ -393,17 +381,17 @@ completion-snapshots:
           location-qualified: "na"
           objects: []
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -459,17 +447,17 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "text · t"
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
         - value: national
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,SUFFIX_DEPTH_MANY]
           location: "na"
           location-qualified: "na"
           objects: []
@@ -496,12 +484,12 @@ completion-snapshots:
       entries:
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
         - value: ordinality
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
@@ -511,12 +499,11 @@ completion-snapshots:
           location-qualified: "ord"
           objects: []
         - value: password
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUBSTRING_MATCH]
+          candidate-tags: [SUBSTRING_MATCH]
           location: "ord"
           location-qualified: "ord"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "ord"
           location-qualified: "ord"
           objects: []
@@ -612,19 +599,16 @@ completion-snapshots:
           location-qualified: "\"my"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "\"my"
           location-qualified: "\"my"
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "\"my"
           location-qualified: "\"my"
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "\"my"
           location-qualified: "\"my"
           objects: []

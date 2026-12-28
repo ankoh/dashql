@@ -15,15 +15,12 @@ completion-snapshots:
       strategy: DEFAULT
       entries:
         - value: select
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           objects: []
         - value: with
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           objects: []
       text: ""
@@ -64,7 +61,6 @@ completion-snapshots:
           location-qualified: "db"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "db"
           location-qualified: "db"
           objects: []
@@ -101,12 +97,12 @@ completion-snapshots:
               id: "256.65536"
               candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
         - value: schema
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "sch"
           location-qualified: "sch"
           objects: []
         - value: schemas
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "sch"
           location-qualified: "sch"
           objects: []
@@ -148,12 +144,12 @@ completion-snapshots:
               detail: "1 column"
               columns: ["a integer"]
         - value: following
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fo"
           location-qualified: "fo"
           objects: []
         - value: for
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "fo"
           location-qualified: "fo"
           objects: []
@@ -288,7 +284,6 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "(x int) → int"
         - value: from
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "mys"
           location-qualified: "mys"
           objects: []
@@ -319,7 +314,7 @@ completion-snapshots:
       relative: MID_OF_SYMBOL
       entries:
         - value: external
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
           location: "external"
           location-qualified: "external"
           objects: []
@@ -356,7 +351,6 @@ completion-snapshots:
               detail: "1 column"
               columns: ["external_name2 integer"]
         - value: group
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "external"
           location-qualified: "external"
           objects: []
@@ -420,13 +414,11 @@ completion-snapshots:
               columns: ["external_name2 integer"]
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "external_"
           location-qualified: "external_"
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "external_"
           location-qualified: "external_"
           objects: []

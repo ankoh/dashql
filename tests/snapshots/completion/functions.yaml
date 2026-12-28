@@ -253,7 +253,6 @@ completion-snapshots:
           location-qualified: "my"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "my"
           location-qualified: "my"
           objects: []

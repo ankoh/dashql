@@ -68,7 +68,7 @@ completion-snapshots:
               detail: "1 column"
               columns: ["juice1 integer"]
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "s"
           location-qualified: "s"
           objects: []

@@ -867,7 +867,6 @@ pub fn pack_completion(
             c.candidate_tags = candidate.candidate_tags;
             c.name_tags = candidate.name_kinds;
             c.catalog_objects = Some(catalog_objects);
-            c.score = candidate.score;
             c.target_location = Some(symbol_span(candidate.target_location));
             c.target_location_qualified = Some(symbol_span(candidate.target_location_qualified));
             c.keyword_continuation = candidate.keyword_continuation.filter(|k| !k.is_empty()).map(|k| {

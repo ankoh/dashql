@@ -17,18 +17,15 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: from
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -53,17 +50,14 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: from
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: and
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -207,19 +201,16 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -240,7 +231,6 @@ completion-snapshots:
       strategy: DEFAULT
       entries:
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -263,7 +253,6 @@ completion-snapshots:
       strategy: DEFAULT
       entries:
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -294,27 +283,22 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: case
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: cast
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: all
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: any
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: array
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -343,27 +327,22 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: case
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: cast
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: all
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: any
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: array
-          candidate-tags: [EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -392,12 +371,10 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: as
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
@@ -429,27 +406,22 @@ completion-snapshots:
       relative: AFTER_SYMBOL
       entries:
         - value: and
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: asc
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: desc
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: like
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []
         - value: limit
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL]
           location: ""
           location-qualified: ""
           objects: []

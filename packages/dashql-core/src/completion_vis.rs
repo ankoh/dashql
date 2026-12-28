@@ -18,7 +18,7 @@ use crate::analyzer::{
     kpi_names, statement_output_columns, vis_family_tag, BOARD_ARGS, BOARD_TAG, FLOW_ARGS, FLOW_TAG, KPI_ARGS,
     RENDERERS, VEGALITE_ARGS, VIS_TAG,
 };
-use crate::completion::{Candidate, CandidateTags, Completion, Score};
+use crate::completion::{Candidate, CandidateTags, Completion};
 use crate::utils::quote_identifier;
 use crate::vis_args::{arg_at, scan_args, vegalite_args_end, ArgCursor};
 use crate::vis_text::{JsonScanner, JsonSlot, JsonTokenKind, PathItem, TagText};
@@ -318,7 +318,7 @@ struct Candidates {
     target: TextSpan,
     /// The typed prefix that filters the candidates
     prefix: String,
-    /// The candidates with their scores, in the order they were added
+    /// The candidates, in the order they were added
     out: Vec<Candidate>,
 }
 
@@ -354,12 +354,7 @@ impl Candidates {
 
     /// The top k candidates: prefix matches before substring matches, otherwise in the order they were added
     fn finish(mut self, k: usize) -> Vec<Candidate> {
-        let count = self.out.len() as Score;
-        for (i, candidate) in self.out.iter_mut().enumerate() {
-            let prefix = candidate.candidate_tags & CandidateTag::PREFIX_MATCH.0 != 0;
-            candidate.score = (count - i as Score) + if prefix { count } else { 0 };
-        }
-        self.out.sort_by(|l, r| r.score.cmp(&l.score));
+        self.out.sort_by_key(|candidate| candidate.candidate_tags & CandidateTag::PREFIX_MATCH.0 == 0);
         self.out.truncate(k);
         self.out
     }

@@ -45,7 +45,7 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "text · some_queries"
         - value: event
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH]
           location: "event"
           location-qualified: "event"
           objects: []

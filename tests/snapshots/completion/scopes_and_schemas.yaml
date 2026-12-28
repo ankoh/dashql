@@ -39,17 +39,17 @@ completion-snapshots:
           location-qualified: "ka"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
@@ -93,17 +93,17 @@ completion-snapshots:
           location-qualified: "ka"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
@@ -149,17 +149,17 @@ completion-snapshots:
           location-qualified: "ka"
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "ka"
           location-qualified: "ka"
           objects: []
@@ -196,13 +196,13 @@ completion-snapshots:
       entries:
         - value: tt
           name-tags: [TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "t"
           location-qualified: "s1.t"
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: s1.tt
               qualified-idx: 1
               prefer-qualified: 0
@@ -236,13 +236,13 @@ completion-snapshots:
       entries:
         - value: t1
           name-tags: [TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "t"
           location-qualified: "s1.t"
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: s1.t1
               qualified-idx: 1
               prefer-qualified: 0
@@ -250,13 +250,13 @@ completion-snapshots:
               columns: ["a integer"]
         - value: t2
           name-tags: [TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "t"
           location-qualified: "s1.t"
           objects:
             - type: table
               id: "256.65536.1:1"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: s1.t2
               qualified-idx: 1
               prefer-qualified: 0
@@ -299,13 +299,13 @@ completion-snapshots:
       entries:
         - value: t1
           name-tags: [TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "t"
           location-qualified: "s1.t"
           objects:
             - type: table
               id: "256.65536.1:0"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: s1.t1
               qualified-idx: 1
               prefer-qualified: 0
@@ -313,13 +313,13 @@ completion-snapshots:
               columns: ["a integer"]
         - value: t2
           name-tags: [TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "t"
           location-qualified: "s1.t"
           objects:
             - type: table
               id: "256.65536.1:1"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
               qualified: s1.t2
               qualified-idx: 1
               prefer-qualified: 0
@@ -327,13 +327,13 @@ completion-snapshots:
               columns: ["b integer"]
         - value: t9
           name-tags: [TABLE_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "t"
           location-qualified: "s1.t"
           objects:
             - type: table
               id: "256.65536.2:0"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
               qualified: s1.t9
               qualified-idx: 1
               prefer-qualified: 0
@@ -367,13 +367,13 @@ completion-snapshots:
       entries:
         - value: s2
           name-tags: [SCHEMA_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "s"
           location-qualified: "db.s"
           objects:
             - type: schema
               id: "257.65537"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
       text: "s"
 
   - name: cov_database_schemas_own
@@ -407,11 +407,11 @@ completion-snapshots:
       entries:
         - value: s9
           name-tags: [SCHEMA_NAME]
-          candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "s"
           location-qualified: "db.s"
           objects:
             - type: schema
               id: "256.65536"
-              candidate-tags: [DOT_RESOLUTION,PREFIX_MATCH,SUBSTRING_MATCH]
+              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
       text: "s"

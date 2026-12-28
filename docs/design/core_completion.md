@@ -1,7 +1,7 @@
 # Core Completion
 
 The completion system provides context-aware suggestions as the user types SQL in the editor.
-It spans two layers: a Rust core that computes and scores candidates, and a TypeScript frontend that renders inline hints and handles keyboard interaction.
+It spans two layers: a Rust core that computes and ranks candidates, and a TypeScript frontend that renders inline hints and handles keyboard interaction.
 The core is `packages/dashql-core/src/completion.rs` and `cursor.rs`, with the LR probes in `packages/dashql-parser/src/parser/probe.rs`.
 
 ## Compute pipeline summary
@@ -29,7 +29,7 @@ Completion::compute(cursor, k)
 ├─ [normal completion]
 │  ├─ add_expected_keywords_as_candidates(prefix snapshot)
 │  │   └─ probe::probe_suffix_batch() — replay suffix per candidate (mid-statement only)
-│  ├─ Insert identity candidate (score varies by context)
+│  ├─ Insert identity candidate (its rank varies by context)
 │  └─ (if expects_identifier && !at_definition && strategy != TABLE_REF_ALIAS)
 │     ├─ find_candidates_in_indexes()
 │     ├─ find_candidates_in_scope()
@@ -96,12 +96,12 @@ An `AliasDot` has no name path node: its one sealed name is the scanner symbol b
 
 The cursor's `CursorContext` determines the active strategy (`Completion::new`):
 
-| Strategy          | When                                                        | Effect on scoring                        |
+| Strategy          | When                                                        | Effect on the ranking                    |
 |-------------------|-------------------------------------------------------------|------------------------------------------|
-| `DEFAULT`         | `CursorContext::None`                                       | All name types equally likely (base 20)  |
-| `TABLE_REF`       | `CursorContext::TableRef` (not at the alias)                | Tables/schemas boosted, columns demoted  |
+| `DEFAULT`         | `CursorContext::None`                                       | All name types equally likely            |
+| `TABLE_REF`       | `CursorContext::TableRef` (not at the alias)                | Tables and schemas before columns        |
 | `TABLE_REF_ALIAS` | `CursorContext::TableRef` with `at_alias`                   | Skips name-index search entirely         |
-| `COLUMN_REF`      | `CursorContext::ColumnRef` or `CursorContext::AliasDot`     | Columns/aliases boosted, tables demoted  |
+| `COLUMN_REF`      | `CursorContext::ColumnRef` or `CursorContext::AliasDot`     | Columns and aliases before tables        |
 
 ## Expected symbols (parse_until_with_snapshot)
 
@@ -114,14 +114,14 @@ cursor then searches the name indexes as if a name were expected.
 The probes recover at a `;` like the parser, it ends the broken statement, so the statement after it expects what it
 would expect alone: `select (1; create table t (a int, ` expects the column definitions and table constraints.
 Keywords bypass the candidate registration and enter the result heap directly.
-They receive a +17 keyword-substring bonus when both `EXPECTED_PARSER_SYMBOL` and `SUBSTRING_MATCH` are set on the candidate, plus a prevalence modifier for common keywords (e.g. `SELECT` +4, `AS` +2).
+`Rank::of_keyword` ranks them, common keywords such as `SELECT` before rare ones.
 
 ### Suffix probe
 
 LAC is one-sided: it tells you what tokens the grammar would accept at the cursor, but it ignores everything after the cursor.
 This is fine at the write front (no post-cursor stream) but produces noisy mid-statement suggestions: a keyword like `FROM` is "expected" after `select * | , b from tbl`, but actually inserting it would yield `select * FROM , b from tbl` — broken.
 
-`probe::probe_suffix_batch(symbols, feed_id, prefix, candidates, replace_target)` complements LAC for keyword scoring.
+`probe::probe_suffix_batch(symbols, feed_id, prefix, candidates, replace_target)` complements LAC for the ranking of keywords.
 For each candidate keyword `K`, it restores the prefix snapshot into a fresh parser, feeds `K` (either replacing the typed token or inserting before the next real token, depending on cursor relative position), and continues consuming real post-cursor tokens until shift fails or accept happens.
 The result captures three signals:
 
@@ -129,8 +129,8 @@ The result captures three signals:
 - `depth_consumed` — how many real post-cursor tokens were shifted before erroring.
 - `reached_eof` — parsing accepted the suffix.
 
-The completion engine threads these into scoring via two `CandidateTag` flags: `SUFFIX_INCOMPATIBLE` (penalty) and `SUFFIX_DEPTH_MANY` (a small bonus).
-See [core_completion_ranking.md](core_completion_ranking.md) for the magnitudes.
+The completion engine ranks by these with two `CandidateTag` flags: `SUFFIX_INCOMPATIBLE` and `SUFFIX_DEPTH_MANY`.
+See [core_completion_ranking.md](core_completion_ranking.md) for their place in the order.
 
 The probe is skipped when there is no real post-cursor token (cursor at EOF, or only the synthetic EOF token follows), and only applied to keyword candidates — identifier candidates from the name index are not probed.
 
@@ -166,7 +166,7 @@ The type comes from the catalog object of a candidate, the selected one on the s
 
 Identifiers (tables, columns, functions, schemas, databases) come from the `NameSearchIndex` of the script and of every other entry of the catalog snapshot the script was analyzed against (`docs/design/core_analysis_catalog.md`). An index holds the names of one entry and every suffix of every name, sorted case-insensitively on the first search, so a prefix search over the suffixes finds substring matches.
 The search walks the index with a case-insensitive prefix of the text under the cursor.
-These candidates receive a base score from the strategy-specific scoring table.
+The strategy decides which kinds of names are likely and come first.
 
 ### Semantic scope candidates
 
@@ -177,7 +177,7 @@ columns from CTE-backed and derived sources in `FROM` that the cursor sees are a
 a derived table sees neither itself nor the FROM items of its query, unless it is LATERAL. These candidates
 carry `IN_NAME_SCOPE` without requiring synthetic catalog object IDs.
 
-The name index of the script holds a CTE name too, tagged as a table by its references. A CTE is a table only in its scope, so the name of a CTE that is no table of the script loses that tag; elsewhere in the script it stays a plain name of the index without the base score of a table.
+The name index of the script holds a CTE name too, tagged as a table by its references. A CTE is a table only in its scope, so the name of a CTE that is no table of the script loses that tag; elsewhere in the script it stays a plain name of the index and no likely one in a table reference.
 
 A column ref in ORDER BY or GROUP BY of a SELECT also sees the output columns of its scope, as name resolution does (`output_names_at`): `select a as total from t order by tot` offers `total` as a local column candidate with `IN_NAME_SCOPE`, after a set operation too. An output column with the name of a catalog column keeps the objects of that name.
 
@@ -188,7 +188,7 @@ later statements.
 ### Keyword candidates
 
 Keywords enter the candidate set via `add_expected_keywords_as_candidates()`.
-They are extracted from the parser state and get a +17 keyword-substring bonus (in `compute_candidate_score`) when both `EXPECTED_PARSER_SYMBOL` and `SUBSTRING_MATCH` are set, plus prevalence modifiers for common keywords.
+They are extracted from the parser state.
 Outside of a SELECT, `FROM` is only offered when it matches the typed text, never as a proactive suggestion.
 The name of a parameter, right after its colon (`:fo`), takes no keyword that the grammar takes only as a name there (`probe::takes_keyword_only_as_name`, see the passive hints), which is every keyword after the colon.
 
@@ -240,7 +240,7 @@ Certain tokens suppress passive hints entirely because the user is about to type
 When the previous token is in this list, no passive hint is shown.
 
 A passive hint is also never a keyword that the grammar expects only as a name: where an identifier fits, every unreserved keyword fits as well, `where a = by` reads a column `by`. `probe::takes_keyword_only_as_name` feeds the keyword to the prefix snapshot and checks the state after it: if it shifts nothing and only reduces the keyword to a name (the keyword list rules of the grammar), the keyword is no hint. So `where a = ` hints `case` and `cast` but not `by`, `like` or `set`, while `update t ` keeps `set`, which there both starts the SET clause and could be an alias.
-Otherwise keyword prevalence scoring ensures that high-value keywords (FROM, WHERE, etc.) outrank noise.
+Otherwise the prevalence of the keywords ensures that high-value keywords (FROM, WHERE, etc.) outrank noise.
 
 ### Visual behavior
 
@@ -251,21 +251,18 @@ Accepting a passive hint is not interactive; the user simply starts typing the s
 
 After initial candidate collection, two promotion passes tag candidates with additional context:
 
-1. **promote_tables_and_peers_for_unresolved_columns** — If the current statement has unresolved column references, tables containing those columns get `RESOLVING_TABLE` (+5). Sibling columns of unresolved ones get `UNRESOLVED_PEER` (+1).
+1. **promote_tables_and_peers_for_unresolved_columns** — If the current statement has unresolved column references, tables containing those columns get `RESOLVING_TABLE`. Sibling columns of unresolved ones get `UNRESOLVED_PEER`.
 
-2. **promote_identifiers_in_scope** — Walks the cursor's naming scopes (innermost first) and tags the columns of resolved catalog tables and of resolved column references with `IN_NAME_SCOPE` (+10). It does not run between symbols. A resolved column ref promotes its column only if the cursor sees its FROM item. The scopes see the FROM items that name resolution gives the column refs at the cursor: a clause of the innermost scope that name resolution publishes can restrict them (`NameScope::visibility_at`), a `WHEN NOT MATCHED` clause of MERGE sees the source only and a `WHEN NOT MATCHED BY SOURCE` clause the target only, the FROM items of UPDATE, the USING items of DELETE and the source of MERGE see no target, and RETURNING of INSERT sees no `excluded`, for the alias of a `a._` too.
+2. **promote_identifiers_in_scope** — Walks the cursor's naming scopes (innermost first) and tags the columns of resolved catalog tables and of resolved column references with `IN_NAME_SCOPE`. It does not run between symbols. A resolved column ref promotes its column only if the cursor sees its FROM item. The scopes see the FROM items that name resolution gives the column refs at the cursor: a clause of the innermost scope that name resolution publishes can restrict them (`NameScope::visibility_at`), a `WHEN NOT MATCHED` clause of MERGE sees the source only and a `WHEN NOT MATCHED BY SOURCE` clause the target only, the FROM items of UPDATE, the USING items of DELETE and the source of MERGE see no target, and RETURNING of INSERT sees no `excluded`, for the alias of a `a._` too.
 
-## Scoring and ranking
+## Ranking
 
-See [core_completion_ranking.md](core_completion_ranking.md) for the full scoring system.
-
-In brief: each candidate accumulates `CandidateTag` flags during collection and promotion passes.
-The final score of a name is its base score plus the tag modifiers of its catalog objects.
-Ties are broken lexicographically (case-insensitive, smaller name wins).
+The candidates and their catalog objects collect `CandidateTag` flags, `Rank` turns them into an order. See
+[core_completion_ranking.md](core_completion_ranking.md).
 
 ## Top-k selection and qualification
 
-`select_top_candidates()` extracts the top-k candidates from the scored heap.
+`select_top_candidates()` extracts the top-k candidates from the heap.
 `qualify_top_candidates()` derives qualified names for the winners (e.g. `schema.table` instead of just `table`) when the catalog object prefers qualification.
 A column of a FROM item that the cursor sees is qualified with the name of the FROM item, the alias of its table ref or the qualified name of a table without alias, with the name that the column aliases of the FROM item give it (`x.p` in `from t as x(p, q)`). Outside of an aliased join, the alias of the join qualifies the columns of the FROM items inside it, `j.a` instead of `t.a`, with the name that the column aliases of the join give it. The FROM items that the cursor doesn't see qualify nothing, the target of MERGE in a `WHEN NOT MATCHED` clause. A table that several FROM items of the innermost scope read, a self-join `from t l join t r`, gives a column a catalog object for each of them, `l.name` and `r.name`, that prefer the qualified name, also the target and `excluded` in the values of ON CONFLICT DO UPDATE, `t.name` and `excluded.name`; after a dot, the FROM item or the aliased join that the qualifier names qualifies the columns, `r.a` after `r.` and `j.c` after `j.` in a subquery that reads `u` itself, `(select j. from u) from (t join u using (a)) as j`. `excluded.id` after `excluded.` in ON CONFLICT DO UPDATE.
 
@@ -306,7 +303,7 @@ has the cases.
 - `columns` is a table of the columns of a table, with a name and a type for each entry.
 - `description` says what a function does, and `parameters` is a table of its parameters, with a name, a type and a description for each entry. Only functions that the host described have them, e.g. those of an extension ([catalog_updates.md](catalog_updates.md#after-functions-changed)).
 
-The core formats all of it, so that snapshots cover the text and the app has no rules of its own. Only the catalog objects of the top candidates get an info, and scoring doesn't read it. Each object has its own info, so that it follows the object that the arrows select.
+The core formats all of it, so that snapshots cover the text and the app has no rules of its own. Only the catalog objects of the top candidates get an info, and the ranking doesn't read it. Each object has its own info, so that it follows the object that the arrows select.
 
 | Candidate | `detail` |
 |---|---|

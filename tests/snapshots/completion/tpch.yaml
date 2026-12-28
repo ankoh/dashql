@@ -119,11 +119,20 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "5 columns"
               columns: ["ps_partkey integer","ps_suppkey integer","ps_availqty integer","ps_supplycost numeric(12,2)","ps_comment varchar(199)"]
-        - value: parallel
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+        - value: supplier
+          name-tags: [TABLE_NAME]
+          candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
           location: "p"
           location-qualified: "p"
-          objects: []
+          objects:
+            - type: table
+              id: "256.65536.1:1"
+              candidate-tags: [SUBSTRING_MATCH,THROUGH_CATALOG]
+              qualified: supplier
+              qualified-idx: 0
+              prefer-qualified: 0
+              detail: "7 columns"
+              columns: ["s_suppkey integer","s_name char(25)","s_address varchar(40)","s_nationkey integer","s_phone char(15)","s_acctbal numeric(12,2)","s_comment varchar(101)"]
       text: "p"
 
   - name: column_name_in_scope

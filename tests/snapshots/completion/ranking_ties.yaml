@@ -57,13 +57,11 @@ completion-snapshots:
           location-qualified: "abc"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "abc"
           location-qualified: "abc"
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "abc"
           location-qualified: "abc"
           objects: []
@@ -126,13 +124,11 @@ completion-snapshots:
           location-qualified: "zeta"
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "zeta"
           location-qualified: "zeta"
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "zeta"
           location-qualified: "zeta"
           objects: []
@@ -291,7 +287,7 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "integer · name"
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH,SUFFIX_DEPTH_MANY]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,EXACT_MATCH,SUFFIX_DEPTH_MANY]
           location: "name"
           location-qualified: "name"
           objects: []
@@ -388,12 +384,12 @@ completion-snapshots:
               prefer-qualified: 0
               detail: "integer · name"
         - value: name
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "nam"
           location-qualified: "nam"
           objects: []
         - value: names
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,PREFIX_MATCH,SUBSTRING_MATCH]
+          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "nam"
           location-qualified: "nam"
           objects: []
@@ -402,19 +398,11 @@ completion-snapshots:
           location: "nam"
           location-qualified: "nam"
           objects: []
-        - value: names
-          name-tags: [COLUMN_NAME]
-          candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
+        - value: rename
+          candidate-tags: [SUBSTRING_MATCH]
           location: "nam"
           location-qualified: "nam"
-          objects:
-            - type: column
-              id: "256.65536.1:0.3"
-              candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH,THROUGH_CATALOG]
-              qualified: t.names
-              qualified-idx: 1
-              prefer-qualified: 0
-              detail: "integer · t"
+          objects: []
       text: "nam"
 
   - name: quoted_special_chars_column
@@ -461,17 +449,17 @@ completion-snapshots:
           location-qualified: "\"wei\""
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "\"wei\""
           location-qualified: "\"wei\""
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "\"wei\""
           location-qualified: "\"wei\""
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "\"wei\""
           location-qualified: "\"wei\""
           objects: []
@@ -520,19 +508,16 @@ completion-snapshots:
           location-qualified: "\"my t\""
           objects: []
         - value: where
-          candidate-tags: [KEYWORD_A,EXPECTED_PARSER_SYMBOL]
           location: "\"my t\""
           location-qualified: "\"my t\""
           objects: []
         - value: group
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "\"my t\""
           location-qualified: "\"my t\""
           objects: []
         - value: order
           keyword-continuation: by
-          candidate-tags: [KEYWORD_B,EXPECTED_PARSER_SYMBOL]
           location: "\"my t\""
           location-qualified: "\"my t\""
           objects: []
@@ -582,17 +567,17 @@ completion-snapshots:
           location-qualified: "\"a.\""
           objects: []
         - value: by
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "\"a.\""
           location-qualified: "\"a.\""
           objects: []
         - value: set
-          candidate-tags: [KEYWORD_C,EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "\"a.\""
           location-qualified: "\"a.\""
           objects: []
         - value: abort
-          candidate-tags: [EXPECTED_PARSER_SYMBOL,SUFFIX_DEPTH_MANY]
+          candidate-tags: [SUFFIX_DEPTH_MANY]
           location: "\"a.\""
           location-qualified: "\"a.\""
           objects: []

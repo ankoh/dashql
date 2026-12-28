@@ -335,7 +335,7 @@ fn completes_cte_output_column_after_dot() {
     let catalog = Catalog::new();
     complete_at(&catalog, text, text.find("event_t FROM").unwrap() + "event_t".len(), DEFAULT_LIMIT, |completion| {
         let candidate = find_candidate(completion, "event_timestamp").expect("event_timestamp");
-        assert!(has_tag(candidate, CandidateTag::DOT_RESOLUTION));
+        assert!(completion.dot_completion);
         assert!(has_tag(candidate, CandidateTag::IN_NAME_SCOPE));
     });
 }
@@ -552,8 +552,8 @@ fn completes_columns_of_derived_tables_after_a_dot_in_a_join_condition() {
         assert!(matches!(cursor.context, dashql_core::cursor::CursorContext::ColumnRef { .. }), "{text}");
 
         let completion = Script::complete_at_cursor(&cursor, 50).unwrap();
-        let k = find_candidate(&completion, "k").unwrap_or_else(|| panic!("k: {text}"));
-        assert!(has_tag(k, CandidateTag::DOT_RESOLUTION), "{text}");
+        assert!(completion.dot_completion, "{text}");
+        assert!(find_candidate(&completion, "k").is_some(), "{text}");
         assert!(find_candidate(&completion, "b").is_some(), "{text}");
     }
 }

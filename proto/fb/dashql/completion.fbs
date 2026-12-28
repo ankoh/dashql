@@ -70,16 +70,6 @@ table CompletionCandidateObject {
 
 enum CandidateTag: uint32 {
     NONE = 0,
-    // Keyword prevalence class 1 (highest)
-    KEYWORD_A = 1,
-    // Keyword prevalence class 2
-    KEYWORD_B = 2,
-    // Keyword prevalence class 3, other keywords have no tag
-    KEYWORD_C = 4,
-    // Candidate is a valid symbol at the current cursor location
-    EXPECTED_PARSER_SYMBOL = 16,
-    // Candidate is a schema, table or column that a dot resolves to
-    DOT_RESOLUTION = 64,
     // Is a prefix match to the current text under the cursor
     PREFIX_MATCH = 512,
     // Is a substring match to the current text under the cursor
@@ -118,8 +108,6 @@ table CompletionCandidate {
     completion_text: string;
     /// The objects that this candidate references
     catalog_objects: [CompletionCandidateObject];
-    /// The score
-    score: uint32;
     /// Keyword continuation text (e.g. " by" after "group", " =>" after "mark")
     keyword_continuation: string;
     /// Cursor offset relative to the start of the inserted completion text.
