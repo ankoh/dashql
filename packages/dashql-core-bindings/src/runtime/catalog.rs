@@ -1,8 +1,8 @@
 //! The catalog loader of the runtime (docs/design/dashql_core.md, docs/design/catalog_updates.md): the loader of the
 //! crate (`dashql_core_runtime::catalog_loader::service`) on the connections and the executor of the runtime.
 //!
-//! A change of the registry of the connections asks the loader to look at them at the end of the task. The start and the end of an update are actions of the connection, the metadata queries are queries of the
-//! connection that the runtime runs itself (`run_internal`), a reset or a delete of the connection cancels its updates.
+//! A change of the registry of the connections asks the loader to look at them at the end of the task. The start and
+//! the end of an update are actions of the connection, the metadata queries are queries of the connection that the runtime runs itself (`run_internal`), a reset or a delete of the connection cancels its updates.
 //! A new catalog is announced in the view of the connection (`catalogVersion`): the workbooks analyze the scripts that
 //! use the connection again.
 

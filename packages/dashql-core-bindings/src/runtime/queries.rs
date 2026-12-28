@@ -241,30 +241,6 @@ struct RunState {
 }
 
 impl QueryRun {
-    fn new(
-        query_id: QueryId,
-        connection_id: &str,
-        text: &str,
-        log_details: Vec<(String, String)>,
-        preset_failure: bool,
-        platform: &JsPlatform,
-    ) -> Self {
-        QueryRun {
-            query_id,
-            connection_id: connection_id.to_string(),
-            text: text.to_string(),
-            log_details,
-            preset_failure,
-            token: CancellationToken::new(),
-            channel: RefCell::new(None),
-            channel_query: RefCell::new(JsValue::NULL),
-            controls: QueryControls::default(),
-            caller: QueryCaller::default(),
-            state: RefCell::new(RunState::default()),
-            platform: platform.clone(),
-        }
-    }
-
     /// The result table that the run owns, none before the result arrived
     fn result(&self) -> Option<Handle> {
         self.state.borrow().result
@@ -409,15 +385,6 @@ impl Connections {
     /// The ids of the queries whose runs are held
     pub(crate) fn run_ids(&self) -> Vec<QueryId> {
         self.runs.borrow().iter().filter(|(_, run)| run.strong_count() > 0).map(|(id, _)| *id).collect()
-    }
-
-    /// Know a new run, the runs that nobody holds any more leave
-    fn adopt_run(&self, run: QueryRun) -> Rc<QueryRun> {
-        let run = Rc::new(run);
-        let mut runs = self.runs.borrow_mut();
-        runs.retain(|_, held| held.strong_count() > 0);
-        runs.insert(run.query_id, Rc::downgrade(&run));
-        run
     }
 
     /// Release a table that no run keeps, with the next changes
@@ -778,7 +745,68 @@ fn outcome_value(outcome: QueryOutcome, table: JsValue) -> Result<JsValue, JsVal
     to_js(&outcome).map(JsValue::from).map_err(JsValue::from)
 }
 
+/// The failure of a query of a connection that the registry doesn't have
+fn unknown_connection(connection_id: &str) -> QueryFailure {
+    QueryFailure::new(FailureKind::Error, format!("Couldn't find a connection with id {connection_id}"))
+}
+
 impl Connections {
+    /// Start a query: it is in the history of its connection and known by its id from now on. The caller runs it with
+    /// `run` or `run_in_task`. Fails without the connection.
+    fn start_run(
+        self: &Rc<Self>,
+        query: &QueryDescription,
+        trace_id: u64,
+        log_details: Vec<(String, String)>,
+        caller: QueryCaller,
+        preset_failure: bool,
+    ) -> (QueryId, Result<Rc<QueryRun>, dashql_core::error::Error>) {
+        let query_id = self.registry.borrow_mut().next_query_id();
+        let now = self.now() as i64;
+        let state = QueryExecutionState::new(query_id, trace_id, query.text.clone(), query.metadata.clone(), now);
+        let run = self.start_query(&query.connection_id, state).map(|()| {
+            let run = Rc::new(QueryRun {
+                query_id,
+                connection_id: query.connection_id.clone(),
+                text: query.text.clone(),
+                log_details,
+                preset_failure,
+                token: CancellationToken::new(),
+                channel: RefCell::new(None),
+                channel_query: RefCell::new(JsValue::NULL),
+                controls: QueryControls::default(),
+                caller,
+                state: RefCell::new(RunState::default()),
+                platform: self.platform.clone(),
+            });
+            // The runs that nobody holds any more leave
+            let mut runs = self.runs.borrow_mut();
+            runs.retain(|_, held| held.strong_count() > 0);
+            runs.insert(query_id, Rc::downgrade(&run));
+            run
+        });
+        (query_id, run)
+    }
+
+    /// Run a query in a task of its own to its end, also if nobody waits for it. `read` reads the outcome while the run
+    /// still owns the result table.
+    fn run_in_task<T: 'static>(
+        self: &Rc<Self>,
+        run: Rc<QueryRun>,
+        query: QueryDescription,
+        read: impl FnOnce(QueryOutcome, &QueryRun) -> Result<T, QueryFailure> + 'static,
+    ) -> LocalFuture<Result<T, QueryFailure>> {
+        let (sender, done) = oneshot();
+        let connections = self.clone();
+        self.platform.spawn(Box::pin(async move {
+            let outcome = connections.run(&run, query, JsValue::UNDEFINED).await;
+            let read = read(outcome, &run);
+            drop(run);
+            sender.send(read);
+        }));
+        Box::pin(async move { done.await.unwrap_or_else(|| Err(QueryFailure::cancelled())) })
+    }
+
     /// Run a query on a connection, see `Runtime.executeQuery`. Returns the id of the query and the promise of its
     /// outcome.
     pub(crate) fn execute(
@@ -788,8 +816,6 @@ impl Connections {
         failure: JsValue,
         on_timing: Option<Function>,
     ) -> (QueryId, Promise) {
-        let query_id = self.registry.borrow_mut().next_query_id();
-        let now = self.now();
         let mut log_details = vec![("trace_id".to_string(), (args.trace_id as u64).to_string())];
         if let Some(span) = args.span_id {
             log_details.push(("span_id".to_string(), (span as u64).to_string()));
@@ -797,36 +823,33 @@ impl Connections {
         if let Some(workbook_id) = &args.metadata.workbook_id {
             log_details.push(("workbookId".to_string(), workbook_id.clone()));
         }
-        let metadata: QueryMetadata = args.metadata.into();
-        let state =
-            QueryExecutionState::new(query_id, args.trace_id as u64, args.text.clone(), metadata.clone(), now as i64);
-        // The query is in the history of the connection from the start
-        if let Err(error) = self.start_query(connection_id, state) {
-            let message = format!("Couldn't find a connection with id {connection_id}");
-            self.platform.log_on(
-                LogLevel::Error,
-                "Connection not configured",
-                &[("connectionId", connection_id), ("error", error.what())],
-                LOG_TARGET,
-            );
-            let failed =
-                outcome_value(QueryOutcome::Rejected(QueryFailure::new(FailureKind::Error, message)), JsValue::NULL);
-            return (query_id, failed.map_or_else(|error| Promise::reject(&error), |failed| Promise::resolve(&failed)));
-        }
-        let preset_failure = !failure.is_undefined() && !failure.is_null();
-        let mut run = QueryRun::new(query_id, connection_id, &args.text, log_details, preset_failure, &self.platform);
-        run.caller.on_timing = on_timing;
-        let run = self.adopt_run(run);
-        let description = QueryDescription {
+        let query = QueryDescription {
             connection_id: connection_id.to_string(),
             text: args.text,
-            metadata,
+            metadata: args.metadata.into(),
             options: args.options,
             result: None,
         };
+        let preset_failure = !failure.is_undefined() && !failure.is_null();
+        let caller = QueryCaller { on_timing, ..Default::default() };
+        let (query_id, run) = self.start_run(&query, args.trace_id as u64, log_details, caller, preset_failure);
+        let run = match run {
+            Ok(run) => run,
+            Err(error) => {
+                self.platform.log_on(
+                    LogLevel::Error,
+                    "Connection not configured",
+                    &[("connectionId", connection_id), ("error", error.what())],
+                    LOG_TARGET,
+                );
+                let failed = outcome_value(QueryOutcome::Rejected(unknown_connection(connection_id)), JsValue::NULL);
+                let done = failed.map_or_else(|error| Promise::reject(&error), |failed| Promise::resolve(&failed));
+                return (query_id, done);
+            }
+        };
         let connections = self.clone();
         let done = wasm_bindgen_futures::future_to_promise(async move {
-            let outcome = connections.run(&run, description, failure).await;
+            let outcome = connections.run(&run, query, failure).await;
             // The caller gets the object of the result table while the run still owns it
             let table = match &outcome {
                 QueryOutcome::Resolved { has_result: true } => {
@@ -857,10 +880,7 @@ impl Connections {
             })
         };
         let Some((connector, channel)) = connection else {
-            return Err(QueryFailure::new(
-                FailureKind::Error,
-                format!("Couldn't find a connection with id {connection_id}"),
-            ));
+            return Err(unknown_connection(connection_id));
         };
         run.channel.replace(channel.clone());
         // Credentials about to expire, e.g. a Data Cloud token, are refreshed before the query uses them, the channel
@@ -983,23 +1003,19 @@ impl Connections {
         read: bool,
         cancellation: &CancellationToken,
     ) -> (QueryId, LocalFuture<InternalResult>) {
-        let query_id = self.registry.borrow_mut().next_query_id();
-        let description = QueryDescription {
+        let query = QueryDescription {
             connection_id: connection_id.to_string(),
             text: text.to_string(),
-            metadata: metadata.clone(),
+            metadata,
             options: QueryOptions { read_timeout_ms, ..Default::default() },
             result: None,
         };
-        let state = QueryExecutionState::new(query_id, 0, text.to_string(), metadata, self.now() as i64);
-        if self.start_query(connection_id, state).is_err() {
-            let failure =
-                QueryFailure::new(FailureKind::Error, format!("Couldn't find a connection with id {connection_id}"));
-            return (query_id, Box::pin(std::future::ready(Err(failure))));
-        }
-        let run = self.adopt_run(QueryRun::new(query_id, connection_id, text, Vec::new(), false, &self.platform));
-        // The query runs in a task of its own to its end, the token of a caller that stops waiting cancels the one of
-        // the run. The forwarding ends with the query and leaves nothing with the token of the caller.
+        let (query_id, run) = self.start_run(&query, 0, Vec::new(), QueryCaller::default(), false);
+        let Ok(run) = run else {
+            return (query_id, Box::pin(std::future::ready(Err(unknown_connection(connection_id)))));
+        };
+        // The token of a caller that stops waiting cancels the one of the run. The forwarding ends with the query and
+        // leaves nothing with the token of the caller.
         let ended = CancellationToken::new();
         {
             let ended = ended.clone();
@@ -1011,24 +1027,19 @@ impl Connections {
                 }
             }));
         }
-        let (sender, receiver) = oneshot();
-        let connections = self.clone();
-        self.platform.spawn(Box::pin(async move {
-            let outcome = connections.run(&run, description, JsValue::UNDEFINED).await;
+        let platform = self.platform.clone();
+        let done = self.run_in_task(run, query, move |outcome, run| {
             ended.cancel();
-            // The run owns its result table until it is dropped, the read happens before
-            let result = match (outcome, run.result()) {
+            match (outcome, run.result()) {
                 (QueryOutcome::Resolved { has_result: true }, Some(table)) if read => {
-                    connections.platform.read_table(table).map(Some).map_err(|error| QueryFailure::from_host(&error))
+                    platform.read_table(table).map(Some).map_err(|error| QueryFailure::from_host(&error))
                 }
                 (QueryOutcome::Resolved { has_result: true }, Some(_)) => Ok(Some(Vec::new())),
                 (QueryOutcome::Resolved { .. }, _) => Ok(None),
                 (QueryOutcome::Rejected(failure), _) => Err(failure),
-            };
-            drop(run);
-            sender.send(result);
-        }));
-        (query_id, Box::pin(async move { receiver.await.unwrap_or_else(|| Err(QueryFailure::cancelled())) }))
+            }
+        });
+        (query_id, done)
     }
 
     /// Run a statement of a run of a workbook, see `RunHost::execute`. It is a query of the history of its connection.
@@ -1037,36 +1048,25 @@ impl Connections {
         query: QueryDescription,
         trace: StatementTrace,
     ) -> (QueryId, LocalFuture<Result<bool, QueryFailure>>) {
-        let connection_id = query.connection_id.as_str();
-        let query_id = self.registry.borrow_mut().next_query_id();
         // The log messages of the query show with the ones of the other statements of its script
         let mut log_details = trace.log_fields();
         if let Some(workbook_id) = &query.metadata.workbook_id {
             log_details.push(("workbookId".to_string(), workbook_id.clone()));
         }
-        let (text, metadata) = (query.text.clone(), query.metadata.clone());
-        let state = QueryExecutionState::new(query_id, trace.trace_id, text, metadata, self.now() as i64);
-        if let Err(error) = self.start_query(connection_id, state) {
-            let failure = QueryFailure::new(
-                FailureKind::Error,
-                format!("Couldn't find a connection with id {connection_id}: {}", error.what()),
-            );
-            return (query_id, Box::pin(std::future::ready(Err(failure))));
-        }
-        let run =
-            self.adopt_run(QueryRun::new(query_id, connection_id, &query.text, log_details, false, &self.platform));
-        // The statement runs in a task of its own to its end, a run that stops waiting cancels it
-        let (sender, done) = oneshot();
-        let connections = self.clone();
-        self.platform.spawn(Box::pin(async move {
-            let outcome = connections.run(&run, query, JsValue::UNDEFINED).await;
-            drop(run);
-            sender.send(match outcome {
-                QueryOutcome::Resolved { has_result } => Ok(has_result),
-                QueryOutcome::Rejected(failure) => Err(failure),
-            });
-        }));
-        let done = Box::pin(async move { done.await.unwrap_or_else(|| Err(QueryFailure::cancelled())) });
+        let (query_id, run) = self.start_run(&query, trace.trace_id, log_details, QueryCaller::default(), false);
+        let run = match run {
+            Ok(run) => run,
+            Err(error) => {
+                let message = format!("Couldn't find a connection with id {}: {}", query.connection_id, error.what());
+                let failure = QueryFailure::new(FailureKind::Error, message);
+                return (query_id, Box::pin(std::future::ready(Err(failure))));
+            }
+        };
+        // A workbook run that stops waiting cancels the statement
+        let done = self.run_in_task(run, query, |outcome, _| match outcome {
+            QueryOutcome::Resolved { has_result } => Ok(has_result),
+            QueryOutcome::Rejected(failure) => Err(failure),
+        });
         (query_id, done)
     }
 

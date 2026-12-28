@@ -43,8 +43,8 @@ columns keep the order of the connection.
    anything.
 3. **The catalog loader asks the connection** once it is online, no other update runs or is requested and it has room for
    another query (`next_update` in `catalog_loader/next_update.rs`). The loader is a service of the
-   runtime (`catalog_loader/service.rs`), it runs its metadata queries as queries of the connection on the executor of the runtime. A refresh that
-   runs may have read the relations too early, the update follows it, and only that answer can say that a relation is
+   runtime (`catalog_loader/service.rs`), it runs its metadata queries as queries of the connection on the executor of
+   the runtime. A refresh that runs may have read the relations too early, the update follows it, and only that answer can say that a relation is
    gone. The names of a run are merged.
 4. **The answer updates the catalog** (`Catalog::replace_tables`): a relation with rows has a new table in the place of the
    old one, a relation without rows is gone. An answer that changes nothing keeps the catalog version. An answer that
