@@ -1370,7 +1370,7 @@ fn forgets_the_keys_holds_and_stamps_of_a_deleted_workbook() {
         h.writer.statistics().iter().map(|(key, _)| key.clone()).collect::<Vec<_>>(),
         [script_key(OTHER, "a.sql")]
     );
-    assert!(h.writer.write_generations_for_workbook(WORKBOOK).is_empty());
+    assert!(h.writer.pending_keys_for_workbook(WORKBOOK).is_empty());
     assert!(h.writer.workbook_holds(WORKBOOK).is_empty());
     assert!(!h.writer.stamps().is_acknowledged(WORKBOOK));
 }
@@ -1520,12 +1520,11 @@ fn keeps_a_held_script_as_a_recovery_copy_next_to_it() {
     assert_eq!(h.writer.pending_keys_for_workbook(WORKBOOK), [script_key(WORKBOOK, "a.sql")]);
 }
 
-// Statistics and generations
+// Statistics
 
 #[test]
 fn counts_scheduled_and_performed_writes() {
     let h = Harness::new();
-    let key = script_key(WORKBOOK, "a.sql");
     h.start(h.writer.write(write_script(WORKBOOK, "a.sql", "1"), 100.0));
     h.start(h.writer.write(write_script(WORKBOOK, "a.sql", "12"), 100.0));
     h.advance(10);
@@ -1533,12 +1532,10 @@ fn counts_scheduled_and_performed_writes() {
     let statistics = h.writer.statistics();
     assert_eq!(statistics.len(), 1);
     let (written, stats) = &statistics[0];
-    assert_eq!(written, &key);
+    assert_eq!(written, &script_key(WORKBOOK, "a.sql"));
     assert_eq!((stats.scheduled_writes, stats.writes, stats.written_bytes), (2, 1, 2));
     // The write ran once the debounce of 100 ms of the writes ended
     assert_eq!(stats.last_write_ms, Some((START_MS + 100) as f64));
-    let generations = h.writer.write_generations_for_workbook(WORKBOOK);
-    assert_eq!(generations, [(key, 2)]);
 }
 
 // Holds with reasons

@@ -173,7 +173,7 @@ flowchart TD
     Q -->|yes| K[Acknowledge stamps]
     Q -->|no| D{User chooses Reload?}
     D -->|no| KP[Acknowledge stamps, write app version]
-    D -->|yes| G{Write generation unchanged?}
+    D -->|yes| G{Workbook unchanged since the question?}
     G -->|no| E
     G -->|yes| C[Cancel conflicting pending writes]
     C --> U[Acknowledge stamps, apply snapshot]
@@ -201,14 +201,16 @@ A check of the runtime follows these steps for one workbook at a time:
    scripts decides nothing, a later check reads it again. A workbook that another task holds is checked
    again a moment later instead of being taken as changed.
 6. Ask the user whether to reload: the `storage` view holds the question until the app answers. When
-   relevant local writes are pending, the dialog explicitly says that reloading discards them. A local
-   edit that arrives while a question without pending writes is open asks again with that warning.
+   relevant local writes are pending, the dialog explicitly says that reloading discards them. The name and the
+   default view of the workbook count as well, a reload takes them from the disk.
 7. **Cancel** (keep current) acknowledges the stamps and writes the app version of every script that differs.
    Scripts that exist only on disk are left alone.
-8. **OK** (reload) rechecks the relevant write generation after the dialog. If another local edit was
-   scheduled meanwhile, the old decision is stale and the workbook is requeued for a fresh snapshot and decision.
-9. Cancel only conflicting pending workbook writes when the user accepted that consequence,
-   acknowledge the stamps, and reconcile the workbook, its name included.
+8. **OK** (reload) compares what the app shows, the scripts, the name and the default view, with what it showed when
+   it asked. The dialog of the app blocks the page, but an edit may arrive between the question of the core and the
+   dialog. The user never agreed to lose such an edit, so the check of the workbook starts over with a fresh read of
+   the disk and asks again.
+9. Cancel only the conflicting pending workbook writes, acknowledge the stamps, and reconcile the workbook, its name
+   included.
 10. Release the hold of the check at the end of every check, also a failed one. A check that settled the disk also
     releases the hold of a write that found a changed file. A held write runs now: after Cancel it overwrites
     the acknowledged disk version, after OK it was cancelled.
@@ -226,8 +228,6 @@ scoped capabilities:
   handover, pause) and is counted, each is released on its own. A check releases the hold it took, not the one of an
   open question.
 - **Scoped pending writes:** the checks read and cancel the pending keys that a reload replaces.
-- **Write generations:** every scheduled key receives a monotonic generation used to invalidate a
-  conflict decision made while a dialog was open.
 - **Held writes:** a write that fails with `ExternalScriptChangeError` stays pending at its place in a held
   workbook, see above.
 
@@ -257,7 +257,7 @@ The policies are:
 - If disk differs externally and there are no pending local writes, ask whether to reload.
 - If disk differs externally and local writes are pending, ask whether to reload and discard only
   those conflicting pending writes.
-- If local writes change while the dialog is open, discard the decision, reread disk, and decide from
+- If the workbook is edited while the question is open, discard the decision, reread disk, and decide from
   a fresh state.
 - Choosing **Cancel** makes the application version win: the differing scripts are written
   again and pending writes run.

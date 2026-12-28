@@ -386,7 +386,7 @@ See [workbook_graph_execution.md](workbook_graph_execution.md).
   memory directory at the path of the folder of a stored workbook (`attachment_mounts.ts`), so the scripts read them
   alike and their names need not be ASCII.
 - **The storage writer** (`storage/writer.rs`) decides the keys (all formats in `storage/keys.rs`), debouncing and
-  coalescing, flushing, statistics and generations. The tasks that patch the workbook file read it as `WorkbookData` and
+  coalescing, flushing and statistics. The tasks that patch the workbook file read it as `WorkbookData` and
   keep fields the schema doesn't know (`storage/workbook_file.rs`). A new workbook is one task (`CreateWorkbook`, the
   workbook file with its connection and the ephemeral marker) under a key of its own, a rename in the same turn doesn't
   replace it.

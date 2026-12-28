@@ -346,17 +346,56 @@ describe('NativeWorkbookSync', () => {
             expect(scriptText()).toBe('select typed');
         });
 
-        it('does not apply a stale decision, the check starts over with a fresh read of the disk', async () => {
+        it('asks again when the question already warned about local changes and more were typed', async () => {
             await seedFolder();
             await renderApp();
-            // The edit arrives during the first question, the disk changes again during the second
-            confirm.mockImplementationOnce(() => { localEdit('select typed'); return true; });
-            confirm.mockImplementationOnce(() => { changeOnDisk(SCRIPT_PATH, 'select newer'); return true; });
+            localEdit('select local');
+            confirm.mockImplementationOnce(() => { localEdit('select typed later'); return true; });
+            confirm.mockReturnValueOnce(false);
             changeOnDisk(SCRIPT_PATH, 'select external');
             await checkFolder();
-            await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(3));
+            await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+            await settled();
+            expect(confirm.mock.calls[0][0]).toContain('local changes waiting to be saved');
+            expect(confirm.mock.calls[1][0]).toContain('local changes waiting to be saved');
+            await flush();
+            expect(fsStore.files.get(SCRIPT_PATH)).toBe('select typed later');
+            expect(scriptText()).toBe('select typed later');
+        });
+
+        it('asks again when the workbook was renamed while the question was open', async () => {
+            await seedFolder();
+            await renderApp();
+            confirm.mockImplementationOnce(() => {
+                api.runtime.dispatch({ workbook: WORKBOOK_ID }, { kind: 'renameWorkbook', value: { name: 'Renamed' } });
+                return true;
+            });
+            confirm.mockReturnValueOnce(false);
+            changeOnDisk(SCRIPT_PATH, 'select external');
+            await checkFolder();
+            await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
+            await settled();
+            expect(confirm.mock.calls[1][0]).toContain('local changes waiting to be saved');
+            await flush();
+            expect(api.workbooks.get(WORKBOOK_ID)!.name).toBe('Renamed');
+            expect(JSON.parse(fsStore.files.get(`${DIR}/${STORAGE_WORKBOOK_FILE}`)!)).toMatchObject({ name: 'Renamed' });
+        });
+
+        it('starts over with a fresh read of the disk', async () => {
+            await seedFolder();
+            await renderApp();
+            // The edit arrives and the disk changes again during the first question
+            confirm.mockImplementationOnce(() => {
+                localEdit('select typed');
+                changeOnDisk(SCRIPT_PATH, 'select newer');
+                return true;
+            });
+            changeOnDisk(SCRIPT_PATH, 'select external');
+            await checkFolder();
+            await vi.waitFor(() => expect(confirm).toHaveBeenCalledTimes(2));
             await vi.waitFor(() => expect(scriptText()).toBe('select newer'));
             await settled();
+            expect(confirm.mock.calls[1][0]).toContain('local changes waiting to be saved');
             await flush();
             expect(fsStore.files.get(SCRIPT_PATH)).toBe('select newer');
         });

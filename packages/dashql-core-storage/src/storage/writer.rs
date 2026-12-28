@@ -465,9 +465,6 @@ struct State {
     chains: HashMap<String, Chain>,
     in_flight: usize,
     write_waiters: Vec<Sender<()>>,
-    /// The latest generation of every key, every scheduled write advances it. A deleted workbook drops its keys.
-    generations: HashMap<String, u64>,
-    next_generation: u64,
     statistics: BTreeMap<String, WriteStatistics>,
     effects: Vec<Effect>,
 }
@@ -698,9 +695,6 @@ impl State {
             self.resolve(Some(sender), WriteOutcome::Cancelled);
             return (WriteResult(receiver), None);
         }
-        let generation = self.next_generation + 1;
-        self.next_generation = generation;
-        self.generations.insert(key.to_string(), generation);
         let files = task.files();
         // A newer task takes the place of the last pending one of its key, unless a task of the same files was
         // scheduled after that one: it would run before the other
@@ -918,13 +912,12 @@ impl State {
         }
     }
 
-    /// Forget a deleted workbook: its pending tasks, holds, generations, statistics and failures
+    /// Forget a deleted workbook: its pending tasks, holds, statistics and failures
     fn forget_workbook(&mut self, workbook_id: &str) {
         self.cancel_workbook(workbook_id);
         if self.workbook_holds.remove(workbook_id).is_some() {
             self.status_changed = true;
         }
-        self.generations.retain(|key, _| !belongs_to_workbook(key, workbook_id));
         self.statistics.retain(|key, _| !belongs_to_workbook(key, workbook_id));
     }
 
@@ -1475,19 +1468,6 @@ impl<H: StorageHost> StorageWriter<H> {
         update(&self.shared, |state| {
             state.deleted_workbooks.remove(workbook_id);
         });
-    }
-
-    /// The latest generation of every key of a workbook that was ever written, a scheduled write advances it
-    pub fn write_generations_for_workbook(&self, workbook_id: &str) -> Vec<(String, u64)> {
-        let state = self.shared.state.borrow();
-        let mut generations: Vec<(String, u64)> = state
-            .generations
-            .iter()
-            .filter(|(key, _)| belongs_to_workbook(key, workbook_id))
-            .map(|(key, generation)| (key.clone(), *generation))
-            .collect();
-        generations.sort_by_key(|(_, generation)| *generation);
-        generations
     }
 
     /// The statistics of every key

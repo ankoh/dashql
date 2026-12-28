@@ -5,14 +5,15 @@
 //! A check holds the writes of the workbook (`HoldReason::Reload`), compares the stamps of the scripts and of the
 //! workbook file (size and modification time) with what the app wrote or acknowledged (`FolderStamps`, the restore
 //! acknowledged what it read), reads the files only when a stamp differs and resolves the scripts of the folder against
-//! the connections of the runtime. A check that brought the disk and the app in sync releases the hold of a write that found a changed file
-//! (`HoldReason::ExternalChange`).
+//! the connections of the runtime. A check that brought the disk and the app in sync releases the hold of a write that
+//! found a changed file (`HoldReason::ExternalChange`).
 //! A workbook file that changed outside the app is asked about like a script when its scripts or its name differ from
 //! what the app shows; the app never overwrites it unasked. A connection that only the workbook file names joins the
 //! runtime from its copy and leaves it again unless the reload is applied. When the scripts differ from what the app
 //! shows, the `storage` view asks the question (`externalChanges`), the app shows it and answers with
 //! `answerExternalChange`: a reload replaces the scripts of the workbook, a refusal writes the scripts of the app over
-//! the disk. The checks run one at a time, a check of a workbook that is queued already is dropped.
+//! the disk. A workbook that was edited between the question and the answer is checked and asked about again. The checks
+//! run one at a time, a check of a workbook that is queued already is dropped.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, VecDeque};
@@ -24,7 +25,7 @@ use dashql_core_runtime::connections::ConnectionAction;
 use dashql_core_runtime::host::signal::{oneshot, Sender};
 use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_storage::restore::connection_state;
-use dashql_core_storage::storage::keys::is_reloaded_key;
+use dashql_core_storage::storage::keys::{is_reloaded_key, workbook_file_key};
 use dashql_core_storage::storage::{FolderListing, HoldReason, WriteTask};
 use dashql_core_storage::workbook_format::data::{WorkbookConnection, WorkbookData};
 use dashql_core_storage::workbook_format::files::nfc;
@@ -116,12 +117,27 @@ impl ConnectionResolver for RuntimeResolver<'_> {
     }
 }
 
+/// What the app shows of a workbook that a reload replaces
+#[derive(PartialEq)]
+struct ShownWorkbook {
+    name: Option<String>,
+    default_view: Option<String>,
+    scripts: Vec<ShownScript>,
+}
+
+#[derive(PartialEq)]
+struct ShownScript {
+    file_name: String,
+    connection_id: String,
+    text: String,
+}
+
 /// How a check of a folder ended
 enum Checked {
     /// The disk and the app agree, or the user decided between them
     InSync,
-    /// Nothing is decided yet, e.g. the scripts changed while the question was open or the scripts folder is gone for
-    /// the moment; a later check decides
+    /// Nothing is decided yet, e.g. the workbook was edited while the question was open or the scripts folder is gone
+    /// for the moment; a later check decides
     Pending,
     /// Another task holds the workbook, the check runs again in a moment
     Busy,
@@ -257,16 +273,30 @@ impl ExternalChanges {
             .collect()
     }
 
-    /// The latest generation of the writes that a reload replaces
-    fn reloaded_generation(&self, workbook_id: &str) -> u64 {
-        let Some(writer) = self.workbooks.persistence.writer() else { return 0 };
-        writer
-            .write_generations_for_workbook(workbook_id)
-            .into_iter()
-            .filter(|(key, _)| is_reloaded_key(key, workbook_id))
-            .map(|(_, generation)| generation)
-            .max()
-            .unwrap_or(0)
+    /// Does the app hold edits that a reload discards? The name and the default view on disk win as well.
+    fn has_unsaved_edits(&self, workbook_id: &str) -> bool {
+        let keys = self.workbooks.persistence.pending_keys_for_workbook(workbook_id);
+        keys.iter().any(|key| is_reloaded_key(key, workbook_id) || *key == workbook_file_key(workbook_id))
+    }
+
+    /// What a reload replaces of a workbook as the app shows it now, none for a workbook that is gone. A workbook that
+    /// another task holds is an error.
+    fn shown_workbook(&self, workbook_id: &str) -> std::result::Result<Option<ShownWorkbook>, HostError> {
+        let Some(workbook) = self.workbooks.get(workbook_id) else { return Ok(None) };
+        let workbook = workbook.try_borrow().map_err(|_| HostError::new("the workbook is busy"))?;
+        Ok(Some(ShownWorkbook {
+            name: workbook.name().map(str::to_string),
+            default_view: workbook.default_view().map(str::to_string),
+            scripts: workbook
+                .scripts()
+                .iter()
+                .map(|script| ShownScript {
+                    file_name: script.file_name().to_string(),
+                    connection_id: script.persisted_connection_id().to_string(),
+                    text: script.text(),
+                })
+                .collect(),
+        }))
     }
 
     /// Check the folder of a workbook, its writes are held meanwhile. A workbook of the storage root is left alone.
@@ -393,35 +423,23 @@ impl ExternalChanges {
             return Ok(Checked::InSync);
         }
 
-        let generation = self.reloaded_generation(workbook_id);
-        let pending = !self.reloaded_pending(workbook_id).is_empty();
-        let Some(mut reload) = self.ask(workbook_id, pending).await else {
+        let asked_about = self.shown_workbook(workbook_id)?;
+        let Some(reload) = self.ask(workbook_id, self.has_unsaved_edits(workbook_id)).await else {
             return Err(HostError::new("the change on disk was not answered"));
         };
-        let mut discard = reload && pending;
-        // The editor stays interactive while the question is open. A local edit during a question without pending
-        // writes needs the question about discarding it as well.
-        if reload && !pending && !self.reloaded_pending(workbook_id).is_empty() {
-            let Some(answer) = self.ask(workbook_id, true).await else {
-                return Err(HostError::new("the change on disk was not answered"));
-            };
-            reload = answer;
-            discard = answer;
-        }
         if !reload {
             // The version of the app wins, it replaces the version on disk
             stamps.acknowledge(workbook_id, &listing);
             self.write_kept_scripts(workbook_id, &scripts);
             return Ok(Checked::InSync);
         }
-        if self.reloaded_generation(workbook_id) != generation {
-            // The scripts changed while the question was open, the check starts over with a fresh read of the disk
+        if self.shown_workbook(workbook_id)? != asked_about {
+            // The workbook was edited or removed while the question was open, the user never agreed to lose that edit:
+            // the check starts over with a fresh read of the disk and asks again
             self.queue.borrow_mut().push_back(workbook_id.to_string());
             return Ok(Checked::Pending);
         }
-        if discard {
-            writer.cancel_pending_writes(&self.reloaded_pending(workbook_id));
-        }
+        writer.cancel_pending_writes(&self.reloaded_pending(workbook_id));
         stamps.acknowledge(workbook_id, &listing);
 
         // The connections that the workbook file brought along joined the runtime, the scripts use them now. Their
@@ -450,20 +468,17 @@ impl ExternalChanges {
             };
             drop(writer.write(task, DEBOUNCE_MS));
         }
-        // A workbook that was removed while the question was open stays removed
-        if self.workbooks.get(workbook_id).is_some() {
-            self.workbooks
-                .replace_from_storage(workbook_id, stored.scripts)
-                .map_err(|error| HostError::new(error.what()))?;
-            // The name and the default view on disk win as well
-            self.workbooks
-                .change(workbook_id, |workbook| workbook.rename(stored_name.as_deref()))
-                .map_err(|error| HostError::new(error.what()))?;
-            self.workbooks
-                .change(workbook_id, |workbook| workbook.set_default_view(stored_view.as_deref()))
-                .map_err(|error| HostError::new(error.what()))?;
-            self.runs.describe_attachments();
-        }
+        self.workbooks
+            .replace_from_storage(workbook_id, stored.scripts)
+            .map_err(|error| HostError::new(error.what()))?;
+        // The name and the default view on disk win as well
+        self.workbooks
+            .change(workbook_id, |workbook| workbook.rename(stored_name.as_deref()))
+            .map_err(|error| HostError::new(error.what()))?;
+        self.workbooks
+            .change(workbook_id, |workbook| workbook.set_default_view(stored_view.as_deref()))
+            .map_err(|error| HostError::new(error.what()))?;
+        self.runs.describe_attachments();
         self.log(LogLevel::Info, "reloaded externally changed workbook", &[("workbookId", workbook_id)]);
         Ok(Checked::InSync)
     }
