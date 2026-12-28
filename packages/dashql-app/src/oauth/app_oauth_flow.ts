@@ -55,10 +55,7 @@ export class AppOAuthFlow implements OAuthFlow {
             signal.throwIfAborted();
             return await this.appEvents.waitForOAuthRedirect(signal, accepts);
         } finally {
-            if (popup) {
-                if (!popup.closed) popup.close();
-                onEvent('WINDOW_CLOSED');
-            }
+            if (popup && !popup.closed) popup.close();
         }
     }
 

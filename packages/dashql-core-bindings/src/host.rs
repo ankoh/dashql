@@ -295,7 +295,7 @@ export interface RuntimeOAuth {
     /** A PKCE challenge: a random verifier and the base64url of its SHA-256 digest */
     pkce(): Promise<{ value: string; verifier: string }>;
     flowInfo(setupId: string): RuntimeOAuthFlowInfo;
-    /** Open the authorization URL and wait for the loopback redirect. The events are 'WINDOW_OPENED', 'WINDOW_CLOSED' and 'EXTERNAL_BROWSER_OPENED'. */
+    /** Open the authorization URL and wait for the loopback redirect. The events are 'WINDOW_OPENED' and 'EXTERNAL_BROWSER_OPENED'. */
     authorizeWithLoopback(setupId: string, flow: number, url: string, callbackUrl: string, onEvent: (event: string) => void): Promise<{ code?: string; state?: string; error?: string; errorDescription?: string }>;
     /** Open the authorization URL and wait for the callback of the redirect page whose state has the flow id */
     authorizeWithRedirectPage(setupId: string, flow: number, url: string, flowId: string, onEvent: (event: string) => void): Promise<unknown>;

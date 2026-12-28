@@ -85,7 +85,6 @@ pub(super) async fn wait_for_callback<H: SetupHost, T, F: Future<Output = Result
                 _ if !waiting.get() => return,
                 OAuthFlowEvent::ExternalBrowserOpened => ConnectionStatus::WaitingForOAuthCodeViaLink,
                 OAuthFlowEvent::WindowOpened => ConnectionStatus::WaitingForOAuthCodeViaWindow,
-                OAuthFlowEvent::WindowClosed => return,
             };
             host.report(SetupEvent::Reached(status));
         })

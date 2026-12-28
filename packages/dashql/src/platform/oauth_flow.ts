@@ -4,8 +4,6 @@ import type { OAuthRedirectData } from './oauth_types.js';
 export type OAuthFlowEvent =
     /// A window of the app shows the authorization page
     | 'WINDOW_OPENED'
-    /// The window of the authorization page closed
-    | 'WINDOW_CLOSED'
     /// The browser of the system shows the authorization page
     | 'EXTERNAL_BROWSER_OPENED';
 

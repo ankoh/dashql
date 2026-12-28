@@ -119,7 +119,6 @@ pub(crate) struct RuntimeSetupHost {
 fn flow_event(name: &str) -> Option<OAuthFlowEvent> {
     match name {
         "WINDOW_OPENED" => Some(OAuthFlowEvent::WindowOpened),
-        "WINDOW_CLOSED" => Some(OAuthFlowEvent::WindowClosed),
         "EXTERNAL_BROWSER_OPENED" => Some(OAuthFlowEvent::ExternalBrowserOpened),
         _ => None,
     }

@@ -68,8 +68,6 @@ pub struct OAuthFlowInfo {
 pub enum OAuthFlowEvent {
     /// A window of the app shows the authorization page
     WindowOpened,
-    /// The window of the authorization page closed
-    WindowClosed,
     /// The browser of the system shows the authorization page
     ExternalBrowserOpened,
 }
