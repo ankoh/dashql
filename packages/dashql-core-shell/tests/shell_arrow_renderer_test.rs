@@ -10,10 +10,7 @@ use arrow_ipc::writer::StreamWriter;
 use arrow_schema::{DataType, Field, Schema};
 use dashql_core::catalog::Catalog;
 use dashql_core_shell::unicode::display_width;
-use dashql_core_shell::{
-    ArrowRenderer, EffectCompletionStatus, QueryResultTag, ShellOperation, ShellRecord, ShellRecordKind, ShellSession,
-    ShellStatus,
-};
+use dashql_core_shell::{ArrowRenderer, ShellSession};
 use std::sync::Arc;
 
 fn write_ipc(batch: &RecordBatch) -> Vec<u8> {
@@ -182,74 +179,17 @@ fn formats_values_with_arrow_cast() {
     }
 }
 
-/// The data of a query effect with a preview: the tag, the length of the status line, the status line and the IPC
-fn preview(status: &str, ipc: &[u8]) -> Vec<u8> {
-    let mut data = vec![QueryResultTag::Preview as u8];
-    data.extend_from_slice(&(status.len() as u32).to_le_bytes());
-    data.extend_from_slice(status.as_bytes());
-    data.extend_from_slice(ipc);
-    data
-}
-
-fn complete_query(session: &mut ShellSession, data: &[u8]) -> ShellOperation {
-    let pending = session.start_query("SELECT 42");
-    let id = pending.effect.expect("a pending query has an effect").id;
-    session.complete_effect(id, EffectCompletionStatus::Success, data)
-}
-
 #[test]
-fn renders_query_previews_with_their_status_line() {
-    let catalog = Catalog::new();
-    let mut session = ShellSession::new(&catalog, 80);
-    let complete = complete_query(&mut session, &preview("3 of 1000 rows", &write_ipc(&make_batch())));
-    assert_eq!(complete.status, ShellStatus::Ok);
-    let [table, status] = complete.records.as_slice() else { panic!("{:?}", complete.records) };
-    assert_eq!(table.kind, ShellRecordKind::Table);
-    assert!(table.text.starts_with("╭───────┬───────╮\n"), "{}", table.text);
-    assert!(table.text.ends_with("╰───────┴───────╯"), "{}", table.text);
-    assert_eq!(*status, ShellRecord::new(ShellRecordKind::Status, "3 of 1000 rows"));
-}
-
-#[test]
-fn renders_query_previews_at_the_terminal_width() {
-    let catalog = Catalog::new();
-    let mut session = ShellSession::new(&catalog, 80);
+fn sessions_render_tables_at_their_width() {
+    let mut session = ShellSession::new(&Catalog::new(), 80);
+    let ipc = write_ipc(&make_batch());
+    assert_eq!(session.render_table(&ipc), Ok(render(80, &ipc)));
     session.resize(12);
-    let complete = complete_query(&mut session, &preview("", &write_ipc(&make_batch())));
-    assert_eq!(complete.status, ShellStatus::Ok);
-    // No status line, no record after the table
-    let [table] = complete.records.as_slice() else { panic!("{:?}", complete.records) };
-    expect_lines_fit(&table.text, 12);
-    assert!(table.text.ends_with('╯'), "{}", table.text);
-}
-
-#[test]
-fn query_status_lines_pass_through() {
-    let catalog = Catalog::new();
-    let mut session = ShellSession::new(&catalog, 80);
-    let mut data = vec![QueryResultTag::Status as u8];
-    data.extend_from_slice(b"Query completed (1 row)\r\n");
-    let complete = complete_query(&mut session, &data);
-    assert_eq!(complete.status, ShellStatus::Ok);
-    assert_eq!(complete.records, vec![ShellRecord::new(ShellRecordKind::Status, "Query completed (1 row)")]);
-}
-
-#[test]
-fn rejects_malformed_query_results() {
-    let catalog = Catalog::new();
-    let mut session = ShellSession::new(&catalog, 80);
-    let cases: [(&[u8], &str); 5] = [
-        (b"", "invalid query result"),
-        (&[7], "invalid query result"),
-        (&[QueryResultTag::Preview as u8, 1, 0], "invalid query result preview"),
-        (&[QueryResultTag::Preview as u8, 4, 0, 0, 0, b'a'], "invalid query result preview"),
-        (&[QueryResultTag::Preview as u8, 0, 0, 0, 0], "Invalid: "),
-    ];
-    for (data, message) in cases {
-        let complete = complete_query(&mut session, data);
-        assert_eq!(complete.status, ShellStatus::InternalError);
-        assert!(complete.message.starts_with(message), "{}", complete.message);
-    }
+    let table = session.render_table(&ipc).unwrap();
+    assert_eq!(table, render(12, &ipc));
+    expect_lines_fit(&table, 12);
+    let error = session.render_table(b"").unwrap_err();
+    assert!(error.starts_with("Invalid: "), "{error}");
 }
 
 fn render_error(data: &[u8]) -> String {

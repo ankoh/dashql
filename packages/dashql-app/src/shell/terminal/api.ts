@@ -1,25 +1,5 @@
-import { DashQL, DashQLCatalog, type DashQLScriptSession, type Shell, type ShellOperation } from '@akohn/dashql';
+import { DashQL, DashQLCatalog, type DashQLScriptSession, type Shell } from '@akohn/dashql';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
-
-export enum DashQLShellStatus {
-    OK = 0,
-    INVALID_ARGUMENT = 1,
-    INTERNAL_ERROR = 2,
-    PENDING = 3,
-    STALE_EFFECT = 4,
-    BUSY = 5,
-}
-
-export enum DashQLShellEffectType {
-    EXECUTE_QUERY = 1,
-    EXECUTE_COMMAND = 2,
-}
-
-enum DashQLShellEffectCompletionStatus {
-    SUCCESS = 0,
-    ERROR = 1,
-    CANCELLED = 2,
-}
 
 export interface DashQLShellEnvironment {
     /// Execute a query, the environment keeps the result. A result with columns is reported through `onResult`.
@@ -59,26 +39,6 @@ export type DashQLShellCommand = readonly [
     description: string,
     execute: DashQLShellCommandFunction,
 ];
-
-interface DashQLShellOperation {
-    status: DashQLShellStatus;
-    /// The error message of an operation that failed
-    message: string;
-    /// The records of the output of a finished operation
-    records: DashQLShellRecord[];
-    effect: DashQLShellEffect | null;
-}
-
-interface DashQLShellEffect {
-    id: bigint;
-    type: DashQLShellEffectType;
-    payload: string;
-}
-
-interface DashQLShellEffectResult {
-    status: DashQLShellEffectCompletionStatus;
-    data: Uint8Array;
-}
 
 interface DashQLShellSettings {
     timer: boolean;
@@ -138,14 +98,6 @@ const NO_RESULTS_MESSAGE = 'No results';
 /// The rows of a result that the shell shows as a table at most
 export const SHELL_PREVIEW_ROW_LIMIT = 100;
 
-/// What the data of a query effect holds, its first byte
-enum DashQLShellQueryResultTag {
-    /// A status line
-    STATUS = 0,
-    /// The length of a status line as u32 LE, the status line, then the first rows of the result as Arrow IPC
-    PREVIEW = 1,
-}
-
 /// The status line of a result
 export function formatQueryCompletion(rowCount: number): string {
     return `Query completed (${rowCount} ${rowCount === 1 ? 'row' : 'rows'})`;
@@ -157,20 +109,14 @@ export function formatPreviewCompletion(rowCount: number, limit: number, hint: s
     return `Query completed (${rowCount} rows, the first ${limit} shown${hint == null ? '' : `, ${hint}`})`;
 }
 
-export class DashQLShellError extends Error {
-    constructor(
-        public readonly status: DashQLShellStatus,
-        message: string,
-    ) {
-        super(message);
-        this.name = 'DashQLShellError';
-    }
+/// A record of the output, its text with line breaks as `\n` and without trailing ones
+function outputRecord(kind: DashQLShellRecordKind, text: string): DashQLShellRecord {
+    return { kind, text: text.replace(/\r\n?/g, '\n').replace(/\n+$/, '') };
 }
 
 export class DashQLShell {
-    private readonly textEncoder = new TextEncoder();
     private shell: Shell | null;
-    private readonly lifecycleAbort = new AbortController();
+    /// Aborts the prompt that runs, null while none does
     private activeExecution: AbortController | null = null;
     private readonly commands: Map<string, DashQLShellCommand>;
     private readonly settings: DashQLShellSettings;
@@ -190,11 +136,10 @@ export class DashQLShell {
         this.commands = commands;
         this.settings = settings;
         this.shell = new core.bindings.Shell(catalog.ptr.assertNotNull(), columns);
-        const status = this.shell.setCommands(Array.from(commands.keys()).join('\n')) as DashQLShellStatus;
-        if (status !== DashQLShellStatus.OK) {
+        if (!this.shell.setCommands(Array.from(commands.keys()).join('\n'))) {
             this.shell.free();
             this.shell = null;
-            throw new DashQLShellError(status, 'failed to configure shell commands');
+            throw new Error('failed to configure shell commands');
         }
         this.promptSession = core.createScriptSession(catalog);
     }
@@ -255,10 +200,7 @@ export class DashQLShell {
     }
 
     importHistory(data: Uint8Array): void {
-        const status = this.alive().importHistory(data) as DashQLShellStatus;
-        if (status !== DashQLShellStatus.OK) {
-            throw new DashQLShellError(status, 'failed to import shell history');
-        }
+        if (!this.alive().importHistory(data)) throw new Error('failed to import shell history');
     }
 
     /// Run a prompt as a dot command or a query, the history remembers it. Resolves with the records of its output.
@@ -268,252 +210,118 @@ export class DashQLShell {
         onProgress?: (message: string) => void,
         onResult?: DashQLShellResultCallback,
     ): Promise<DashQLShellRecord[]> {
-        return await this.executeOperation(() => this.readOperation(this.alive().submit(prompt)), signal, onProgress, onResult);
-    }
-
-    private async executeOperation(
-        start: () => DashQLShellOperation,
-        signal?: AbortSignal,
-        onProgress?: (message: string) => void,
-        onResult?: DashQLShellResultCallback,
-    ): Promise<DashQLShellRecord[]> {
         // A destroyed shell runs nothing
-        this.alive();
-        if (this.activeExecution != null) {
-            throw new DashQLShellError(DashQLShellStatus.BUSY, 'the shell already has an active operation');
-        }
-        const executionAbort = new AbortController();
-        this.activeExecution = executionAbort;
-        const abortExecution = () => executionAbort.abort();
-        this.lifecycleAbort.signal.addEventListener('abort', abortExecution, { once: true });
+        const shell = this.alive();
+        if (this.activeExecution != null) throw new Error('the shell already has an active operation');
+        const execution = new AbortController();
+        this.activeExecution = execution;
+        const abortExecution = () => execution.abort();
         signal?.addEventListener('abort', abortExecution, { once: true });
-
         try {
-            let operation = start();
-            // The milliseconds until the results of the queries arrived
+            const submitted = shell.submit(prompt);
+            const { isCommand, text } = submitted;
+            submitted.free();
+            // An abort doesn't wait for the query or the command
+            const cancelled = new Promise<DashQLShellRecord[]>(resolve => {
+                execution.signal.addEventListener('abort', () => resolve([outputRecord(DashQLShellRecordKind.STATUS, 'Cancelled')]), { once: true });
+            });
+            // The milliseconds until the results of the query arrived
             const resultTimings: number[] = [];
-            while (operation.status === DashQLShellStatus.PENDING) {
-                const effect = this.requireEffect(operation);
-                const completion = await this.runEffect(
-                    effect,
-                    executionAbort.signal,
-                    onProgress,
-                    onResult,
-                    effect.type === DashQLShellEffectType.EXECUTE_QUERY && this.settings.timer
-                        ? elapsedMs => { resultTimings.push(elapsedMs); }
-                        : undefined,
-                );
-                if (this.shell == null) {
-                    throw new DashQLShellError(DashQLShellStatus.STALE_EFFECT, 'DashQL shell was destroyed');
-                }
-                operation = completion.status === DashQLShellEffectCompletionStatus.CANCELLED
-                    ? this.cancelEffect(effect.id)
-                    : this.completeEffect(effect.id, completion.status, completion.data);
-            }
-            const records = this.requireComplete(operation);
+            const onTiming = this.settings.timer ? (elapsedMs: number) => { resultTimings.push(elapsedMs); } : undefined;
+            const output = isCommand
+                ? this.runCommand(text, execution.signal, onProgress)
+                : this.runQuery(text, execution.signal, onProgress, onResult, onTiming);
+            const records = await Promise.race([cancelled, output.catch((error: unknown) => {
+                const record = outputRecord(DashQLShellRecordKind.ERROR, stringifyError(error));
+                return [record.text.length > 0 ? record : { ...record, text: 'query failed' }];
+            })]);
+            if (this.shell == null) throw new Error('DashQL shell was destroyed');
             if (resultTimings.length === 0) return records;
             const resultsMs = resultTimings.reduce((sum, elapsedMs) => sum + elapsedMs, 0);
-            return [...records, { kind: DashQLShellRecordKind.STATUS, text: `Results: ${formatElapsed(resultsMs)}` }];
+            return [...records, outputRecord(DashQLShellRecordKind.STATUS, `Results: ${formatElapsed(resultsMs)}`)];
         } finally {
-            this.lifecycleAbort.signal.removeEventListener('abort', abortExecution);
             signal?.removeEventListener('abort', abortExecution);
-            if (this.activeExecution === executionAbort) {
-                this.activeExecution = null;
-            }
+            this.activeExecution = null;
         }
     }
 
-    private readOperation(operation: ShellOperation): DashQLShellOperation {
-        try {
-            const status = operation.status as DashQLShellStatus;
-            const effectId = operation.effectId;
-            const effectType = operation.effectType;
-            const kinds = operation.recordKinds;
-            const texts = operation.recordTexts;
-            return {
-                status,
-                message: operation.message,
-                records: Array.from(kinds, (kind, i) => ({ kind: kind as DashQLShellRecordKind, text: texts[i] ?? '' })),
-                effect: status === DashQLShellStatus.PENDING && effectId != null && effectType != null
-                    ? { id: effectId, type: effectType as DashQLShellEffectType, payload: operation.effectPayload ?? '' }
-                    : null,
-            };
-        } finally {
-            operation.free();
-        }
-    }
-
-    private async runEffect(
-        effect: DashQLShellEffect,
-        signal?: AbortSignal,
+    /// Run a query, resolves with the records of its result
+    private async runQuery(
+        query: string,
+        signal: AbortSignal,
         onProgress?: (message: string) => void,
         onResult?: DashQLShellResultCallback,
         onTiming?: (elapsedMs: number) => void,
-    ): Promise<DashQLShellEffectResult> {
-        if (
-            effect.type !== DashQLShellEffectType.EXECUTE_QUERY &&
-            effect.type !== DashQLShellEffectType.EXECUTE_COMMAND
-        ) {
-            return {
-                status: DashQLShellEffectCompletionStatus.ERROR,
-                data: this.textEncoder.encode(`unsupported shell effect ${effect.type}`),
-            };
-        }
-
-        return await new Promise<DashQLShellEffectResult>((resolve) => {
-            let settled = false;
-            const finish = (completion: DashQLShellEffectResult) => {
-                if (settled) return;
-                settled = true;
-                signal?.removeEventListener('abort', onAbort);
-                resolve(completion);
-            };
-            const onAbort = () => finish({
-                status: DashQLShellEffectCompletionStatus.CANCELLED,
-                data: new Uint8Array(),
+    ): Promise<DashQLShellRecord[]> {
+        let result = null as { queryId: number; rowCount: number } | null;
+        let passedOn = false;
+        try {
+            await this.environment.executeQuery(
+                query,
+                signal,
+                onProgress,
+                (queryId, rowCount) => { result = { queryId, rowCount }; },
+                onTiming,
+            );
+            return await this.showResult(result, signal, (queryId, rowCount, inFeed) => {
+                passedOn = onResult != null;
+                onResult?.(queryId, rowCount, inFeed);
             });
-            if (signal?.aborted) {
-                onAbort();
-                return;
-            }
-            signal?.addEventListener('abort', onAbort, { once: true });
-
-            const effectInput = effect.payload;
-            Promise.resolve()
-                .then(async () => {
-                    if (effect.type === DashQLShellEffectType.EXECUTE_QUERY) {
-                        let result = null as { queryId: number; rowCount: number } | null;
-                        let passedOn = false;
-                        try {
-                            await this.environment.executeQuery(
-                                effectInput,
-                                signal,
-                                onProgress,
-                                (queryId, rowCount) => { result = { queryId, rowCount }; },
-                                onTiming,
-                            );
-                            return await this.encodeQueryResult(result, signal, (queryId, rowCount, inFeed) => {
-                                passedOn = onResult != null;
-                                onResult?.(queryId, rowCount, inFeed);
-                            });
-                        } finally {
-                            // A cancelled statement passes on no result, its result would stay with the environment
-                            if (result != null && !passedOn) this.environment.releaseResult?.(result.queryId);
-                        }
-                    }
-                    const command = await this.executeCommand(effectInput, signal, onProgress);
-                    const output = this.textEncoder.encode(command.output);
-                    const encoded = new Uint8Array(output.byteLength + 1);
-                    encoded[0] = command.clear ? 1 : 0;
-                    encoded.set(output, 1);
-                    return encoded;
-                })
-                .then(
-                    data => finish({
-                        status: DashQLShellEffectCompletionStatus.SUCCESS,
-                        data,
-                    }),
-                    error => {
-                        finish({
-                            status: DashQLShellEffectCompletionStatus.ERROR,
-                            data: this.textEncoder.encode(stringifyError(error)),
-                        });
-                    },
-                );
-        });
+        } finally {
+            // A cancelled statement passes on no result, its result would stay with the environment
+            if (result != null && !passedOn) this.environment.releaseResult?.(result.queryId);
+        }
     }
 
-    /// The data of a query effect: a status line, or with the output `table` the first rows of the result and a
-    /// status line. A result whose rows can't be read shows in the overlay, its status line says why. The result of a
+    /// The records of a result: a status line, or with the output `table` the first rows as a table and a status line
+    /// below it. A result whose rows can't be read shows in the overlay, its status line says why. The result of a
     /// cancelled statement is not passed on.
-    private async encodeQueryResult(
+    private async showResult(
         result: { queryId: number; rowCount: number } | null,
-        signal?: AbortSignal,
-        onResult?: DashQLShellResultCallback,
-    ): Promise<Uint8Array> {
-        if (result == null) return this.encodeQueryStatus(NO_RESULTS_MESSAGE);
+        signal: AbortSignal,
+        onResult: DashQLShellResultCallback,
+    ): Promise<DashQLShellRecord[]> {
+        if (result == null) return [outputRecord(DashQLShellRecordKind.STATUS, NO_RESULTS_MESSAGE)];
         const { queryId, rowCount } = result;
         let status = formatQueryCompletion(rowCount);
         if (this.settings.output === 'table' && this.environment.previewResult != null) {
+            let rows: Uint8Array | null = null;
             try {
-                const rows = await this.environment.previewResult(queryId, SHELL_PREVIEW_ROW_LIMIT);
-                signal?.throwIfAborted();
-                onResult?.(queryId, rowCount, true);
-                const hint = this.commands.has('last') ? '.last shows all' : null;
-                return this.encodeQueryPreview(formatPreviewCompletion(rowCount, SHELL_PREVIEW_ROW_LIMIT, hint), rows);
+                rows = await this.environment.previewResult(queryId, SHELL_PREVIEW_ROW_LIMIT);
             } catch (error) {
-                signal?.throwIfAborted();
                 status = `${status}, no table in the shell: ${stringifyError(error)}`;
             }
+            signal.throwIfAborted();
+            if (rows != null) {
+                onResult(queryId, rowCount, true);
+                const hint = this.commands.has('last') ? '.last shows all' : null;
+                return [
+                    outputRecord(DashQLShellRecordKind.TABLE, this.alive().renderTable(rows)),
+                    outputRecord(DashQLShellRecordKind.STATUS, formatPreviewCompletion(rowCount, SHELL_PREVIEW_ROW_LIMIT, hint)),
+                ];
+            }
         }
-        onResult?.(queryId, rowCount, false);
-        return this.encodeQueryStatus(status);
+        onResult(queryId, rowCount, false);
+        return [outputRecord(DashQLShellRecordKind.STATUS, status)];
     }
 
-    private encodeQueryStatus(status: string): Uint8Array {
-        const text = this.textEncoder.encode(status);
-        const encoded = new Uint8Array(text.byteLength + 1);
-        encoded[0] = DashQLShellQueryResultTag.STATUS;
-        encoded.set(text, 1);
-        return encoded;
-    }
-
-    private encodeQueryPreview(status: string, rows: Uint8Array): Uint8Array {
-        const text = this.textEncoder.encode(status);
-        const encoded = new Uint8Array(5 + text.byteLength + rows.byteLength);
-        encoded[0] = DashQLShellQueryResultTag.PREVIEW;
-        new DataView(encoded.buffer).setUint32(1, text.byteLength, true);
-        encoded.set(text, 5);
-        encoded.set(rows, 5 + text.byteLength);
-        return encoded;
-    }
-
-    private async executeCommand(
+    /// Run a dot command, resolves with the records of its output
+    private async runCommand(
         input: string,
-        signal?: AbortSignal,
+        signal: AbortSignal,
         onProgress?: (message: string) => void,
-    ): Promise<{ output: string; clear: boolean }> {
+    ): Promise<DashQLShellRecord[]> {
         const [name, ...args] = input.trim().substring(1).split(/\s+/);
         const command = this.commands.get(name.toLowerCase());
         if (command == null) throw new Error(`unknown command: .${name}`);
-        return {
-            output: await command[2](args, { signal, onProgress }) ?? '',
-            clear: name.toLowerCase() === 'clear',
-        };
-    }
-
-    private completeEffect(
-        effectId: bigint,
-        status: DashQLShellEffectCompletionStatus,
-        data: Uint8Array,
-    ): DashQLShellOperation {
-        return this.readOperation(this.alive().completeEffect(effectId, status, data));
-    }
-
-    private cancelEffect(effectId: bigint): DashQLShellOperation {
-        return this.readOperation(this.alive().cancelEffect(effectId));
-    }
-
-    private requireComplete(operation: DashQLShellOperation): DashQLShellRecord[] {
-        if (operation.status !== DashQLShellStatus.OK) {
-            throw new DashQLShellError(operation.status, operation.message);
-        }
-        return operation.records;
-    }
-
-    private requireEffect(operation: DashQLShellOperation): DashQLShellEffect {
-        if (operation.status !== DashQLShellStatus.PENDING) {
-            throw new DashQLShellError(operation.status, operation.message);
-        }
-        if (operation.effect == null) {
-            throw new DashQLShellError(DashQLShellStatus.INTERNAL_ERROR, 'invalid shell effect envelope');
-        }
-        return operation.effect;
+        const output = outputRecord(DashQLShellRecordKind.TEXT, await command[2](args, { signal, onProgress }) ?? '');
+        const records = output.text.length > 0 ? [output] : [];
+        return name.toLowerCase() === 'clear' ? [outputRecord(DashQLShellRecordKind.CLEAR, ''), ...records] : records;
     }
 
     destroy(): void {
         if (this.shell != null) {
-            this.lifecycleAbort.abort();
+            this.activeExecution?.abort();
             this.promptSession.destroy();
             this.shell.free();
             this.shell = null;
@@ -523,7 +331,7 @@ export class DashQLShell {
 
     private alive(): Shell {
         if (this.shell == null) {
-            throw new DashQLShellError(DashQLShellStatus.INVALID_ARGUMENT, 'DashQL shell has been destroyed');
+            throw new Error('DashQL shell has been destroyed');
         }
         return this.shell;
     }

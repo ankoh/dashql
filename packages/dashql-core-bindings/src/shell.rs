@@ -1,16 +1,11 @@
-//! The wasm-bindgen API of the shell. It drives a `ShellSession` and checks the completion statuses at the boundary.
+//! The wasm-bindgen API of the shell. It drives a `ShellSession`.
 //!
 //! A shell takes a `Catalog` of this module, it parses its prompts with a script on it. Nothing here reaches a
-//! database: a query leaves as an effect, and the host decides where it runs.
-//!
-//! Completion statuses, statuses and record kinds are the numbers of the TypeScript enums in
-//! `packages/dashql-app/src/shell/terminal/api.ts` (`DashQLShellEffectCompletionStatus`, `DashQLShellStatus`,
-//! `DashQLShellRecordKind`). Results carry the status instead of throwing.
+//! database: `submit` hands the query or the dot command of a prompt to the host, which runs it
+//! (`packages/dashql-app/src/shell/terminal/api.ts`).
 
 use crate::Catalog;
-use dashql_core_shell::{
-    CommandCompletion, EffectCompletionStatus, PromptInfo, ShellOperation as CoreOperation, ShellSession, ShellStatus,
-};
+use dashql_core_shell::{CommandCompletion, PromptInfo, ShellSession, SubmittedPrompt};
 use wasm_bindgen::prelude::*;
 
 /// What a prompt is
@@ -57,60 +52,28 @@ impl ShellCommandCompletion {
     }
 }
 
-/// The result of an operation: the records of its output, an effect or an error
+/// The query or the dot command of a submitted prompt
 #[wasm_bindgen]
-pub struct ShellOperation {
-    /// The core operation result
-    inner: CoreOperation,
+pub struct ShellSubmittedPrompt {
+    /// The core prompt
+    inner: SubmittedPrompt,
 }
 
 #[wasm_bindgen]
-impl ShellOperation {
-    /// The `DashQLShellStatus`, `PENDING` if the operation waits for an effect
+impl ShellSubmittedPrompt {
+    /// Is it a dot command? Otherwise it is a query.
+    #[wasm_bindgen(getter, js_name = isCommand)]
+    pub fn is_command(&self) -> bool {
+        matches!(self.inner, SubmittedPrompt::Command(_))
+    }
+
+    /// The query without its trailing semicolon, or the dot command with its arguments, starting with a dot
     #[wasm_bindgen(getter)]
-    pub fn status(&self) -> u32 {
-        self.inner.status as u32
+    pub fn text(&self) -> String {
+        match &self.inner {
+            SubmittedPrompt::Query(text) | SubmittedPrompt::Command(text) => text.clone(),
+        }
     }
-
-    /// The error message if the status is neither OK nor pending
-    #[wasm_bindgen(getter)]
-    pub fn message(&self) -> String {
-        self.inner.message.clone()
-    }
-
-    /// The `DashQLShellRecordKind` of every record of the output
-    #[wasm_bindgen(getter, js_name = recordKinds)]
-    pub fn record_kinds(&self) -> Vec<u32> {
-        self.inner.records.iter().map(|record| record.kind as u32).collect()
-    }
-
-    /// The text of every record of the output
-    #[wasm_bindgen(getter, js_name = recordTexts)]
-    pub fn record_texts(&self) -> Vec<String> {
-        self.inner.records.iter().map(|record| record.text.clone()).collect()
-    }
-
-    /// The effect type of a pending operation (`DashQLShellEffectType`)
-    #[wasm_bindgen(getter, js_name = effectType)]
-    pub fn effect_type(&self) -> Option<u32> {
-        self.inner.effect.as_ref().map(|e| e.effect_type as u32)
-    }
-
-    /// The effect id of a pending operation
-    #[wasm_bindgen(getter, js_name = effectId)]
-    pub fn effect_id(&self) -> Option<u64> {
-        self.inner.effect.as_ref().map(|e| e.id)
-    }
-
-    /// The effect payload of a pending operation: the query or the dot command
-    #[wasm_bindgen(getter, js_name = effectPayload)]
-    pub fn effect_payload(&self) -> Option<String> {
-        self.inner.effect.as_ref().map(|e| String::from_utf8_lossy(&e.payload).into_owned())
-    }
-}
-
-fn operation(inner: CoreOperation) -> ShellOperation {
-    ShellOperation { inner }
 }
 
 /// A shell session on a catalog
@@ -135,10 +98,10 @@ impl Shell {
         self.inner.resize(columns);
     }
 
-    /// Register dot commands, one name per line, returns the status
+    /// Register dot commands, one name per line. False if a name is invalid.
     #[wasm_bindgen(js_name = setCommands)]
-    pub fn set_commands(&mut self, commands: &str) -> u32 {
-        self.inner.set_commands(commands) as u32
+    pub fn set_commands(&mut self, commands: &str) -> bool {
+        self.inner.set_commands(commands)
     }
 
     /// What a prompt is: a dot command, and whether Enter submits it
@@ -172,29 +135,21 @@ impl Shell {
         self.inner.export_history()
     }
 
-    /// Replace the history with exported entries, returns the status
+    /// Replace the history with exported entries. False if the data is invalid.
     #[wasm_bindgen(js_name = importHistory)]
-    pub fn import_history(&mut self, data: &[u8]) -> u32 {
-        self.inner.import_history(data) as u32
+    pub fn import_history(&mut self, data: &[u8]) -> bool {
+        self.inner.import_history(data)
     }
 
-    /// Execute a prompt as a dot command or a query
-    pub fn submit(&mut self, prompt: &str) -> ShellOperation {
-        operation(self.inner.submit(prompt))
+    /// The query or the dot command of a prompt, the history remembers the prompt. Throws if it is neither.
+    pub fn submit(&mut self, prompt: &str) -> Result<ShellSubmittedPrompt, JsError> {
+        let inner = self.inner.submit(prompt).map_err(|error| JsError::new(&error))?;
+        Ok(ShellSubmittedPrompt { inner })
     }
 
-    /// Finish an effect with a `DashQLShellEffectCompletionStatus` and its data (for queries a `QueryResultTag` and a
-    /// status line or a preview of the result, a flag byte and the output for dot commands, the message for errors)
-    #[wasm_bindgen(js_name = completeEffect)]
-    pub fn complete_effect(&mut self, effect_id: u64, completion_status: u32, data: &[u8]) -> ShellOperation {
-        match EffectCompletionStatus::from_u32(completion_status) {
-            Some(status) => operation(self.inner.complete_effect(effect_id, status, data)),
-            None => operation(CoreOperation::error(ShellStatus::InvalidArgument, "invalid effect completion")),
-        }
-    }
-
-    #[wasm_bindgen(js_name = cancelEffect)]
-    pub fn cancel_effect(&mut self, effect_id: u64) -> ShellOperation {
-        operation(self.inner.cancel_effect(effect_id))
+    /// Draw rows, an Arrow IPC stream or file, as a table that fits the width of the shell
+    #[wasm_bindgen(js_name = renderTable)]
+    pub fn render_table(&self, rows: &[u8]) -> Result<String, JsError> {
+        self.inner.render_table(rows).map_err(|error| JsError::new(&error))
     }
 }

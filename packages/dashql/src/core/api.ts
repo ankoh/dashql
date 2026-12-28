@@ -32,8 +32,8 @@ export type DashQLBindings = Pick<
     | 'Extensions'
 >;
 
-/// The shell of the module, the host runs its effects
-export type { Shell, ShellCommandCompletion, ShellOperation, ShellPromptInfo } from '@akohn/dashql-wasm/dashql_core.js';
+/// The shell of the module, the host runs the queries and the dot commands
+export type { Shell, ShellCommandCompletion, ShellPromptInfo, ShellSubmittedPrompt } from '@akohn/dashql-wasm/dashql_core.js';
 /// What the command `\extension` of the shell installs
 export type { ExtensionArtifact, ExtensionChannel, ExtensionCommand, ExtensionDirectory, ExtensionFunction, ExtensionIdentity, ExtensionIndexRow, ExtensionParameter, ExtensionSource } from '@akohn/dashql-wasm/dashql_core.js';
 

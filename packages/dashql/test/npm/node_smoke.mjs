@@ -32,7 +32,7 @@ for (const instance of [first, second]) {
     const shell = new instance.bindings.Shell(catalog.ptr.assertNotNull(), 80);
     assert.equal(shell.promptInfo('select 1;').isComplete, true);
     assert.equal(shell.promptInfo('select 1').isComplete, false);
-    assert.equal(shell.setCommands('help\noutput'), 0);
+    assert.equal(shell.setCommands('help\noutput'), true);
     assert.equal(shell.completeCommand('.he').text, '.help ');
     shell.free();
     instance.resetUnsafe();

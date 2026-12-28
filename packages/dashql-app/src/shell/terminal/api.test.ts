@@ -2,9 +2,7 @@ import * as arrow from 'apache-arrow';
 
 import {
     DashQLShell,
-    DashQLShellError,
     DashQLShellRecordKind as Kind,
-    DashQLShellStatus,
     SHELL_PREVIEW_ROW_LIMIT,
     type DashQLShellCommand,
     type DashQLShellEnvironment,
@@ -51,8 +49,8 @@ describe('DashQL shell Wasm', () => {
 
     it('rejects operations after destruction', () => {
         shell.destroy();
-        expect(() => shell.resize(40)).toThrowError(DashQLShellError);
-        expect(() => shell.promptInfo('select 1;')).toThrowError(DashQLShellError);
+        expect(() => shell.resize(40)).toThrow('DashQL shell has been destroyed');
+        expect(() => shell.promptInfo('select 1;')).toThrow('DashQL shell has been destroyed');
     });
 
     it('tells complete statements and dot commands apart', () => {
@@ -82,7 +80,7 @@ describe('DashQL shell Wasm', () => {
         ]);
     });
 
-    it('submits the prompt through the asynchronous effect interface', async () => {
+    it('runs the query of the prompt without its semicolon', async () => {
         executeQuery = async query => {
             expect(query).toBe('SELECT 42');
             throw new Error('backend unavailable');
@@ -90,7 +88,7 @@ describe('DashQL shell Wasm', () => {
         await expect(run(shell, 'SELECT 42;')).resolves.toEqual([record(Kind.ERROR, 'backend unavailable')]);
     });
 
-    it('forwards query progress through the asynchronous effect interface', async () => {
+    it('forwards the progress of a query', async () => {
         const progress = vi.fn();
         shell.destroy();
         shell = await DashQLShell.create({
@@ -106,7 +104,7 @@ describe('DashQL shell Wasm', () => {
         expect(progress).toHaveBeenCalledWith('Executing query');
     });
 
-    it('forwards successful query result handles through the asynchronous effect interface', async () => {
+    it('forwards the result of a query', async () => {
         const result = vi.fn();
         shell.destroy();
         shell = await DashQLShell.create({
@@ -131,7 +129,7 @@ describe('DashQL shell Wasm', () => {
         expect(new TextDecoder().decode(shell.exportHistory()).endsWith(prompt)).toBe(true);
     });
 
-    it('passes query effects to the environment', async () => {
+    it('passes queries to the environment', async () => {
         executeQuery = async query => {
             expect(query).toBe('CREATE TABLE foo(a INT)');
         };
@@ -166,7 +164,7 @@ describe('DashQL shell Wasm', () => {
         expect(shell.completeCommand('.lo').text).toBe('.login ');
     });
 
-    it('forwards command progress through the asynchronous effect interface', async () => {
+    it('forwards the progress of a command', async () => {
         shell.destroy();
         const progress = vi.fn();
         const execute = vi.fn((_args: readonly string[], context: { onProgress?: (message: string) => void }) => {
@@ -277,7 +275,7 @@ describe('DashQL shell Wasm', () => {
         expect(shell.historyPrevious('')).toBe('SELECT 42\n;');
     });
 
-    it('runs the asynchronous query workflow through the shell core', async () => {
+    it('runs queries on the embedded Hyper', async () => {
         let database: HyperDB | null = null;
         let connection: HyperDBConnection | null = null;
         try {
@@ -300,12 +298,35 @@ describe('DashQL shell Wasm', () => {
         }
     }, 60_000);
 
-    it('cancels a suspended shell effect', async () => {
+    it('cancels a query that runs', async () => {
         const abort = new AbortController();
         executeQuery = () => new Promise<void>(() => {});
         const query = run(shell, 'SELECT 42', abort.signal);
         abort.abort();
         await expect(query).resolves.toEqual([record(Kind.STATUS, 'Cancelled')]);
+    });
+
+    it('runs one prompt at a time and remembers only that one', async () => {
+        const abort = new AbortController();
+        executeQuery = () => new Promise<void>(() => {});
+        const query = run(shell, 'SELECT 42', abort.signal);
+        await expect(run(shell, '.help')).rejects.toThrow('the shell already has an active operation');
+        abort.abort();
+        await query;
+        expect(shell.historyPrevious('')).toBe('SELECT 42');
+        await expect(run(shell, '.timer')).resolves.toEqual([record(Kind.TEXT, 'Timer: off')]);
+    });
+
+    it('rejects a prompt that is neither a query nor a command', async () => {
+        await expect(run(shell, ' \n')).rejects.toThrow('prompt must not be empty');
+        await expect(run(shell, ';')).rejects.toThrow('query must not be empty');
+        // The next prompt runs
+        await expect(run(shell, '.timer')).resolves.toEqual([record(Kind.TEXT, 'Timer: off')]);
+    });
+
+    it('reports a failure without a message', async () => {
+        executeQuery = async () => { throw new Error(''); };
+        await expect(run(shell, 'SELECT 42')).resolves.toEqual([record(Kind.ERROR, 'query failed')]);
     });
 
     it('rejects a late completion after destruction', async () => {
@@ -319,8 +340,8 @@ describe('DashQL shell Wasm', () => {
         await Promise.resolve();
         shell.destroy();
         pending.resolve?.();
-        await expect(query).rejects.toMatchObject({ status: DashQLShellStatus.STALE_EFFECT });
-        expect(rejection).toMatchObject({ status: DashQLShellStatus.STALE_EFFECT });
+        await expect(query).rejects.toThrow('DashQL shell was destroyed');
+        expect(rejection).toBeInstanceOf(Error);
     });
 });
 
@@ -417,6 +438,16 @@ describe('DashQL shell output', () => {
         await run(shell, '.output table');
         const output = await run(shell, 'SELECT 1');
         expect(output.at(-1)).toEqual(record(Kind.STATUS, `Query completed (250 rows, the first ${SHELL_PREVIEW_ROW_LIMIT} shown, .last shows all)`));
+        shell.destroy();
+    });
+
+    it('reports rows that it cannot draw', async () => {
+        const shell = await createShell(environmentWithResult(2, async () => new Uint8Array()));
+        await run(shell, '.output table');
+        const [error, ...rest] = await run(shell, 'SELECT 1');
+        expect(rest).toEqual([]);
+        expect(error.kind).toBe(Kind.ERROR);
+        expect(error.text).toMatch(/^Invalid: /);
         shell.destroy();
     });
 
