@@ -1,4 +1,4 @@
-/* The result tabs in the entry status bar, between the expand caret and the status message */
+/* The result tabs in the script status bar, between the expand caret and the status message */
 .tab_strip {
     display: flex;
     align-items: center;

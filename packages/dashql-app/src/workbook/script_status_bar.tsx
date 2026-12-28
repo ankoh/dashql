@@ -1,7 +1,7 @@
 import * as React from 'react';
-import * as styles from './entry_status_bar.module.css';
+import * as styles from './script_status_bar.module.css';
 
-import { EntryStatus } from './entry_status_model.js';
+import { ScriptStatus } from './script_status_model.js';
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
@@ -11,17 +11,17 @@ import { SymbolIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ChevronDownIcon, ChevronRightIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 
-export interface EntryStatusBarDependencies {
+export interface ScriptStatusBarDependencies {
     AnchoredOverlay: typeof AnchoredOverlay;
 }
 
-const DEFAULT_DEPENDENCIES: EntryStatusBarDependencies = {
+const DEFAULT_DEPENDENCIES: ScriptStatusBarDependencies = {
     AnchoredOverlay,
 };
 
-interface EntryStatusBarProps {
+interface ScriptStatusBarProps {
     /// The derived status to show. When null the caller shouldn't render the bar at all.
-    status: EntryStatus;
+    status: ScriptStatus;
     /// Toggle the result content below this status header.
     onToggleExpanded?: () => void;
     expanded?: boolean;
@@ -35,7 +35,7 @@ interface EntryStatusBarProps {
     /// Result tabs shown right of the expand caret. With tabs, the caret toggles on its own and the
     /// status message moves to the right, next to the actions.
     tabs?: React.ReactNode;
-    dependencies?: EntryStatusBarDependencies;
+    dependencies?: ScriptStatusBarDependencies;
 }
 
 const ErrorDetailCard: React.FC<{
@@ -70,7 +70,7 @@ const ErrorDetailCard: React.FC<{
 /// The result-card header: it renders a spinner (or check/cross) plus a one-line status message and
 /// optionally toggles the result content below it. Failed-query details are available from a
 /// separate control so the toggle never contains nested interactive elements.
-export const EntryStatusBar: React.FC<EntryStatusBarProps> = ({ status, onToggleExpanded, expanded, controls, onCancel, actions, tabs, dependencies = DEFAULT_DEPENDENCIES }) => {
+export const ScriptStatusBar: React.FC<ScriptStatusBarProps> = ({ status, onToggleExpanded, expanded, controls, onCancel, actions, tabs, dependencies = DEFAULT_DEPENDENCIES }) => {
     const [showDetail, setShowDetail] = React.useState(false);
     const hasErrorDetail = status.errorDetail != null;
     const CancelIcon = SymbolIcon('x_16');

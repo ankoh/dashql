@@ -21,7 +21,7 @@ describe('TraceLogPanel', () => {
         container = document.createElement('div');
         container.style.width = '600px';
         container.style.height = '400px';
-        // A flex column like the tab body of a feed entry, the viewer fills the rest below the header
+        // A flex column like the tab body of a script card, the viewer fills the rest below the header
         container.style.display = 'flex';
         container.style.flexDirection = 'column';
         document.body.appendChild(container);

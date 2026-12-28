@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as dashql from '@akohn/dashql';
 import { QueryExecutionStatus, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { ProfileExecutionState } from '@akohn/dashql/platform/query/profile_execution_state';
-import { deriveEntryStatus, getQueryStatusText } from './entry_status_model.js';
+import { deriveScriptStatus, getQueryStatusText } from './script_status_model.js';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 
 describe('getQueryStatusText', () => {
@@ -22,7 +22,7 @@ describe('getQueryStatusText', () => {
     });
 
     it('shows the message of a failure with its details', () => {
-        const status = deriveEntryStatus({
+        const status = deriveScriptStatus({
             queryId: 7,
             status: QueryExecutionStatus.FAILED,
             queryText: 'select * from missing',
@@ -49,7 +49,7 @@ describe('getQueryStatusText', () => {
     });
 
     it('provides error details even when the connector only supplies a message', () => {
-        const status = deriveEntryStatus({
+        const status = deriveScriptStatus({
             queryId: 7,
             status: QueryExecutionStatus.FAILED,
             queryText: 'select 1',
@@ -69,16 +69,16 @@ describe('getQueryStatusText', () => {
     });
 });
 
-describe('deriveEntryStatus', () => {
+describe('deriveScriptStatus', () => {
     const query = (fields: object) => ({ queryId: 1, error: null, traceId: 5, ...fields }) as never;
 
     it('shows running, succeeded, cached and idle entries', () => {
-        expect(deriveEntryStatus(query({ status: QueryExecutionStatus.RUNNING }))).toEqual({
+        expect(deriveScriptStatus(query({ status: QueryExecutionStatus.RUNNING }))).toEqual({
             indicator: IndicatorStatus.Running, message: 'Executing query', errorDetail: null,
         });
-        expect(deriveEntryStatus(query({ status: QueryExecutionStatus.SUCCEEDED }))).toMatchObject({ indicator: IndicatorStatus.Succeeded, message: 'Statement executed successfully' });
-        expect(deriveEntryStatus(query({ status: QueryExecutionStatus.SUCCEEDED, servedFromCache: true }))).toMatchObject({ message: 'Result read from its stored file' });
-        expect(deriveEntryStatus(null)).toEqual({ indicator: IndicatorStatus.None, message: 'Not run yet', errorDetail: null });
+        expect(deriveScriptStatus(query({ status: QueryExecutionStatus.SUCCEEDED }))).toMatchObject({ indicator: IndicatorStatus.Succeeded, message: 'Statement executed successfully' });
+        expect(deriveScriptStatus(query({ status: QueryExecutionStatus.SUCCEEDED, servedFromCache: true }))).toMatchObject({ message: 'Result read from its stored file' });
+        expect(deriveScriptStatus(null)).toEqual({ indicator: IndicatorStatus.None, message: 'Not run yet', errorDetail: null });
     });
 
     it('adds the phase, progress and throughput of structured progress to a running query', () => {
@@ -94,8 +94,8 @@ describe('deriveEntryStatus', () => {
             status: QueryExecutionStatus.RUNNING,
             progress: { phase, executionTimeMs: 2000, profileProgress: { execution } },
         }) as unknown as QueryExecutionState;
-        expect(deriveEntryStatus(running('RUNNING')).message).toBe('Executing query · 42% · 1.2M rows/s');
-        expect(deriveEntryStatus(running('FINISHING')).message).toBe('Executing query · Finishing · 42% · 1.2M rows/s');
+        expect(deriveScriptStatus(running('RUNNING')).message).toBe('Executing query · 42% · 1.2M rows/s');
+        expect(deriveScriptStatus(running('FINISHING')).message).toBe('Executing query · Finishing · 42% · 1.2M rows/s');
     });
 });
 

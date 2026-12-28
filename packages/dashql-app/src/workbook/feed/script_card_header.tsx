@@ -33,7 +33,7 @@ const MoveDownIcon: Icon = SymbolIcon('chevron_down_16');
 const TrashIcon: Icon = SymbolIcon('trash_16');
 
 /// The parts of the header that need a real script session or editor, a test may replace them. None reads the runtime.
-export interface FeedEntryHeaderDependencies {
+export interface ScriptCardHeaderDependencies {
     ScriptDiagnosticsButton: typeof ScriptDiagnosticsButton;
     ScriptStatisticsBar: typeof ScriptStatisticsBar;
     ChartBuilderOverlay: typeof ChartBuilderOverlay;
@@ -41,7 +41,7 @@ export interface FeedEntryHeaderDependencies {
     isScriptFormattable: typeof isScriptFormattable;
 }
 
-export const DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES: FeedEntryHeaderDependencies = {
+export const DEFAULT_SCRIPT_CARD_HEADER_DEPENDENCIES: ScriptCardHeaderDependencies = {
     ScriptDiagnosticsButton,
     ScriptStatisticsBar,
     ChartBuilderOverlay,
@@ -50,7 +50,7 @@ export const DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES: FeedEntryHeaderDependencies
 };
 
 /// How a view shows the header of a script
-export interface FeedEntryHeaderDisplay {
+export interface ScriptCardHeaderDisplay {
     /// Is the script selected? A focused entry shows its run button in the base color.
     focused: boolean;
     /// Can a question of the composer target the script?
@@ -62,12 +62,12 @@ export interface FeedEntryHeaderDisplay {
     references: ScriptReferenceReport | null;
 }
 
-export interface FeedEntryHeaderProps {
+export interface ScriptCardHeaderProps {
     /// The script with its latest query: the header runs, stops, formats and rewrites it through the model
     model: ScriptModel;
     /// The connection the script runs on, null while it is not registered. The script runs while it is online.
     connection: ScriptConnectionView | null;
-    display: FeedEntryHeaderDisplay;
+    display: ScriptCardHeaderDisplay;
     /// The editor of the script, formatting needs it
     editorView: EditorView | null;
     /// Where the files of the workbook are, the action menu shows the path of the script
@@ -93,14 +93,14 @@ export interface FeedEntryHeaderProps {
     canMoveUp?: boolean;
     canMoveDown?: boolean;
     className?: string;
-    dependencies?: FeedEntryHeaderDependencies;
+    dependencies?: ScriptCardHeaderDependencies;
 }
 
 /// The header of a script entry: run, connection, diagnostics, the name tag and the script actions.
 /// The feed cards, the boxes of the dataflow and the script editor dialog share it.
-export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement {
+export function ScriptCardHeader(props: ScriptCardHeaderProps): React.ReactElement {
     const { model, display } = props;
-    const dependencies = props.dependencies ?? DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES;
+    const dependencies = props.dependencies ?? DEFAULT_SCRIPT_CARD_HEADER_DEPENDENCIES;
     const connectionAttention = React.useContext(WorkbookConnectionAttentionContext);
     const script = model.script;
     const fileName = script.fileName;
@@ -144,11 +144,11 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
     const closeChartBuilder = React.useCallback(() => setChartBuilderOpen(false), []);
 
     return (
-        <div className={classNames(styles.feed_entry_action_bar, props.className)} onContextMenu={contextMenu.onContextMenu}>
+        <div className={classNames(styles.script_card_action_bar, props.className)} onContextMenu={contextMenu.onContextMenu}>
             {props.execute !== false && (
             <ExecuteConnectionGuard blocked={!queryActive && connectionHealth !== ConnectionHealth.ONLINE}>
             <IconButton
-                className={needsConnection ? styles.feed_entry_execute_offline : display.focused ? styles.feed_entry_execute_focused : styles.feed_entry_execute_unfocused}
+                className={needsConnection ? styles.script_card_execute_offline : display.focused ? styles.script_card_execute_focused : styles.script_card_execute_unfocused}
                 variant={ButtonVariant.Invisible}
                 size={ButtonSize.Small}
                 aria-label={queryActive ? `Stop ${displayName} query` : `Execute ${displayName} query`}
@@ -169,8 +169,8 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
             </IconButton>
             </ExecuteConnectionGuard>
             )}
-            {props.execute !== false && <span className={styles.feed_entry_action_separator} aria-hidden="true" />}
-            <div className={styles.feed_entry_file_name}>
+            {props.execute !== false && <span className={styles.script_card_action_separator} aria-hidden="true" />}
+            <div className={styles.script_card_file_name}>
                 <ScriptConnectionPicker
                     workbookId={workbookId}
                     scriptName={displayName}
@@ -181,7 +181,7 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
                 />
             </div>
             {display.scriptDebugMode && (
-                <div className={styles.feed_entry_stats_bar} data-entry-optional="1">
+                <div className={styles.script_card_stats_bar} data-entry-optional="1">
                     <dependencies.ScriptStatisticsBar stats={script.statistics} />
                 </div>
             )}
@@ -195,7 +195,7 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
             />
             {script.annotations.manual && (
                 <span
-                    className={styles.feed_entry_manual}
+                    className={styles.script_card_manual}
                     title="Runs only on request (@manual): Execute All and input changes skip this script"
                     data-testid="script-manual"
                 >
@@ -235,7 +235,7 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
             )}
             {/* A snippet replaces the text, a script with text stages the replacement as a diff */}
             {props.snippets !== false && (
-                <span className={styles.feed_entry_optional} data-entry-optional="2">
+                <span className={styles.script_card_optional} data-entry-optional="2">
                     <SnippetsOverlay
                         scriptName={displayName}
                         connectorType={connectorType}
@@ -268,7 +268,7 @@ export function FeedEntryHeader(props: FeedEntryHeaderProps): React.ReactElement
                 iconSize={14}
                 contextMenu={contextMenu}
             />
-            <span className={styles.feed_entry_action_separator} aria-hidden="true" data-entry-optional="1" />
+            <span className={styles.script_card_action_separator} aria-hidden="true" data-entry-optional="1" />
             <IconButton
                 variant={ButtonVariant.Invisible}
                 size={ButtonSize.Small}

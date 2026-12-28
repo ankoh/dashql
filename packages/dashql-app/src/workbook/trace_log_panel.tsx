@@ -17,7 +17,7 @@ interface TraceLogPanelProps {
     traceId: number | null;
     title: string;
     /// Scrollless preview mode: the viewer auto-expands to fit its rows and caps at this many. Used
-    /// by the feed entry. When unset the viewer fills its parent's height and scrolls.
+    /// by the script card. When unset the viewer fills its parent's height and scrolls.
     maxRows?: number;
 }
 

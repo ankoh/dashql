@@ -95,7 +95,7 @@
     pointer-events: none;
 }
 
-/* The header of a script box is the header of the feed entry of the script */
+/* The header of a script box is the header of the script card */
 .header_object {
     overflow: visible;
 }

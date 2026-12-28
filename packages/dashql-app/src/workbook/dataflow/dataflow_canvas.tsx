@@ -16,7 +16,7 @@ import * as graphStyles from '@akohn/dashql-react/components/graph.module.css';
 import type { ModifyWorkbookScripts, ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import type { ScriptReferenceReport } from '@akohn/dashql/platform/workbook/script_reference_check';
-import { ScriptEntryHeader } from '../feed/script_entry_header.js';
+import { StandaloneScriptHeader } from '../feed/standalone_script_header.js';
 import { deriveDataflowGraph, DataflowEdgeKind, dataflowNodeKey, dataflowRouteKey, statementTypeLabel, type DataflowGraph, type DataflowNode, type DataflowScript } from './dataflow_graph.js';
 import { WorkbookInputCard } from '../inputs/workbook_input_card.js';
 import { useApplyWorkbookInput } from '../inputs/use_apply_workbook_input.js';
@@ -78,7 +78,7 @@ export interface DataflowCanvasDependencies {
     useScriptModel: typeof useScriptModel;
     VisualizationPanel: typeof VisualizationPanel;
     useDataflowModule: typeof useDataflowModule;
-    ScriptEntryHeader: typeof ScriptEntryHeader;
+    StandaloneScriptHeader: typeof StandaloneScriptHeader;
     useWorkbookScriptMap: typeof useWorkbookScriptMap;
     useWorkbookDerived: typeof useWorkbookDerived;
 }
@@ -88,7 +88,7 @@ const DEFAULT_DEPENDENCIES: DataflowCanvasDependencies = {
     useScriptModel,
     VisualizationPanel,
     useDataflowModule,
-    ScriptEntryHeader,
+    StandaloneScriptHeader,
     useWorkbookScriptMap,
     useWorkbookDerived,
 };
@@ -1039,7 +1039,7 @@ function onHeaderItself(event: React.SyntheticEvent): boolean {
     return event.currentTarget.contains(target) && target.closest(HEADER_CONTROLS) == null;
 }
 
-/// A script box: the header of the feed entry of the script, the statement rows, and the chart. The ports are drawn
+/// A script box: the header of the script card, the statement rows, and the chart. The ports are drawn
 /// by `DataflowBoxPorts` in a layer of their own.
 function DataflowBox(props: BoxProps): React.ReactElement {
     const { box, script } = props;
@@ -1086,7 +1086,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
             >
                 <rect x={box.x} y={box.y} width={box.width} height={config.headerHeight} rx={8} ry={8} className={styles.header_hit} />
             </g>
-            {/* The header of the feed entry, a drag on its free space moves the box */}
+            {/* The header of the script card, a drag on its free space moves the box */}
             <foreignObject
                 x={box.x}
                 y={box.y}
@@ -1104,7 +1104,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
                         props.onInspect?.(scriptKey);
                     }}
                 >
-                    <props.dependencies.ScriptEntryHeader
+                    <props.dependencies.StandaloneScriptHeader
                         workbookScripts={props.workbookScripts}
                         modifyWorkbookScripts={props.modifyWorkbookScripts}
                         scriptKey={scriptKey}

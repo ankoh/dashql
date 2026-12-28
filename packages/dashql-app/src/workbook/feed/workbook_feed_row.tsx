@@ -20,7 +20,7 @@ import type { DashQLParameterClick } from '../editor/dashql_processor.js';
 import type { ScriptConnectionView } from '../scripts/script_connection_picker.js';
 import { ResultTableOverlay } from '../../results/result_table_overlay.js';
 import { ChartFocusOverlay } from '../../results/chart_focus_overlay.js';
-import { FeedEntryFooter } from './feed_entry_footer.js';
+import { ScriptCardFooter } from './script_card_footer.js';
 import {
     ScriptCard, type ScriptCardDisplay, type ScriptCardPosition, type ScriptEditorSlot, type ScriptFeedCommands,
     resultExpanded, type ScriptResultFold, type ScriptResultSlot, type ScriptResultTableSlot, type ScriptResultToggle,
@@ -140,7 +140,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
         />
     ), [props.workbookId, scriptKey, handleParameterClick]);
     const resultPanel = React.useCallback((slot: ScriptResultSlot) => query == null ? null : (
-        <FeedEntryFooter
+        <ScriptCardFooter
             model={query}
             visualizeQuery={visualizeQuery}
             caption={caption}
@@ -182,7 +182,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
             >
                 <button
                     type="button"
-                    className={styles.feed_entry_insert}
+                    className={styles.script_card_insert}
                     data-edge="above"
                     aria-label={`Add script above ${displayName}`}
                     data-testid="script-insert-above"
@@ -192,7 +192,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                 </button>
                 <button
                     type="button"
-                    className={styles.feed_entry_drag_handle}
+                    className={styles.script_card_drag_handle}
                     aria-label={`Drag ${displayName} script to reorder`}
                     data-testid="script-drag-handle"
                     {...attributes}
@@ -215,7 +215,7 @@ export function ScriptFeedRow(props: RowComponentProps<ScriptFeedRowProps>) {
                 />}
                 <button
                     type="button"
-                    className={styles.feed_entry_insert}
+                    className={styles.script_card_insert}
                     data-edge="below"
                     data-shared={entryIndex < props.entries.length - 1 ? '' : undefined}
                     aria-label={`Add script below ${displayName}`}

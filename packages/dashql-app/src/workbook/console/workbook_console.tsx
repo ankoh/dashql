@@ -9,7 +9,7 @@ import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types'
 import type { ModifyWorkbookScripts, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useAppConfig } from '../../config/app_config.js';
 import type { RenameDraftReferences } from '../attachment_rename.js';
-import { ScriptEntryHeader } from '../feed/script_entry_header.js';
+import { StandaloneScriptHeader } from '../feed/standalone_script_header.js';
 import { insertTableParameter, WorkbookAttachments } from '../feed/workbook_attachments.js';
 import { WorkbookInputStrip } from '../inputs/workbook_input_strip.js';
 import { WorkbookConnectionStrip } from '../connections/workbook_connection_strip.js';
@@ -84,7 +84,7 @@ export function WorkbookConsole(props: WorkbookConsoleProps): React.ReactElement
             header={() => scriptKey != null && (
                 // The entry header hides its optional controls when it gets narrow
                 <div className={styles.header_container}>
-                    <ScriptEntryHeader
+                    <StandaloneScriptHeader
                         workbookScripts={workbookScripts}
                         modifyWorkbookScripts={modifyWorkbookScripts}
                         scriptKey={scriptKey}

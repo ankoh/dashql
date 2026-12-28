@@ -14,24 +14,24 @@ import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import {
     ScriptCard, resultExpanded, type ScriptCardProps, type ScriptFeedCommands, type ScriptResultSlot,
 } from './script_card.js';
-import type { FeedEntryHeaderDependencies } from './feed_entry_header.js';
+import type { ScriptCardHeaderDependencies } from './script_card_header.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
 
 // The card renders a model, the tests hand it a plain one. The parts that need a real script session are replaced.
 const formatScriptEditor = vi.fn();
-const DEPENDENCIES: FeedEntryHeaderDependencies = {
+const DEPENDENCIES: ScriptCardHeaderDependencies = {
     ScriptDiagnosticsButton: () => <button>diagnostics</button>,
     ScriptStatisticsBar: () => <div data-testid="script-statistics" />,
     ChartBuilderOverlay: () => null,
     isScriptFormattable: () => true,
-    formatScriptEditor: (...args: Parameters<FeedEntryHeaderDependencies['formatScriptEditor']>) => {
+    formatScriptEditor: (...args: Parameters<ScriptCardHeaderDependencies['formatScriptEditor']>) => {
         formatScriptEditor(...args);
         args[3]('SELECT 1;');
         return true;
     },
-} as unknown as FeedEntryHeaderDependencies;
+} as unknown as ScriptCardHeaderDependencies;
 
 /// A connection of the card, Trino by default
 function connection(health = ConnectionHealth.ONLINE, label = 'Trino', detail = ''): ScriptConnectionView {

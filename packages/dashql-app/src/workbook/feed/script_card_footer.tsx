@@ -1,5 +1,5 @@
 import * as React from 'react';
-import * as styles from './feed_entry_footer.module.css';
+import * as styles from './script_card_footer.module.css';
 
 import icons from '@akohn/dashql-svg-symbols';
 
@@ -22,7 +22,7 @@ import { Deferred } from '@akohn/dashql-react/components/deferred';
 import { Skeleton } from '@akohn/dashql-react/components/skeleton';
 
 const FEED_LIMIT_RESULT_ROWS = 6;
-/// The height of the table of a feed entry that shows more rows in place, with the column plots. It scrolls the rows
+/// The height of the table of a script card that shows more rows in place, with the column plots. It scrolls the rows
 /// that don't fit.
 const FEED_MORE_ROWS_TABLE_HEIGHT = 480;
 /// The Log tab's viewport auto-expands to fit its rows and caps at this many (then scrolls).
@@ -35,68 +35,68 @@ const TAB_HEADER_HEIGHT = 32;
 /// The height of the plan in the Progress tab. The plan and its statistics are fetched while the tab is open.
 export const FEED_PROFILE_HEIGHT = 240;
 
-/// The result tabs of a feed entry. The tab strip lives in the entry status bar and the panel of the
-/// selected tab below it, so the row owns the selection through `useFeedEntryTabs`.
-export enum FeedEntryTab {
+/// The result tabs of a script card. The tab strip lives in the script status bar and the panel of the
+/// selected tab below it, so the row owns the selection through `useScriptCardTabs`.
+export enum ScriptCardTab {
     ExecutionLog = 0,
     Table = 1,
     Visualization = 2,
     Progress = 3,
 }
 
-export interface FeedEntryTabProps {
-    tab: FeedEntryTab;
+export interface ScriptCardTabProps {
+    tab: ScriptCardTab;
     icon: string;
     description: string;
 }
 
-const FEED_ENTRY_TAB_PROPS: Record<FeedEntryTab, FeedEntryTabProps> = {
-    [FeedEntryTab.Progress]: {
-        tab: FeedEntryTab.Progress,
+const SCRIPT_CARD_TAB_PROPS: Record<ScriptCardTab, ScriptCardTabProps> = {
+    [ScriptCardTab.Progress]: {
+        tab: ScriptCardTab.Progress,
         icon: `${icons}#pulse_24`,
         description: 'Query progress',
     },
-    [FeedEntryTab.ExecutionLog]: {
-        tab: FeedEntryTab.ExecutionLog,
+    [ScriptCardTab.ExecutionLog]: {
+        tab: ScriptCardTab.ExecutionLog,
         icon: `${icons}#log_24`,
         description: 'Execution log',
     },
-    [FeedEntryTab.Table]: {
-        tab: FeedEntryTab.Table,
+    [ScriptCardTab.Table]: {
+        tab: ScriptCardTab.Table,
         icon: `${icons}#table_24`,
         description: 'Query results',
     },
-    [FeedEntryTab.Visualization]: {
-        tab: FeedEntryTab.Visualization,
+    [ScriptCardTab.Visualization]: {
+        tab: ScriptCardTab.Visualization,
         icon: `${icons}#graph_24`,
         description: 'Visualization',
     },
 };
 
-export interface FeedEntryTabs {
+export interface ScriptCardTabs {
     /// The usable tabs, in display order
-    tabs: FeedEntryTabProps[];
-    selectedTab: FeedEntryTab;
-    selectTab: (tab: FeedEntryTab) => void;
+    tabs: ScriptCardTabProps[];
+    selectedTab: ScriptCardTab;
+    selectTab: (tab: ScriptCardTab) => void;
 }
 
-/// Track the tabs of a feed entry result. A query with structured progress (Trino) selects its progress
+/// Track the tabs of a script card. A query with structured progress (Trino) selects its progress
 /// tab, which sits right of the log. A result that arrives switches to its table (or to its chart
 /// when the script visualizes it), a result that goes away falls back to the progress or the log.
-export function useFeedEntryTabs(
+export function useScriptCardTabs(
     model: QueryModel | null,
     visualizeQuery: ResolvedVisualizeQuery | null,
-): FeedEntryTabs {
+): ScriptCardTabs {
     const queryState = model?.query ?? null;
     const { hasResult } = resultRowCount(model);
     const hasVisualization = hasResult && visualizeQuery != null && visualizeQuery.renderer !== 'table';
     const hasLog = queryState?.traceId != null;
     const hasProgress = hasQueryProgress(queryState);
-    const fallbackTab = hasProgress ? FeedEntryTab.Progress : FeedEntryTab.ExecutionLog;
+    const fallbackTab = hasProgress ? ScriptCardTab.Progress : ScriptCardTab.ExecutionLog;
 
-    const [selectedTab, selectTab] = React.useState<FeedEntryTab>(
-        () => hasVisualization ? FeedEntryTab.Visualization
-            : hasResult ? FeedEntryTab.Table
+    const [selectedTab, selectTab] = React.useState<ScriptCardTab>(
+        () => hasVisualization ? ScriptCardTab.Visualization
+            : hasResult ? ScriptCardTab.Table
                 : fallbackTab
     );
 
@@ -105,15 +105,15 @@ export function useFeedEntryTabs(
     const prevHasProgress = React.useRef(hasProgress);
     React.useEffect(() => {
         if (hasResult && !prevHasResult.current) {
-            selectTab(hasVisualization ? FeedEntryTab.Visualization : FeedEntryTab.Table);
+            selectTab(hasVisualization ? ScriptCardTab.Visualization : ScriptCardTab.Table);
         } else if (!hasResult && prevHasResult.current) {
             selectTab(fallbackTab);
         } else if (hasVisualization && !prevHasVisualization.current) {
             // A chart for the shown result, e.g. written by the agent after it ran the query
-            selectTab(FeedEntryTab.Visualization);
+            selectTab(ScriptCardTab.Visualization);
         } else if (hasProgress && !prevHasProgress.current && !hasResult) {
             // The first progress of a running query replaces the log
-            selectTab(current => current === FeedEntryTab.ExecutionLog ? FeedEntryTab.Progress : current);
+            selectTab(current => current === ScriptCardTab.ExecutionLog ? ScriptCardTab.Progress : current);
         }
         prevHasResult.current = hasResult;
         prevHasVisualization.current = hasVisualization;
@@ -122,11 +122,11 @@ export function useFeedEntryTabs(
 
     // Only surface the tabs that are actually usable
     const tabs = React.useMemo(() => {
-        const tabs: FeedEntryTabProps[] = [];
-        if (hasLog) tabs.push(FEED_ENTRY_TAB_PROPS[FeedEntryTab.ExecutionLog]);
-        if (hasProgress) tabs.push(FEED_ENTRY_TAB_PROPS[FeedEntryTab.Progress]);
-        if (hasResult) tabs.push(FEED_ENTRY_TAB_PROPS[FeedEntryTab.Table]);
-        if (hasVisualization) tabs.push(FEED_ENTRY_TAB_PROPS[FeedEntryTab.Visualization]);
+        const tabs: ScriptCardTabProps[] = [];
+        if (hasLog) tabs.push(SCRIPT_CARD_TAB_PROPS[ScriptCardTab.ExecutionLog]);
+        if (hasProgress) tabs.push(SCRIPT_CARD_TAB_PROPS[ScriptCardTab.Progress]);
+        if (hasResult) tabs.push(SCRIPT_CARD_TAB_PROPS[ScriptCardTab.Table]);
+        if (hasVisualization) tabs.push(SCRIPT_CARD_TAB_PROPS[ScriptCardTab.Visualization]);
         return tabs;
     }, [hasProgress, hasLog, hasResult, hasVisualization]);
     React.useEffect(() => {
@@ -138,16 +138,16 @@ export function useFeedEntryTabs(
     return { tabs, selectedTab, selectTab };
 }
 
-interface FeedEntryTabStripProps {
-    tabs: FeedEntryTabs;
+interface ScriptCardTabStripProps {
+    tabs: ScriptCardTabs;
     /// Is the result shown? A collapsed result selects none of the tabs.
     expanded?: boolean;
     /// Called after a tab was picked, e.g. to expand a collapsed result
     onSelect?: () => void;
 }
 
-/// The result tabs as a compact strip for the entry status bar
-export const FeedEntryTabStrip: React.FC<FeedEntryTabStripProps> = ({ tabs, expanded = true, onSelect }) => {
+/// The result tabs as a compact strip for the script status bar
+export const ScriptCardTabStrip: React.FC<ScriptCardTabStripProps> = ({ tabs, expanded = true, onSelect }) => {
     if (tabs.tabs.length === 0) {
         return null;
     }
@@ -180,14 +180,14 @@ export const FeedEntryTabStrip: React.FC<FeedEntryTabStripProps> = ({ tabs, expa
     );
 };
 
-interface FeedEntryFooterProps {
+interface ScriptCardFooterProps {
     /// The latest query of the script
     model: QueryModel | null;
     visualizeQuery: ResolvedVisualizeQuery | null;
     /// The caption of the script, from the description of its statement, labels a KPI card instead of its column
     caption?: CardCaption | null;
-    /// The tab to show, picked in the tab strip of the entry status bar
-    selectedTab: FeedEntryTab;
+    /// The tab to show, picked in the tab strip of the script status bar
+    selectedTab: ScriptCardTab;
     /// Open the full result table, makes the header and the column names of the preview clickable
     onShowTable?: () => void;
     /// Open the chart over the page, a button in the header of the visualization
@@ -200,12 +200,12 @@ interface FeedEntryFooterProps {
     /// Show only the first rows again
     onShowFewerRows?: () => void;
     /// The height of a panel that the result fills, e.g. the results of the console: the table shows all rows with
-    /// the column plots, the chart and the log take the height. Without it, the heights of a feed entry.
+    /// the column plots, the chart and the log take the height. Without it, the heights of a script card.
     panelHeight?: number;
 }
 
 // Memoized, the card renders it with the props of its result only
-export const FeedEntryFooter: React.FC<FeedEntryFooterProps> = React.memo(function FeedEntryFooter(props: FeedEntryFooterProps) {
+export const ScriptCardFooter: React.FC<ScriptCardFooterProps> = React.memo(function ScriptCardFooter(props: ScriptCardFooterProps) {
     const model = props.model;
     const { totalRows } = resultRowCount(model);
     const queryTraceId = model?.query.traceId ?? null;
@@ -217,10 +217,10 @@ export const FeedEntryFooter: React.FC<FeedEntryFooterProps> = React.memo(functi
     const bodyHeight = panelHeight == null ? null : Math.max(0, panelHeight - TAB_HEADER_HEIGHT);
 
     switch (props.selectedTab) {
-        case FeedEntryTab.Progress: return model == null ? null : (
+        case ScriptCardTab.Progress: return model == null ? null : (
             <QueryProgressPanel query={model.query} showProfile profileHeight={FEED_PROFILE_HEIGHT} />
         );
-        case FeedEntryTab.ExecutionLog: return (
+        case ScriptCardTab.ExecutionLog: return (
             <TraceLogPanel
                 traceId={queryTraceId}
                 title="Execution Logs"
@@ -229,7 +229,7 @@ export const FeedEntryFooter: React.FC<FeedEntryFooterProps> = React.memo(functi
         );
         // The preview shows the first rows. More rows grow the card in place: the rows scroll below the column plots, the
         // full result table opens from the header.
-        case FeedEntryTab.Table: return model == null ? null : bodyHeight != null ? (
+        case ScriptCardTab.Table: return model == null ? null : bodyHeight != null ? (
             <>
                 <QueryResultHeader model={model} />
                 <QueryResultView
@@ -260,7 +260,7 @@ export const FeedEntryFooter: React.FC<FeedEntryFooterProps> = React.memo(functi
                 />
             </>
         );
-        case FeedEntryTab.Visualization: return (
+        case ScriptCardTab.Visualization: return (
             <div className={styles.visualization_tab}>
                 <TabHeader
                     title="Visualization"

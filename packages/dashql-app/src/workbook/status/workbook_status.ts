@@ -3,7 +3,7 @@ import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_
 import { QueryExecutionStatus, queryIsDone, type QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { agentActivity, harnessLabel, type AgentSession } from '../../agent/agent_session.js';
-import { getQueryStatusText } from '../entry_status_model.js';
+import { getQueryStatusText } from '../script_status_model.js';
 import type { WorkbookEvent } from './workbook_events.js';
 
 /// The latest query of a script

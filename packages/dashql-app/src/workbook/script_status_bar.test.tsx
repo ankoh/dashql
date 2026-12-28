@@ -4,12 +4,12 @@ import { act } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EntryStatusBar, type EntryStatusBarDependencies } from './entry_status_bar.js';
+import { ScriptStatusBar, type ScriptStatusBarDependencies } from './script_status_bar.js';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
-const dependencies: EntryStatusBarDependencies = {
+const dependencies: ScriptStatusBarDependencies = {
     AnchoredOverlay: props => (
         <>
             {props.renderAnchor?.({
@@ -22,7 +22,7 @@ const dependencies: EntryStatusBarDependencies = {
     ),
 };
 
-describe('EntryStatusBar', () => {
+describe('ScriptStatusBar', () => {
     let container: HTMLDivElement;
     let root: Root;
 
@@ -40,7 +40,7 @@ describe('EntryStatusBar', () => {
     it('colors the indicator by status instead of inheriting the neutral bar color', () => {
         const renderIndicatorFill = (indicator: IndicatorStatus) => {
             act(() => root.render(
-                <EntryStatusBar status={{ indicator, message: 'status', errorDetail: null }} dependencies={dependencies} />,
+                <ScriptStatusBar status={{ indicator, message: 'status', errorDetail: null }} dependencies={dependencies} />,
             ));
             return container.querySelector('svg')!.style.color;
         };
@@ -53,7 +53,7 @@ describe('EntryStatusBar', () => {
 
     it('shows all known query error details in an anchored dialog', () => {
         act(() => root.render(
-            <EntryStatusBar status={{
+            <ScriptStatusBar status={{
                 indicator: IndicatorStatus.Failed,
                 message: 'relation does not exist',
                 errorDetail: {
@@ -87,7 +87,7 @@ describe('EntryStatusBar', () => {
 
     it('does not show the error detail button for non-error statuses', () => {
         act(() => root.render(
-            <EntryStatusBar status={{
+            <ScriptStatusBar status={{
                 indicator: IndicatorStatus.Running,
                 message: 'Statement executed successfully',
                 errorDetail: null,

@@ -11,9 +11,9 @@ import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 import { getKeywordCase } from '../scripts/script_format.js';
 import { scriptConnectionView, usePickScriptConnection } from '../scripts/script_connection_picker.js';
 import type { ScriptReferenceReport } from '@akohn/dashql/platform/workbook/script_reference_check';
-import { FeedEntryHeader, type FeedEntryHeaderDisplay } from './feed_entry_header.js';
+import { ScriptCardHeader, type ScriptCardHeaderDisplay } from './script_card_header.js';
 
-export interface ScriptEntryHeaderProps {
+export interface StandaloneScriptHeaderProps {
     workbookScripts: WorkbookScripts;
     modifyWorkbookScripts: ModifyWorkbookScripts;
     scriptKey: number;
@@ -34,10 +34,10 @@ export interface ScriptEntryHeaderProps {
     className?: string;
 }
 
-/// The header of a feed entry for a script of a workbook, outside of the feed: in the boxes of the dataflow and in
+/// The header of a script card for a script of a workbook, outside of the feed: in the boxes of the dataflow and in
 /// the script editor dialog. The model of the script runs, stops and rewrites it like in the feed, this header renames,
 /// deletes and moves the script to another connection.
-export const ScriptEntryHeader: React.FC<ScriptEntryHeaderProps> = React.memo((props: ScriptEntryHeaderProps) => {
+export const StandaloneScriptHeader: React.FC<StandaloneScriptHeaderProps> = React.memo((props: StandaloneScriptHeaderProps) => {
     const { workbookScripts, modifyWorkbookScripts } = props;
     const workbookId = workbookScripts.workbookId;
     const model = useScriptModel(workbookId, props.scriptKey);
@@ -59,7 +59,7 @@ export const ScriptEntryHeader: React.FC<ScriptEntryHeaderProps> = React.memo((p
     const scriptDebugMode = config?.settings?.scriptDebugMode ?? false;
     const formattingDebugMode = config?.settings?.formattingDebugMode ?? false;
     const keywordCase = getKeywordCase(config?.settings);
-    const display: FeedEntryHeaderDisplay = {
+    const display: ScriptCardHeaderDisplay = {
         // Only the cards of the feed mention their script in the composer, the boxes of the dataflow and the dialog don't
         focused: true, canTarget: false, scriptDebugMode, formattingDebugMode, keywordCase, references: props.scriptReferences,
     };
@@ -75,7 +75,7 @@ export const ScriptEntryHeader: React.FC<ScriptEntryHeaderProps> = React.memo((p
         props.onDeleted?.();
     };
     return (
-        <FeedEntryHeader
+        <ScriptCardHeader
             model={model}
             connection={connection}
             display={display}

@@ -37,13 +37,13 @@ const dependencies: DataflowCanvasDependencies = {
     useScriptModel: () => null,
     VisualizationPanel: () => <div data-testid="chart" />,
     useDataflowModule: () => ({ layout, error: null }),
-    // The header of the feed entry needs the connections and the storage of the app
-    ScriptEntryHeader: ((props: React.ComponentProps<DataflowCanvasDependencies['ScriptEntryHeader']>) => (
+    // The header of the script card needs the connections and the storage of the app
+    StandaloneScriptHeader: ((props: React.ComponentProps<DataflowCanvasDependencies['StandaloneScriptHeader']>) => (
         <div data-testid="entry-header" data-script={props.scriptKey}>
             <button data-testid="script-delete" />
             {props.onEdit != null && <button data-testid="script-edit" onClick={props.onEdit} />}
         </div>
-    )) as unknown as DataflowCanvasDependencies['ScriptEntryHeader'],
+    )) as unknown as DataflowCanvasDependencies['StandaloneScriptHeader'],
     useWorkbookScriptMap: () => scripts,
     useWorkbookDerived: () => test.derived,
 };
@@ -422,7 +422,7 @@ describe('DataflowCanvas', () => {
         expect(onInspect).toHaveBeenCalledWith(key('report.sql'));
     });
 
-    it('shows the header of the feed entry in a box, a drag on its free space moves the box', () => {
+    it('shows the header of the script card in a box, a drag on its free space moves the box', () => {
         const onInspect = vi.fn();
         render(onInspect);
         const header = box('report.sql').querySelector<HTMLDivElement>(`[data-dataflow-header="${key('report.sql')}"]`)!;

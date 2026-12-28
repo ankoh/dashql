@@ -14,7 +14,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 /// The modules of the components that show a model
 const COMPONENTS = [
     'src/workbook/feed/script_card.tsx',
-    'src/workbook/feed/feed_entry_header.tsx',
+    'src/workbook/feed/script_card_header.tsx',
     'src/workbook/dataflow/dataflow_tile.tsx',
     'src/workbook/dataflow/dataflow_node_sheet.tsx',
     'src/workbook/views/workbook_execution_controls.tsx',

@@ -2,9 +2,9 @@ import { QueryExecutionState, QueryExecutionStatus, queryErrorDetails, queryIsDo
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { summarizeQueryProgress } from '@akohn/dashql-react/format/query_progress_format';
 
-/// The presentation-ready status for one workbook entry, derived from its latest query execution.
-/// Every entry has a status, including entries that have not run yet.
-export interface EntryStatus {
+/// The presentation-ready status of a script, derived from its latest query execution.
+/// Every script has a status, including scripts that have not run yet.
+export interface ScriptStatus {
     /// The spinner/check/cross state.
     indicator: IndicatorStatus;
     /// The single-line query status message.
@@ -56,9 +56,9 @@ export function getQueryStatusText(status: QueryExecutionStatus): string {
     }
 }
 
-/// Derive the status bar contents for a workbook entry from its query execution and the structured progress of the
+/// Derive the status bar contents for a script from its query execution and the structured progress of the
 /// query (`progress` of the query view).
-export function deriveEntryStatus(query: QueryExecutionState | null): EntryStatus {
+export function deriveScriptStatus(query: QueryExecutionState | null): ScriptStatus {
     if (query != null && !queryIsDone(query.status)) {
         const statusText = getQueryStatusText(query.status);
         // Engines with structured progress add the phase, the progress and the throughput

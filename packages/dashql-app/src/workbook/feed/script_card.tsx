@@ -14,15 +14,15 @@ import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types'
 import type { StorageReader } from '../../storage/storage_provider.js';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
-import { deriveEntryStatus } from '../entry_status_model.js';
-import { EntryStatusBar } from '../entry_status_bar.js';
+import { deriveScriptStatus } from '../script_status_model.js';
+import { ScriptStatusBar } from '../script_status_bar.js';
 import { QueryResultRerunButton, StoredResultBean } from '../persistence/stored_result_controls.js';
 import { useOnceEdited } from '../editor/editor_focus.js';
 import { OUTDATED_RESULT_CLASS, OutdatedResultIcon, OutdatedResultStrip } from '../persistence/outdated_result.js';
 import {
-    DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES, FeedEntryHeader, type FeedEntryHeaderDependencies, type FeedEntryHeaderDisplay,
-} from './feed_entry_header.js';
-import { FeedEntryTab, FeedEntryTabStrip, useFeedEntryTabs } from './feed_entry_footer.js';
+    DEFAULT_SCRIPT_CARD_HEADER_DEPENDENCIES, ScriptCardHeader, type ScriptCardHeaderDependencies, type ScriptCardHeaderDisplay,
+} from './script_card_header.js';
+import { ScriptCardTab, ScriptCardTabStrip, useScriptCardTabs } from './script_card_footer.js';
 import type { ScriptConnectionView } from '../scripts/script_connection_picker.js';
 
 // The card of a script in the feed (docs/agents/writing_components.md). It shows a script model and the state of the
@@ -59,7 +59,7 @@ export interface ScriptCardPosition {
 }
 
 /// How the feed shows the card
-export interface ScriptCardDisplay extends FeedEntryHeaderDisplay {
+export interface ScriptCardDisplay extends ScriptCardHeaderDisplay {
     /// Is the feed shown? A hidden feed mounts no editors.
     active: boolean;
 }
@@ -91,7 +91,7 @@ export interface ScriptEditorSlot {
 
 /// The slot of the result of the latest query, in the tab of the status bar
 export interface ScriptResultSlot {
-    selectedTab: FeedEntryTab;
+    selectedTab: ScriptCardTab;
     /// Open the full result table over the feed
     onShowTable: () => void;
     /// Open the chart over the feed
@@ -124,7 +124,7 @@ export interface ScriptCardProps {
     editor: (slot: ScriptEditorSlot) => React.ReactNode;
     resultPanel: (slot: ScriptResultSlot) => React.ReactNode;
     resultTable: (slot: ScriptResultTableSlot) => React.ReactNode;
-    dependencies?: FeedEntryHeaderDependencies;
+    dependencies?: ScriptCardHeaderDependencies;
 }
 
 const CheckIcon: Icon = SymbolIcon('check_16');
@@ -137,7 +137,7 @@ const FOLDED_SQL_LINES = 4;
 // Memoized, the row renders again with its script and the card with the parts of the script that it shows
 export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCardProps) => {
     const { model, connection, position, display, result, feed } = props;
-    const dependencies = props.dependencies ?? DEFAULT_FEED_ENTRY_HEADER_DEPENDENCIES;
+    const dependencies = props.dependencies ?? DEFAULT_SCRIPT_CARD_HEADER_DEPENDENCIES;
     const script = model.script;
     const scriptKey = script.scriptKey;
     const fileName = script.fileName;
@@ -168,14 +168,14 @@ export const ScriptCard: React.FC<ScriptCardProps> = React.memo((props: ScriptCa
     const displayName = scriptDisplayName(fileName);
     return (
         <article
-            className={styles.feed_entry_pair}
+            className={styles.script_card_pair}
             data-electron-drag-region="false"
             onPointerEnter={() => feed.focus(fileName)}
             aria-label={`${displayName} script cell`}
             data-testid="script-cell"
         >
-            <div className={styles.feed_entry_cell} data-result-card={resultCard ? '' : undefined}>
-                <FeedEntryHeader
+            <div className={styles.script_card_cell} data-result-card={resultCard ? '' : undefined}>
+                <ScriptCardHeader
                     model={model}
                     connection={connection}
                     display={display}
@@ -284,9 +284,9 @@ interface ScriptCardResultProps {
 const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardResultProps) {
     const { scriptKey, result, run, cancel, runnable } = props;
     const query = props.query?.query ?? null;
-    const entryStatus = deriveEntryStatus(query);
+    const scriptStatus = deriveScriptStatus(query);
     // The result tabs live in the status bar, their panel below it
-    const resultTabs = useFeedEntryTabs(props.query, props.visualizeQuery);
+    const resultTabs = useScriptCardTabs(props.query, props.visualizeQuery);
     // The full result table or the chart opens in a card over the feed
     const [overlay, setOverlay] = React.useState<'table' | 'chart' | null>(null);
     if (!props.active && overlay != null) setOverlay(null);
@@ -299,7 +299,7 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     const queryId = query?.queryId ?? null;
     const [moreRowsQueryId, setMoreRowsQueryId] = React.useState<number | null>(null);
     const moreRows = queryId != null && moreRowsQueryId === queryId && result.expanded
-        && resultTabs.selectedTab === FeedEntryTab.Table;
+        && resultTabs.selectedTab === ScriptCardTab.Table;
     const showMoreRows = React.useCallback(() => setMoreRowsQueryId(queryId), [queryId]);
     const showFewerRows = React.useCallback(() => setMoreRowsQueryId(null), []);
 
@@ -312,9 +312,9 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
     // A script that did not run yet shows where its result will be
     if (query == null) {
         return (
-            <div className={styles.feed_entry_footer}>
-                <EntryStatusBar
-                    status={entryStatus}
+            <div className={styles.script_card_footer}>
+                <ScriptStatusBar
+                    status={scriptStatus}
                     // Nothing below the bar, it keeps no line at its bottom
                     expanded={false}
                     actions={
@@ -340,17 +340,17 @@ const ScriptCardResult = React.memo(function ScriptCardResult(props: ScriptCardR
         );
     }
     return (
-        <div className={styles.feed_entry_footer} data-feed-result="">
-            <EntryStatusBar
-                status={entryStatus}
+        <div className={styles.script_card_footer} data-feed-result="">
+            <ScriptStatusBar
+                status={scriptStatus}
                 onToggleExpanded={() => {
                     showFewerRows();
                     result.toggle();
                 }}
                 expanded={result.expanded}
                 controls={resultContentId}
-                onCancel={entryStatus.indicator === IndicatorStatus.Running ? () => void cancel() : undefined}
-                tabs={<FeedEntryTabStrip tabs={resultTabs} expanded={result.expanded} onSelect={() => {
+                onCancel={scriptStatus.indicator === IndicatorStatus.Running ? () => void cancel() : undefined}
+                tabs={<ScriptCardTabStrip tabs={resultTabs} expanded={result.expanded} onSelect={() => {
                     showFewerRows();
                     // Picking a tab of a folded result shows it
                     if (!result.expanded) result.toggle();

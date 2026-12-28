@@ -14,9 +14,9 @@ import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator
 import { CheckIcon, ScreenFullIcon, ScreenNormalIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { DashQLCompletionAbortEffect, DashQLProcessorPlugin } from '../editor/dashql_processor.js';
 import { DashQLCompletionStatus } from '../editor/completion/dashql_completion_state.js';
-import { EntryStatusBar } from '../entry_status_bar.js';
-import { deriveEntryStatus } from '../entry_status_model.js';
-import { ScriptEntryHeader } from '../feed/script_entry_header.js';
+import { ScriptStatusBar } from '../script_status_bar.js';
+import { deriveScriptStatus } from '../script_status_model.js';
+import { StandaloneScriptHeader } from '../feed/standalone_script_header.js';
 import type { ModifyWorkbookScripts, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { ScriptEditor } from './script_editor.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
@@ -30,7 +30,7 @@ export interface ScriptEditorDialogProps {
     onClose: () => void;
 }
 
-/// A script in a dialog over a view without editors, e.g. the dataflow: the header of the feed entry next to the
+/// A script in a dialog over a view without editors, e.g. the dataflow: the header of the script card next to the
 /// expand and close buttons, the editor and the status of the last run. A staged rewrite shows as a diff in the
 /// editor, accepted or rejected over it.
 export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactElement | null {
@@ -45,7 +45,7 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
     const scriptReferences = useScriptReferences(workbookId, scriptKey);
     const model = useScriptModel(workbookId, scriptKey);
     const queryState = useQuery(script?.latestQueryId ?? null);
-    const status = deriveEntryStatus(queryState);
+    const status = deriveScriptStatus(queryState);
 
     // Escape closes an open completion first, then the dialog
     const onEscape = React.useCallback(() => {
@@ -87,7 +87,7 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                 <div className={styles.titlebar}>
                     {/* The entry header hides its optional controls when it gets narrow, the window controls stay */}
                     <div className={styles.header_container}>
-                        <ScriptEntryHeader
+                        <StandaloneScriptHeader
                             workbookScripts={workbookScripts}
                             modifyWorkbookScripts={modifyWorkbookScripts}
                             scriptKey={scriptKey}
@@ -143,7 +143,7 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
                 <SqlKeyBar editor={editorView} onRun={model == null ? undefined : () => void model.run()} />
                 {queryState != null && (
                     <div className={styles.status}>
-                        <EntryStatusBar
+                        <ScriptStatusBar
                             status={status}
                             onCancel={status.indicator === IndicatorStatus.Running ? () => void model?.cancel() : undefined}
                         />

@@ -200,7 +200,7 @@
 
 /* The add buttons of a script, always visible at the right edge of the card in the spaces above and below it.
    The button below a script and the one above the next script share their place. */
-.feed_entry_insert {
+.script_card_insert {
     appearance: none;
     position: absolute;
     /* Lines up with the right border of the card, the card ends before the scrollbar inset */
@@ -218,36 +218,36 @@
     cursor: pointer;
 }
 
-.feed_entry_insert[data-edge="above"] {
+.script_card_insert[data-edge="above"] {
     top: calc(var(--feed-gap, 32px) / -2);
     transform: translateY(-50%);
 }
 
-.feed_entry_insert[data-edge="below"] {
+.script_card_insert[data-edge="below"] {
     top: calc(100% + var(--feed-gap, 32px) / 2);
     transform: translateY(-50%);
 }
 
 /* Between two scripts the button above the later script is drawn, the one below the earlier script stays clickable
    underneath without drawing the icon twice */
-.feed_entry_insert[data-shared]:not(:focus-visible) {
+.script_card_insert[data-shared]:not(:focus-visible) {
     opacity: 0;
 }
 
-.feed_entry_insert:hover {
+.script_card_insert:hover {
     color: var(--color_fg);
 }
 
-.feed_entry_insert:active {
+.script_card_insert:active {
     color: var(--color_fg);
 }
 
-.feed_entry_pair {
+.script_card_pair {
     width: 100%;
     box-sizing: border-box;
 }
 
-.feed_entry_drag_handle {
+.script_card_drag_handle {
     appearance: none;
     position: absolute;
     top: 12px;
@@ -266,16 +266,16 @@
     touch-action: none;
 }
 
-.feed_entry_drag_handle:hover,
-.feed_entry_drag_handle:focus-visible {
+.script_card_drag_handle:hover,
+.script_card_drag_handle:focus-visible {
     color: var(--color_fg);
 }
 
-.feed_entry_drag_handle:active {
+.script_card_drag_handle:active {
     cursor: grabbing;
 }
 
-.feed_entry_cell {
+.script_card_cell {
     border: 1px solid var(--color_border);
     border-radius: var(--border_radius);
     background-color: var(--color_bg_card);
@@ -290,12 +290,12 @@
     position: relative;
 }
 
-.feed_entry_action_bar {
+.script_card_action_bar {
     padding-left: 6px;
 }
 
 /* The lock where the run button of a card is */
-.feed_entry_read_only {
+.script_card_read_only {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -304,7 +304,7 @@
     color: var(--color_fg_muted);
 }
 
-.feed_entry_action_bar {
+.script_card_action_bar {
     /* border-bottom: 1px solid var(--color_border); */
     border-radius: var(--border_radius) var(--border_radius) 0 0;
     display: flex;
@@ -316,35 +316,35 @@
     color: var(--color_fg_muted);
 }
 
-.feed_entry_footer {
+.script_card_footer {
     border-top: 1px solid var(--color_border);
 }
 
 /* A wrapper of a header control that a narrow header may hide, see `data-entry-optional` */
-.feed_entry_optional {
+.script_card_optional {
     display: contents;
 }
 
 /* A narrow card hides the optional controls of its header like the console and the dataflow do: the statistics, the
    separator and Delete first (also in the menu), then the chart builder and the snippets
    (docs/design/narrow_layouts.md) */
-.feed_entry_cell {
+.script_card_cell {
     container-type: inline-size;
 }
 
 @container (max-width: 760px) {
-    .feed_entry_action_bar [data-entry-optional="1"] {
+    .script_card_action_bar [data-entry-optional="1"] {
         display: none;
     }
 }
 
 @container (max-width: 400px) {
-    .feed_entry_action_bar [data-entry-optional="2"] {
+    .script_card_action_bar [data-entry-optional="2"] {
         display: none;
     }
 }
 
-.feed_entry_action_separator {
+.script_card_action_separator {
     flex-shrink: 0;
     width: 1px;
     height: 16px;
@@ -353,7 +353,7 @@
     background-color: var(--color_border);
 }
 
-.feed_entry_file_name {
+.script_card_file_name {
     flex: 1;
     display: flex;
     align-items: center;
@@ -362,7 +362,7 @@
 }
 
 /* The ":<script>" tag that mentions the script in the prompt, colored like the muted protocol tags of the connections */
-.feed_entry_mention {
+.script_card_mention {
     display: inline-flex;
     align-items: center;
     flex-shrink: 1;
@@ -389,12 +389,12 @@
 }
 
 /* A button does not ellipsize as a flex container, its text is a plain inline run */
-button.feed_entry_mention {
+button.script_card_mention {
     display: inline-block;
 }
 
 /* A script with @manual runs only on request, Execute All and input changes skip it */
-.feed_entry_manual {
+.script_card_manual {
     flex-shrink: 0;
     margin-right: 6px;
     color: var(--color_fg_subtle);
@@ -404,29 +404,29 @@ button.feed_entry_mention {
     white-space: nowrap;
 }
 
-.feed_entry_mention:hover:not([aria-disabled="true"]):not([data-editing]) {
+.script_card_mention:hover:not([aria-disabled="true"]):not([data-editing]) {
     background-color: var(--color_bg_hover);
 }
 
-.feed_entry_mention:active:not([aria-disabled="true"]):not([data-editing]) {
+.script_card_mention:active:not([aria-disabled="true"]):not([data-editing]) {
     background-color: var(--color_bg_selected);
     border-color: var(--color_fg_subtle);
 }
 
 /* Without an agent the tag can not mention the script, a double click still renames it */
-.feed_entry_mention[aria-disabled="true"] {
+.script_card_mention[aria-disabled="true"] {
     background-color: var(--color_bg_subtle);
     color: var(--color_fg_subtle);
     cursor: default;
 }
 
 /* While editing, the tag keeps its single border, only a darker one */
-.feed_entry_mention[data-editing] {
+.script_card_mention[data-editing] {
     border-color: var(--color_fg_subtle);
     cursor: text;
 }
 
-.feed_entry_mention_input {
+.script_card_mention_input {
     min-width: 2ch;
     max-width: 100%;
     padding: 0;
@@ -439,20 +439,20 @@ button.feed_entry_mention {
 }
 
 /* The run button of the focused card keeps the full text color, the one strong action in the muted header */
-.feed_entry_execute_focused {
+.script_card_execute_focused {
     color: var(--color_fg);
 }
 
-.feed_entry_execute_unfocused {
+.script_card_execute_unfocused {
     color: var(--color_fg_subtle);
 }
 
 /* The play button of a script whose connection is not connected, greyed like a disabled button */
-.feed_entry_execute_offline {
+.script_card_execute_offline {
     color: var(--color_fg_subtle);
 }
 
-.feed_entry_stats_bar {
+.script_card_stats_bar {
     height: 24px;
     flex-shrink: 0;
     border: 1px solid var(--color_border);
@@ -461,7 +461,7 @@ button.feed_entry_mention {
 }
 
 /* The status bar that sits between the action bar and the body now lives in its own component
-   (entry_status_bar.tsx / .module.css) so the Details view can reuse it too. */
+   (script_status_bar.tsx / .module.css) so the Details view can reuse it too. */
 
 .feed_body {
     width: 100%;

@@ -176,8 +176,8 @@ switch. `src/workbook/dataflow/` holds it:
   transform of an HTML layer around the svg (`.scene`), never with the transform of an SVG group: WebKit (the
   WKWebView of the Tauri host, Safari) draws the positioned and composited content of a `foreignObject`, the canvas
   of a chart or the rows of a result, as if no SVG transform was applied, detached from its box.
-- The header of a script box is the header of the feed entry of the script (`FeedEntryHeader`, connected to the
-  workbook by `ScriptEntryHeader`) in a `foreignObject`: run, connection, diagnostics, the `:<script>` tag, chart
+- The header of a script box is the header of the script card (`ScriptCardHeader`, connected to the
+  workbook by `StandaloneScriptHeader`) in a `foreignObject`: run, connection, diagnostics, the `:<script>` tag, chart
   builder, edit, the script menu and delete. The feed order controls and the snippets are left out, the editor dialog
   shows the snippets, edit opens it. A narrow box hides the debug statistics and delete first, then the chart builder,
   the script menu offers them too. A drag on the free space of the header moves the box, the controls keep the pointer.

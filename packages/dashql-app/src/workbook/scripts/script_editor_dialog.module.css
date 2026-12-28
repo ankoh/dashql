@@ -1,4 +1,4 @@
-/* A script in a dialog: the header of the feed entry, the editor and the status of the last run */
+/* A script in a dialog: the header of the script card, the editor and the status of the last run */
 .dialog {
     display: grid;
     /* The header, the editor, the keys of a touch screen, the status of the last run */
@@ -13,7 +13,7 @@
     outline: none;
 }
 
-/* The header of the feed entry, then the expand and close buttons of the dialog */
+/* The header of the script card, then the expand and close buttons of the dialog */
 .titlebar {
     display: flex;
     align-items: center;
@@ -33,7 +33,7 @@
     container-type: inline-size;
 }
 
-/* The header of the feed entry without the space of the drag handle */
+/* The header of the script card without the space of the drag handle */
 .dialog .header {
     height: 100%;
     padding: 0 4px;

@@ -84,7 +84,7 @@ interface QueryResultRerunButtonProps {
     onRerun?: () => void;
 }
 
-/// The Refresh icon shown in the entry status bar. Shown for any succeeded result; clicking it runs the script and
+/// The Refresh icon shown in the script status bar. Shown for any succeeded result; clicking it runs the script and
 /// the scripts it references again against their backends, without reusing stored results.
 export const QueryResultRerunButton: React.FC<QueryResultRerunButtonProps> = ({ query, onRerun }) => {
     if (!hasResult(query)) {

@@ -30,7 +30,7 @@ export const ScriptMentionTag: React.FC<Props> = (props) => {
     return (
         <button
             type="button"
-            className={styles.feed_entry_mention}
+            className={styles.script_card_mention}
             // The editor keeps the focus and its cursor
             onMouseDown={(event) => event.preventDefault()}
             onClick={(event) => {
@@ -67,11 +67,11 @@ function ScriptNameInput(props: Props) {
         props.onRenamingChange(false);
     };
     return (
-        <span className={styles.feed_entry_mention} data-editing="">
+        <span className={styles.script_card_mention} data-editing="">
             <span aria-hidden="true">{SCRIPT_REFERENCE_PREFIX}</span>
             <input
                 ref={inputRef}
-                className={styles.feed_entry_mention_input}
+                className={styles.script_card_mention_input}
                 type="text"
                 aria-label={`Rename ${props.scriptName} ${props.subject ?? 'script'}`}
                 data-testid="script-name-input"

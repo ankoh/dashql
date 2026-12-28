@@ -8,7 +8,7 @@ import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_executi
 
 import type { ResolvedVisualizeQuery } from '@akohn/dashql/platform/workbook/script_types';
 import * as dashql from '@akohn/dashql';
-import { FEED_PROFILE_HEIGHT, FeedEntryFooter, FeedEntryTab, FeedEntryTabStrip, useFeedEntryTabs } from './feed_entry_footer.js';
+import { FEED_PROFILE_HEIGHT, ScriptCardFooter, ScriptCardTab, ScriptCardTabStrip, useScriptCardTabs } from './script_card_footer.js';
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import { tableFromArrays } from '@akohn/dashql/platform/testing/arrow_fixtures';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
@@ -45,11 +45,11 @@ function succeeded(resultTable: arrow.Table): QueryModel {
 
 /// The feed row owns the tab selection, the strip sits in the status bar and the panel below it
 const FooterWithTabs: React.FC<{ model: QueryModel; visualizeQuery: ResolvedVisualizeQuery | null }> = ({ model, visualizeQuery }) => {
-    const tabs = useFeedEntryTabs(model, visualizeQuery);
+    const tabs = useScriptCardTabs(model, visualizeQuery);
     return (
         <>
-            <FeedEntryTabStrip tabs={tabs} />
-            <FeedEntryFooter
+            <ScriptCardTabStrip tabs={tabs} />
+            <ScriptCardFooter
                 model={model}
                 visualizeQuery={visualizeQuery}
                 selectedTab={tabs.selectedTab}
@@ -59,7 +59,7 @@ const FooterWithTabs: React.FC<{ model: QueryModel; visualizeQuery: ResolvedVisu
     );
 };
 
-describe('FeedEntryFooter', () => {
+describe('ScriptCardFooter', () => {
     // The runtime of the footer is created with the core
     beforeAll(async () => { await dashql.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
 
@@ -108,10 +108,10 @@ describe('FeedEntryFooter', () => {
         const renderTable = (moreRows: boolean) => act(() => root.render(
             <FakeRuntime><StandaloneRuntime>
                 <HostProvider value={{ setupCore: null, downloadFile: download }}>
-                    <FeedEntryFooter
+                    <ScriptCardFooter
                         model={model}
                         visualizeQuery={null}
-                        selectedTab={FeedEntryTab.Table}
+                        selectedTab={ScriptCardTab.Table}
                         onShowTable={onShowTable}
                         moreRows={moreRows}
                         onShowMoreRows={onShowMoreRows}
@@ -189,11 +189,11 @@ describe('FeedEntryFooter', () => {
         } as unknown as QueryExecutionState;
         const model = fakeQueryModel(queryState);
         const Footer = () => {
-            const tabs = useFeedEntryTabs(model, null);
+            const tabs = useScriptCardTabs(model, null);
             return (
                 <>
-                    <FeedEntryTabStrip tabs={tabs} />
-                    <FeedEntryFooter model={model} visualizeQuery={null} selectedTab={tabs.selectedTab} />
+                    <ScriptCardTabStrip tabs={tabs} />
+                    <ScriptCardFooter model={model} visualizeQuery={null} selectedTab={tabs.selectedTab} />
                 </>
             );
         };
@@ -224,7 +224,7 @@ describe('FeedEntryFooter', () => {
         } as unknown as QueryExecutionState;
         act(() => root.render(
             <RuntimeContextProvider value={testRuntime(core)}>
-                <FeedEntryFooter model={fakeQueryModel(queryState)} visualizeQuery={null} selectedTab={FeedEntryTab.Progress} />
+                <ScriptCardFooter model={fakeQueryModel(queryState)} visualizeQuery={null} selectedTab={ScriptCardTab.Progress} />
             </RuntimeContextProvider>,
         ));
         const profile = container.querySelector<HTMLElement>('[data-testid="query-progress-profile"]');
