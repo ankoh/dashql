@@ -30,7 +30,7 @@ use dashql_core::catalog::{CatalogEntryId, CatalogLayer, CatalogVersion};
 use futures_util::future::LocalBoxFuture;
 
 use self::batch::publish_prepared;
-use self::tables::{pack_catalog_descriptor_of_tables, pack_catalog_table_update, CatalogTable};
+use self::tables::{descriptor_of_tables, key_of_relation, pack_catalog_table, CatalogTable};
 use crate::connections::{
     CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus, CatalogUpdateVariant, ConnectionAction,
     ConnectionChannel, ConnectionState, DetailedError, FunctionDescription, RelationName, Timestamp,
@@ -314,19 +314,19 @@ impl CatalogUpdate {
         let mut catalog = catalog.try_borrow_mut().map_err(|_| CatalogLoadError::failed("the catalog is in use"))?;
         let publish = || {
             if let Some((text, prepared)) = functions {
-                publish_prepared(&mut catalog, &prepared)?;
+                publish_prepared(&mut catalog, prepared)?;
                 outcome.function_script_text = Some(text);
             }
             let (entry_id, layer) = (self.entries.relations, CatalogLayer::CONNECTION);
             match relations {
                 Some(CatalogRelations::All(tables)) => {
-                    catalog.replace_descriptor(entry_id, layer, &pack_catalog_descriptor_of_tables(&tables))?
+                    catalog.replace_descriptor(entry_id, layer, descriptor_of_tables(&tables))?
                 }
-                Some(CatalogRelations::Some { databases, relations, tables }) => catalog.replace_tables(
-                    entry_id,
-                    layer,
-                    &pack_catalog_table_update(&databases, &relations, &tables),
-                )?,
+                Some(CatalogRelations::Some { databases, relations, tables }) => {
+                    let relations: Vec<_> = relations.iter().map(key_of_relation).collect();
+                    let tables = tables.iter().map(pack_catalog_table).collect();
+                    catalog.replace_tables(entry_id, layer, &databases, &relations, tables)?
+                }
                 None => {}
             }
             Ok(partial_error)

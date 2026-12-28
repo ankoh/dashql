@@ -908,7 +908,9 @@ fn unquote_type(text: &str) -> String {
 }
 
 /// Pack the declarations of a catalog entry as descriptor
-pub fn pack_catalog_descriptor(entry: &CatalogEntryData) -> crate::error::Result<Vec<u8>> {
+pub fn pack_catalog_descriptor(
+    entry: &CatalogEntryData,
+) -> crate::error::Result<dashql_buffers::catalog::CatalogDescriptorT> {
     let mut descriptor = dashql_buffers::catalog::CatalogDescriptorT::default();
     // Both vectors are always written, even when empty
     // A descriptor has no script: it holds no locations. The columns keep their declaration order.
@@ -932,10 +934,6 @@ pub fn pack_catalog_descriptor(entry: &CatalogEntryData) -> crate::error::Result
     }
     descriptor.function_declarations = Some(functions);
     descriptor.functions_complete = entry.functions_complete;
-    let mut builder = flatbuffers::FlatBufferBuilder::new();
-    let packed = descriptor.pack(&mut builder);
-    builder.finish(packed, None);
-    let bytes = builder.finished_data().to_vec();
-    crate::catalog::descriptor::validate_descriptor(&bytes)?;
-    Ok(bytes)
+    crate::catalog::descriptor::validate_descriptor(&descriptor)?;
+    Ok(descriptor)
 }

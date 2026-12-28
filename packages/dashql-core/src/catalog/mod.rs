@@ -16,7 +16,8 @@ pub use names::{IndexedName, NameSearchIndex};
 use crate::capabilities::Capabilities;
 use crate::error::{Error, Result};
 use crate::hash::HashMap;
-use dashql_buffers::catalog::{FlatCatalogEntryT, FlatCatalogT};
+use dashql_buffers::analyzer::TableT;
+use dashql_buffers::catalog::{CatalogDescriptorT, FlatCatalogEntryT, FlatCatalogT};
 use dashql_buffers::status::StatusCode;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -324,7 +325,7 @@ impl CatalogSnapshot {
     }
 
     /// A published descriptor pool
-    fn descriptor(&self, id: CatalogEntryId) -> Option<(&Arc<DescriptorEntry>, CatalogLayer)> {
+    fn descriptor_entry(&self, id: CatalogEntryId) -> Option<(&Arc<DescriptorEntry>, CatalogLayer)> {
         match self.entries.get(&id)? {
             (CatalogEntryRef::Descriptor(descriptor), layer) => Some((descriptor, *layer)),
             _ => None,
@@ -473,7 +474,7 @@ impl Catalog {
             if !batch_ids.insert(id) {
                 return Err(Error::status(StatusCode::EXTERNAL_ID_COLLISION));
             }
-            if self.descriptor(id).is_some() {
+            if self.descriptor_entry(id).is_some() {
                 return Err(Error::status(StatusCode::EXTERNAL_ID_COLLISION));
             }
             self.check_canonical_ids(&script.entry)?;
@@ -540,13 +541,21 @@ impl Catalog {
     }
 
     /// Replace a descriptor pool atomically
-    pub fn replace_descriptor(&mut self, id: CatalogEntryId, layer: CatalogLayer, descriptor: &[u8]) -> Result<()> {
+    pub fn replace_descriptor(
+        &mut self,
+        id: CatalogEntryId,
+        layer: CatalogLayer,
+        descriptor: CatalogDescriptorT,
+    ) -> Result<()> {
         if !self.entry_id_allocated(id) || self.script(id).is_some() {
             return Err(Error::invalid_argument("invalid or colliding receiver catalog entry ID"));
         }
         check_layer(layer)?;
-        // Identical bytes declare the same, the catalog version stays and the analyses stay current
-        if self.descriptor(id).is_some_and(|(e, published_layer)| published_layer == layer && e.bytes == descriptor) {
+        // Equal descriptors declare the same, the catalog version stays and the analyses stay current
+        if self
+            .descriptor_entry(id)
+            .is_some_and(|(e, published_layer)| published_layer == layer && e.descriptor == descriptor)
+        {
             return Ok(());
         }
         let entry = DescriptorEntry::new(self, id, descriptor)?;
@@ -559,66 +568,62 @@ impl Catalog {
         Ok(())
     }
 
-    /// Update the tables of a descriptor pool with a packed `CatalogTableUpdate`, an unknown pool is created in the
-    /// layer. Tables that the update leaves as they are keep their position, an update that changes nothing keeps
-    /// the catalog version. A relation that has no table anymore is gone: scripts that declare it no longer provide it.
-    pub fn replace_tables(&mut self, id: CatalogEntryId, layer: CatalogLayer, update: &[u8]) -> Result<()> {
-        use dashql_buffers::analyzer::{QualifiedTableNameT, TableT};
-        use dashql_buffers::catalog::{CatalogDescriptor, CatalogDescriptorT, CatalogTableUpdate};
-        let update = flatbuffers::root::<CatalogTableUpdate>(update)
-            .map_err(|_| Error::invalid_argument("invalid CatalogTableUpdate FlatBuffer"))?
-            .unpack();
-        let (mut descriptor, layer) = match self.descriptor(id) {
-            Some((entry, layer)) => {
-                let descriptor = flatbuffers::root::<CatalogDescriptor>(&entry.bytes)
-                    .map_err(|_| Error::invalid_argument("invalid CatalogDescriptor FlatBuffer"))?
-                    .unpack();
-                (descriptor, layer)
-            }
-            None => (CatalogDescriptorT::default(), layer),
-        };
-        let key_of = |name: &QualifiedTableNameT| -> QualifiedKey {
+    /// Update the tables of a descriptor pool, an unknown pool is created in the layer. The tables describe the
+    /// databases in full and the relations: a relation that has no table anymore is gone, scripts that declare it no
+    /// longer provide it. Tables that the update leaves as they are keep their position, an update that changes nothing
+    /// keeps the catalog version.
+    pub fn replace_tables(
+        &mut self,
+        id: CatalogEntryId,
+        layer: CatalogLayer,
+        databases: &[String],
+        relations: &[QualifiedKey],
+        new_tables: Vec<TableT>,
+    ) -> Result<()> {
+        let known = self.descriptor_entry(id).map(|(entry, layer)| (entry.clone(), layer));
+        let mut descriptor = CatalogDescriptorT::default();
+        let mut before: &[TableT] = &[];
+        if let Some((entry, _)) = &known {
+            before = entry.descriptor.tables.as_deref().unwrap_or_default();
+            descriptor.function_declarations = entry.descriptor.function_declarations.clone();
+            descriptor.functions_complete = entry.descriptor.functions_complete;
+        }
+        let key_of = |table: &TableT| -> QualifiedKey {
+            let name = table.table_name.as_deref();
+            let part = |part: Option<&String>| Arc::from(part.map_or("", String::as_str));
             (
-                Arc::from(name.database_name.as_deref().unwrap_or("")),
-                Arc::from(name.schema_name.as_deref().unwrap_or("")),
-                Arc::from(name.table_name.as_deref().unwrap_or("")),
+                part(name.and_then(|name| name.database_name.as_ref())),
+                part(name.and_then(|name| name.schema_name.as_ref())),
+                part(name.and_then(|name| name.table_name.as_ref())),
             )
         };
-        let key_of_table =
-            |table: &TableT| key_of(table.table_name.as_deref().unwrap_or(&QualifiedTableNameT::default()));
-        let before = descriptor.tables.take().unwrap_or_default();
-        let new_tables = update.tables.unwrap_or_default();
-        let new_keys: Vec<QualifiedKey> = new_tables.iter().map(key_of_table).collect();
-        let relations: Vec<QualifiedKey> = update.relations.unwrap_or_default().iter().map(key_of).collect();
-        let databases = update.databases.unwrap_or_default();
+        let new_keys: Vec<QualifiedKey> = new_tables.iter().map(key_of).collect();
+        let before_keys: Vec<QualifiedKey> = before.iter().map(key_of).collect();
         let mut tables: Vec<TableT> = Vec::with_capacity(before.len() + new_tables.len());
-        let mut before_keys: Vec<QualifiedKey> = Vec::with_capacity(before.len());
-        for table in &before {
-            let key = key_of_table(table);
-            if let Some((next, _)) = new_tables.iter().zip(&new_keys).find(|(_, k)| **k == key) {
+        for (table, key) in before.iter().zip(&before_keys) {
+            if let Some((next, _)) = new_tables.iter().zip(&new_keys).find(|(_, k)| *k == key) {
                 tables.push(next.clone());
-            } else if !relations.iter().any(|r| same_relation(r, &key))
+            } else if !relations.iter().any(|r| same_relation(r, key))
                 && !databases.iter().any(|d| d.as_str() == &*key.0)
             {
                 tables.push(table.clone());
             }
-            before_keys.push(key);
         }
-        for (table, key) in new_tables.iter().zip(&new_keys) {
+        for (table, key) in new_tables.into_iter().zip(&new_keys) {
             if !before_keys.contains(key) {
-                tables.push(table.clone());
+                tables.push(table);
             }
         }
         // The relations that the connection has no table of are gone, the others are not
         let mut absent = self.absent_relations.clone();
         absent.retain(|a| !new_keys.iter().any(|k| same_relation(a, k)));
-        for relation in &relations {
+        for relation in relations {
             if !new_keys.iter().any(|k| same_relation(relation, k)) && !absent.contains(relation) {
                 absent.push(relation.clone());
             }
         }
         let absent_changed = absent != self.absent_relations;
-        if tables == before && self.descriptor(id).is_some() {
+        if tables == before && known.is_some() {
             if absent_changed {
                 self.absent_relations = absent;
                 self.version += 1;
@@ -626,10 +631,7 @@ impl Catalog {
             return Ok(());
         }
         descriptor.tables = Some(tables);
-        let mut builder = flatbuffers::FlatBufferBuilder::new();
-        let packed = descriptor.pack(&mut builder);
-        builder.finish(packed, None);
-        self.replace_descriptor(id, layer, builder.finished_data())?;
+        self.replace_descriptor(id, known.as_ref().map_or(layer, |(_, layer)| *layer), descriptor)?;
         self.absent_relations = absent;
         Ok(())
     }
@@ -639,14 +641,14 @@ impl Catalog {
         &self.absent_relations
     }
 
-    /// The bytes of a descriptor pool
-    pub fn descriptor_bytes(&self, id: CatalogEntryId) -> Option<&[u8]> {
-        self.descriptor(id).map(|(entry, _)| entry.bytes.as_slice())
+    /// The descriptor of a descriptor pool
+    pub fn descriptor(&self, id: CatalogEntryId) -> Option<&CatalogDescriptorT> {
+        self.descriptor_entry(id).map(|(entry, _)| &entry.descriptor)
     }
 
     /// Drop a descriptor pool
     pub fn drop_descriptor(&mut self, id: CatalogEntryId) -> Result<()> {
-        if self.descriptor(id).is_none() {
+        if self.descriptor_entry(id).is_none() {
             return Ok(());
         }
         self.ids.borrow_mut().release_entry(id);
@@ -659,7 +661,7 @@ impl Catalog {
     pub fn drop_script(&mut self, id: CatalogEntryId) {
         // Also for scripts that were analyzed but never published. A descriptor pool published under the id of the
         // script owns the ids, they stay until the pool is dropped.
-        if self.descriptor(id).is_none() {
+        if self.descriptor_entry(id).is_none() {
             self.ids.borrow_mut().release_entry(id);
         }
         if self.script(id).is_none() {

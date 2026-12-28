@@ -30,7 +30,7 @@ that has one are the candidates, so the layers never make a name ambiguous. A na
 lookup: `t` of a script has no qualification and would hit itself ahead of the `db.schema.t` of the connection.
 
 The rows of a metadata query become descriptor tables directly (`catalog_tables_from_*`,
-`pack_catalog_descriptor_of_tables` of `catalog_loader/` in `dashql_core_runtime`), no SQL is generated or parsed. The
+`descriptor_of_tables` of `catalog_loader/` in `dashql_core_runtime`), no SQL is generated or parsed. The
 columns keep the order of the connection.
 
 ## After a statement
@@ -107,7 +107,7 @@ An update that fails or is cancelled gives its relations back. The loader tries 
 After that the catalog counts as out of date and the refresh button of the connection shows it (`catalogUpdates.outOfDate`
 of the connection view), until
 the next statement or a refresh. A Hyper refresh that fails for an attached database keeps the relations of that database
-(`CatalogTableUpdate.databases`).
+(the databases of `CatalogRelations::Some`).
 
 ## Full refreshes
 
@@ -185,13 +185,13 @@ The planner doesn't model these statements, they are barriers and run in workboo
 
 `replace_tables` builds a new entry next to the old one, a published entry never changes. An analysis reads its locations
 through its snapshot, which keeps the old entry alive, so tables may move in the new entry. The entry is the unit of the
-copy: a connection is one entry, and an update of one table unpacks, packs and imports all of its tables. Measured on a
-release build with 20 columns per table, on the main thread:
+copy: a connection is one entry, and an update of one table copies and imports all of its tables, which is most of
+the work. Measured on a release build with 20 columns per table, on the main thread:
 
-| Tables | Build a descriptor from rows | Import | `replace_tables` of one table | Without a change |
-|---|---|---|---|---|
-| 1,000 | 22 ms | 20 ms | 20 ms | 4 ms |
-| 10,000 | 287 ms | 135 ms | 228 ms | 34 ms |
+| Tables | Build a descriptor from rows | Import |
+|---|---|---|
+| 1,000 | 22 ms | 20 ms |
+| 10,000 | 287 ms | 135 ms |
 
 Sharing the table declarations between versions of an entry would make the update cheaper, nothing needs it yet.
 

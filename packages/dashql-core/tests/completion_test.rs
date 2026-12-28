@@ -613,11 +613,8 @@ fn a_described_function_shows_its_parameters() {
     ]);
     let mut descriptor = CatalogDescriptorT::default();
     descriptor.function_declarations = Some(vec![declaration]);
-    let mut builder = flatbuffers::FlatBufferBuilder::new();
-    let root = descriptor.pack(&mut builder);
-    builder.finish(root, None);
     let entry = catalog.allocate_entry_id();
-    catalog.replace_descriptor(entry, CatalogLayer::CONNECTION, builder.finished_data()).unwrap();
+    catalog.replace_descriptor(entry, CatalogLayer::CONNECTION, descriptor).unwrap();
 
     let text = "select * from read_xl";
     complete_at(&catalog, text, text.len(), DEFAULT_LIMIT, |completion| {

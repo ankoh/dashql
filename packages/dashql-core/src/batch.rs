@@ -1,6 +1,7 @@
 //! Batch processing: scan, parse and analyze many scripts against shared
 //! descriptor context in one call.
 
+use crate::catalog::descriptor::read_descriptor;
 use crate::catalog::{Catalog, CatalogLayer};
 use crate::error::{Error, Result};
 use crate::pack::{pack_analyzed_script, pack_catalog_descriptor, pack_parsed_script, pack_scanned_script};
@@ -113,7 +114,7 @@ pub fn process_batch(request: &[u8]) -> Result<Vec<u8>> {
             let data =
                 descriptor.data().ok_or_else(|| Error::invalid_argument("missing batch catalog descriptor bytes"))?;
             let id = catalog.allocate_entry_id();
-            catalog.replace_descriptor(id, CatalogLayer::CONNECTION, data.bytes())?;
+            catalog.replace_descriptor(id, CatalogLayer::CONNECTION, read_descriptor(data.bytes())?)?;
         }
     }
 
@@ -149,7 +150,7 @@ pub fn process_batch(request: &[u8]) -> Result<Vec<u8>> {
                 }
                 if outputs & 8 != 0 && !checked.has_errors() {
                     match pack_catalog_descriptor(&analyzed.entry) {
-                        Ok(descriptor) => out.catalog_descriptor = Some(descriptor),
+                        Ok(descriptor) => out.catalog_descriptor = Some(pack_bytes!(descriptor)),
                         Err(e) => out.failure = Some(e.what().to_string()),
                     }
                 }

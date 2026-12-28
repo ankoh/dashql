@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use dashql_buffers::editor::EditorOffsetUnit;
 use dashql_core_runtime::attachments::DataFile;
-use dashql_core_runtime::catalog_loader::tables::{catalog_tables_of_descriptor, read_catalog_descriptor};
+use dashql_core_runtime::catalog_loader::tables::catalog_tables_of_descriptor;
 use dashql_core_runtime::connections::{ConnectionState, RelationName};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
 use dashql_core_runtime::settings::RuntimeSettings;
@@ -321,8 +321,7 @@ fn script_names(state: &RestoredState, workbook_id: &str) -> Vec<String> {
 
 fn relation_tables(state: &ConnectionState) -> usize {
     let catalog = state.catalog().borrow();
-    let Some(bytes) = catalog.descriptor_bytes(state.relation_entry_id()) else { return 0 };
-    catalog_tables_of_descriptor(Some(&read_catalog_descriptor(bytes).unwrap())).len()
+    catalog.descriptor(state.relation_entry_id()).map_or(0, |descriptor| catalog_tables_of_descriptor(descriptor).len())
 }
 
 // The tests

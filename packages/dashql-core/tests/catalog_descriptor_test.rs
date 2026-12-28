@@ -1,4 +1,4 @@
-//! Catalog entries backed by descriptor bytes: validation, import, name resolution against the
+//! Catalog entries backed by a descriptor: validation, import, name resolution against the
 //! declarations, replacement, ranking, description and removal.
 
 use dashql_buffers::analyzer::{
@@ -6,7 +6,7 @@ use dashql_buffers::analyzer::{
 };
 use dashql_buffers::catalog::CatalogDescriptorT;
 use dashql_core::analyzer::ColumnResolution;
-use dashql_core::catalog::descriptor::validate_descriptor;
+use dashql_core::catalog::descriptor::{read_descriptor, validate_descriptor};
 use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer};
 use dashql_core::pack::pack_catalog_descriptor;
 use dashql_core::script::Script;
@@ -60,29 +60,26 @@ fn function(
     function
 }
 
-fn encode(tables: Vec<TableT>, functions: Vec<FunctionDeclarationT>) -> Vec<u8> {
+fn encode(tables: Vec<TableT>, functions: Vec<FunctionDeclarationT>) -> CatalogDescriptorT {
     let mut descriptor = CatalogDescriptorT::default();
     descriptor.tables = Some(tables);
     descriptor.function_declarations = Some(functions);
-    let mut builder = flatbuffers::FlatBufferBuilder::new();
-    let packed = descriptor.pack(&mut builder);
-    builder.finish(packed, None);
-    builder.finished_data().to_vec()
+    descriptor
 }
 
-fn tables_only(tables: Vec<TableT>) -> Vec<u8> {
+fn tables_only(tables: Vec<TableT>) -> CatalogDescriptorT {
     encode(tables, vec![])
 }
 
-fn add(catalog: &mut Catalog, layer: CatalogLayer, bytes: &[u8]) -> CatalogEntryId {
+fn add(catalog: &mut Catalog, layer: CatalogLayer, descriptor: CatalogDescriptorT) -> CatalogEntryId {
     let id = catalog.allocate_entry_id();
-    catalog.replace_descriptor(id, layer, bytes).unwrap();
+    catalog.replace_descriptor(id, layer, descriptor).unwrap();
     id
 }
 
 /// The messages of the validation failure of a descriptor
-fn validation_error(bytes: &[u8]) -> String {
-    validate_descriptor(bytes).unwrap_err().message
+fn validation_error(descriptor: &CatalogDescriptorT) -> String {
+    validate_descriptor(descriptor).unwrap_err().message
 }
 
 /// Describe the column refs of a query as `spelled -> table.column` or `?`
@@ -116,27 +113,25 @@ fn resolve(catalog: &Catalog, sql: &str) -> Vec<String> {
 #[test]
 fn validation_accepts_empty_and_well_formed_descriptors() {
     assert!(validate_descriptor(&encode(vec![], vec![])).is_ok());
-    let bytes = encode(
+    let descriptor = encode(
         vec![table("", "main", "t", &["a", "b"]), table("db", "main", "t", &["a"])],
         vec![function("main", "f", &[("x", "int"), ("", "int")], "int", false)],
     );
-    let descriptor = validate_descriptor(&bytes).unwrap();
-    assert_eq!(descriptor.tables().unwrap().len(), 2);
-    assert_eq!(descriptor.function_declarations().unwrap().len(), 1);
+    assert!(validate_descriptor(&descriptor).is_ok());
 }
 
 /// The validation error of a descriptor, checked to name the problem and its object
-fn assert_rejected(bytes: &[u8], fragments: &[&str]) {
-    let message = validation_error(bytes);
+fn assert_rejected(descriptor: &CatalogDescriptorT, fragments: &[&str]) {
+    let message = validation_error(descriptor);
     for fragment in fragments {
         assert!(message.contains(fragment), "{message:?} lacks {fragment:?}");
     }
 }
 
 #[test]
-fn validation_rejects_malformed_bytes() {
-    assert!(validate_descriptor(&[]).is_err());
-    assert!(validate_descriptor(&[1, 2, 3]).is_err());
+fn malformed_bytes_are_no_descriptor() {
+    assert!(read_descriptor(&[]).is_err());
+    assert!(read_descriptor(&[1, 2, 3]).is_err());
 }
 
 #[test]
@@ -176,11 +171,8 @@ fn validation_rejects_bad_functions() {
 fn import_resolves_scripts_against_descriptor_tables() {
     let mut catalog = Catalog::new();
     let version = catalog.version();
-    let id = add(
-        &mut catalog,
-        CatalogLayer::CONNECTION,
-        &tables_only(vec![table("db", "main", "orders", &["id", "total"])]),
-    );
+    let id =
+        add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("db", "main", "orders", &["id", "total"])]));
     assert!(catalog.version() > version);
     assert!(catalog.contains(id));
 
@@ -209,7 +201,7 @@ fn columns_of_descriptor_tables_are_ambiguous_across_tables() {
     add(
         &mut catalog,
         CatalogLayer::CONNECTION,
-        &tables_only(vec![table("", "main", "a", &["id"]), table("", "main", "b", &["id", "x"])]),
+        tables_only(vec![table("", "main", "a", &["id"]), table("", "main", "b", &["id", "x"])]),
     );
     assert_eq!(resolve(&catalog, "select x from a, b"), vec!["x -> b.x"]);
     assert_eq!(resolve(&catalog, "select a.id, b.id from a, b"), vec!["id -> a.id", "id -> b.id"]);
@@ -221,7 +213,7 @@ fn import_registers_functions() {
     let id = add(
         &mut catalog,
         CatalogLayer::CONNECTION,
-        &encode(
+        encode(
             vec![],
             vec![
                 function("main", "twice", &[("x", "int")], "int", false),
@@ -243,29 +235,33 @@ fn import_registers_functions() {
 #[test]
 fn descriptor_round_trips_through_pack() {
     let mut catalog = Catalog::new();
-    let bytes =
+    let descriptor =
         encode(vec![table("db", "main", "t", &["a", "b"])], vec![function("main", "f", &[("x", "text")], "int", true)]);
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &bytes);
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, descriptor);
     let packed = pack_catalog_descriptor(catalog.entry(id).unwrap().data()).unwrap();
-    let descriptor = validate_descriptor(&packed).unwrap();
-    let tables = descriptor.tables().unwrap();
+    let mut builder = flatbuffers::FlatBufferBuilder::new();
+    let root = packed.pack(&mut builder);
+    builder.finish(root, None);
+    let descriptor = read_descriptor(builder.finished_data()).unwrap();
+    assert_eq!(descriptor, packed);
+    let tables = descriptor.tables.unwrap();
     assert_eq!(tables.len(), 1);
-    assert_eq!(tables.get(0).table_name().unwrap().table_name(), Some("t"));
-    assert_eq!(tables.get(0).table_columns().unwrap().len(), 2);
-    let functions = descriptor.function_declarations().unwrap();
-    assert_eq!(functions.get(0).function_name().unwrap().function_name(), Some("f"));
-    assert!(functions.get(0).is_aggregate());
-    assert_eq!(functions.get(0).return_type(), Some("int"));
-    assert_eq!(functions.get(0).params().unwrap().get(0).param_type(), Some("text"));
+    assert_eq!(tables[0].table_name.as_ref().unwrap().table_name.as_deref(), Some("t"));
+    assert_eq!(tables[0].table_columns.as_ref().unwrap().len(), 2);
+    let functions = descriptor.function_declarations.unwrap();
+    assert_eq!(functions[0].function_name.as_ref().unwrap().function_name.as_deref(), Some("f"));
+    assert!(functions[0].is_aggregate);
+    assert_eq!(functions[0].return_type.as_deref(), Some("int"));
+    assert_eq!(functions[0].params.as_ref().unwrap()[0].param_type.as_deref(), Some("text"));
 }
 
 #[test]
 fn replace_swaps_the_declarations_of_an_entry() {
     let mut catalog = Catalog::new();
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "old", &["a"])]));
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "old", &["a"])]));
     let version = catalog.version();
     catalog
-        .replace_descriptor(id, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "new", &["a"])]))
+        .replace_descriptor(id, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "new", &["a"])]))
         .unwrap();
     assert!(catalog.version() > version);
     let data = catalog.entry(id).unwrap().data();
@@ -276,16 +272,16 @@ fn replace_swaps_the_declarations_of_an_entry() {
 }
 
 #[test]
-fn replace_with_identical_bytes_keeps_the_version() {
+fn replace_with_an_equal_descriptor_keeps_the_version() {
     let mut catalog = Catalog::new();
     let bytes = tables_only(vec![table("", "main", "t", &["a"])]);
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &bytes);
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, bytes.clone());
     let version = catalog.version();
-    catalog.replace_descriptor(id, CatalogLayer::CONNECTION, &bytes).unwrap();
+    catalog.replace_descriptor(id, CatalogLayer::CONNECTION, bytes.clone()).unwrap();
     assert_eq!(catalog.version(), version);
     assert_eq!(resolve(&catalog, "select a from t"), vec!["a -> t.a"]);
     // Another layer is a change
-    catalog.replace_descriptor(id, CatalogLayer::SESSION, &bytes).unwrap();
+    catalog.replace_descriptor(id, CatalogLayer::SESSION, bytes.clone()).unwrap();
     assert!(catalog.version() > version);
 }
 
@@ -294,10 +290,11 @@ fn replace_rejects_unknown_and_colliding_ids() {
     let mut catalog = Catalog::new();
     let bytes = tables_only(vec![table("", "main", "t", &["a"])]);
     // Never allocated
-    assert!(catalog.replace_descriptor(1, CatalogLayer::CONNECTION, &bytes).is_err());
-    assert!(catalog.replace_descriptor(0, CatalogLayer::CONNECTION, &bytes).is_err());
-    let error =
-        catalog.replace_descriptor(catalog.allocate_entry_id() + 100, CatalogLayer::CONNECTION, &bytes).unwrap_err();
+    assert!(catalog.replace_descriptor(1, CatalogLayer::CONNECTION, bytes.clone()).is_err());
+    assert!(catalog.replace_descriptor(0, CatalogLayer::CONNECTION, bytes.clone()).is_err());
+    let error = catalog
+        .replace_descriptor(catalog.allocate_entry_id() + 100, CatalogLayer::CONNECTION, bytes.clone())
+        .unwrap_err();
     assert_eq!(error.message, "invalid or colliding receiver catalog entry ID");
 
     // An entry of a script cannot be replaced by a descriptor
@@ -305,17 +302,18 @@ fn replace_rejects_unknown_and_colliding_ids() {
     script.insert_text_at(0, "create table s (a int)");
     script.analyze(&catalog, true).unwrap();
     catalog.load_script(script.analyzed.clone().unwrap(), CatalogLayer::SESSION).unwrap();
-    let error = catalog.replace_descriptor(script.catalog_entry_id(), CatalogLayer::CONNECTION, &bytes).unwrap_err();
+    let error =
+        catalog.replace_descriptor(script.catalog_entry_id(), CatalogLayer::CONNECTION, bytes.clone()).unwrap_err();
     assert_eq!(error.message, "invalid or colliding receiver catalog entry ID");
 }
 
 #[test]
 fn invalid_replacement_keeps_the_catalog() {
     let mut catalog = Catalog::new();
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "keep", &["a"])]));
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "keep", &["a"])]));
     let version = catalog.version();
     assert!(catalog
-        .replace_descriptor(id, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "", &[])]))
+        .replace_descriptor(id, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "", &[])]))
         .is_err());
     assert_eq!(catalog.version(), version);
     assert_eq!(catalog.entry(id).unwrap().data().table_declarations[0].table_name.table_name.text(), "keep");
@@ -324,7 +322,7 @@ fn invalid_replacement_keeps_the_catalog() {
 #[test]
 fn the_connection_shadows_session_scripts_whatever_their_entry_ids() {
     let mut catalog = Catalog::new();
-    add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("db", "main", "t", &["connection_column"])]));
+    add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("db", "main", "t", &["connection_column"])]));
     // Every script of a module allocates an entry id, ids pass any number that a rank could reserve
     for _ in 0..10_000 {
         catalog.allocate_entry_id();
@@ -341,7 +339,7 @@ fn the_connection_shadows_session_scripts_whatever_their_entry_ids() {
 #[test]
 fn session_scripts_fill_in_the_relations_the_connection_does_not_have() {
     let mut catalog = Catalog::new();
-    add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("db", "main", "other", &["x"])]));
+    add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("db", "main", "other", &["x"])]));
     let mut session = Script::new(&catalog);
     session.insert_text_at(0, "create table t (session_column integer)");
     session.analyze(&catalog, true).unwrap();
@@ -352,7 +350,7 @@ fn session_scripts_fill_in_the_relations_the_connection_does_not_have() {
 #[test]
 fn a_script_resolves_its_own_declarations_first() {
     let mut catalog = Catalog::new();
-    add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("db", "main", "t", &["connection_column"])]));
+    add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("db", "main", "t", &["connection_column"])]));
     let mut script = Script::new(&catalog);
     script.insert_text_at(0, "create table t (own_column integer); select own_column from t");
     script.analyze(&catalog, true).unwrap();
@@ -365,7 +363,7 @@ fn a_script_resolves_its_own_declarations_first() {
 #[test]
 fn the_connection_makes_no_ambiguity_with_session_scripts() {
     let mut catalog = Catalog::new();
-    add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("db", "main", "t", &["connection_column"])]));
+    add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("db", "main", "t", &["connection_column"])]));
     let mut session = Script::new(&catalog);
     session.insert_text_at(0, "create table t (session_column integer)");
     session.analyze(&catalog, true).unwrap();
@@ -381,8 +379,8 @@ fn the_connection_makes_no_ambiguity_with_session_scripts() {
 #[test]
 fn older_entries_win_name_conflicts_within_a_layer() {
     let mut catalog = Catalog::new();
-    add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "t", &["first"])]));
-    add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "t", &["second"])]));
+    add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "t", &["first"])]));
+    add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "t", &["second"])]));
     assert_eq!(resolve(&catalog, "select first from t"), vec!["first -> t.first"]);
 }
 
@@ -391,14 +389,14 @@ fn rejects_unknown_layers() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
     let bytes = tables_only(vec![table("", "main", "t", &["a"])]);
-    assert!(catalog.replace_descriptor(id, CatalogLayer(7), &bytes).is_err());
+    assert!(catalog.replace_descriptor(id, CatalogLayer(7), bytes.clone()).is_err());
     assert!(!catalog.contains(id));
 }
 
 #[test]
 fn drop_removes_the_entry() {
     let mut catalog = Catalog::new();
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("db", "main", "t", &["a"])]));
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("db", "main", "t", &["a"])]));
     let version = catalog.version();
     catalog.drop_descriptor(id).unwrap();
     assert!(!catalog.contains(id));
@@ -418,7 +416,7 @@ fn name_search_index_finds_substrings() {
     let id = add(
         &mut catalog,
         CatalogLayer::CONNECTION,
-        &tables_only(vec![table("", "main", "customer_orders", &["order_id", "customer"])]),
+        tables_only(vec![table("", "main", "customer_orders", &["order_id", "customer"])]),
     );
     let entry = catalog.entry(id).unwrap();
     let index = entry.name_search_index();
@@ -442,7 +440,7 @@ fn name_search_index_finds_substrings() {
 #[test]
 fn replaced_descriptors_keep_the_ids_of_their_tables() {
     let mut catalog = Catalog::new();
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "orders", &["id"])]));
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "orders", &["id"])]));
     let orders = catalog.entry(id).unwrap().data().table_declarations[0].table_id;
 
     // A refresh of the connection catalog that lists a new table first
@@ -450,7 +448,7 @@ fn replaced_descriptors_keep_the_ids_of_their_tables() {
         .replace_descriptor(
             id,
             CatalogLayer::CONNECTION,
-            &tables_only(vec![table("", "main", "customers", &["id"]), table("", "main", "orders", &["total", "id"])]),
+            tables_only(vec![table("", "main", "customers", &["id"]), table("", "main", "orders", &["total", "id"])]),
         )
         .unwrap();
     let data = catalog.entry(id).unwrap().data();
@@ -465,7 +463,7 @@ fn replaced_descriptors_keep_the_ids_of_their_tables() {
 fn dropping_a_script_keeps_the_ids_of_a_descriptor_under_its_id() {
     // The app publishes the connection descriptor under the entry id of the script that holds its text
     let mut catalog = Catalog::new();
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "orders", &["id"])]));
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, tables_only(vec![table("", "main", "orders", &["id"])]));
     let orders = catalog.entry(id).unwrap().data().table_declarations[0].table_id;
     catalog.drop_script(id);
     assert!(catalog.entry(id).is_some());
@@ -475,7 +473,7 @@ fn dropping_a_script_keeps_the_ids_of_a_descriptor_under_its_id() {
         .replace_descriptor(
             id,
             CatalogLayer::CONNECTION,
-            &tables_only(vec![table("", "main", "customers", &["id"]), table("", "main", "orders", &["id"])]),
+            tables_only(vec![table("", "main", "customers", &["id"]), table("", "main", "orders", &["id"])]),
         )
         .unwrap();
     let data = catalog.entry(id).unwrap().data();
@@ -483,21 +481,17 @@ fn dropping_a_script_keeps_the_ids_of_a_descriptor_under_its_id() {
     assert_eq!(refreshed.table_id, orders);
 }
 
-/// Pack an update of the tables of a descriptor
-fn table_update(databases: &[&str], relations: &[(&str, &str, &str)], tables: Vec<TableT>) -> Vec<u8> {
-    let mut update = dashql_buffers::catalog::CatalogTableUpdateT::default();
-    update.databases = Some(databases.iter().map(|d| d.to_string()).collect());
-    update.relations = Some(
-        relations
-            .iter()
-            .map(|(database, schema, name)| *table(database, schema, name, &[]).table_name.unwrap())
-            .collect(),
-    );
-    update.tables = Some(tables);
-    let mut builder = flatbuffers::FlatBufferBuilder::new();
-    let packed = update.pack(&mut builder);
-    builder.finish(packed, None);
-    builder.finished_data().to_vec()
+/// Update the tables of the connection
+fn replace_tables(
+    catalog: &mut Catalog,
+    id: CatalogEntryId,
+    databases: &[&str],
+    relations: &[(&str, &str, &str)],
+    tables: Vec<TableT>,
+) -> dashql_core::error::Result<()> {
+    let databases: Vec<String> = databases.iter().map(|d| d.to_string()).collect();
+    let relations: Vec<_> = relations.iter().map(|&(d, s, t)| (d.into(), s.into(), t.into())).collect();
+    catalog.replace_tables(id, CatalogLayer::CONNECTION, &databases, &relations, tables)
 }
 
 /// The tables of a descriptor as `schema.table(a, b)`
@@ -520,34 +514,16 @@ fn replace_tables_adds_replaces_and_removes_tables() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
     // An unknown entry is created
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[("db", "s", "a")], vec![table("db", "s", "a", &["x"])]),
-        )
-        .unwrap();
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[("db", "s", "b")], vec![table("db", "s", "b", &["y"])]),
-        )
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "s", "a")], vec![table("db", "s", "a", &["x"])]).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "s", "b")], vec![table("db", "s", "b", &["y"])]).unwrap();
     assert_eq!(tables_of(&catalog, id), ["s.a(x)", "s.b(y)"]);
     // A table keeps its position, also its id
     let table_id = catalog.entry(id).unwrap().data().table_declarations[0].table_id;
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[("db", "s", "a")], vec![table("db", "s", "a", &["z"])]),
-        )
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "s", "a")], vec![table("db", "s", "a", &["z"])]).unwrap();
     assert_eq!(tables_of(&catalog, id), ["s.a(z)", "s.b(y)"]);
     assert_eq!(catalog.entry(id).unwrap().data().table_declarations[0].table_id, table_id);
     // A relation without a table is gone
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "s", "a")], vec![])).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "s", "a")], vec![]).unwrap();
     assert_eq!(tables_of(&catalog, id), ["s.b(y)"]);
 }
 
@@ -555,17 +531,9 @@ fn replace_tables_adds_replaces_and_removes_tables() {
 fn replace_tables_keeps_the_version_when_nothing_changes() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
-    catalog
-        .replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[], vec![table("db", "s", "a", &["x"])]))
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[], vec![table("db", "s", "a", &["x"])]).unwrap();
     let version = catalog.version();
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[("db", "s", "a")], vec![table("db", "s", "a", &["x"])]),
-        )
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "s", "a")], vec![table("db", "s", "a", &["x"])]).unwrap();
     assert_eq!(catalog.version(), version);
 }
 
@@ -573,20 +541,9 @@ fn replace_tables_keeps_the_version_when_nothing_changes() {
 fn replace_tables_replaces_the_tables_of_a_database() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[], vec![table("one", "s", "a", &["x"]), table("two", "s", "b", &["y"])]),
-        )
+    replace_tables(&mut catalog, id, &[], &[], vec![table("one", "s", "a", &["x"]), table("two", "s", "b", &["y"])])
         .unwrap();
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&["one"], &[], vec![table("one", "s", "c", &["z"])]),
-        )
-        .unwrap();
+    replace_tables(&mut catalog, id, &["one"], &[], vec![table("one", "s", "c", &["z"])]).unwrap();
     assert_eq!(tables_of(&catalog, id), ["s.b(y)", "s.c(z)"]);
 }
 
@@ -594,14 +551,9 @@ fn replace_tables_replaces_the_tables_of_a_database() {
 fn replace_tables_leaves_the_catalog_when_it_fails() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
-    catalog
-        .replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[], vec![table("db", "s", "a", &["x"])]))
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[], vec![table("db", "s", "a", &["x"])]).unwrap();
     let version = catalog.version();
-    assert!(catalog
-        .replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[], vec![table("db", "s", "b", &["x", "x"])]))
-        .is_err());
-    assert!(catalog.replace_tables(id, CatalogLayer::CONNECTION, &[1, 2, 3]).is_err());
+    assert!(replace_tables(&mut catalog, id, &[], &[], vec![table("db", "s", "b", &["x", "x"])]).is_err());
     assert_eq!(tables_of(&catalog, id), ["s.a(x)"]);
     assert_eq!(catalog.version(), version);
 }
@@ -610,19 +562,14 @@ fn replace_tables_leaves_the_catalog_when_it_fails() {
 fn an_older_analysis_keeps_reading_the_table_it_resolved() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[], vec![table("db", "s", "a", &["x"]), table("db", "s", "b", &["y"])]),
-        )
+    replace_tables(&mut catalog, id, &[], &[], vec![table("db", "s", "a", &["x"]), table("db", "s", "b", &["y"])])
         .unwrap();
     let mut reader = Script::new(&catalog);
     reader.insert_text_at(0, "select y from b");
     reader.analyze(&catalog, true).unwrap();
     let analyzed = reader.analyzed.clone().unwrap();
     // The table moves in the new version of the entry, the snapshot of the analysis still holds the old one
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "s", "a")], vec![])).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "s", "a")], vec![]).unwrap();
     assert!(!catalog.is_current(&analyzed.snapshot));
     let column_ref = analyzed.expressions.iter().find_map(|e| e.column_ref()).unwrap();
     let ColumnResolution::TableColumn(column) = column_ref.resolved else { panic!("the column is unresolved") };
@@ -638,7 +585,7 @@ fn a_descriptor_of_a_script_has_the_declaration_order_and_no_locations() {
     let bytes = pack_catalog_descriptor(&script.analyzed.as_ref().unwrap().entry).unwrap();
 
     let mut catalog = Catalog::new();
-    let id = add(&mut catalog, CatalogLayer::CONNECTION, &bytes);
+    let id = add(&mut catalog, CatalogLayer::CONNECTION, bytes.clone());
     assert_eq!(tables_of(&catalog, id), ["main.items(name, id)"]);
     let table = &catalog.entry(id).unwrap().data().table_declarations[0];
     assert!(table.location.is_none());
@@ -649,9 +596,7 @@ fn a_descriptor_of_a_script_has_the_declaration_order_and_no_locations() {
 fn catalog_with_declaration() -> (Catalog, CatalogEntryId, Script) {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
-    catalog
-        .replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[], vec![table("db", "s", "other", &["x"])]))
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[], vec![table("db", "s", "other", &["x"])]).unwrap();
     let mut declaring = Script::new(&catalog);
     declaring.insert_text_at(0, "create table t (declared integer)");
     declaring.analyze(&catalog, true).unwrap();
@@ -672,31 +617,25 @@ fn a_script_does_not_provide_a_relation_the_connection_reported_as_gone() {
     let (mut catalog, id, _declaring) = catalog_with_declaration();
     assert!(resolves_t(&catalog));
     let version = catalog.version();
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "", "t")], vec![])).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "", "t")], vec![]).unwrap();
     assert!(catalog.version() > version);
     assert!(!resolves_t(&catalog));
     assert!(catalog.flatten().tables.iter().flatten().count() == 1);
 
     // The answer is the same, nothing changes
     let version = catalog.version();
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "", "t")], vec![])).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "", "t")], vec![]).unwrap();
     assert_eq!(catalog.version(), version);
 
     // The connection has it again
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[("db", "", "t")], vec![table("db", "public", "t", &["reported"])]),
-        )
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "", "t")], vec![table("db", "public", "t", &["reported"])]).unwrap();
     assert_eq!(resolve(&catalog, "select reported from t"), vec!["reported -> t.reported"]);
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "public", "t")], vec![])).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "public", "t")], vec![]).unwrap();
     assert!(!resolves_t(&catalog));
 
     // A full description of the connection brings it back as well
     catalog
-        .replace_descriptor(id, CatalogLayer::CONNECTION, &tables_only(vec![table("db", "public", "t", &["again"])]))
+        .replace_descriptor(id, CatalogLayer::CONNECTION, tables_only(vec![table("db", "public", "t", &["again"])]))
         .unwrap();
     assert_eq!(resolve(&catalog, "select again from t"), vec!["again -> t.again"]);
 }
@@ -705,7 +644,7 @@ fn a_script_does_not_provide_a_relation_the_connection_reported_as_gone() {
 fn a_full_description_does_not_hide_scripts_that_have_not_run() {
     let (mut catalog, id, _declaring) = catalog_with_declaration();
     catalog
-        .replace_descriptor(id, CatalogLayer::CONNECTION, &tables_only(vec![table("db", "s", "unrelated", &["x"])]))
+        .replace_descriptor(id, CatalogLayer::CONNECTION, tables_only(vec![table("db", "s", "unrelated", &["x"])]))
         .unwrap();
     assert!(resolves_t(&catalog));
 }
@@ -713,7 +652,7 @@ fn a_full_description_does_not_hide_scripts_that_have_not_run() {
 #[test]
 fn the_declaring_script_still_resolves_its_own_table() {
     let (mut catalog, id, mut declaring) = catalog_with_declaration();
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "", "t")], vec![])).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "", "t")], vec![]).unwrap();
     declaring.replace_text("create table t (declared integer); select declared from t");
     declaring.analyze(&catalog, true).unwrap();
     let analyzed = declaring.analyzed.clone().unwrap();
@@ -724,7 +663,7 @@ fn the_declaring_script_still_resolves_its_own_table() {
 #[test]
 fn the_declaring_script_still_completes_its_own_columns() {
     let (mut catalog, id, mut declaring) = catalog_with_declaration();
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "", "t")], vec![])).unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "", "t")], vec![]).unwrap();
     let text = "create table t (declared integer); select decl from t";
     declaring.replace_text(text);
     declaring.analyze(&catalog, true).unwrap();
@@ -742,29 +681,16 @@ fn the_declaring_script_still_completes_its_own_columns() {
 fn an_unqualified_relation_updates_every_schema() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(
-                &[],
-                &[],
-                vec![
-                    table("db", "one", "t", &["a"]),
-                    table("db", "two", "t", &["b"]),
-                    table("other", "one", "t", &["c"]),
-                ],
-            ),
-        )
-        .unwrap();
+    replace_tables(
+        &mut catalog,
+        id,
+        &[],
+        &[],
+        vec![table("db", "one", "t", &["a"]), table("db", "two", "t", &["b"]), table("other", "one", "t", &["c"])],
+    )
+    .unwrap();
     // `drop table t` of a statement: the connection only reports the one that stays
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(&[], &[("db", "", "t")], vec![table("db", "two", "t", &["b"])]),
-        )
-        .unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "", "t")], vec![table("db", "two", "t", &["b"])]).unwrap();
     assert_eq!(tables_of(&catalog, id), ["two.t(b)", "one.t(c)"]);
 }
 
@@ -772,22 +698,15 @@ fn an_unqualified_relation_updates_every_schema() {
 fn a_schema_that_is_gone_takes_its_tables_along() {
     let mut catalog = Catalog::new();
     let id = catalog.allocate_entry_id();
-    catalog
-        .replace_tables(
-            id,
-            CatalogLayer::CONNECTION,
-            &table_update(
-                &[],
-                &[],
-                vec![
-                    table("db", "gone", "a", &["x"]),
-                    table("db", "gone", "b", &["y"]),
-                    table("db", "kept", "c", &["z"]),
-                ],
-            ),
-        )
-        .unwrap();
-    catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "gone", "")], vec![])).unwrap();
+    replace_tables(
+        &mut catalog,
+        id,
+        &[],
+        &[],
+        vec![table("db", "gone", "a", &["x"]), table("db", "gone", "b", &["y"]), table("db", "kept", "c", &["z"])],
+    )
+    .unwrap();
+    replace_tables(&mut catalog, id, &[], &[("db", "gone", "")], vec![]).unwrap();
     assert_eq!(tables_of(&catalog, id), ["kept.c(z)"]);
 
     // It hides the declarations in the schema, not those without a schema
@@ -806,15 +725,10 @@ fn a_schema_that_is_gone_takes_its_tables_along() {
 }
 
 /// Encode functions that are all functions of the engine
-fn complete_functions(functions: Vec<FunctionDeclarationT>) -> Vec<u8> {
-    let mut descriptor = CatalogDescriptorT::default();
-    descriptor.tables = Some(vec![]);
-    descriptor.function_declarations = Some(functions);
+fn complete_functions(functions: Vec<FunctionDeclarationT>) -> CatalogDescriptorT {
+    let mut descriptor = encode(vec![], functions);
     descriptor.functions_complete = true;
-    let mut builder = flatbuffers::FlatBufferBuilder::new();
-    let packed = descriptor.pack(&mut builder);
-    builder.finish(packed, None);
-    builder.finished_data().to_vec()
+    descriptor
 }
 
 /// The messages of the unknown function warnings of a query
@@ -835,14 +749,13 @@ fn unknown_functions(catalog: &Catalog, sql: &str) -> Vec<String> {
 fn the_marker_of_complete_functions_round_trips_through_pack() {
     let mut catalog = Catalog::new();
     let id =
-        add(&mut catalog, CatalogLayer::CONNECTION, &complete_functions(vec![function("", "f", &[], "any", false)]));
+        add(&mut catalog, CatalogLayer::CONNECTION, complete_functions(vec![function("", "f", &[], "any", false)]));
     assert!(catalog.entry(id).unwrap().data().functions_complete);
     assert!(catalog.functions_complete());
     let packed = pack_catalog_descriptor(catalog.entry(id).unwrap().data()).unwrap();
-    assert!(validate_descriptor(&packed).unwrap().functions_complete());
+    assert!(packed.functions_complete);
     // A descriptor without the marker says nothing about the functions
-    let other =
-        add(&mut catalog, CatalogLayer::CONNECTION, &encode(vec![], vec![function("", "g", &[], "any", false)]));
+    let other = add(&mut catalog, CatalogLayer::CONNECTION, encode(vec![], vec![function("", "g", &[], "any", false)]));
     assert!(!catalog.entry(other).unwrap().data().functions_complete);
 }
 
@@ -851,11 +764,11 @@ fn only_complete_functions_of_the_connection_make_calls_of_other_functions_unkno
     let mut catalog = Catalog::new();
     let functions = vec![function("pg_catalog", "count", &[], "any", true)];
     // Session functions are no list of the functions of the engine
-    let session = add(&mut catalog, CatalogLayer::SESSION, &complete_functions(functions.clone()));
+    let session = add(&mut catalog, CatalogLayer::SESSION, complete_functions(functions.clone()));
     assert!(!catalog.functions_complete());
     assert!(unknown_functions(&catalog, "select count_if(1)").is_empty());
     catalog.drop_descriptor(session).unwrap();
-    add(&mut catalog, CatalogLayer::CONNECTION, &complete_functions(functions));
+    add(&mut catalog, CatalogLayer::CONNECTION, complete_functions(functions));
     assert_eq!(
         unknown_functions(&catalog, "select count_if(1), count(*)"),
         ["function count_if does not exist on the connection, use count(*) FILTER (WHERE …)"]
@@ -865,7 +778,7 @@ fn only_complete_functions_of_the_connection_make_calls_of_other_functions_unkno
 #[test]
 fn functions_of_session_scripts_are_known() {
     let mut catalog = Catalog::new();
-    add(&mut catalog, CatalogLayer::CONNECTION, &complete_functions(vec![function("", "abs", &[], "any", false)]));
+    add(&mut catalog, CatalogLayer::CONNECTION, complete_functions(vec![function("", "abs", &[], "any", false)]));
     let mut declaring = Script::new(&catalog);
     declaring.insert_text_at(0, "create function my_fn() returns any;");
     declaring.analyze(&catalog, true).unwrap();

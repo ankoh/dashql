@@ -27,8 +27,8 @@ use dashql_core_runtime::catalog_loader::sql::{
 };
 use dashql_core_runtime::catalog_loader::tables::{
     catalog_descriptor_of_sql, catalog_functions_sql, catalog_tables_of_descriptor, catalog_tables_sql,
-    create_table_sql, pack_catalog_descriptor_of_tables, parse_catalog_sql, read_catalog_descriptor, relations_file,
-    relations_file_of_entry, CatalogStateFile, CatalogTable, ColumnMetadata,
+    create_table_sql, descriptor_of_tables, parse_catalog_sql, relations_file, relations_file_of_entry,
+    CatalogStateFile, CatalogTable, ColumnMetadata,
 };
 use dashql_core_runtime::catalog_loader::trino::{
     parse_trino_catalog_entry, trino_catalog_entries, trino_catalog_scopes, TrinoCatalogEntry, TRINO_CATALOGS_QUERY,
@@ -301,10 +301,10 @@ impl Fixture {
 
     fn function_count(&self) -> usize {
         let catalog = self.connection.catalog().borrow();
-        let Some(bytes) = catalog.descriptor_bytes(self.function_entry()) else {
+        let Some(descriptor) = catalog.descriptor(self.function_entry()) else {
             return 0;
         };
-        read_catalog_descriptor(bytes).unwrap().function_declarations.map_or(0, |functions| functions.len())
+        descriptor.function_declarations.as_ref().map_or(0, |functions| functions.len())
     }
 
     fn version(&self) -> u64 {
@@ -427,19 +427,17 @@ fn output(tables: &[CatalogTable]) -> Vec<(String, Vec<(String, Option<String>)>
 fn the_catalog_on_disk_reads_back_what_the_connection_reported() {
     let mut catalog = Catalog::new();
     let entry = catalog.allocate_entry_id();
-    catalog
-        .replace_descriptor(entry, CatalogLayer::CONNECTION, &pack_catalog_descriptor_of_tables(&disk_tables()))
-        .unwrap();
-    let before = read_catalog_descriptor(catalog.descriptor_bytes(entry).unwrap()).unwrap();
-    assert_eq!(output(&catalog_tables_of_descriptor(Some(&before))), output(&disk_tables()));
+    catalog.replace_descriptor(entry, CatalogLayer::CONNECTION, descriptor_of_tables(&disk_tables())).unwrap();
+    let before = catalog.descriptor(entry).unwrap().clone();
+    assert_eq!(output(&catalog_tables_of_descriptor(&before)), output(&disk_tables()));
 
     // Save, then restart: the file is parsed once into a descriptor
-    let reload = |file: &str| read_catalog_descriptor(&catalog_descriptor_of_sql(file).unwrap()).unwrap();
-    let after = reload(&relations_file(Some(&before)));
+    let reload = |file: &str| catalog_descriptor_of_sql(file).unwrap();
+    let after = reload(&relations_file(&before));
     // The names and the order stay, the parser normalizes the spelling of types
     let s = |text: &str| Some(text.to_string());
     assert_eq!(
-        output(&catalog_tables_of_descriptor(Some(&after))),
+        output(&catalog_tables_of_descriptor(&after)),
         vec![
             (
                 "db.sales.Orders".to_string(),
@@ -454,18 +452,18 @@ fn the_catalog_on_disk_reads_back_what_the_connection_reported() {
         ]
     );
     // From then on the file doesn't change anymore
-    let file = relations_file(Some(&after));
-    assert_eq!(relations_file(Some(&reload(&file))), file);
+    let file = relations_file(&after);
+    assert_eq!(relations_file(&reload(&file)), file);
 }
 
 #[test]
 fn the_relations_file_has_a_statement_per_table_and_no_temporary_relations() {
     assert_eq!(catalog_tables_sql(&disk_tables()).matches("CREATE TABLE").count(), 2);
-    assert!(relations_file(None).starts_with("-- DashQL Connection Relations.\n"));
+    assert!(relations_file(&descriptor_of_tables(&[])).starts_with("-- DashQL Connection Relations.\n"));
     let mut tables = disk_tables();
     tables[1].schema_name = "pg_temp_3".into();
-    let descriptor = read_catalog_descriptor(&pack_catalog_descriptor_of_tables(&tables)).unwrap();
-    let file = relations_file(Some(&descriptor));
+    let descriptor = descriptor_of_tables(&tables);
+    let file = relations_file(&descriptor);
     assert!(file.contains("\"Orders\""));
     assert!(!file.contains("\"tags\""));
 }
@@ -832,7 +830,7 @@ fn pg_proc_processes_multi_argument_named_mode_array_and_overload_signatures() {
     assert!(sql.contains("\"name, with quotes\"\"\" text"));
     assert!(sql.contains("\"modes\"(\"first\" integer, \"in_out\" text, \"variadic_input\" integer[])"));
     assert!(!sql.contains("DEFAULT"));
-    let descriptor = read_catalog_descriptor(&catalog_descriptor_of_sql(&sql).unwrap()).unwrap();
+    let descriptor = catalog_descriptor_of_sql(&sql).unwrap();
     let declarations = descriptor.function_declarations.unwrap();
     assert_eq!(declarations.len(), 6);
     let find = |name: &str| {
@@ -887,7 +885,7 @@ fn pg_proc_skips_set_and_table_results_and_qualified_custom_types() {
     // A skipped signature leaves the function declared by its name, the functions stay complete
     assert!(functions.sql.contains("CREATE FUNCTION \"db\".\"public\".\"set_result\"() RETURNS any;"));
     assert!(functions.sql.contains("CREATE FUNCTION \"db\".\"public\".\"custom_type\"() RETURNS any;"));
-    let descriptor = read_catalog_descriptor(&catalog_descriptor_of_sql(&functions.sql).unwrap()).unwrap();
+    let descriptor = catalog_descriptor_of_sql(&functions.sql).unwrap();
     assert_eq!(descriptor.function_declarations.map_or(0, |f| f.len()), 5);
 }
 
@@ -920,7 +918,7 @@ fn publish_functions(catalog: &mut Catalog, entry_id: CatalogEntryId, sql: &str)
         described_functions: Vec::new(),
     }]);
     publish_catalog_batch_sync(catalog, &batch)?;
-    let descriptor = read_catalog_descriptor(catalog.descriptor_bytes(entry_id).unwrap_or_default())?;
+    let descriptor = catalog.descriptor(entry_id).cloned().unwrap_or_default();
     Ok(descriptor.function_declarations.map_or(0, |functions| functions.len()))
 }
 
@@ -965,7 +963,7 @@ fn rejects_invalid_or_empty_function_sql_without_publishing() {
     let entry = catalog.allocate_entry_id();
     let error = publish_functions(&mut catalog, entry, "<!doctype html><html></html>").unwrap_err();
     assert!(error.message().contains("contains invalid SQL"), "{error}");
-    assert!(catalog.descriptor_bytes(entry).is_none());
+    assert!(catalog.descriptor(entry).is_none());
 
     publish_functions(&mut catalog, entry, PREFETCHED_HYPER_FUNCTIONS_SQL).unwrap();
     let version = catalog.version();
@@ -990,7 +988,7 @@ fn a_batch_publishes_a_descriptor_per_entry_and_refuses_invalid_sql() {
     assert!(broken.prepare().unwrap_err().message().starts_with("Catalog contains invalid SQL"));
     publish_catalog_batch_sync(&mut catalog, &both).unwrap();
     for entry in [a, b] {
-        let descriptor = read_catalog_descriptor(catalog.descriptor_bytes(entry).unwrap()).unwrap();
+        let descriptor = catalog.descriptor(entry).unwrap().clone();
         assert_eq!(descriptor.tables.map_or(0, |tables| tables.len()), 1);
     }
 }
@@ -1174,7 +1172,7 @@ fn temporary_functions_have_the_signatures_that_the_host_described() {
 
     let entry_id = hyper.connection.function_script().unwrap().catalog_entry_id();
     let catalog = hyper.connection.catalog().borrow();
-    let descriptor = read_catalog_descriptor(catalog.descriptor_bytes(entry_id).unwrap()).unwrap();
+    let descriptor = catalog.descriptor(entry_id).unwrap().clone();
     let functions = descriptor.function_declarations.unwrap();
     let of_name = |name: &str| -> Vec<_> {
         let named = |f: &&dashql_buffers::analyzer::FunctionDeclarationT| {

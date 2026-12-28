@@ -121,10 +121,11 @@ another entry stays valid without borrowing that entry's name registry.
 from the output columns of the defining scope. A column that is passed through keeps the type of its
 source, other expressions have no type because the analyzer doesn't type expressions.
 
-**Descriptor entries** (`catalog/descriptor.rs`) import a `CatalogDescriptor` FlatBuffer: validated
+**Descriptor entries** (`catalog/descriptor.rs`) import a `CatalogDescriptorT`: validated
 (`validate_descriptor`), then registered name by name. The relations of a connection are always a descriptor, built from
-the rows of its metadata query, see [Catalog Updates](catalog_updates.md). They keep their bytes
-(`DescriptorEntry.bytes`), a replacement with the same bytes changes nothing.
+the rows of its metadata query, see [Catalog Updates](catalog_updates.md). They keep the
+descriptor (`DescriptorEntry.descriptor`), a replacement with an equal one changes nothing. The Rust crates pass the
+descriptor itself, only the boundary to TypeScript and the batches read and write its bytes (`read_descriptor`).
 
 ### Declaration locations
 
@@ -200,8 +201,8 @@ catalog, so it only moves when what other entries resolve against may have chang
 |---|---|---|
 | `load_script` / `load_scripts` | Publish analyses atomically. Validates catalog id, entry id collisions and canonical ids (`CATALOG_ID_OUT_OF_SYNC`). | **Unchanged** if every analysis replaces a published script in the same layer and `CatalogEntryData::same_declarations`; the entries are swapped in place. Otherwise +1 and all indexes are rebuilt. |
 | `drop_script` | Remove a script entry, all indexes are rebuilt. | +1 if the entry existed |
-| `replace_descriptor` | Import descriptor bytes and publish them. | **Unchanged** if the entry holds the same bytes in the same layer. Otherwise +1. |
-| `replace_tables` | Unpack a descriptor, update tables by name, replace it, remember relations that are gone. | As `replace_descriptor`. **Unchanged** if the update leaves the tables and the relations that are gone as they are. |
+| `replace_descriptor` | Import a descriptor and publish it. | **Unchanged** if the entry holds an equal descriptor in the same layer. Otherwise +1. |
+| `replace_tables` | Update the tables of a descriptor by name, replace it, remember relations that are gone. | As `replace_descriptor`. **Unchanged** if the update leaves the tables and the relations that are gone as they are. |
 | `drop_descriptor` | Remove a descriptor. | +1 if it existed |
 | `clear` | Remove all entries (id reservations stay). | +1 |
 | `set_capabilities` | Choose the extensions of SQL that the scripts may use, see [Capabilities](capabilities.md). | +1 if they changed |

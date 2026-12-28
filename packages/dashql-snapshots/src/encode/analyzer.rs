@@ -606,11 +606,10 @@ pub fn complete_catalog(case: &mut Node) -> Result<Catalog, String> {
     let analyzed = analyze_script(&catalog, &trim_input(script.text("input")))?;
     script.extend(encode_catalog_script(&analyzed));
     if functions_complete {
-        let mut declarations = (*analyzed.entry).clone();
-        declarations.functions_complete = true;
-        let descriptor = dashql_core::pack::pack_catalog_descriptor(&declarations).map_err(|e| e.message)?;
+        let mut descriptor = dashql_core::pack::pack_catalog_descriptor(&analyzed.entry).map_err(|e| e.message)?;
+        descriptor.functions_complete = true;
         let entry_id = catalog.allocate_entry_id();
-        catalog.replace_descriptor(entry_id, CatalogLayer::CONNECTION, &descriptor).map_err(|e| e.message)?;
+        catalog.replace_descriptor(entry_id, CatalogLayer::CONNECTION, descriptor).map_err(|e| e.message)?;
     } else {
         catalog.load_script(Arc::new(analyzed), CatalogLayer::CONNECTION).map_err(|e| e.message)?;
     }

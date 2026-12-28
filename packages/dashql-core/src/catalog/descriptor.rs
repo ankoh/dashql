@@ -1,4 +1,4 @@
-//! Catalog entries backed by descriptor bytes.
+//! Catalog entries backed by a catalog descriptor.
 
 use super::entry::*;
 use super::ids::*;
@@ -6,7 +6,7 @@ use super::Catalog;
 use crate::error::{Error, Result};
 use crate::utils::quote_identifier;
 use dashql_buffers::analyzer::NameTag;
-use dashql_buffers::catalog::CatalogDescriptor;
+use dashql_buffers::catalog::{CatalogDescriptor, CatalogDescriptorT};
 use dashql_parser::span::TextSpan;
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -22,7 +22,7 @@ pub struct DescriptorName {
     pub occurrences: u32,
 }
 
-/// Declarations imported from verified `CatalogDescriptor` bytes
+/// Declarations imported from a valid `CatalogDescriptor`
 #[derive(Debug)]
 pub struct DescriptorEntry {
     /// The declarations of the entry, shared with the analyzed scripts that depend on it
@@ -31,8 +31,8 @@ pub struct DescriptorEntry {
     pub names: Vec<DescriptorName>,
     /// The objects the names resolve to, in registration order
     pub name_objects: Vec<(NameId, CatalogObjectRef)>,
-    /// The descriptor bytes
-    pub bytes: Vec<u8>,
+    /// The descriptor
+    pub descriptor: CatalogDescriptorT,
     /// The name search index, built on first use
     name_search_index: std::sync::OnceLock<super::NameSearchIndex>,
 }
@@ -47,6 +47,11 @@ fn qualified_name(parts: &[&str]) -> String {
     parts.iter().skip(first).map(|p| quote_identifier(p)).collect::<Vec<_>>().join(".")
 }
 
+/// A text of a descriptor, empty without one
+fn text(value: &Option<String>) -> &str {
+    value.as_deref().unwrap_or("")
+}
+
 /// Validate a name or type text
 fn validate_text(text: Option<&str>, required: bool) -> Result<()> {
     let value = text.unwrap_or("");
@@ -56,31 +61,31 @@ fn validate_text(text: Option<&str>, required: bool) -> Result<()> {
     Ok(())
 }
 
-/// Verify descriptor bytes
-pub fn validate_descriptor(data: &[u8]) -> Result<CatalogDescriptor<'_>> {
-    if data.is_empty() {
-        return Err(invalid("invalid CatalogDescriptor FlatBuffer"));
-    }
-    let descriptor =
-        flatbuffers::root::<CatalogDescriptor>(data).map_err(|_| invalid("invalid CatalogDescriptor FlatBuffer"))?;
+/// Read the bytes of a descriptor
+pub fn read_descriptor(bytes: &[u8]) -> Result<CatalogDescriptorT> {
+    let descriptor = if bytes.is_empty() { None } else { flatbuffers::root::<CatalogDescriptor>(bytes).ok() };
+    descriptor.map(|d| d.unpack()).ok_or_else(|| invalid("invalid CatalogDescriptor FlatBuffer"))
+}
+
+/// Check the names and types of a descriptor
+pub fn validate_descriptor(descriptor: &CatalogDescriptorT) -> Result<()> {
     let mut table_names = BTreeSet::new();
-    if let Some(tables) = descriptor.tables() {
+    if let Some(tables) = &descriptor.tables {
         for table in tables {
-            let name = table.table_name().ok_or_else(|| invalid("missing descriptor table name"))?;
-            validate_text(name.database_name(), false)?;
-            validate_text(name.schema_name(), false)?;
-            validate_text(name.table_name(), true)?;
-            let key =
-                (name.database_name().unwrap_or(""), name.schema_name().unwrap_or(""), name.table_name().unwrap_or(""));
+            let name = table.table_name.as_ref().ok_or_else(|| invalid("missing descriptor table name"))?;
+            validate_text(name.database_name.as_deref(), false)?;
+            validate_text(name.schema_name.as_deref(), false)?;
+            validate_text(name.table_name.as_deref(), true)?;
+            let key = (text(&name.database_name), text(&name.schema_name), text(&name.table_name));
             if !table_names.insert(key) {
                 let table = qualified_name(&[key.0, key.1, key.2]);
                 return Err(invalid(&format!("duplicate descriptor table name {table}")));
             }
             let mut columns = BTreeSet::new();
-            if let Some(values) = table.table_columns() {
+            if let Some(values) = &table.table_columns {
                 for column in values {
-                    validate_text(column.column_name(), true)?;
-                    let column_name = column.column_name().unwrap_or("");
+                    validate_text(column.column_name.as_deref(), true)?;
+                    let column_name = text(&column.column_name);
                     if !columns.insert(column_name) {
                         let table = qualified_name(&[key.0, key.1, key.2]);
                         let column = quote_identifier(column_name);
@@ -90,24 +95,25 @@ pub fn validate_descriptor(data: &[u8]) -> Result<CatalogDescriptor<'_>> {
             }
         }
     }
-    if let Some(functions) = descriptor.function_declarations() {
+    if let Some(functions) = &descriptor.function_declarations {
         for function in functions {
-            let function_name = function.function_name().ok_or_else(|| invalid("missing descriptor function name"))?;
-            validate_text(function_name.database_name(), false)?;
-            validate_text(function_name.schema_name(), false)?;
-            validate_text(function_name.function_name(), true)?;
-            validate_text(function.return_type(), true)?;
+            let function_name =
+                function.function_name.as_ref().ok_or_else(|| invalid("missing descriptor function name"))?;
+            validate_text(function_name.database_name.as_deref(), false)?;
+            validate_text(function_name.schema_name.as_deref(), false)?;
+            validate_text(function_name.function_name.as_deref(), true)?;
+            validate_text(function.return_type.as_deref(), true)?;
             let mut params = BTreeSet::new();
-            if let Some(values) = function.params() {
+            if let Some(values) = &function.params {
                 for param in values {
-                    validate_text(param.param_name(), false)?;
-                    validate_text(param.param_type(), true)?;
-                    let name = param.param_name().unwrap_or("");
+                    validate_text(param.param_name.as_deref(), false)?;
+                    validate_text(param.param_type.as_deref(), true)?;
+                    let name = text(&param.param_name);
                     if !name.is_empty() && !params.insert(name) {
                         let qualified = qualified_name(&[
-                            function_name.database_name().unwrap_or(""),
-                            function_name.schema_name().unwrap_or(""),
-                            function_name.function_name().unwrap_or(""),
+                            text(&function_name.database_name),
+                            text(&function_name.schema_name),
+                            text(&function_name.function_name),
                         ]);
                         let param = quote_identifier(name);
                         return Err(invalid(&format!(
@@ -118,7 +124,7 @@ pub fn validate_descriptor(data: &[u8]) -> Result<CatalogDescriptor<'_>> {
             }
         }
     }
-    Ok(descriptor)
+    Ok(())
 }
 
 impl DescriptorEntry {
@@ -145,21 +151,21 @@ impl DescriptorEntry {
         })
     }
 
-    /// Import descriptor bytes
-    pub fn new(catalog: &Catalog, id: CatalogEntryId, bytes: &[u8]) -> Result<Self> {
-        let descriptor = validate_descriptor(bytes)?;
+    /// Import a descriptor
+    pub fn new(catalog: &Catalog, id: CatalogEntryId, descriptor: CatalogDescriptorT) -> Result<Self> {
+        validate_descriptor(&descriptor)?;
         let mut out = DescriptorEntry {
             entry: Arc::new(CatalogEntryData::new(id)),
             names: Vec::new(),
             name_objects: Vec::new(),
-            bytes: bytes.to_vec(),
+            descriptor: CatalogDescriptorT::default(),
             name_search_index: Default::default(),
         };
-        Arc::make_mut(&mut out.entry).functions_complete = descriptor.functions_complete();
+        Arc::make_mut(&mut out.entry).functions_complete = descriptor.functions_complete;
         let mut names_by_text = std::collections::HashMap::<Arc<str>, NameId>::new();
-        let mut register = |out: &mut DescriptorEntry, text: &str, tag: NameTag| -> Name {
+        let mut register = |out: &mut DescriptorEntry, name: &str, tag: NameTag| -> Name {
             // The keys of `names_by_text` are the texts of `out.names`
-            let (id, text) = match names_by_text.get_key_value(text) {
+            let (id, text) = match names_by_text.get_key_value(name) {
                 Some((text, &id)) => {
                     if let Some(name) = out.names.get_mut(id as usize) {
                         name.tags |= tag.0;
@@ -169,7 +175,7 @@ impl DescriptorEntry {
                 }
                 None => {
                     let id = out.names.len() as NameId;
-                    let text: Arc<str> = Arc::from(text);
+                    let text: Arc<str> = Arc::from(name);
                     out.names.push(DescriptorName { text: text.clone(), tags: tag.0, occurrences: 1 });
                     names_by_text.insert(text.clone(), id);
                     (id, text)
@@ -221,13 +227,13 @@ impl DescriptorEntry {
             *occurrence += 1;
             *occurrence - 1
         };
-        if let Some(tables) = descriptor.tables() {
+        if let Some(tables) = &descriptor.tables {
             for source in tables {
                 // A table without a name can't be referenced, the descriptor skips it
-                let Some(name) = source.table_name() else { continue };
-                let db = register(&mut out, name.database_name().unwrap_or(""), NameTag::DATABASE_NAME);
-                let schema = register(&mut out, name.schema_name().unwrap_or(""), NameTag::SCHEMA_NAME);
-                let table_name = register(&mut out, name.table_name().unwrap_or(""), NameTag::TABLE_NAME);
+                let Some(name) = &source.table_name else { continue };
+                let db = register(&mut out, text(&name.database_name), NameTag::DATABASE_NAME);
+                let schema = register(&mut out, text(&name.schema_name), NameTag::SCHEMA_NAME);
+                let table_name = register(&mut out, text(&name.table_name), NameTag::TABLE_NAME);
                 let schema_id = register_schema(&mut out, &db, &schema);
                 let table_index = out.entry.table_declarations.len();
                 let qualified_name = QualifiedTableName {
@@ -240,13 +246,12 @@ impl DescriptorEntry {
                 let table_id = catalog.reserve_table_id(id, &key, next_occurrence(&mut table_occurrences, &key));
                 let mut table = TableDeclaration::new(schema_id, table_id, qualified_name);
                 let mut column_occurrences: std::collections::HashMap<Arc<str>, u32> = Default::default();
-                table.location = source.location().map(|l| TextSpan::new(l.offset(), l.length()));
+                table.location = source.location.as_ref().map(|l| TextSpan::new(l.offset, l.length));
                 let table_loc = TableLoc { entry: id, index: table_index as u32 };
                 out.name_objects.push((table_name.id, CatalogObjectRef::Table(table_loc)));
-                if let Some(columns) = source.table_columns() {
+                if let Some(columns) = &source.table_columns {
                     for source_column in columns {
-                        let column_name =
-                            register(&mut out, source_column.column_name().unwrap_or(""), NameTag::COLUMN_NAME);
+                        let column_name = register(&mut out, text(&source_column.column_name), NameTag::COLUMN_NAME);
                         let ordinal = table.table_columns.len() as u32;
                         let column_loc = ColumnLoc { table: table_loc, column: ordinal };
                         out.name_objects.push((column_name.id, CatalogObjectRef::Column(column_loc)));
@@ -267,8 +272,8 @@ impl DescriptorEntry {
                             },
                             ast_node_id: None,
                             column_name,
-                            column_type: source_column.column_type().map(Arc::from),
-                            location: source_column.location().map(|l| TextSpan::new(l.offset(), l.length())),
+                            column_type: source_column.column_type.as_deref().map(Arc::from),
+                            location: source_column.location.as_ref().map(|l| TextSpan::new(l.offset, l.length)),
                         });
                     }
                 }
@@ -284,35 +289,35 @@ impl DescriptorEntry {
                 entry.table_declarations.push(table);
             }
         }
-        if let Some(functions) = descriptor.function_declarations() {
+        if let Some(functions) = &descriptor.function_declarations {
             for source in functions {
                 // A function without a name can't be called, the descriptor skips it
-                let Some(name) = source.function_name() else { continue };
-                let db = register(&mut out, name.database_name().unwrap_or(""), NameTag::DATABASE_NAME);
-                let schema = register(&mut out, name.schema_name().unwrap_or(""), NameTag::SCHEMA_NAME);
-                let function_name = register(&mut out, name.function_name().unwrap_or(""), NameTag::FUNCTION_NAME);
+                let Some(name) = &source.function_name else { continue };
+                let db = register(&mut out, text(&name.database_name), NameTag::DATABASE_NAME);
+                let schema = register(&mut out, text(&name.schema_name), NameTag::SCHEMA_NAME);
+                let function_name = register(&mut out, text(&name.function_name), NameTag::FUNCTION_NAME);
                 let schema_id = register_schema(&mut out, &db, &schema);
                 let function_index = out.entry.function_declarations.len();
                 let key = (db.text.clone(), schema.text.clone(), function_name.text.clone());
                 let function_id =
                     catalog.reserve_function_id(id, &key, next_occurrence(&mut function_occurrences, &key));
                 let mut params = Vec::new();
-                if let Some(values) = source.params() {
+                if let Some(values) = &source.params {
                     for param in values {
-                        let param_name = register(&mut out, param.param_name().unwrap_or(""), NameTag::NONE);
+                        let param_name = register(&mut out, text(&param.param_name), NameTag::NONE);
                         params.push(FunctionParam {
                             ast_node_id: None,
                             param_name,
-                            param_type: Arc::from(param.param_type().unwrap_or("")),
-                            description: Arc::from(param.description().unwrap_or("")),
-                            is_optional: param.is_optional(),
+                            param_type: Arc::from(text(&param.param_type)),
+                            description: Arc::from(text(&param.description)),
+                            is_optional: param.is_optional,
                         });
                     }
                 }
                 let function = FunctionDeclaration {
                     function_id,
                     catalog_schema_id: schema_id,
-                    is_aggregate: source.is_aggregate(),
+                    is_aggregate: source.is_aggregate,
                     ast_node_id: None,
                     ast_statement_id: None,
                     function_name: QualifiedFunctionName {
@@ -322,9 +327,9 @@ impl DescriptorEntry {
                         function_name,
                     },
                     params,
-                    return_type: Arc::from(source.return_type().unwrap_or("")),
-                    description: Arc::from(source.description().unwrap_or("")),
-                    location: source.location().map(|l| TextSpan::new(l.offset(), l.length())),
+                    return_type: Arc::from(text(&source.return_type)),
+                    description: Arc::from(text(&source.description)),
+                    location: source.location.as_ref().map(|l| TextSpan::new(l.offset, l.length)),
                 };
                 out.name_objects.push((
                     function.function_name.function_name.id,
@@ -340,6 +345,7 @@ impl DescriptorEntry {
                 entry.function_declarations.push(function);
             }
         }
+        out.descriptor = descriptor;
         Ok(out)
     }
 }

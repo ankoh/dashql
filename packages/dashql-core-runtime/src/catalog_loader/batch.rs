@@ -7,7 +7,7 @@ use std::collections::HashSet;
 
 use dashql_buffers::analyzer::{FunctionDeclarationT, FunctionParamT};
 use dashql_buffers::batch::{DiagnosticSeverity, ProcessingStage};
-use dashql_buffers::catalog::CatalogDescriptor;
+use dashql_buffers::catalog::CatalogDescriptorT;
 use dashql_core::batch::check_script;
 use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer};
 use dashql_core::pack::pack_catalog_descriptor;
@@ -34,12 +34,12 @@ pub struct CatalogBatchEntry {
 }
 
 /// A descriptor of a batch, checked and ready to publish
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PreparedDescriptor {
     /// The entry id
     pub entry_id: CatalogEntryId,
     /// The descriptor
-    pub descriptor: Vec<u8>,
+    pub descriptor: CatalogDescriptorT,
 }
 
 /// A catalog batch
@@ -73,22 +73,12 @@ impl CatalogBatch {
                 }
                 let analyzed = checked.script.analyzed.as_deref().ok_or_else(missing)?;
                 // No function is no list of the functions of an engine: every call would be unknown
-                let descriptor = if entry.functions_complete && !analyzed.entry.function_declarations.is_empty() {
-                    let mut declarations = (*analyzed.entry).clone();
-                    declarations.functions_complete = true;
-                    pack_catalog_descriptor(&declarations)
-                } else {
-                    pack_catalog_descriptor(&analyzed.entry)
-                }
-                .map_err(|error| CatalogLoadError::failed(error.message))?;
-                let descriptor = describe_functions(descriptor, &entry.described_functions);
-                if descriptor.is_empty() {
-                    return Err(missing());
-                }
-                let read = flatbuffers::root::<CatalogDescriptor>(&descriptor)
-                    .map_err(|_| CatalogLoadError::failed("Catalog batch returned an invalid descriptor"))?;
-                if entry.require_functions && read.function_declarations().is_none_or(|functions| functions.is_empty())
-                {
+                let mut descriptor = pack_catalog_descriptor(&analyzed.entry)
+                    .map_err(|error| CatalogLoadError::failed(error.message))?;
+                descriptor.functions_complete =
+                    entry.functions_complete && !analyzed.entry.function_declarations.is_empty();
+                describe_functions(&mut descriptor, &entry.described_functions);
+                if entry.require_functions && descriptor.function_declarations.as_ref().is_none_or(Vec::is_empty) {
                     return Err(CatalogLoadError::failed("Hyper function catalog is empty"));
                 }
                 Ok(PreparedDescriptor { entry_id: entry.entry_id, descriptor })
@@ -100,15 +90,13 @@ impl CatalogBatch {
 /// Declare the temporary functions of a descriptor that the host described with their signatures and descriptions. One
 /// that the connection doesn't have stays out, e.g. after a statement dropped it. The SQL of a function has only one
 /// declaration of a name without a signature, so the descriptions replace all declarations of their name.
-fn describe_functions(descriptor: Vec<u8>, described: &[FunctionDescription]) -> Vec<u8> {
+fn describe_functions(descriptor: &mut CatalogDescriptorT, described: &[FunctionDescription]) {
     if described.is_empty() {
-        return descriptor;
+        return;
     }
-    let Ok(read) = flatbuffers::root::<CatalogDescriptor>(&descriptor) else { return descriptor };
-    let mut catalog = read.unpack();
     let mut declared: HashSet<String> = HashSet::new();
     let mut functions = Vec::new();
-    for function in catalog.function_declarations.take().unwrap_or_default() {
+    for function in descriptor.function_declarations.take().unwrap_or_default() {
         let name = function.function_name.as_deref();
         let temporary = name.and_then(|name| name.schema_name.as_deref()) == Some(TEMPORARY_SCHEMA);
         let name = name.and_then(|name| name.function_name.clone()).unwrap_or_default();
@@ -120,11 +108,7 @@ fn describe_functions(descriptor: Vec<u8>, described: &[FunctionDescription]) ->
             functions.extend(same_name.into_iter().map(|described| describe_function(&function, described)));
         }
     }
-    catalog.function_declarations = Some(functions);
-    let mut builder = flatbuffers::FlatBufferBuilder::new();
-    let root = catalog.pack(&mut builder);
-    builder.finish(root, None);
-    builder.finished_data().to_vec()
+    descriptor.function_declarations = Some(functions);
 }
 
 /// The declaration of a function with what the host knows of it
@@ -153,9 +137,9 @@ fn describe_function(function: &FunctionDeclarationT, described: &FunctionDescri
 
 /// Publish prepared descriptors into the connection layer of a catalog, in order. A failure stops the publication,
 /// the descriptors before it stay published.
-pub fn publish_prepared(catalog: &mut Catalog, prepared: &[PreparedDescriptor]) -> Result<(), CatalogLoadError> {
-    for descriptor in prepared {
-        catalog.replace_descriptor(descriptor.entry_id, CatalogLayer::CONNECTION, &descriptor.descriptor)?;
+pub fn publish_prepared(catalog: &mut Catalog, prepared: Vec<PreparedDescriptor>) -> Result<(), CatalogLoadError> {
+    for PreparedDescriptor { entry_id, descriptor } in prepared {
+        catalog.replace_descriptor(entry_id, CatalogLayer::CONNECTION, descriptor)?;
     }
     Ok(())
 }
@@ -163,5 +147,5 @@ pub fn publish_prepared(catalog: &mut Catalog, prepared: &[PreparedDescriptor]) 
 /// Process and publish a batch right away, e.g. the catalog files of a restored connection. The scripts of the entries
 /// get their texts from the caller once this succeeded.
 pub fn publish_catalog_batch_sync(catalog: &mut Catalog, batch: &CatalogBatch) -> Result<(), CatalogLoadError> {
-    publish_prepared(catalog, &batch.prepare()?)
+    publish_prepared(catalog, batch.prepare()?)
 }

@@ -8,7 +8,7 @@ use dashql_core::touched_relations::touched_relations;
 
 use super::RestoreHost;
 use dashql_core_runtime::catalog_loader::batch::{publish_catalog_batch_sync, CatalogBatch, CatalogBatchEntry};
-use dashql_core_runtime::catalog_loader::tables::{pack_catalog_table_update, CatalogStateFile};
+use dashql_core_runtime::catalog_loader::tables::{key_of_relation, CatalogStateFile};
 use dashql_core_runtime::connections::{merge_relation_names, read_relation_name, ConnectionState, ConnectorType};
 use dashql_core_runtime::host::HostError;
 
@@ -118,9 +118,9 @@ pub fn apply_catalog_files(state: &mut ConnectionState, files: &CatalogFiles) ->
 
     let stored = CatalogStateFile::parse(files.state.as_deref());
     if durable && !stored.gone.is_empty() {
-        let update = pack_catalog_table_update(&[], &stored.gone, &[]);
-        let replaced =
-            state.catalog().borrow_mut().replace_tables(state.relation_entry_id(), CatalogLayer::CONNECTION, &update);
+        let gone: Vec<_> = stored.gone.iter().map(key_of_relation).collect();
+        let (entry, layer) = (state.relation_entry_id(), CatalogLayer::CONNECTION);
+        let replaced = state.catalog().borrow_mut().replace_tables(entry, layer, &[], &gone, Vec::new());
         if let Err(error) = replaced {
             out.error = Some(error.message);
             return out;

@@ -1,12 +1,12 @@
-//! The tables and functions of a catalog as structure: built from the rows of metadata queries, packed into catalog
-//! descriptors and table updates for the core, read back from descriptors and rendered as the catalog files.
+//! The tables and functions of a catalog as structure: built from the rows of metadata queries, passed to the core as
+//! catalog descriptors, read back from descriptors and rendered as the catalog files.
 
 use std::collections::HashMap;
 use std::hash::Hash;
 
 use dashql_buffers::analyzer::{QualifiedTableNameT, TableColumnT, TableT};
 use dashql_buffers::batch::DiagnosticSeverity;
-use dashql_buffers::catalog::{CatalogDescriptor, CatalogDescriptorT, CatalogTableUpdateT};
+use dashql_buffers::catalog::CatalogDescriptorT;
 use dashql_core::batch::{check_script, ProcessingStage};
 use dashql_core::catalog::Catalog;
 use dashql_core::catalog::QualifiedKey;
@@ -108,19 +108,19 @@ pub fn catalog_tables_of_schema(
         .collect()
 }
 
-/// The name of a relation for the core
-pub fn pack_relation_name(relation: &RelationName) -> QualifiedTableNameT {
-    let mut name = QualifiedTableNameT::default();
-    name.database_name = Some(relation.database_name.clone());
-    name.schema_name = Some(relation.schema_name.clone());
-    name.table_name = Some(relation.table_name.clone());
-    name
+/// The name of a relation as the core compares it
+pub fn key_of_relation(relation: &RelationName) -> QualifiedKey {
+    (relation.database_name.as_str().into(), relation.schema_name.as_str().into(), relation.table_name.as_str().into())
 }
 
 /// A table of a catalog descriptor, its columns in the order of the connection
 pub fn pack_catalog_table(table: &CatalogTable) -> TableT {
+    let mut name = QualifiedTableNameT::default();
+    name.database_name = Some(table.database_name.clone());
+    name.schema_name = Some(table.schema_name.clone());
+    name.table_name = Some(table.table_name.clone());
     let mut packed = TableT::default();
-    packed.table_name = Some(Box::new(pack_relation_name(&table.relation())));
+    packed.table_name = Some(Box::new(name));
     packed.table_columns = Some(
         table
             .sorted_columns()
@@ -136,46 +136,19 @@ pub fn pack_catalog_table(table: &CatalogTable) -> TableT {
     packed
 }
 
-/// Finish a FlatBuffer of the object API
-macro_rules! pack_bytes {
-    ($value:expr) => {{
-        let mut builder = flatbuffers::FlatBufferBuilder::new();
-        let packed = $value.pack(&mut builder);
-        builder.finish(packed, None);
-        builder.finished_data().to_vec()
-    }};
-}
-
 /// A catalog descriptor of tables
-pub fn pack_catalog_descriptor_of_tables(tables: &[CatalogTable]) -> Vec<u8> {
+pub fn descriptor_of_tables(tables: &[CatalogTable]) -> CatalogDescriptorT {
     let mut descriptor = CatalogDescriptorT::default();
     descriptor.tables = Some(tables.iter().map(pack_catalog_table).collect());
     descriptor.function_declarations = Some(Vec::new());
-    pack_bytes!(descriptor)
-}
-
-/// An update of the tables of a descriptor for `Catalog::replace_tables`: the tables describe the databases in full
-/// and the relations, a relation without a table is gone
-pub fn pack_catalog_table_update(databases: &[String], relations: &[RelationName], tables: &[CatalogTable]) -> Vec<u8> {
-    let mut update = CatalogTableUpdateT::default();
-    update.databases = Some(databases.to_vec());
-    update.relations = Some(relations.iter().map(pack_relation_name).collect());
-    update.tables = Some(tables.iter().map(pack_catalog_table).collect());
-    pack_bytes!(update)
-}
-
-/// Read a catalog descriptor
-pub fn read_catalog_descriptor(bytes: &[u8]) -> Result<CatalogDescriptorT, CatalogLoadError> {
-    flatbuffers::root::<CatalogDescriptor>(bytes)
-        .map(|descriptor| descriptor.unpack())
-        .map_err(|_| CatalogLoadError::failed("invalid CatalogDescriptor FlatBuffer"))
+    descriptor
 }
 
 /// The tables of a catalog descriptor
-pub fn catalog_tables_of_descriptor(descriptor: Option<&CatalogDescriptorT>) -> Vec<CatalogTable> {
-    let tables = descriptor.and_then(|descriptor| descriptor.tables.as_ref());
-    tables
-        .into_iter()
+pub fn catalog_tables_of_descriptor(descriptor: &CatalogDescriptorT) -> Vec<CatalogTable> {
+    descriptor
+        .tables
+        .iter()
         .flatten()
         .map(|table| {
             let name = table.table_name.as_deref();
@@ -230,7 +203,7 @@ pub fn catalog_tables_sql(tables: &[CatalogTable]) -> String {
 
 /// The file with the relations of a connection. The catalog holds descriptors, this text is only written and read.
 /// Temporary relations don't outlive the database session, a restart must not bring them back.
-pub fn relations_file(descriptor: Option<&CatalogDescriptorT>) -> String {
+pub fn relations_file(descriptor: &CatalogDescriptorT) -> String {
     let tables: Vec<CatalogTable> = catalog_tables_of_descriptor(descriptor)
         .into_iter()
         .filter(|table| !table.schema_name.to_lowercase().starts_with("pg_temp"))
@@ -247,9 +220,7 @@ pub fn relations_file(descriptor: Option<&CatalogDescriptorT>) -> String {
 
 /// The relations file of a descriptor entry of a catalog, none if the catalog has no such entry, e.g. after a reset
 pub fn relations_file_of_entry(catalog: &Catalog, entry_id: dashql_core::catalog::CatalogEntryId) -> Option<String> {
-    let bytes = catalog.descriptor_bytes(entry_id)?;
-    let descriptor = read_catalog_descriptor(bytes).ok()?;
-    Some(relations_file(Some(&descriptor)))
+    catalog.descriptor(entry_id).map(relations_file)
 }
 
 /// A parameter of a function of a catalog
@@ -291,10 +262,10 @@ fn optional_text(value: Option<&String>) -> Option<String> {
 }
 
 /// The functions of a catalog descriptor
-pub fn catalog_functions_of_descriptor(descriptor: Option<&CatalogDescriptorT>) -> Vec<CatalogFunction> {
-    let declarations = descriptor.and_then(|descriptor| descriptor.function_declarations.as_ref());
-    declarations
-        .into_iter()
+pub fn catalog_functions_of_descriptor(descriptor: &CatalogDescriptorT) -> Vec<CatalogFunction> {
+    descriptor
+        .function_declarations
+        .iter()
         .flatten()
         .map(|declaration| {
             let name = declaration.function_name.as_deref();
@@ -320,7 +291,7 @@ pub fn catalog_functions_of_descriptor(descriptor: Option<&CatalogDescriptorT>) 
 }
 
 /// The catalog descriptor of the SQL of a catalog file. Fails if the core can't read the file.
-pub fn catalog_descriptor_of_sql(sql: &str) -> Result<Vec<u8>, CatalogLoadError> {
+pub fn catalog_descriptor_of_sql(sql: &str) -> Result<CatalogDescriptorT, CatalogLoadError> {
     let catalog = Catalog::new();
     let checked = check_script(&catalog, sql, ProcessingStage::ANALYZE);
     if let Some(failure) = &checked.failure {
@@ -341,10 +312,10 @@ pub fn catalog_descriptor_of_sql(sql: &str) -> Result<Vec<u8>, CatalogLoadError>
 
 /// Parse the SQL of a catalog file into its tables and functions. Fails if the core can't read the file.
 pub fn parse_catalog_sql(sql: &str) -> Result<CatalogStructure, CatalogLoadError> {
-    let descriptor = read_catalog_descriptor(&catalog_descriptor_of_sql(sql)?)?;
+    let descriptor = catalog_descriptor_of_sql(sql)?;
     Ok(CatalogStructure {
-        tables: catalog_tables_of_descriptor(Some(&descriptor)),
-        functions: catalog_functions_of_descriptor(Some(&descriptor)),
+        tables: catalog_tables_of_descriptor(&descriptor),
+        functions: catalog_functions_of_descriptor(&descriptor),
     })
 }
 

@@ -42,8 +42,8 @@ fn publish_descriptor(connection: &ConnectionState, id: CatalogEntryId, text: &s
     let mut script = Script::with_entry_id(id);
     script.replace_text(text);
     script.analyze(&catalog, true).unwrap();
-    let bytes = pack_catalog_descriptor(&script.analyzed.as_ref().unwrap().entry).unwrap();
-    catalog.replace_descriptor(id, CatalogLayer::CONNECTION, &bytes).unwrap();
+    let descriptor = pack_catalog_descriptor(&script.analyzed.as_ref().unwrap().entry).unwrap();
+    catalog.replace_descriptor(id, CatalogLayer::CONNECTION, descriptor).unwrap();
 }
 
 fn function_entry_id(connection: &ConnectionState) -> CatalogEntryId {
@@ -81,7 +81,7 @@ fn stopping_aborts_the_pending_publishers_and_clears_the_running_tasks() {
         assert!(outcome.effects.is_empty(), "{stop:?}");
         assert!(database.catalog_updates().tasks_running.is_empty());
         assert_eq!(database.catalog_updates().current_full_refresh, None);
-        assert!(database.catalog().borrow().descriptor_bytes(database.relation_entry_id()).is_none());
+        assert!(database.catalog().borrow().descriptor(database.relation_entry_id()).is_none());
         assert_eq!(database.status(), ConnectionStatus::NotStarted);
         assert_eq!(database.health(), ConnectionHealth::NotStarted);
         assert!(database.revision() > revision);
@@ -96,8 +96,8 @@ fn delete_drops_both_descriptors_and_the_function_script() {
     publish_descriptor(&database, function_entry, "CREATE FUNCTION stored_fn() RETURNS bigint;");
     apply(&mut database, ConnectionAction::Delete);
     let catalog = database.catalog().borrow();
-    assert!(catalog.descriptor_bytes(database.relation_entry_id()).is_none());
-    assert!(catalog.descriptor_bytes(function_entry).is_none());
+    assert!(catalog.descriptor(database.relation_entry_id()).is_none());
+    assert!(catalog.descriptor(function_entry).is_none());
     assert!(database.function_script().is_none());
 }
 
@@ -106,7 +106,7 @@ fn reset_clears_the_catalog_and_keeps_the_function_script() {
     let mut database = hyper();
     publish_descriptor(&database, database.relation_entry_id(), "CREATE TABLE stored(id int);");
     apply(&mut database, ConnectionAction::Reset);
-    assert!(database.catalog().borrow().descriptor_bytes(database.relation_entry_id()).is_none());
+    assert!(database.catalog().borrow().descriptor(database.relation_entry_id()).is_none());
     assert!(database.function_script().is_some());
 }
 

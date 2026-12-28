@@ -180,6 +180,7 @@ impl Catalog {
     /// Publish descriptor bytes in a `CatalogLayer`
     #[wasm_bindgen(js_name = replaceDescriptor)]
     pub fn replace_descriptor(&self, id: u32, layer: u8, descriptor: &[u8]) -> Result<(), JsError> {
+        let descriptor = dashql_core::catalog::descriptor::read_descriptor(descriptor).map_err(js_error)?;
         self.writable()?.replace_descriptor(id, CatalogLayer(layer), descriptor).map_err(js_error)
     }
 
@@ -201,7 +202,19 @@ impl Catalog {
     /// Update the tables of a descriptor entry with a packed `CatalogTableUpdate`
     #[wasm_bindgen(js_name = replaceTables)]
     pub fn replace_tables(&self, id: u32, layer: u8, update: &[u8]) -> Result<(), JsError> {
-        self.writable()?.replace_tables(id, CatalogLayer(layer), update).map_err(js_error)
+        let update = flatbuffers::root::<dashql_buffers::catalog::CatalogTableUpdate>(update)
+            .map_err(|_| JsError::new("invalid CatalogTableUpdate FlatBuffer"))?
+            .unpack();
+        let databases = update.databases.unwrap_or_default();
+        let part = |part: Option<String>| std::sync::Arc::from(part.unwrap_or_default());
+        let relations: Vec<dashql_core::catalog::QualifiedKey> = update
+            .relations
+            .unwrap_or_default()
+            .into_iter()
+            .map(|name| (part(name.database_name), part(name.schema_name), part(name.table_name)))
+            .collect();
+        let tables = update.tables.unwrap_or_default();
+        self.writable()?.replace_tables(id, CatalogLayer(layer), &databases, &relations, tables).map_err(js_error)
     }
 
     /// The relations that the connection reported as gone, as packed `TouchedRelations`
@@ -228,7 +241,7 @@ impl Catalog {
     /// The packed `CatalogDescriptor` of a descriptor entry
     #[wasm_bindgen(js_name = descriptorBytes)]
     pub fn descriptor_bytes(&self, id: u32) -> Option<Vec<u8>> {
-        self.inner.borrow().descriptor_bytes(id).map(<[u8]>::to_vec)
+        self.inner.borrow().descriptor(id).map(|descriptor| finish!(descriptor))
     }
 
     #[wasm_bindgen(js_name = containsEntryId)]

@@ -1356,10 +1356,10 @@ fn cursor_context_names_the_descriptor_that_declares_the_table() {
         let mut catalog_script = Script::new(&catalog);
         catalog_script.replace_text(catalog_sql);
         catalog_script.analyze(&catalog, true).unwrap();
-        let bytes =
+        let descriptor =
             dashql_core::pack::pack_catalog_descriptor(&catalog_script.analyzed.as_ref().unwrap().entry).unwrap();
         let id = catalog_script.catalog_entry_id();
-        catalog.replace_descriptor(id, CatalogLayer::CONNECTION, &bytes).unwrap();
+        catalog.replace_descriptor(id, CatalogLayer::CONNECTION, descriptor).unwrap();
         id
     };
     let check = |context: &dashql_buffers::editor::EditorCursorSemanticContextT| {
