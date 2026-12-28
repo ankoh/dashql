@@ -227,7 +227,7 @@ that wants the composition would depend on that rather than copy it.
 
 ### Queries and the executor
 
-- **Description in Rust.** `executeQuery` registers the query in the history of its connection and describes it
+- **Description in Rust.** `executeQuery` registers the query in the history of its connection and prepares it
   (`queries.rs`): the target on the channel of the connection, the stored result of the script for a statement of a
   run, whether the statement touches relations, and the options of the caller (`QueryOptions`: analyze, publish, the
   read timeout). The target comes from the connection: a channel that the module speaks, or a channel of the host, which

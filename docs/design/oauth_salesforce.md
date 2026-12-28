@@ -16,8 +16,9 @@ code from Salesforce, encodes it into an app event, and hands it back to the ori
 ## Shared setup (all paths)
 
 The setup of the Rust runtime (`setup_salesforce` of `connection_setup/salesforce.rs`, over the requests of
-`salesforce/api.rs` and the OAuth state of `salesforce/auth.rs`) runs these steps. The connection setup (`setupConnection`) and the login of the shell (`authenticateSalesforce`) are commands of the
-runtime (`packages/dashql/src/runtime/runtime.ts`). The `OAuthFlow` of the platform (`oauth_flow.ts` of the
+`salesforce/api.rs` and the OAuth state of `salesforce/auth.rs`) runs these steps. The connection setup
+(`setupConnection`) and the login of the shell (`authenticateSalesforce`) are commands of the runtime
+(`packages/dashql/src/runtime/runtime.ts`). The `OAuthFlow` of the platform (`oauth_flow.ts` of the
 platform of `@akohn/dashql`, `oauth/app_oauth_flow.ts` in the app) opens the authorization page and waits for the
 redirect page, the platform generates the PKCE challenge and the flow id.
 
@@ -73,8 +74,16 @@ After the redirect arrives:
     metadata requests use the dataspace from the Data Cloud token.
 
 JWT decoding does not verify signatures; the receiving Salesforce service does that.
-No manual Data Cloud endpoint or tenant parameters are needed. The app does not
-currently refresh credentials automatically; reconnect when the tokens expire.
+No manual Data Cloud endpoint or tenant parameters are needed.
+
+## Refresh of the tokens
+
+A query and a catalog update of a connection first make sure that its Data Cloud token is fresh
+(`SalesforceCredentials::fresh` of `salesforce/shared.rs`): one that expires within a minute is replaced, the refresh
+token of the login gets a new Core token and that one a new Data Cloud token. One refresh serves every caller and every
+connection of the authentication ([connection_authentication.md](connection_authentication.md)), it fails after 30
+seconds. The tokens are only in memory. A failed refresh fails the query and the connection, connecting again runs the
+login. A login without a refresh token isn't refreshed, reconnect when its token expired.
 
 ---
 
