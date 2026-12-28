@@ -20,7 +20,7 @@
     clippy::needless_update
 )]
 
-use dashql_buffers::formatting::{FormattingConfigT, FormattingDialect, FormattingMode, KeywordCase};
+use dashql_buffers::formatting::{FormattingConfig, FormattingConfigT, KeywordCase};
 use dashql_core::catalog::{Catalog as CoreCatalog, CatalogLayer};
 use dashql_core::completion::Completion;
 use dashql_core::error::Error;
@@ -78,23 +78,11 @@ mod query_history;
 mod runtime;
 mod views;
 
-/// A formatting config from the numeric arguments of the JS API
-fn formatting_config(
-    dialect: u8,
-    mode: u8,
-    max_width: u32,
-    indentation_width: u32,
-    debug_mode: bool,
-    keyword_case: u8,
-) -> FormattingConfigT {
-    let mut config = FormattingConfigT::default();
-    config.dialect = FormattingDialect(dialect);
-    config.mode = FormattingMode(mode);
-    config.max_width = max_width;
-    config.indentation_width = indentation_width;
-    config.debug_mode = debug_mode;
-    config.keyword_case = KeywordCase(keyword_case);
-    config
+/// Read a packed `FormattingConfig`
+fn formatting_config(bytes: &[u8]) -> Result<FormattingConfigT, JsError> {
+    flatbuffers::root::<FormattingConfig>(bytes)
+        .map(|config| config.unpack())
+        .map_err(|_| JsError::new("invalid FormattingConfig FlatBuffer"))
 }
 
 /// The catalog shared by the JS objects of the module: the catalog object and the scripts, sessions and
@@ -443,63 +431,34 @@ impl Script {
 
     /// Compile the script into the packed `ScriptCompilationResult`
     #[wasm_bindgen(js_name = compileQuery)]
-    pub fn compile_query(&mut self, dialect: u8, mode: u8, max_width: u32, indentation_width: u32) -> Vec<u8> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, false, 0);
+    pub fn compile_query(&mut self, config: &[u8]) -> Result<Vec<u8>, JsError> {
+        let config = formatting_config(config)?;
         let catalog = self.catalog.borrow();
-        finish!(dashql_core::compiler::compile(&mut self.inner, &catalog, &config))
+        Ok(finish!(dashql_core::compiler::compile(&mut self.inner, &catalog, &config)))
     }
 
     /// Format the script into a new script of the catalog of this script
-    #[allow(clippy::too_many_arguments)]
-    pub fn format(
-        &mut self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        keyword_case: u8,
-        parse_if_outdated: bool,
-    ) -> Result<Script, JsError> {
+    pub fn format(&mut self, config: &[u8], parse_if_outdated: bool) -> Result<Script, JsError> {
         let catalog = self.catalog.clone();
-        self.format_with(
-            catalog,
-            formatting_config(dialect, mode, max_width, indentation_width, debug_mode, keyword_case),
-            parse_if_outdated,
-        )
+        self.format_with(catalog, formatting_config(config)?, parse_if_outdated)
     }
 
     /// Format the script into a new script of another catalog
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = formatInto)]
     pub fn format_into(
         &mut self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        keyword_case: u8,
+        config: &[u8],
         parse_if_outdated: bool,
         catalog: &Catalog,
     ) -> Result<Script, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, debug_mode, keyword_case);
+        let config = formatting_config(config)?;
         self.format_with(catalog.inner.clone(), config, parse_if_outdated)
     }
 
     /// Can formatting represent every node?
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = isFullyFormattable)]
-    pub fn is_fully_formattable(
-        &mut self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        parse_if_outdated: bool,
-    ) -> Result<bool, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, debug_mode, 0);
+    pub fn is_fully_formattable(&mut self, config: &[u8], parse_if_outdated: bool) -> Result<bool, JsError> {
+        let config = formatting_config(config)?;
         self.inner.is_fully_formattable(&config, parse_if_outdated).map_err(js_error)
     }
 }
@@ -646,45 +605,20 @@ impl ScriptSession {
 
     /// Compile the script, returns the packed `ScriptCompilationResult`
     #[wasm_bindgen(js_name = compileQuery)]
-    pub fn compile_query(&self, dialect: u8, mode: u8, max_width: u32, indentation_width: u32) -> Vec<u8> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, false, 0);
-        finish!(self.inner.borrow_mut().compile_query(&self.catalog.borrow(), &config))
+    pub fn compile_query(&self, config: &[u8]) -> Result<Vec<u8>, JsError> {
+        let config = formatting_config(config)?;
+        Ok(finish!(self.inner.borrow_mut().compile_query(&self.catalog.borrow(), &config)))
     }
 
     /// Format the script into a new script of the session catalog
-    #[allow(clippy::too_many_arguments)]
-    pub fn format(
-        &self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        keyword_case: u8,
-        parse_if_outdated: bool,
-    ) -> Result<Script, JsError> {
-        self.format_with(
-            self.catalog.clone(),
-            formatting_config(dialect, mode, max_width, indentation_width, debug_mode, keyword_case),
-            parse_if_outdated,
-        )
+    pub fn format(&self, config: &[u8], parse_if_outdated: bool) -> Result<Script, JsError> {
+        self.format_with(self.catalog.clone(), formatting_config(config)?, parse_if_outdated)
     }
 
     /// Format the script into a new script of another catalog
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = formatInto)]
-    pub fn format_into(
-        &self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        keyword_case: u8,
-        parse_if_outdated: bool,
-        catalog: &Catalog,
-    ) -> Result<Script, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, debug_mode, keyword_case);
+    pub fn format_into(&self, config: &[u8], parse_if_outdated: bool, catalog: &Catalog) -> Result<Script, JsError> {
+        let config = formatting_config(config)?;
         self.format_with(catalog.inner.clone(), config, parse_if_outdated)
     }
 
@@ -736,19 +670,14 @@ impl ScriptSession {
 
     /// Select the columns of the result of the terminal query below it, the new statement formatted with the
     /// config. Returns the new text, the error says why the script cannot get the projection.
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = rewriteResultProjection)]
     pub fn rewrite_result_projection(
         &self,
         columns: Vec<String>,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        keyword_case: u8,
+        config: &[u8],
         parse_if_outdated: bool,
     ) -> Result<String, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, false, keyword_case);
+        let config = formatting_config(config)?;
         self.inner
             .borrow_mut()
             .script_mut()
@@ -785,18 +714,9 @@ impl ScriptSession {
     }
 
     /// Can formatting represent every node?
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = isFullyFormattable)]
-    pub fn is_fully_formattable(
-        &self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        parse_if_outdated: bool,
-    ) -> Result<bool, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, debug_mode, 0);
+    pub fn is_fully_formattable(&self, config: &[u8], parse_if_outdated: bool) -> Result<bool, JsError> {
+        let config = formatting_config(config)?;
         self.inner.borrow_mut().script_mut().is_fully_formattable(&config, parse_if_outdated).map_err(js_error)
     }
 
@@ -923,52 +843,21 @@ impl WorkbookScriptSession {
 
     /// Compile the script, returns the packed `ScriptCompilationResult`
     #[wasm_bindgen(js_name = compileQuery)]
-    pub fn compile_query(
-        &self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-    ) -> Result<Vec<u8>, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, false, 0);
+    pub fn compile_query(&self, config: &[u8]) -> Result<Vec<u8>, JsError> {
+        let config = formatting_config(config)?;
         let catalog = self.catalog()?;
         Ok(finish!(self.parsed()?.compile_query(&catalog, &config)))
     }
 
     /// Format the script into a new script of the session catalog
-    #[allow(clippy::too_many_arguments)]
-    pub fn format(
-        &self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        keyword_case: u8,
-        parse_if_outdated: bool,
-    ) -> Result<Script, JsError> {
-        self.format_with(
-            self.catalog.clone(),
-            formatting_config(dialect, mode, max_width, indentation_width, debug_mode, keyword_case),
-            parse_if_outdated,
-        )
+    pub fn format(&self, config: &[u8], parse_if_outdated: bool) -> Result<Script, JsError> {
+        self.format_with(self.catalog.clone(), formatting_config(config)?, parse_if_outdated)
     }
 
     /// Format the script into a new script of another catalog
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = formatInto)]
-    pub fn format_into(
-        &self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        keyword_case: u8,
-        parse_if_outdated: bool,
-        catalog: &Catalog,
-    ) -> Result<Script, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, debug_mode, keyword_case);
+    pub fn format_into(&self, config: &[u8], parse_if_outdated: bool, catalog: &Catalog) -> Result<Script, JsError> {
+        let config = formatting_config(config)?;
         self.format_with(catalog.inner.clone(), config, parse_if_outdated)
     }
 
@@ -1017,19 +906,14 @@ impl WorkbookScriptSession {
     }
 
     /// Select the columns of the result of the terminal query below it. Returns the new text, the session stays.
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = rewriteResultProjection)]
     pub fn rewrite_result_projection(
         &self,
         columns: Vec<String>,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        keyword_case: u8,
+        config: &[u8],
         parse_if_outdated: bool,
     ) -> Result<String, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, false, keyword_case);
+        let config = formatting_config(config)?;
         self.parsed()?.script_mut().rewrite_result_projection(&columns, &config, parse_if_outdated).map_err(js_error)
     }
 
@@ -1056,18 +940,9 @@ impl WorkbookScriptSession {
     }
 
     /// Can formatting represent every node?
-    #[allow(clippy::too_many_arguments)]
     #[wasm_bindgen(js_name = isFullyFormattable)]
-    pub fn is_fully_formattable(
-        &self,
-        dialect: u8,
-        mode: u8,
-        max_width: u32,
-        indentation_width: u32,
-        debug_mode: bool,
-        parse_if_outdated: bool,
-    ) -> Result<bool, JsError> {
-        let config = formatting_config(dialect, mode, max_width, indentation_width, debug_mode, 0);
+    pub fn is_fully_formattable(&self, config: &[u8], parse_if_outdated: bool) -> Result<bool, JsError> {
+        let config = formatting_config(config)?;
         self.parsed()?.script_mut().is_fully_formattable(&config, parse_if_outdated).map_err(js_error)
     }
 

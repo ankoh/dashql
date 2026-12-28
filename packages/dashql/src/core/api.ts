@@ -554,6 +554,12 @@ type NativeQueryProfile = glue.QueryProfile;
 /// compiler are the same
 type NativeScriptText = NativeScript | NativeScriptSession | NativeWorkbookScriptSession;
 
+function packFormattingConfig(config: buffers.formatting.FormattingConfigT): Uint8Array {
+    const builder = new flatbuffers.Builder();
+    builder.finish(config.pack(builder));
+    return builder.asUint8Array();
+}
+
 /// Format the text of a script into a new script, into a catalog if given
 function formatScript(
     ptr: Ptr<NativeScriptText>,
@@ -562,34 +568,23 @@ function formatScript(
     parseIfOutdated: boolean,
 ): DashQLScript {
     const self = ptr.assertNotNull();
-    const args = [
-        config.dialect,
-        config.mode,
-        config.maxWidth,
-        config.indentationWidth,
-        config.debugMode,
-        config.keywordCase,
-        parseIfOutdated,
-    ] as const;
-    const native = catalog == null ? self.format(...args) : self.formatInto(...args, catalog.ptr.assertNotNull());
+    const bytes = packFormattingConfig(config);
+    const native = catalog == null
+        ? self.format(bytes, parseIfOutdated)
+        : self.formatInto(bytes, parseIfOutdated, catalog.ptr.assertNotNull());
     return new DashQLScript(new Ptr(ptr.api, native));
 }
 
 /// Can the formatter print the text of a script without placeholders of unsupported nodes?
 function isFullyFormattable(ptr: Ptr<NativeScriptText>, config: buffers.formatting.FormattingConfigT, parseIfOutdated: boolean): boolean {
-    return ptr.assertNotNull().isFullyFormattable(
-        config.dialect,
-        config.mode,
-        config.maxWidth,
-        config.indentationWidth,
-        config.debugMode,
-        parseIfOutdated,
-    );
+    return ptr.assertNotNull().isFullyFormattable(packFormattingConfig(config), parseIfOutdated);
 }
 
-/// Compile the text of a script into an executable query
+/// Compile the text of a script into an executable query, without debug comments and with lower-case keywords
 function compileQuery(ptr: Ptr<NativeScriptText>, config: buffers.formatting.FormattingConfigT): FlatBufferPtr<buffers.execution.ScriptCompilationResult> {
-    const bytes = ptr.assertNotNull().compileQuery(config.dialect, config.mode, config.maxWidth, config.indentationWidth);
+    const { dialect, mode, maxWidth, indentationWidth } = config;
+    const layout = new buffers.formatting.FormattingConfigT(dialect, mode, maxWidth, indentationWidth);
+    const bytes = ptr.assertNotNull().compileQuery(packFormattingConfig(layout));
     return new FlatBufferPtr(ptr.api, bytes, () => new buffers.execution.ScriptCompilationResult());
 }
 
@@ -710,11 +705,7 @@ export abstract class DashQLScriptSessionReader<O extends NativeScriptSession | 
     ): string {
         return this.ptr.assertNotNull().rewriteResultProjection(
             columns,
-            config.dialect,
-            config.mode,
-            config.maxWidth,
-            config.indentationWidth,
-            config.keywordCase,
+            packFormattingConfig(config),
             parseIfOutdated,
         );
     }
