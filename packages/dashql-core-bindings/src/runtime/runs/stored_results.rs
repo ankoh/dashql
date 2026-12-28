@@ -23,7 +23,7 @@ use dashql_core_runtime::workbook_run::{RunKind, RunOptions};
 
 use super::Runs;
 use crate::runtime::results;
-use crate::runtime::workbooks::Changed;
+use crate::runtime::workbooks::ChangedPart;
 
 /// What the runtime looks up of the stored results of the workbooks
 #[derive(Default)]
@@ -152,7 +152,7 @@ impl Runs {
                     }
                 });
                 // A script that is gone meanwhile shows nothing, the workbook is pending again then
-                let _ = runs.workbooks.change_part(&workbook_id, Changed::Scripts { derives: false }, |workbook| {
+                let _ = runs.workbooks.change_part(&workbook_id, ChangedPart::Scripts { derives: false }, |workbook| {
                     workbook.set_stored_result(*key, stored)
                 });
             }

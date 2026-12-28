@@ -14,7 +14,7 @@ use dashql_core_runtime::telemetry::{
     parse_uuid, SpanId, TelemetryContext, TelemetryEventData, TelemetryOutcome, TelemetryRecorder, TelemetrySpan,
     TraceId, Uuid, TELEMETRY_FLUSH_DELAY_MS,
 };
-use dashql_core_runtime::workbook_run::{RunFailureKind, RunResult, ScriptEvent};
+use dashql_core_runtime::workbook_run::{RunFailureKind, RunResult, ScriptRunEvent};
 use serde::{Deserialize, Serialize};
 use tsify::Tsify;
 
@@ -378,7 +378,7 @@ impl RunTelemetry {
     }
 
     /// An event of a script of the run, on the connector of the script
-    pub fn script_event(&self, file: &str, event: &ScriptEvent, connector: Option<&'static str>) {
+    pub fn script_event(&self, file: &str, event: &ScriptRunEvent, connector: Option<&'static str>) {
         if self.ended.get() {
             return;
         }
@@ -388,30 +388,30 @@ impl RunTelemetry {
         }
         let bump = |count: &Cell<u32>| count.set(count.get() + 1);
         let (outcome, error_code) = match event {
-            ScriptEvent::Started => {
+            ScriptRunEvent::Started => {
                 let span = self.telemetry.begin(Some(&self.span), None);
                 self.scripts.borrow_mut().insert(file.to_string(), (span, connector));
                 return;
             }
-            ScriptEvent::Planned { .. } => return,
-            ScriptEvent::Skipped { .. } | ScriptEvent::Blocked { .. } => {
+            ScriptRunEvent::Planned { .. } => return,
+            ScriptRunEvent::Skipped { .. } | ScriptRunEvent::Blocked { .. } => {
                 bump(&self.counts.not_run);
                 return;
             }
-            ScriptEvent::Reused { .. } => {
+            ScriptRunEvent::Reused { .. } => {
                 bump(&self.counts.cached);
                 attributes.insert("cached".into(), true.into());
                 (TelemetryOutcome::Ok, None)
             }
-            ScriptEvent::Done { .. } => {
+            ScriptRunEvent::Done { .. } => {
                 bump(&self.counts.ok);
                 (TelemetryOutcome::Ok, None)
             }
-            ScriptEvent::Failed { failure } => {
+            ScriptRunEvent::Failed { failure } => {
                 bump(&self.counts.failed);
                 (TelemetryOutcome::Failed, Some(failure_code(failure.kind)))
             }
-            ScriptEvent::Cancelled => {
+            ScriptRunEvent::Cancelled => {
                 bump(&self.counts.cancelled);
                 (TelemetryOutcome::Cancelled, None)
             }
@@ -443,7 +443,7 @@ impl RunTelemetry {
         let started: Vec<(String, Option<&'static str>)> =
             self.scripts.borrow().iter().map(|(file, (_, connector))| (file.clone(), *connector)).collect();
         for (file, connector) in started {
-            self.script_event(&file, &ScriptEvent::Cancelled, connector);
+            self.script_event(&file, &ScriptRunEvent::Cancelled, connector);
         }
         self.end(Some(RunFailureKind::Cancelled));
     }

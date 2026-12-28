@@ -23,8 +23,8 @@ import { WorkbookConsole } from '../console/workbook_console.js';
 import type { ShownScript } from '../shown_script.js';
 import { WorkbookViewMode, defaultViewOfViewMode, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
-import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hooks';
-import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './workbook_execution_controls.js';
+import { useWorkbookRunner, useWorkbookShown } from '@akohn/dashql-react/hooks';
+import { WorkbookRunControls, useSkippedRunAttention, type WorkbookRunTarget } from './workbook_run_controls.js';
 import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
 import { useAttachFiles } from '../feed/use_attach_files.js';
 import { WorkbookActions } from './workbook_actions.js';
@@ -111,12 +111,12 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // A connection that is connecting holds the run, it would join a moment later
     const scriptConnectionsIdle = runConnections.length > 0 && runConnections.every(connection =>
         connection.connectionHealth !== ConnectionHealth.CONNECTING && (connection.queriesActiveOrdered?.length ?? 0) === 0);
-    const execution = useWorkbookExecution(props.workbookScripts.workbookId);
+    const runner = useWorkbookRunner(props.workbookScripts.workbookId);
     // The console runs its script with what it needs, the other views run the whole workbook
     const selectedScriptKey = useSelectedScriptKey(props.workbookScripts.workbookId);
     // The workbook shows the stored results of its scripts once it is shown (docs/design/workbook_results.md)
     useWorkbookShown(props.workbookScripts.workbookId);
-    useSkippedRunAttention(props.workbookScripts.workbookId, execution);
+    useSkippedRunAttention(props.workbookScripts.workbookId, runner);
     const { mode, setMode } = useWorkbookViewMode();
     // The greeter has nothing to run or share until a script promotes its workbook, it switches the views like any other
     const ephemeral = props.workbookScripts.ephemeral;
@@ -147,15 +147,15 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const consoleScriptIndex = activeView === WorkbookViewMode.Console && selectedScriptKey != null
         ? props.workbookScripts.scriptKeys.indexOf(selectedScriptKey) : -1;
     const consoleScriptFile = props.workbookScripts.scriptOrder[consoleScriptIndex];
-    const executionTarget = React.useMemo<WorkbookExecutionTarget | null>(
+    const runTarget = React.useMemo<WorkbookRunTarget | null>(
         () => consoleScriptFile == null ? null : { index: consoleScriptIndex, fileName: consoleScriptFile },
         [consoleScriptIndex, consoleScriptFile],
     );
     // The keys of SQL of the console run its script like Execute of the bar
-    const { start: startExecution } = execution;
+    const { start: startRun } = runner;
     const runConsoleScript = React.useMemo(
-        () => executionTarget == null ? undefined : () => startExecution({ targets: [executionTarget.index] }),
-        [executionTarget, startExecution],
+        () => runTarget == null ? undefined : () => startRun({ targets: [runTarget.index] }),
+        [runTarget, startRun],
     );
     const feedActive = pageShown && activeView === WorkbookViewMode.Feed;
     // The prompt floats over the views of the workbook and creates scripts in every one of them. It docks below the
@@ -188,8 +188,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
         setMode(view);
     }, [setMode]);
     // The face of Wobble in the tab bar of a compact window tells the run of the workbook
-    const tabBarRun: WorkbookTabBarRun = execution.busy ? 'running'
-        : execution.state?.phase === 'failed' ? 'failed' : execution.state?.phase === 'succeeded' ? 'succeeded' : 'idle';
+    const tabBarRun: WorkbookTabBarRun = runner.busy ? 'running'
+        : runner.state?.phase === 'failed' ? 'failed' : runner.state?.phase === 'succeeded' ? 'succeeded' : 'idle';
     // The view that the workbook opens in, also for the people it is shared with. The greeter has nothing to share.
     const defaultView = viewModeOfDefaultView(props.workbookScripts.defaultView);
     const modifyWorkbookScripts = props.modifyWorkbookScripts;
@@ -367,10 +367,10 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                 {/* An ephemeral workbook has no actions and no Execute All. */}
                 {!ephemeral && <WorkbookBarSeparator className={styles.start_separator} />}
                 {!ephemeral && <div className={styles.execution_controls} role="group" aria-label="Execution" data-testid="workbook-execution-group">
-                    <WorkbookExecutionControls
+                    <WorkbookRunControls
                         workbookId={props.workbookScripts.workbookId}
-                        target={executionTarget}
-                        execution={execution}
+                        target={runTarget}
+                        runner={runner}
                         startable={scriptConnectionsIdle && props.workbookScripts.scriptOrder.length > 0}
                         showScript={showScriptOfFile}
                     />

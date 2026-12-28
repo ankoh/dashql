@@ -16,7 +16,7 @@ use super::{ConnectionAction, ConnectionState, ConnectorType, Timestamp};
 use crate::handles::HandleEffect;
 use crate::http::CancellationToken;
 use crate::query::{
-    QueryExecutionHistory, QueryExecutionOutcome, QueryExecutionState, QueryId, INTERNAL_QUERY_HISTORY_LIMIT,
+    QueryExecutionHistory, QueryExecutionState, QueryHistoryChange, QueryId, INTERNAL_QUERY_HISTORY_LIMIT,
 };
 
 /// A connection of the registry: its state and the history of its queries
@@ -28,7 +28,7 @@ pub struct RegisteredConnection {
 
 /// What an action of the registry did
 #[derive(Debug, Default)]
-pub struct RegistryOutcome {
+pub struct RegistryChange {
     /// Did the action change a connection or its queries?
     pub changed: bool,
     /// The result tables and the channels that the host releases and closes, in order
@@ -45,12 +45,12 @@ pub struct RegistryOutcome {
     pub deleted: bool,
 }
 
-impl RegistryOutcome {
-    fn of_queries(outcome: QueryExecutionOutcome) -> Self {
-        RegistryOutcome {
-            changed: outcome.changed,
-            effects: outcome.effects,
-            superseded: outcome.superseded,
+impl RegistryChange {
+    fn of_queries(change: QueryHistoryChange) -> Self {
+        RegistryChange {
+            changed: change.changed,
+            effects: change.effects,
+            superseded: change.superseded,
             ..Default::default()
         }
     }
@@ -148,7 +148,7 @@ pub struct WorkbookUse {
 /// How the workbooks use a connection, and whether the user may delete it
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct ConnectionUsage {
-    /// The workbooks that use the connection, without the ephemeral ones and the previews of published workbooks
+    /// The workbooks that use the connection, without the ephemeral ones
     pub workbooks: usize,
     /// The workbooks that keep the connection from being deleted: those that run scripts on it, every one for the
     /// fallback. A workbook whose pending connection it is lets go of it.
@@ -262,7 +262,7 @@ impl ConnectionRegistry {
 
     /// Apply an action to a connection. A connection that stops its queries clears its history, a deleted connection
     /// leaves the registry.
-    pub fn apply(&mut self, connection_id: &str, action: ConnectionAction, now: Timestamp) -> Result<RegistryOutcome> {
+    pub fn apply(&mut self, connection_id: &str, action: ConnectionAction, now: Timestamp) -> Result<RegistryChange> {
         let connection = self
             .get(connection_id)
             .cloned()
@@ -289,7 +289,7 @@ impl ConnectionRegistry {
             .try_borrow_mut()
             .map_err(|_| Error::invalid_argument("the connection is in use"))?
             .apply(action, now)?;
-        let mut outcome = RegistryOutcome {
+        let mut change = RegistryChange {
             changed: applied.changed,
             cancelled_setup: applied.cancelled_setup,
             cancelled_update: applied.cancelled_update,
@@ -297,16 +297,16 @@ impl ConnectionRegistry {
             ..Default::default()
         };
         if applied.stopped {
-            outcome.stopped = queries.active_ids().to_vec();
-            outcome.effects = queries.clear().effects;
+            change.stopped = queries.active_ids().to_vec();
+            change.effects = queries.clear().effects;
         }
-        outcome.effects.extend(applied.effects);
+        change.effects.extend(applied.effects);
         drop(queries);
         if deleted {
             self.connections.retain(|(id, _)| id != connection_id);
             self.references.retain(|(id, _)| id != connection_id);
         }
-        Ok(outcome)
+        Ok(change)
     }
 
     /// The history of the queries of a connection
@@ -397,21 +397,21 @@ impl ConnectionRegistry {
     }
 
     /// Start a query in the history of a connection, its id comes from `next_query_id`
-    pub fn start_query(&mut self, connection_id: &str, state: QueryExecutionState) -> Result<RegistryOutcome> {
+    pub fn start_query(&mut self, connection_id: &str, state: QueryExecutionState) -> Result<RegistryChange> {
         let history = self.queries_of(connection_id)?;
-        let outcome = history.try_borrow_mut().map_err(|_| queries_in_use())?.start(state)?;
-        Ok(RegistryOutcome::of_queries(outcome))
+        let change = history.try_borrow_mut().map_err(|_| queries_in_use())?.start(state)?;
+        Ok(RegistryChange::of_queries(change))
     }
 
     /// Change a query of the history of a connection with one of the methods of the history
     pub fn change_query(
         &mut self,
         connection_id: &str,
-        change: impl FnOnce(&mut QueryExecutionHistory) -> QueryExecutionOutcome,
-    ) -> Result<RegistryOutcome> {
+        change: impl FnOnce(&mut QueryExecutionHistory) -> QueryHistoryChange,
+    ) -> Result<RegistryChange> {
         let history = self.queries_of(connection_id)?;
-        let outcome = change(&mut *history.try_borrow_mut().map_err(|_| queries_in_use())?);
-        Ok(RegistryOutcome::of_queries(outcome))
+        let applied = change(&mut *history.try_borrow_mut().map_err(|_| queries_in_use())?);
+        Ok(RegistryChange::of_queries(applied))
     }
 }
 
@@ -463,8 +463,8 @@ mod tests {
         assert!(registry.apply("t", ConnectionAction::Delete, 0.0).is_err());
         assert!(registry.apply("h", ConnectionAction::Delete, 0.0).is_err(), "the embedded Hyper stays");
         registry.set_references(Vec::new());
-        let outcome = registry.apply("t", ConnectionAction::Delete, 0.0).unwrap();
-        assert!(outcome.deleted && outcome.changed);
+        let change = registry.apply("t", ConnectionAction::Delete, 0.0).unwrap();
+        assert!(change.deleted && change.changed);
         assert!(registry.get("t").is_none());
         assert_eq!(registry.connections().map(|(id, _)| id).collect::<Vec<_>>(), ["h"]);
         assert!(registry.apply("t", ConnectionAction::Reset, 0.0).is_err());
@@ -536,9 +536,9 @@ mod tests {
         assert_eq!(registry.query_history(first).map(|(owner, _)| owner).as_deref(), Some(owner));
         let setup = CancellationToken::new();
         assert!(registry.get("t").unwrap().state.borrow_mut().begin_setup(setup.clone()).is_none());
-        let outcome = registry.apply("t", ConnectionAction::Reset, 0.0).unwrap();
-        assert_eq!(outcome.stopped, [first, second]);
-        assert_eq!(outcome.cancelled_setup, Some(setup));
+        let change = registry.apply("t", ConnectionAction::Reset, 0.0).unwrap();
+        assert_eq!(change.stopped, [first, second]);
+        assert_eq!(change.cancelled_setup, Some(setup));
         assert!(registry.query_history(first).is_none());
         assert!(registry.get("t").unwrap().queries.borrow().active_ids().is_empty());
     }

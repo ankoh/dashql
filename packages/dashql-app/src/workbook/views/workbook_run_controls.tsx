@@ -12,13 +12,13 @@ import { WorkbookConnectionAttentionContext } from '../connections/workbook_conn
 
 const CloseIcon = SymbolIcon('x_16');
 
-/// The run of a workbook as its bar shows it, `useWorkbookExecution` of the hooks resolves it
-export interface WorkbookExecutionModel {
+/// The run of a workbook as its bar shows it, `useWorkbookRunner` of the hooks resolves it
+export interface WorkbookRunner {
     /// The state of the latest run of the workbook, null before its first run
     state: WorkbookRunState | null;
     /// Does the whole workbook run?
     busy: boolean;
-    /// Is the compute database ready? A run reads the cached results with it.
+    /// Is the compute database ready? A run reads the stored results with it.
     ready: boolean;
     /// Does a run hold the workbook, a run of the workbook or of one of its scripts?
     runActive: boolean;
@@ -31,13 +31,13 @@ export interface WorkbookExecutionModel {
 /// A run that skipped scripts points at the connections that they need once it settles, nothing opens by itself. A run
 /// that settled before the page mounted doesn't, e.g. when the workbook is opened again. The page asks, its controls
 /// may be hidden while the run settles.
-export function useSkippedRunAttention(workbookId: string, execution: WorkbookExecutionModel): void {
-    const run = execution.state;
+export function useSkippedRunAttention(workbookId: string, runner: WorkbookRunner): void {
+    const run = runner.state;
     const connectionAttention = React.useContext(WorkbookConnectionAttentionContext);
     const settledWithSkips = (run?.phase === 'succeeded' || run?.phase === 'failed') && run.skippedScripts > 0;
     const sawRun = React.useRef(false);
     React.useEffect(() => { sawRun.current = false; }, [workbookId]);
-    React.useEffect(() => { if (execution.busy) sawRun.current = true; }, [execution.busy]);
+    React.useEffect(() => { if (runner.busy) sawRun.current = true; }, [runner.busy]);
     const requestAttention = connectionAttention?.request;
     React.useEffect(() => {
         if (settledWithSkips && sawRun.current) {
@@ -51,17 +51,17 @@ interface Props {
     /// The workbook that runs, the details close when it changes
     workbookId: string;
     /// The run of the workbook
-    execution: WorkbookExecutionModel;
+    runner: WorkbookRunner;
     /// Can the workbook start a run? It has scripts and none of their connections is busy.
     startable: boolean;
     /// Show a script in the feed, by its file name
     showScript(fileName: string): void;
     /// The script that the button runs with what it needs instead of the whole workbook, e.g. the script of the console
-    target?: WorkbookExecutionTarget | null;
+    target?: WorkbookRunTarget | null;
 }
 
 /// A script that a run targets
-export interface WorkbookExecutionTarget {
+export interface WorkbookRunTarget {
     /// The index of the script in feed order
     index: number;
     fileName: string;
@@ -86,8 +86,8 @@ function runStepLabel(step: WorkbookRunStep): string {
 }
 
 /// Execute All of a workbook and the status of its run, the details of the run open from the status
-export function WorkbookExecutionControls({ workbookId, execution, startable, showScript, target }: Props): React.ReactElement {
-    const run = execution.state;
+export function WorkbookRunControls({ workbookId, runner, startable, showScript, target }: Props): React.ReactElement {
+    const run = runner.state;
     // The details are open for one workbook, another one closes them while rendering
     const [detailsWorkbookId, setDetailsWorkbookId] = React.useState<string | null>(null);
     if (detailsWorkbookId != null && detailsWorkbookId !== workbookId) setDetailsWorkbookId(null);
@@ -111,17 +111,17 @@ export function WorkbookExecutionControls({ workbookId, execution, startable, sh
     // A run of a target is the run of the workbook that targets one script instead of all of them
     const startLabel = target != null ? 'Execute' : 'Execute All';
     const startDescription = target != null ? `Execute ${scriptDisplayName(target.fileName)} with what it needs` : 'Execute All';
-    const start = () => target != null ? execution.start({ targets: [target.index] }) : execution.start();
+    const start = () => target != null ? runner.start({ targets: [target.index] }) : runner.start();
     return (
         <>
             <Button size={ButtonSize.Small} variant={ButtonVariant.Invisible}
-                leadingVisual={execution.busy ? SquareFillIcon : PaperAirplaneIcon}
-                aria-label={execution.busy ? 'Stop workbook execution' : startDescription}
-                data-testid={execution.busy ? 'stop-execution' : 'execute-all'}
-                // A run waits for the compute database, it reads the cached results
-                disabled={execution.busy ? run?.phase === 'stopping' : !execution.ready || !startable || execution.runActive}
-                onClick={() => execution.busy ? execution.stop() : start()}>
-                <span className={styles.action_label}>{execution.busy ? run?.phase === 'stopping' ? 'Stopping' : 'Stop' : startLabel}</span>
+                leadingVisual={runner.busy ? SquareFillIcon : PaperAirplaneIcon}
+                aria-label={runner.busy ? 'Stop workbook execution' : startDescription}
+                data-testid={runner.busy ? 'stop-execution' : 'execute-all'}
+                // A run waits for the compute database, it reads the stored results
+                disabled={runner.busy ? run?.phase === 'stopping' : !runner.ready || !startable || runner.runActive}
+                onClick={() => runner.busy ? runner.stop() : start()}>
+                <span className={styles.action_label}>{runner.busy ? run?.phase === 'stopping' ? 'Stopping' : 'Stop' : startLabel}</span>
             </Button>
             <div className={styles.execution_status} role="status" aria-live="polite" aria-atomic="true" data-testid="execution-status" data-phase={run?.phase}
                 title={run?.error ?? skippedTitle} aria-label={run?.error ? `${statusText}: ${run.error}` : undefined}>
@@ -131,11 +131,11 @@ export function WorkbookExecutionControls({ workbookId, execution, startable, sh
                         side={AnchorSide.OutsideBottom} align={AnchorAlignment.Start} anchorOffset={4}
                         renderAnchor={anchorProps => <Button {...anchorProps}
                             size={ButtonSize.Small} variant={ButtonVariant.Invisible} aria-label="Show workbook execution details" data-testid="execution-details-toggle"
-                            leadingVisual={<span className={styles.execution_indicator} aria-hidden="true" data-testid="execution-indicator"><StatusIndicator width="16px" height="16px" status={execution.busy
+                            leadingVisual={<span className={styles.execution_indicator} aria-hidden="true" data-testid="execution-indicator"><StatusIndicator width="16px" height="16px" status={runner.busy
                                 ? IndicatorStatus.Running : run.phase === 'failed' ? IndicatorStatus.Failed
                                     : run.phase === 'succeeded' ? IndicatorStatus.Succeeded : IndicatorStatus.Skip} /></span>}>
                             <span className={styles.execution_progress} data-testid="execution-progress">{statusText}</span>
-                            {execution.busy && <span className={styles.execution_count} aria-hidden="true">{progress}</span>}
+                            {runner.busy && <span className={styles.execution_count} aria-hidden="true">{progress}</span>}
                         </Button>}>
                         <section className={styles.execution_error_card} role="dialog" aria-label="Workbook execution details" data-testid="execution-details">
                             <header className={styles.execution_error_header}>

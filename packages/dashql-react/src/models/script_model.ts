@@ -18,7 +18,7 @@ import { useQueryModel, type QueryModel } from './query_model.js';
 export interface ScriptModel {
     /// The workbook of the script
     readonly workbookId: string;
-    /// The script: its text session, its staged diff, its annotations, its cached result
+    /// The script: its text session, its staged diff, its annotations, its stored result
     readonly script: ScriptData;
     /// The model of the latest query of the script: its state, result and computation, null before its first run
     readonly query: QueryModel | null;
@@ -31,7 +31,7 @@ export interface ScriptModel {
     /// the result fits or the script waits for a run that replaces it
     readonly outdated: OutdatedResult | null;
 
-    /// Run the script with the scripts it references, a refresh reads no cached results. Resolves once the run ended,
+    /// Run the script with the scripts it references, a refresh reads no stored results. Resolves once the run ended,
     /// a failure shows on the script.
     run(options?: { refresh?: boolean }): Promise<void>;
     /// Cancel what runs for the script: the run that holds the workbook, the latest query without one

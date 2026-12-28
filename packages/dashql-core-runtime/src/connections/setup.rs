@@ -8,7 +8,7 @@ use std::fmt;
 use super::details::{replace_channel, ConnectionChannel, DetailedError};
 use super::label::is_hyper_wasm_connection;
 use super::params::{ConnectionParams, JsonObject};
-use super::{CatalogRefreshRequest, ConnectionOutcome, ConnectionState};
+use super::{CatalogRefreshRequest, ConnectionState, ConnectionStateChange};
 
 /// How far the setup of a connection got
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -145,7 +145,7 @@ impl ConnectionState {
 
     /// Apply an event of the setup. A setup that brings the connection online makes its params the params of the
     /// connection.
-    pub(super) fn apply_setup(&mut self, event: SetupEvent, outcome: &mut ConnectionOutcome) {
+    pub(super) fn apply_setup(&mut self, event: SetupEvent, change: &mut ConnectionStateChange) {
         let was_online = self.health() == ConnectionHealth::Online;
         if let Some(status) = event.status() {
             self.status = status;
@@ -161,7 +161,7 @@ impl ConnectionState {
                 self.setup_draft = self.params_draft.as_ref().filter(used).cloned();
                 details.setup_params = Some(params);
                 details.error = None;
-                replace_channel(&mut details.channel, None, &mut outcome.effects);
+                replace_channel(&mut details.channel, None, &mut change.effects);
             }
             SetupEvent::Reached(_) => {}
             SetupEvent::LoggedInAs(account) => {
@@ -170,13 +170,13 @@ impl ConnectionState {
                 }
             }
             SetupEvent::ChannelReady(channel) => {
-                replace_channel(&mut details.channel, Some(channel), &mut outcome.effects);
+                replace_channel(&mut details.channel, Some(channel), &mut change.effects);
             }
             SetupEvent::Ended { status, error } => {
                 details.error = error;
                 // The channel of a failed health check stays until the next setup
                 if !matches!(status, ConnectionStatus::HealthCheckFailed | ConnectionStatus::HealthCheckCancelled) {
-                    replace_channel(&mut details.channel, None, &mut outcome.effects);
+                    replace_channel(&mut details.channel, None, &mut change.effects);
                 }
             }
         }
@@ -193,9 +193,9 @@ impl ConnectionState {
             self.active = true;
             if !was_online {
                 self.request_catalog();
-                self.supersede_update(outcome);
+                self.supersede_update(change);
             }
         }
-        outcome.changed = true;
+        change.changed = true;
     }
 }

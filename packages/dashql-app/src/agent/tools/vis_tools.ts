@@ -4,7 +4,7 @@ import * as core from '@akohn/dashql';
 
 import { CHART_IMAGE_HEIGHT, CHART_IMAGE_WIDTH, chartSpecProblems, compileProblems, type VegaLiteCompile } from '@akohn/dashql/platform/workbook/chart_config';
 import { KPI_CARD_ROWS, kpiProblems, readKpi } from '@akohn/dashql/platform/workbook/kpi_reading';
-import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
+import type { RunReportEvent } from '@akohn/dashql/platform/workbook/run_events';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import type { ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
@@ -147,7 +147,7 @@ export const visRenderTool: AgentTool = {
         if (tag.spec != null) problems.push(...compileProblems(vegaLite.compile as unknown as VegaLiteCompile, tag.spec));
 
         // The result of the script is the data of the chart
-        let done: Extract<RunEvent, { type: 'script_done' }> | null = null;
+        let done: Extract<RunReportEvent, { type: 'script_done' }> | null = null;
         const failures: string[] = [];
         // The run reads the rows that the view reads: the first rows that a chart draws, the rows of a KPI card
         const rows = tag.spec != null ? CHART_ROWS : KPI_CARD_ROWS;
@@ -172,7 +172,7 @@ export const visRenderTool: AgentTool = {
             }
         });
         if (signal.aborted) return EXIT_FAILED;
-        const result = done as Extract<RunEvent, { type: 'script_done' }> | null;
+        const result = done as Extract<RunReportEvent, { type: 'script_done' }> | null;
         const table = result?.table ?? null;
         const columns = table?.schema.fields.map(field => field.name) ?? null;
         if (tag.spec != null) problems.push(...chartSpecProblems(tag.spec, columns));

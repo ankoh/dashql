@@ -8,8 +8,8 @@ use dashql_core_runtime::query::progress::{
     ProfileRecording, QueryProfileProgress, QueryProgressFollower, QueryProgressModel,
 };
 use dashql_core_runtime::query::{
-    QueryError, QueryExecutionHistory, QueryExecutionMetrics, QueryExecutionOutcome, QueryExecutionProgress,
-    QueryExecutionState, QueryExecutionStatus, QueryId, QueryMetadata, QueryResultTable, QueryType,
+    QueryError, QueryExecutionHistory, QueryExecutionMetrics, QueryExecutionProgress, QueryExecutionState,
+    QueryExecutionStatus, QueryHistoryChange, QueryId, QueryMetadata, QueryResultTable, QueryType,
     INTERNAL_QUERY_HISTORY_LIMIT,
 };
 use serde_json::{json, Value};
@@ -193,7 +193,7 @@ fn active_queries_move_through_the_execution_statuses_and_become_queued_only_whi
     let mut history = QueryExecutionHistory::new();
     start(&mut history, 1, metadata(QueryType::UserProvided, None));
     let progress = || QueryExecutionProgress { is_queued: Some(true), ..Default::default() };
-    type Step = Box<dyn Fn(&mut QueryExecutionHistory) -> QueryExecutionOutcome>;
+    type Step = Box<dyn Fn(&mut QueryExecutionHistory) -> QueryHistoryChange>;
     let steps: [(Step, QueryExecutionStatus); 4] = [
         (Box::new(|history| history.sending(1, 1)), QueryExecutionStatus::Sending),
         (Box::new(move |history| history.progress(1, progress(), 2)), QueryExecutionStatus::Queued),

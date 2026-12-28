@@ -19,7 +19,7 @@ use dashql_core_runtime::connections::{DetailedError, TrinoSessionDefaults};
 use dashql_core_runtime::executor::connectors::BACKEND_CANCEL_TIMEOUT_MS;
 use dashql_core_runtime::executor::ipc::{read_stream, write_stream};
 use dashql_core_runtime::executor::{
-    ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, HostTable, QueryControls, QueryEvent, QueryExecutor,
+    ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, HostTable, ProfileViewers, QueryEvent, QueryExecutor,
     QueryId, QueryOutcome, QueryRequest, QueryTarget, ResultRequest, StoredFile,
 };
 use dashql_core_runtime::host::signal::{oneshot, Receiver};
@@ -325,12 +325,12 @@ fn event_name(event: &QueryEvent) -> Option<String> {
     })
 }
 
-/// The run of a query as the host keeps it: its id, its token and its controls
+/// The run of a query as the host keeps it: its id, its token and the views of its profile
 #[derive(Default)]
 struct FakeRun {
     query_id: QueryId,
     token: CancellationToken,
-    controls: QueryControls,
+    profile_viewers: ProfileViewers,
 }
 
 impl ExecutorRun for FakeRun {
@@ -342,8 +342,8 @@ impl ExecutorRun for FakeRun {
         &self.token
     }
 
-    fn controls(&self) -> &QueryControls {
-        &self.controls
+    fn profile_viewers(&self) -> &ProfileViewers {
+        &self.profile_viewers
     }
 }
 
@@ -835,12 +835,12 @@ fn trino_fetches_the_profile_while_a_view_shows_it() {
     host.advance(0);
     let infos = || host.state.borrow().sent.iter().filter(|r| r.url.contains("/v1/query/")).count();
     assert_eq!(infos(), 0);
-    run.controls.watch_profile(1);
+    run.profile_viewers.watch_profile(1);
     host.advance(0);
     assert_eq!(infos(), 1);
-    run.controls.watch_profile(-1);
+    run.profile_viewers.watch_profile(-1);
     host.advance(0);
-    run.controls.watch_profile(0);
+    run.profile_viewers.watch_profile(0);
 }
 
 #[test]
@@ -858,8 +858,8 @@ fn a_view_of_the_profile_before_the_query_started_counts() {
     });
     let executor = QueryExecutor::new(host.clone());
     let query = request(1, QueryTarget::Trino(trino_channel()));
-    // The run keeps the controls from its registration on
-    query.run.controls.watch_profile(1);
+    // The run counts the views of its profile from its registration on
+    query.run.profile_viewers.watch_profile(1);
     let _outcome = start(&host, &executor, query);
     host.advance(0);
     assert_eq!(host.state.borrow().sent.iter().filter(|r| r.url.contains("/v1/query/")).count(), 1);
@@ -1260,9 +1260,9 @@ fn a_channel_is_cancelled_at_the_backend() {
     let outcome = start(&host, &executor, query);
     host.advance(0);
     // A view of the profile doesn't reach the channel
-    run.controls.watch_profile(1);
+    run.profile_viewers.watch_profile(1);
     host.advance(0);
-    run.controls.watch_profile(-1);
+    run.profile_viewers.watch_profile(-1);
     host.advance(0);
     run.token.cancel();
     host.advance(0);

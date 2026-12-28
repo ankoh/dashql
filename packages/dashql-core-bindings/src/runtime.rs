@@ -45,9 +45,7 @@ use dashql_core_runtime::catalog_loader::tables::relations_file_of_entry;
 use dashql_core_runtime::compute::service::ComputeService;
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as RuntimeAnalyzeOptions;
 use dashql_core_runtime::compute::types::{OrderByConstraint, TableId};
-use dashql_core_runtime::connections::registry::{
-    ConnectionRegistry, RegistryOutcome, ReplacedConnection, WorkbookUse,
-};
+use dashql_core_runtime::connections::registry::{ConnectionRegistry, RegistryChange, ReplacedConnection, WorkbookUse};
 use dashql_core_runtime::connections::relation;
 use dashql_core_runtime::connections::sharing::{self, sanitize_connection_params_for_sharing};
 use dashql_core_runtime::connections::{ConnectionAction, ConnectionParams};
@@ -75,7 +73,7 @@ use compute_tracking::ComputeTracker;
 use connections::{Connections, NewConnection};
 use dashql_core_storage::restore::bundle::BundleHost;
 use dashql_core_storage::restore::{AppRestore, RestoreOptions, RestoredState};
-use persistence::Persistence;
+use persistence::WorkbookStorage;
 use queries::{QueryArgs, QueryTicket};
 use runs::view::{RunScriptOptions, RunWorkbookOptions, WorkbookRunView};
 use runs::Runs;
@@ -87,7 +85,7 @@ use workbooks::view::{
     DriveFileState, EditorEventOutcome, WorkbookDerivedView, WorkbookDriveLink, WorkbookScriptKeys, WorkbookScriptView,
     WorkbookView,
 };
-use workbooks::{Applied, NewWorkbook, Workbooks};
+use workbooks::{AppliedChange, NewWorkbook, Workbooks};
 
 #[wasm_bindgen(typescript_custom_section)]
 const RUNTIME_VIEWS: &str = r#"
@@ -308,10 +306,10 @@ impl Runtime {
             .collect()
     }
 
-    /// Apply an action to a connection
-    fn connection_outcome(&self, outcome: dashql_core::error::Result<RegistryOutcome>) -> DispatchOutcome {
-        match outcome {
-            Ok(outcome) => DispatchOutcome::changed(outcome.changed),
+    /// The outcome of a dispatch that the registry applied
+    fn dispatch_outcome(change: dashql_core::error::Result<RegistryChange>) -> DispatchOutcome {
+        match change {
+            Ok(change) => DispatchOutcome::changed(change.changed),
             Err(error) => DispatchOutcome::failed(error_text(error)),
         }
     }
@@ -396,11 +394,11 @@ impl Runtime {
         // A disconnect closes the login of the authentication, so every connection of it
         let reset = action == ConnectionAction::Reset;
         // The host logs a refused action
-        let outcome = connections.apply(&connection_id, action, None);
-        if reset && outcome.is_ok() {
+        let change = connections.apply(&connection_id, action, None);
+        if reset && change.is_ok() {
             connections.reset_with(&connection_id);
         }
-        Ok(self.connection_outcome(outcome))
+        Ok(Self::dispatch_outcome(change))
     }
 
     /// Apply an action of the runtime
@@ -454,7 +452,7 @@ impl Runtime {
     fn dispatch_workbook(&self, workbook_id: String, action: actions::WorkbookAction) -> DispatchOutcome {
         match self.change_workbook(&workbook_id, action) {
             // A created script is named by its key
-            Ok(Applied { created: Some(key), .. }) => DispatchOutcome::created(SliceId::Number(key.into())),
+            Ok(AppliedChange { created: Some(key), .. }) => DispatchOutcome::created(SliceId::Number(key.into())),
             Ok(applied) => DispatchOutcome::changed(applied.changed),
             // The host logs a refused action
             Err(error) => DispatchOutcome::failed(error_text(error)),
@@ -466,7 +464,7 @@ impl Runtime {
         &self,
         workbook_id: &str,
         action: actions::WorkbookAction,
-    ) -> dashql_core::error::Result<Applied> {
+    ) -> dashql_core::error::Result<AppliedChange> {
         use actions::WorkbookAction as W;
         let workbooks = &self.workbooks;
         match action {
@@ -501,11 +499,11 @@ impl Runtime {
             W::AnalyzeOutdatedScript { script_key } => workbooks.analyze_outdated_script(workbook_id, script_key),
             W::ShowScript { script_key, selected } => {
                 workbooks.visible.show(script_key, selected);
-                Ok(Applied::default())
+                Ok(AppliedChange::default())
             }
             W::HideScript { script_key, selected } => {
                 workbooks.visible.hide(script_key, selected);
-                Ok(Applied::default())
+                Ok(AppliedChange::default())
             }
             W::RenameWorkbook { name } => workbooks.change(workbook_id, |workbook| workbook.rename(name.as_deref())),
             W::SetDefaultView { view } => {
@@ -671,9 +669,9 @@ impl Runtime {
         let persistence = if platform.has_storage() {
             let writer = dashql_core_storage::storage::StorageWriter::new(host, storage.stamps.clone());
             *connections.writer.borrow_mut() = Some(writer.clone());
-            Persistence::Writer(writer)
+            WorkbookStorage::Writer(writer)
         } else {
-            Persistence::Memory(Rc::new(persistence::MemoryFiles::new(platform.clone())))
+            WorkbookStorage::Memory(Rc::new(persistence::MemoryFiles::new(platform.clone())))
         };
         let workbooks = Workbooks::new(platform.clone(), connections.clone(), persistence);
         let telemetry = telemetry::Telemetry::new(&platform);
@@ -1710,9 +1708,9 @@ impl Runtime {
     }
 
     /// The end of the report of a run: the error of the run, the scripts that didn't run, the counts and how it ended
-    #[wasm_bindgen(js_name = finishRunReport, unchecked_return_type = "RunReportEnd")]
+    #[wasm_bindgen(js_name = finishRunReport, unchecked_return_type = "RunReportSummary")]
     pub fn finish_run_report(input: Ts<runs::view::RunReportInput>) -> Result<JsValue, JsError> {
-        Ok(to_js(&runs::view::RunReportEnd::of(from_js(&input)?))?.into())
+        Ok(to_js(&runs::view::RunReportSummary::of(from_js(&input)?))?.into())
     }
 
     /// Build the workbook tree of the directories of `workbooktree/` as the platform lists them (`{ name, folderFile,
@@ -1899,7 +1897,7 @@ impl Runtime {
     /// inputs affects. A change of inputs while the workbook is busy stops the run that holds it and starts once the
     /// workbook is free. The listener hears the events of the scripts and may prepare the connections. Resolves with how
     /// the run ended, `refused` names why it didn't start; `error` is what the platform failed with.
-    #[wasm_bindgen(js_name = runWorkbook, unchecked_return_type = "Promise<{ outcome: RunOutcome; error: unknown }>")]
+    #[wasm_bindgen(js_name = runWorkbook, unchecked_return_type = "Promise<{ result: WorkbookRunResult; error: unknown }>")]
     pub fn run_workbook(
         &self,
         workbook_id: &str,
@@ -1909,12 +1907,12 @@ impl Runtime {
         let options = options.map(|options| from_js(&options)).transpose()?.unwrap_or_default();
         let listener = listener.is_object().then_some(listener);
         let run = self.runs.run_workbook(workbook_id, options, listener);
-        Ok(future_to_promise(async move { run_result(run.await) }))
+        Ok(future_to_promise(async move { run_answer(run.await) }))
     }
 
     /// Run a script of a workbook with the scripts it references, see `runWorkbook`. A run that holds the workbook
     /// refuses it.
-    #[wasm_bindgen(js_name = runScript, unchecked_return_type = "Promise<{ outcome: RunOutcome; error: unknown }>")]
+    #[wasm_bindgen(js_name = runScript, unchecked_return_type = "Promise<{ result: WorkbookRunResult; error: unknown }>")]
     pub fn run_script(
         &self,
         workbook_id: &str,
@@ -1923,7 +1921,7 @@ impl Runtime {
     ) -> Result<Promise, JsError> {
         let options = options.map(|options| from_js(&options)).transpose()?.unwrap_or_default();
         let run = self.runs.run_script(workbook_id, script_key, options);
-        Ok(future_to_promise(async move { run_result(run.await) }))
+        Ok(future_to_promise(async move { run_answer(run.await) }))
     }
 
     /// Stop the run of a workbook, the running statements are cancelled
@@ -2280,12 +2278,12 @@ fn read_query<T>(
     Ok(None)
 }
 
-/// How a run ended as `{ outcome, error }`, with what the platform failed with
-fn run_result((outcome, error): (runs::view::RunOutcome, JsValue)) -> Result<JsValue, JsValue> {
-    let result = Object::new();
-    let _ = Reflect::set(&result, &JsValue::from_str("outcome"), &views_to_js(&outcome).map_err(JsValue::from)?);
-    let _ = Reflect::set(&result, &JsValue::from_str("error"), &error);
-    Ok(result.into())
+/// How a run ended as `{ result, error }`, with what the platform failed with
+fn run_answer((result, error): (runs::view::WorkbookRunResult, JsValue)) -> Result<JsValue, JsValue> {
+    let answer = Object::new();
+    let _ = Reflect::set(&answer, &JsValue::from_str("result"), &views_to_js(&result).map_err(JsValue::from)?);
+    let _ = Reflect::set(&answer, &JsValue::from_str("error"), &error);
+    Ok(answer.into())
 }
 
 /// The outcome of a setup as a JS value

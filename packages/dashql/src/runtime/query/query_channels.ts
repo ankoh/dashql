@@ -138,7 +138,7 @@ export class QueryChannels {
             read: (workbookId, name) => perfMarks.measure('results:read', async () => {
                 const table = await files.readTable(await database(), workbookId, name);
                 if (table == null) return null;
-                return { table: handles.register(table), rows: table.numRows, columns: table.numCols } satisfies core.RuntimeCachedTable;
+                return { table: handles.register(table), rows: table.numRows, columns: table.numCols } satisfies core.StoredResultTable;
             }, name),
             write: (workbookId, name, handle) => {
                 // The table is taken when the runtime calls, its handle may go before the write ends

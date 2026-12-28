@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 
 use dashql_core_runtime::workbook_run::{
-    report, RunFailure, RunFailureKind, RunPhase, RunResult, RunState, RunStep, ScriptEvent,
+    report, RunFailure, RunFailureKind, RunPhase, RunResult, RunState, RunStep, ScriptRunEvent,
 };
 use serde::{Deserialize, Serialize};
 use tsify::Tsify;
@@ -263,25 +263,25 @@ pub enum WorkbookScriptRunEvent {
 
 impl WorkbookScriptRunEvent {
     /// The view of an event and what the platform failed with, undefined without
-    pub fn of(event: &ScriptEvent) -> (Self, wasm_bindgen::JsValue) {
+    pub fn of(event: &ScriptRunEvent) -> (Self, wasm_bindgen::JsValue) {
         let view = match event {
-            ScriptEvent::Planned { follows } => WorkbookScriptRunEvent::Planned { follows: follows.clone() },
-            ScriptEvent::Reused { key, query_id } => {
+            ScriptRunEvent::Planned { follows } => WorkbookScriptRunEvent::Planned { follows: follows.clone() },
+            ScriptRunEvent::Reused { key, query_id } => {
                 WorkbookScriptRunEvent::Reused { key: key.clone(), query_id: *query_id }
             }
-            ScriptEvent::Skipped { reason, needs_connection } => {
+            ScriptRunEvent::Skipped { reason, needs_connection } => {
                 WorkbookScriptRunEvent::Skipped { reason: reason.clone(), needs_connection: *needs_connection }
             }
-            ScriptEvent::Started => WorkbookScriptRunEvent::Started,
-            ScriptEvent::Done { key, query_id } => {
+            ScriptRunEvent::Started => WorkbookScriptRunEvent::Started,
+            ScriptRunEvent::Done { key, query_id } => {
                 WorkbookScriptRunEvent::Done { key: key.clone(), query_id: *query_id }
             }
-            ScriptEvent::Failed { failure } => {
+            ScriptRunEvent::Failed { failure } => {
                 let (failure, value) = WorkbookRunFailure::of(failure);
                 return (WorkbookScriptRunEvent::Failed { failure }, value);
             }
-            ScriptEvent::Cancelled => WorkbookScriptRunEvent::Cancelled,
-            ScriptEvent::Blocked { by, message } => {
+            ScriptRunEvent::Cancelled => WorkbookScriptRunEvent::Cancelled,
+            ScriptRunEvent::Blocked { by, message } => {
                 WorkbookScriptRunEvent::Blocked { by: by.clone(), message: message.clone() }
             }
         };
@@ -293,16 +293,16 @@ impl WorkbookScriptRunEvent {
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
-pub struct RunOutcome {
+pub struct WorkbookRunResult {
     /// Why the run didn't start, e.g. another run holds the workbook, null for a run that started
     pub refused: Option<String>,
     pub failure: Option<WorkbookRunFailure>,
 }
 
-impl RunOutcome {
+impl WorkbookRunResult {
     /// A run that didn't start
     pub fn refused(reason: impl Into<String>) -> Self {
-        RunOutcome { refused: Some(reason.into()), failure: None }
+        WorkbookRunResult { refused: Some(reason.into()), failure: None }
     }
 
     /// How a run ended and what the platform failed with, undefined without
@@ -311,7 +311,7 @@ impl RunOutcome {
             Some((failure, value)) => (Some(failure), value),
             None => (None, wasm_bindgen::JsValue::UNDEFINED),
         };
-        (RunOutcome { refused: None, failure }, value)
+        (WorkbookRunResult { refused: None, failure }, value)
     }
 }
 
@@ -390,11 +390,11 @@ pub struct ReportedNotRun {
     pub reason: String,
 }
 
-/// The end of the report of a run
+/// The last line of the report of a run
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
-pub struct RunReportEnd {
+pub struct RunReportSummary {
     /// The error of the run itself, e.g. a script that can't be planned; a failed script reports its own
     pub run_error: Option<String>,
     /// The scripts that the run reports and that have no outcome, with the reason
@@ -406,14 +406,14 @@ pub struct RunReportEnd {
     pub not_run_count: u32,
 }
 
-impl RunReportEnd {
+impl RunReportSummary {
     /// The end of the report of a run as the host saw it
     pub fn of(input: RunReportInput) -> Self {
         let outcomes: Vec<(String, report::ReportedScriptOutcome)> =
             input.outcomes.into_iter().map(|script| (script.script, script.outcome.into())).collect();
         let end = report::RunEnd { refused: input.refused, failure: input.failure, interrupted: input.interrupted };
         let report = report::finish_run_report(&input.selected, &outcomes, &end);
-        RunReportEnd {
+        RunReportSummary {
             run_error: report.run_error,
             not_run: report.not_run.into_iter().map(|(script, reason)| ReportedNotRun { script, reason }).collect(),
             ok: report.ok,

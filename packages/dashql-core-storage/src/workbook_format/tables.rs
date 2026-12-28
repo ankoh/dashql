@@ -16,7 +16,7 @@ use serde_json::{json, Value};
 use dashql_core::error::{Error, Result};
 
 use crate::workbook_format::bundle::{
-    assemble_workbook_bundle, check_workbook_bundle, read_workbook_bundle_head, DataFileData, ScriptData,
+    assemble_workbook_bundle, check_workbook_bundle, read_workbook_bundle_head, DataFileData, ScriptFile,
     WorkbookBundle, WorkbookBundleResult,
 };
 use crate::workbook_format::files::nfc;
@@ -858,8 +858,8 @@ pub fn workbook_tables_to_bundle<B: Clone>(
         }
     }
     let head = read_workbook_bundle_head(&mut folder, error_prefix)?;
-    let script_data: Vec<ScriptData> =
-        scripts.iter().map(|script| ScriptData::new(script.name.clone(), script.text.clone())).collect();
+    let script_data: Vec<ScriptFile> =
+        scripts.iter().map(|script| ScriptFile::new(script.name.clone(), script.text.clone())).collect();
     // The data tables by name, the first of a name wins
     let mut data_files: HashMap<&str, &DataTableFile<B>> = HashMap::with_capacity(tables.data.len());
     for (name, file) in &tables.data {

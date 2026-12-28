@@ -335,7 +335,7 @@ describe('DashboardCard', () => {
         ));
         const button = () => container.querySelector<HTMLButtonElement>('[data-testid="dashboard-card-run"]')!;
 
-        // Without a result the card runs and may read cached results
+        // Without a result the card runs and may read stored results
         render(null, true);
         expect(button().dataset.runAction).toBe('run');
         act(() => button().click());

@@ -1,7 +1,7 @@
 //! The views of the storage writer: the statistics of a key, the blocked workbooks and the failed writes, as JS objects
 //! (`serde-wasm-bindgen`) with TypeScript declarations in the generated `.d.ts` (`tsify`). See docs/design/dashql_core.md.
 
-use dashql_core_storage::storage::{Blocked, FailedWrite, WriteStatistics};
+use dashql_core_storage::storage::{BlockReason, FailedWrite, WriteStatistics};
 use serde::Serialize;
 use tsify::Tsify;
 use wasm_bindgen::prelude::*;
@@ -64,13 +64,13 @@ pub struct BlockedWorkbookView {
     pub reason: StorageBlockReason,
 }
 
-impl From<&(String, Blocked)> for BlockedWorkbookView {
-    fn from((workbook_id, why): &(String, Blocked)) -> Self {
+impl From<&(String, BlockReason)> for BlockedWorkbookView {
+    fn from((workbook_id, why): &(String, BlockReason)) -> Self {
         let reason = match why {
-            Blocked::ChangedOnDisk => StorageBlockReason::ChangedOnDisk,
-            Blocked::Checking => StorageBlockReason::Checking,
-            Blocked::Replacing => StorageBlockReason::Replacing,
-            Blocked::Moving => StorageBlockReason::Moving,
+            BlockReason::ChangedOnDisk => StorageBlockReason::ChangedOnDisk,
+            BlockReason::Checking => StorageBlockReason::Checking,
+            BlockReason::Replacing => StorageBlockReason::Replacing,
+            BlockReason::Moving => StorageBlockReason::Moving,
         };
         BlockedWorkbookView { workbook_id: workbook_id.clone(), reason }
     }

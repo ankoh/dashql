@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { inputConsumerScripts, workbookInputLiteral, type WorkbookInput } from '@akohn/dashql/platform/workbook/workbook_inputs';
-import { useRuntime, useWorkbookExecution, useWorkbookInputs, useWorkbookRun } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbookRunner, useWorkbookInputs, useWorkbookRun } from '@akohn/dashql-react/hooks';
 
 const NO_INPUTS: ReadonlySet<string> = new Set();
 
@@ -11,12 +11,12 @@ const NO_INPUTS: ReadonlySet<string> = new Set();
 /// of a value of a control, and the inputs whose run is active: the runtime holds them while the run that applies their
 /// change runs or waits, so every view of the workbook agrees.
 export function useApplyWorkbookInput(workbookId: string, modifyWorkbookScripts: ModifyWorkbookScripts) {
-    const execution = useWorkbookExecution(workbookId);
+    const runner = useWorkbookRunner(workbookId);
     const inputs = useWorkbookInputs(workbookId);
     const inputsRef = React.useRef(inputs);
     inputsRef.current = inputs;
-    const executionRef = React.useRef(execution);
-    executionRef.current = execution;
+    const runnerRef = React.useRef(runner);
+    runnerRef.current = runner;
 
     const busy = useWorkbookRun(workbookId)?.busyInputs;
     const busyInputs = React.useMemo(() => busy == null || busy.length === 0 ? NO_INPUTS : new Set(busy), [busy]);
@@ -31,7 +31,7 @@ export function useApplyWorkbookInput(workbookId: string, modifyWorkbookScripts:
         const outcome = modifyWorkbookScripts({ kind: 'setWorkbookInput', value: { name, literal, scriptKeys: inputConsumerScripts(input) } });
         // E.g. a script can't hold the value, the runtime logs why
         if (!outcome.ok) return;
-        executionRef.current.start({ inputs: [name] });
+        runnerRef.current.start({ inputs: [name] });
     }, [modifyWorkbookScripts]);
     return { apply, literalOf, busyInputs };
 }

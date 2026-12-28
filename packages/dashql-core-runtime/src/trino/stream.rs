@@ -36,7 +36,7 @@ use crate::host::signal::Notify;
 use crate::host::{timeout, Host};
 use crate::http::FetchOutcome;
 use crate::query::progress::EngineProgressPayload;
-use crate::query::{QueryControls, QueryExecutionMetrics, QueryExecutionProgress};
+use crate::query::{ProfileViewers, QueryExecutionMetrics, QueryExecutionProgress};
 use crate::time::Millis;
 
 /// Fetch the QueryInfo again after this long while a stage whose tasks are done has no operator summaries yet
@@ -119,7 +119,7 @@ pub struct TrinoQuery<'a, H, T> {
     host: &'a H,
     transport: &'a T,
     /// Say whether the profile is shown
-    controls: &'a QueryControls,
+    profile_viewers: &'a ProfileViewers,
     options: TrinoQueryOptions,
     state: RefCell<QueryState>,
     /// A response arrived, more stages may be done
@@ -189,8 +189,8 @@ pub fn derive_progress(
 }
 
 impl<'a, H: Host, T: TrinoTransport> TrinoQuery<'a, H, T> {
-    pub fn new(host: &'a H, transport: &'a T, controls: &'a QueryControls, options: TrinoQueryOptions) -> Self {
-        Self { host, transport, controls, options, state: RefCell::default(), progressed: Notify::default() }
+    pub fn new(host: &'a H, transport: &'a T, profile_viewers: &'a ProfileViewers, options: TrinoQueryOptions) -> Self {
+        Self { host, transport, profile_viewers, options, state: RefCell::default(), progressed: Notify::default() }
     }
 
     /// The schema of the result, once it is known
@@ -225,7 +225,7 @@ impl<'a, H: Host, T: TrinoTransport> TrinoQuery<'a, H, T> {
                 Either::Right((Ok(never), _)) => match never {},
             }
         }
-        if self.controls.profile_shown() && self.state.borrow().has_stages {
+        if self.profile_viewers.profile_shown() && self.state.borrow().has_stages {
             let info = self.read_final_query_info(&report);
             if let Some(read) = timeout(self.host, QUERY_INFO_FINAL_TIMEOUT_MS as f64, info).await {
                 read?;
@@ -367,7 +367,7 @@ impl<'a, H: Host, T: TrinoTransport> TrinoQuery<'a, H, T> {
                 // Trino may still wait for the final infos of the tasks, look again shortly
                 match timeout(self.host, QUERY_INFO_RETRY_MS as f64, more).await {
                     Some(done) => covered = done,
-                    None if self.controls.profile_shown() => {}
+                    None if self.profile_viewers.profile_shown() => {}
                     None => {
                         incomplete = false;
                         continue;
@@ -383,7 +383,7 @@ impl<'a, H: Host, T: TrinoTransport> TrinoQuery<'a, H, T> {
     /// Wait until more stages are done than a number and the profile is shown, for none until there are stages
     async fn more_done_stages(&self, than: Option<usize>) -> Option<usize> {
         self.progressed.until(|| self.done_stages() > than).await;
-        self.controls.until_profile_shown().await;
+        self.profile_viewers.until_profile_shown().await;
         self.done_stages().max(than)
     }
 

@@ -179,7 +179,7 @@ export const DashboardCard = React.memo(function DashboardCard(props: DashboardC
     // A visualized card shows a query, the tag can be on a statement before the last one
     const visualizable = visualizeQuery != null || script.annotations.lastStatementIsQuery === true;
     const notVisualizable = 'Only a query is visualized';
-    // One button runs the card: a card without a result runs and may read cached results, a card with a result
+    // One button runs the card: a card without a result runs and may read stored results, a card with a result
     // refreshes without them, a running card stops
     const running = query != null && !queryIsDone(query.status);
     const hasResult = query?.status === QueryExecutionStatus.SUCCEEDED;

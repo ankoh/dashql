@@ -34,14 +34,14 @@ use crate::workbook_format::validation::{
 
 /// A script file
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScriptData {
+pub struct ScriptFile {
     /// The file name in `scripts/`
     pub name: String,
     /// The text
     pub sql: String,
 }
 
-impl ScriptData {
+impl ScriptFile {
     /// A script file
     pub fn new(name: impl Into<String>, sql: impl Into<String>) -> Self {
         Self { name: name.into(), sql: sql.into() }
@@ -93,7 +93,7 @@ pub struct WorkbookBundle<B> {
     /// The catalogs of the connections of the workbook
     pub catalogs: Vec<WorkbookBundleCatalog>,
     /// The script files
-    pub scripts: Vec<ScriptData>,
+    pub scripts: Vec<ScriptFile>,
     /// The attachments
     pub data: Vec<DataFileData<B>>,
     /// The stored results of the scripts of an exported workbook, never written to the workbook folder
@@ -127,7 +127,7 @@ fn first_connection_id(workbook: &WorkbookData) -> &str {
 pub fn assemble_workbook_bundle<B>(
     workbook: WorkbookData,
     catalogs: Vec<WorkbookBundleCatalog>,
-    scripts: Vec<ScriptData>,
+    scripts: Vec<ScriptFile>,
     data: Vec<DataFileData<B>>,
 ) -> WorkbookBundle<B> {
     let names: Vec<String> = scripts.iter().map(|script| script.name.clone()).collect();
@@ -143,7 +143,7 @@ pub fn assemble_workbook_bundle<B>(
 /// scripts and the attachments of the bundle are in natural order.
 pub fn read_workbook_bundle<B>(
     stored: &WorkbookData,
-    mut scripts: Vec<ScriptData>,
+    mut scripts: Vec<ScriptFile>,
     catalogs: Vec<WorkbookBundleCatalog>,
     mut data: Vec<DataFileData<B>>,
 ) -> WorkbookBundle<B> {

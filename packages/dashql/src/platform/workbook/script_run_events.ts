@@ -6,10 +6,10 @@ import { LoggableException } from '../logger/logger.js';
 // `packages/dashql-core-runtime/src/workbook_run`): `Runtime.runWorkbook`, `runScript` and `stopRun`, the `run`
 // slice of a workbook. These are the types that the listeners of runs read.
 
-/// What happens to a script in a run. A script of the plan is `planned`, or `cached`, or `skipped`, or `failed` if a run
-/// of the workbook can't plan it. A planned script that starts is then `done`, `failed` or `cancelled`. A planned script
-/// that follows a script that failed is `blocked`. A planned script that never starts, e.g. because the run stopped
-/// first, gets no further event.
+/// What happens to a script in a run. A script of the plan is `planned`, or `reused`, or `skipped`, or `failed` if a
+/// run of the workbook can't plan it. A planned script that starts is then `done`, `failed` or `cancelled`. A planned
+/// script that follows a script that failed is `blocked`. A planned script that never starts, e.g. because the run
+/// stopped first, gets no further event.
 export type ScriptRunEvent =
     /// It runs once the scripts that it follows in the plan are done
     | { type: 'planned'; follows: string[] }

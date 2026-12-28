@@ -1322,7 +1322,7 @@ trait HeldUpdate {
     fn outcome_is_held(&self) -> bool;
 }
 
-impl HeldUpdate for dashql_core_runtime::workbook::WorkbookOutcome {
+impl HeldUpdate for dashql_core_runtime::workbook::WorkbookChange {
     fn outcome_is_held(&self) -> bool {
         self.changed && self.editor_update.is_none()
     }

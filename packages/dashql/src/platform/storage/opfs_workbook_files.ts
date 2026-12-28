@@ -4,7 +4,7 @@ import { directoryAt, isNotFound, moveFile, removeEntry } from './directory_file
 import {
     type DataFile,
     type DataFileContent,
-    type ScriptData,
+    type ScriptFile,
     type WorkbookData,
     type WorkbookFiles,
     STORAGE_ATTACHMENTS_FOLDER,
@@ -68,12 +68,12 @@ export class OPFSWorkbookFiles implements WorkbookFiles {
         }
     }
 
-    async loadScripts(workbookId: string): Promise<ScriptData[]> {
+    async loadScripts(workbookId: string): Promise<ScriptFile[]> {
         const scriptsDir = await directoryAt(this.root, this.workbookPath(workbookId, STORAGE_SCRIPTS_FOLDER), false);
         if (scriptsDir == null) {
             return [];
         }
-        const scripts: ScriptData[] = [];
+        const scripts: ScriptFile[] = [];
 
         for await (const [name, handle] of scriptsDir.entries()) {
             if (handle.kind === 'directory') {

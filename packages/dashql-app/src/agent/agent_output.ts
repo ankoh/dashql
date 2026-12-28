@@ -6,7 +6,7 @@ import type * as core from '@akohn/dashql';
 
 import { makeArrowValueFormatter } from '@akohn/dashql/platform/compute/arrow_formatter';
 import { kpiAgainst, kpiBase, kpiChangeText, type KpiReading } from '@akohn/dashql/platform/workbook/kpi_reading';
-import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
+import type { RunReportEvent } from '@akohn/dashql/platform/workbook/run_events';
 import type { CardCaption } from '@akohn/dashql/platform/workbook/script_types';
 import { countOf } from '../utils/count.js';
 
@@ -16,7 +16,7 @@ export function seconds(ms: number): string {
 }
 
 /// The summary of a run in one line, e.g. `2 ok, 1 failed, 1 not run`
-export function summaryText(finished: Extract<RunEvent, { type: 'run_finished' }>, separator = ', '): string {
+export function summaryText(finished: Extract<RunReportEvent, { type: 'run_finished' }>, separator = ', '): string {
     const parts = [
         finished.ok > 0 || finished.failed + finished.cancelled + finished.notRun === 0 ? `${finished.ok} ok` : null,
         finished.failed > 0 ? `${finished.failed} failed` : null,
@@ -105,7 +105,7 @@ export class RunText {
         private readonly rows: number,
     ) { }
 
-    event(event: RunEvent): void {
+    event(event: RunReportEvent): void {
         switch (event.type) {
             case 'run_started':
                 this.reported = new Set(event.scripts);

@@ -21,7 +21,7 @@ use dashql_core_runtime::planner::session_inputs::{collect_session_inputs, Input
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{new_catalog, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::{
-    start_run, PinnedResult, RunHost, RunKind, RunOptions, RunState, ScriptEvent, StatementRequest, StatementTrace,
+    start_run, PinnedResult, RunHost, RunKind, RunOptions, RunState, ScriptRunEvent, StatementRequest, StatementTrace,
 };
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -154,12 +154,12 @@ impl RunHost for RecordingHost {
     }
     fn workbook_changed(&self, _effects: Vec<WorkbookEffect>, _analyzed: bool) {}
     fn state(&self, _state: &RunState) {}
-    fn script_event(&self, file: &str, event: &ScriptEvent) {
+    fn script_event(&self, file: &str, event: &ScriptRunEvent) {
         let what = match event {
-            ScriptEvent::Skipped { reason, .. } => format!("skipped: {reason}"),
-            ScriptEvent::Failed { failure } => format!("failed: {}", failure.message),
-            ScriptEvent::Blocked { by, message } => format!("blocked by {by}: {message}"),
-            ScriptEvent::Cancelled => "cancelled".to_string(),
+            ScriptRunEvent::Skipped { reason, .. } => format!("skipped: {reason}"),
+            ScriptRunEvent::Failed { failure } => format!("failed: {}", failure.message),
+            ScriptRunEvent::Blocked { by, message } => format!("blocked by {by}: {message}"),
+            ScriptRunEvent::Cancelled => "cancelled".to_string(),
             _ => return,
         };
         self.events.borrow_mut().push((file.to_string(), what));

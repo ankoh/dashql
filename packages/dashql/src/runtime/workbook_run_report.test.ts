@@ -7,7 +7,7 @@ import type { HyperDB } from '../platform/hyperdb/hyperdb_wasm.js';
 import { createQueryResponseStreamMetrics, type QueryExecutionResponseStream } from '../platform/query/query_execution_state.js';
 import { tableFromArrays } from '../platform/testing/arrow_fixtures.js';
 import { openTestHyperDB } from '../platform/testing/test_hyperdb.js';
-import type { RunEvent } from '../platform/workbook/run_events.js';
+import type { RunReportEvent } from '../platform/workbook/run_events.js';
 import { createTestRuntime, type TestRuntime } from './testing/test_runtime.js';
 import { runWorkbookReported } from './workbook_run_report.js';
 
@@ -23,7 +23,7 @@ describe('a reported run of a workbook', () => {
     });
 
     /// Run a workbook of one script whose connection answers with five rows, the events that carry `rows` rows
-    async function runEvents(rows: number, connecting = false): Promise<RunEvent[]> {
+    async function runEvents(rows: number, connecting = false): Promise<RunReportEvent[]> {
         database = await openTestHyperDB('workbook_run_report_test');
         const rt = await createTestRuntime({ computeDatabase: database });
         runtime = rt;
@@ -37,7 +37,7 @@ describe('a reported run of a workbook', () => {
         const connectionId = crypto.randomUUID();
         await rt.addConnection({ connectionId, params: { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams, channel: { executeQuery: async () => stream }, health: connecting ? ConnectionHealth.CONNECTING : ConnectionHealth.ONLINE });
         const workbook = rt.addWorkbook(connectionId, [['five.sql', 'select n from numbers']], { name: 'report' });
-        const events: RunEvent[] = [];
+        const events: RunReportEvent[] = [];
         await runWorkbookReported(rt, workbook, {
             scripts: [],
             refresh: false,
@@ -55,7 +55,7 @@ describe('a reported run of a workbook', () => {
         const params = { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams;
         await rt.addConnection({ connectionId, params, channel: { executeQuery: vi.fn() }, health: ConnectionHealth.ONLINE });
         const workbook = rt.addWorkbook(connectionId, [['a.sql', 'select 1'], ['b.sql', 'select 2'], ['c.sql', '/** @manual */ select 3']], { name: 'report' });
-        const events: RunEvent[] = [];
+        const events: RunReportEvent[] = [];
         const report = (scripts: string[]) => runWorkbookReported(rt, workbook, {
             scripts,
             refresh: false,
@@ -75,10 +75,10 @@ describe('a reported run of a workbook', () => {
     });
 
     /// The script that such a run reports as done
-    async function run(rows: number): Promise<Extract<RunEvent, { type: 'script_done' }>> {
+    async function run(rows: number): Promise<Extract<RunReportEvent, { type: 'script_done' }>> {
         const done = (await runEvents(rows)).find(event => event.type === 'script_done');
         expect(done).toBeDefined();
-        return done as Extract<RunEvent, { type: 'script_done' }>;
+        return done as Extract<RunReportEvent, { type: 'script_done' }>;
     }
 
     it('reports the first rows of a result in its order, read from the compute database', async () => {

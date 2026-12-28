@@ -13,7 +13,7 @@ import {
     type DataFile,
     type DataFileContent,
     type ExpectedStamp,
-    type ScriptData,
+    type ScriptFile,
     type StorageManifest,
     type WorkbookData,
     type WorkbookFiles,
@@ -459,7 +459,7 @@ export class AppStorage implements core.RuntimeStorage {
         await this.workbookFolder(workbookId)?.saveGitignore(workbookId, text);
     }
 
-    async loadScripts(workbookId: string): Promise<ScriptData[]> {
+    async loadScripts(workbookId: string): Promise<ScriptFile[]> {
         return await this.filesOf(workbookId).loadScripts(workbookId);
     }
 

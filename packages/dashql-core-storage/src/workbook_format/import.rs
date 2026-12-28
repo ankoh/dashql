@@ -12,7 +12,7 @@ use dashql_core::error::{Error, Result};
 
 use crate::workbook_format::bundle::{
     assemble_workbook_bundle, check_workbook_bundle, is_bundle_catalog_path, read_workbook_bundle_head, DataFileData,
-    ScriptData, WorkbookBundle, WorkbookBundleResult,
+    ScriptFile, WorkbookBundle, WorkbookBundleResult,
 };
 use crate::workbook_format::layout::{
     validate_data_file_name, DRAFT_SCRIPT_FILE, STORAGE_ATTACHMENTS_FOLDER, STORAGE_SCRIPTS_FOLDER,
@@ -291,7 +291,7 @@ pub struct FolderArchiveFiles<B> {
     /// The texts of the top-level files and the catalog files, by their path in the plan
     pub texts: Vec<(String, String)>,
     /// The scripts in the order of the plan
-    pub scripts: Vec<ScriptData>,
+    pub scripts: Vec<ScriptFile>,
     /// The attachments in the order of the plan
     pub data: Vec<DataFileData<B>>,
     /// The results in the order of the plan

@@ -30,7 +30,7 @@ use std::rc::{Rc, Weak};
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as RuntimeAnalyzeOptions;
 use dashql_core_runtime::connections::{ConnectionAction, ConnectionChannel, DetailedError};
 use dashql_core_runtime::executor::{
-    ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, HostTable, QueryControls, QueryEvent, QueryFailure,
+    ChannelMessage, ExecutorHost, ExecutorRun, FailureKind, HostTable, ProfileViewers, QueryEvent, QueryFailure,
     QueryId, QueryOutcome, QueryRequest, QueryTarget, ResultRequest,
 };
 use dashql_core_runtime::handles::Handle;
@@ -191,7 +191,7 @@ struct ChannelQuery<'a> {
 /// analysis of its result, the write of its stored result); the runs of the connections know it weakly. Its
 /// token is the one cancellation of the query: a cancel, a reset of its connection and a caller that stops waiting
 /// cancel it, before the executor runs the query or while it does, and the executor stops a channel of the host with
-/// it, also one that still opens the query. Its controls count the views of its profile from the start. The run owns
+/// it, also one that still opens the query. It counts the views of its profile from the start. The run owns
 /// its result table, the history and the analysis take handles of their own; once the last holder lets go, the run
 /// releases its tables and the platform forgets the channel of the query.
 pub(crate) struct QueryRun {
@@ -209,12 +209,12 @@ pub(crate) struct QueryRun {
     channel: RefCell<Option<ConnectionChannel>>,
     /// The query for a channel of the host (`ChannelQuery`), null for the channels that the module speaks
     channel_query: RefCell<JsValue>,
-    /// The views of the profile of the query
-    controls: QueryControls,
+    /// The views that show the profile of the query
+    profile_viewers: ProfileViewers,
     /// What the caller hears
     caller: QueryCaller,
     /// The tables and the steps of the query
-    state: RefCell<RunState>,
+    state: RefCell<QueryRunState>,
     platform: JsPlatform,
 }
 
@@ -229,7 +229,7 @@ struct QueryCaller {
 
 /// The tables and the steps of a query
 #[derive(Default)]
-struct RunState {
+struct QueryRunState {
     /// The table that the parts of the result stream into
     table: Option<Handle>,
     /// The result table once it is finished, the run owns it
@@ -299,8 +299,8 @@ impl ExecutorRun for QueryRun {
         &self.token
     }
 
-    fn controls(&self) -> &QueryControls {
-        &self.controls
+    fn profile_viewers(&self) -> &ProfileViewers {
+        &self.profile_viewers
     }
 }
 
@@ -768,9 +768,9 @@ impl Connections {
                 token: CancellationToken::new(),
                 channel: RefCell::new(None),
                 channel_query: RefCell::new(JsValue::NULL),
-                controls: QueryControls::default(),
+                profile_viewers: ProfileViewers::default(),
                 caller,
-                state: RefCell::new(RunState::default()),
+                state: RefCell::new(QueryRunState::default()),
                 platform: self.platform.clone(),
             });
             // The runs that nobody holds any more leave
@@ -1090,7 +1090,7 @@ impl Connections {
     /// A view starts (1) or stops (-1) showing the profile of a query, before the query started or while it runs
     pub(crate) fn watch_profile(&self, query_id: QueryId, delta: i32) {
         if let Some(run) = self.run_of(query_id) {
-            run.controls.watch_profile(delta);
+            run.profile_viewers.watch_profile(delta);
         }
     }
 }

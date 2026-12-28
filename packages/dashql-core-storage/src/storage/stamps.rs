@@ -2,9 +2,9 @@
 //!
 //! A stamp is the size and the modification time of a file. The writer records the stamp of every script and of the
 //! workbook file that it writes, the restore and the checks of a folder acknowledge what the folder holds. Once a
-//! folder is acknowledged, a write of the writer expects the recorded stamp on disk (`Expect`) and the host refuses it
-//! with an external change when the disk differs. A folder that was never acknowledged is written without a check, a
-//! folder of the storage root never is.
+//! folder is acknowledged, a write of the writer expects the recorded stamp on disk (`ExpectedStamp`) and the host
+//! refuses it with an external change when the disk differs. A folder that was never acknowledged is written without a
+//! check, a folder of the storage root never is.
 //!
 //! Scripts are recorded by `files::file_name_key`: two names that denote the same file on a case-insensitive file
 //! system or in another Unicode normalization share their stamp.
@@ -40,7 +40,7 @@ pub struct FolderListing {
 
 /// What a write expects of the file it replaces
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Expect {
+pub enum ExpectedStamp {
     /// The folder was never acknowledged, the write is not checked
     Any,
     /// The file must not exist
@@ -49,9 +49,9 @@ pub enum Expect {
     Stamp(FileStamp),
 }
 
-impl Expect {
-    fn of(stamp: Option<FileStamp>) -> Expect {
-        stamp.map_or(Expect::Absent, Expect::Stamp)
+impl ExpectedStamp {
+    fn of(stamp: Option<FileStamp>) -> ExpectedStamp {
+        stamp.map_or(ExpectedStamp::Absent, ExpectedStamp::Stamp)
     }
 }
 
@@ -87,18 +87,18 @@ impl FolderStamps {
     }
 
     /// What a write of a script expects on disk
-    pub fn expect_script(&self, workbook_id: &str, name: &str) -> Expect {
+    pub fn expect_script(&self, workbook_id: &str, name: &str) -> ExpectedStamp {
         match self.folders.borrow().get(workbook_id) {
-            Some(folder) => Expect::of(folder.scripts.get(&file_name_key(name)).map(|script| script.stamp)),
-            None => Expect::Any,
+            Some(folder) => ExpectedStamp::of(folder.scripts.get(&file_name_key(name)).map(|script| script.stamp)),
+            None => ExpectedStamp::Any,
         }
     }
 
     /// What a write of the workbook file expects on disk
-    pub fn expect_workbook(&self, workbook_id: &str) -> Expect {
+    pub fn expect_workbook(&self, workbook_id: &str) -> ExpectedStamp {
         match self.folders.borrow().get(workbook_id) {
-            Some(folder) => Expect::of(folder.workbook),
-            None => Expect::Any,
+            Some(folder) => ExpectedStamp::of(folder.workbook),
+            None => ExpectedStamp::Any,
         }
     }
 
@@ -192,7 +192,7 @@ mod tests {
     #[test]
     fn checks_nothing_before_the_folder_is_acknowledged() {
         let stamps = FolderStamps::default();
-        assert_eq!(stamps.expect_script("w", "a.sql"), Expect::Any);
+        assert_eq!(stamps.expect_script("w", "a.sql"), ExpectedStamp::Any);
         assert_eq!(
             stamps.changes("w", &listing(&[("b.sql", 1.0), ("a.sql", 1.0)], Some(1.0))),
             ["a.sql", "b.sql", "dashql-workbook.json"]
@@ -212,8 +212,8 @@ mod tests {
         assert!(stamps.changes("w", &listing(&[("a.sql", 2.0), ("b.sql", 1.0)], Some(3.0))).is_empty());
         let changed = stamps.changes("w", &listing(&[("a.sql", 5.0), ("c.sql", 1.0)], Some(1.0)));
         assert_eq!(changed, ["a.sql", "b.sql", "c.sql", "dashql-workbook.json"]);
-        assert_eq!(stamps.expect_script("w", "c.sql"), Expect::Absent);
-        assert_eq!(stamps.expect_script("w", "a.sql"), Expect::Stamp(stamp(2.0)));
+        assert_eq!(stamps.expect_script("w", "c.sql"), ExpectedStamp::Absent);
+        assert_eq!(stamps.expect_script("w", "a.sql"), ExpectedStamp::Stamp(stamp(2.0)));
     }
 
     #[test]
@@ -222,13 +222,13 @@ mod tests {
         stamps.acknowledge("w", &listing(&[("Query.sql", 1.0)], None));
         // A rename that only changes the case keeps the one entry of the file
         stamps.renamed_script("w", "Query.sql", "query.sql");
-        assert_eq!(stamps.expect_script("w", "QUERY.sql"), Expect::Stamp(stamp(1.0)));
+        assert_eq!(stamps.expect_script("w", "QUERY.sql"), ExpectedStamp::Stamp(stamp(1.0)));
         assert!(stamps.changes("w", &listing(&[("query.sql", 1.0)], None)).is_empty());
         stamps.renamed_script("w", "query.sql", "b.sql");
-        assert_eq!(stamps.expect_script("w", "query.sql"), Expect::Absent);
+        assert_eq!(stamps.expect_script("w", "query.sql"), ExpectedStamp::Absent);
         stamps.deleted_script("w", "b.sql");
-        assert_eq!(stamps.expect_script("w", "b.sql"), Expect::Absent);
+        assert_eq!(stamps.expect_script("w", "b.sql"), ExpectedStamp::Absent);
         stamps.forget("w");
-        assert_eq!(stamps.expect_workbook("w"), Expect::Any);
+        assert_eq!(stamps.expect_workbook("w"), ExpectedStamp::Any);
     }
 }

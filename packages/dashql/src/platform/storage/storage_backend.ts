@@ -67,7 +67,7 @@ export interface WorkbookFiles extends Pick<
     loadWorkbook(workbookId: string): Promise<WorkbookData>;
     /// The script files in any order: the core orders them. The order of the feed is the order of the scripts in the
     /// workbook file.
-    loadScripts(workbookId: string): Promise<ScriptData[]>;
+    loadScripts(workbookId: string): Promise<ScriptFile[]>;
     listDataFiles(workbookId: string): Promise<DataFile[]>;
     loadDataFile(workbookId: string, name: string): Promise<Uint8Array>;
 }
@@ -109,7 +109,7 @@ export class ExternalScriptChangeError extends Error {
 }
 
 // Script data represents a single SQL script
-export interface ScriptData {
+export interface ScriptFile {
     /// The script name, the file name in scripts/ (e.g. "extract.sql")
     name: string;
     /// The sql text

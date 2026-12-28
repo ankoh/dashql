@@ -17,9 +17,9 @@ use dashql_core_storage::restore::{
     AppRestore, LiveConnection, RestoreHost, RestoreOptions, RestoreProgress, RestoredState,
 };
 use dashql_core_storage::storage::{
-    ConnectionsUpdate, Expect, FileStamp, FolderListing, NamedStamp, StorageHost, StorageWriter,
+    ConnectionsUpdate, ExpectedStamp, FileStamp, FolderListing, NamedStamp, StorageHost, StorageWriter,
 };
-use dashql_core_storage::workbook_format::bundle::{DataFileData, ScriptData, WorkbookBundle, WorkbookBundleCatalog};
+use dashql_core_storage::workbook_format::bundle::{DataFileData, ScriptFile, WorkbookBundle, WorkbookBundleCatalog};
 use dashql_core_storage::workbook_format::data::{WorkbookData, WORKBOOK_FORMAT_VERSION};
 use dashql_core_storage::workbook_format::restore::RestoreConnection;
 use dashql_core_storage::workbook_format::validation::WorkbookValidationError;
@@ -102,7 +102,7 @@ impl StorageHost for FakeHost {
         &self,
         workbook_id: &str,
         workbook: &Value,
-        _expect: Expect,
+        _expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError> {
         let mut store = self.store.borrow_mut();
         store.calls.push(format!("manifest:{workbook_id}"));
@@ -115,12 +115,17 @@ impl StorageHost for FakeHost {
         _workbook_id: &str,
         _file_name: &str,
         _text: &str,
-        _expect: Expect,
+        _expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError> {
         Ok(None)
     }
 
-    async fn delete_script(&self, _workbook_id: &str, _file_name: &str, _expect: Expect) -> Result<(), HostError> {
+    async fn delete_script(
+        &self,
+        _workbook_id: &str,
+        _file_name: &str,
+        _expect: ExpectedStamp,
+    ) -> Result<(), HostError> {
         Ok(())
     }
 
@@ -129,8 +134,8 @@ impl StorageHost for FakeHost {
         _workbook_id: &str,
         _from: &str,
         _to: &str,
-        _expect_from: Expect,
-        _expect_to: Expect,
+        _expect_from: ExpectedStamp,
+        _expect_to: ExpectedStamp,
     ) -> Result<(), HostError> {
         Ok(())
     }
@@ -409,7 +414,7 @@ fn restores_a_bundle_into_memory_without_reading_storage() {
     let bundle = WorkbookBundle {
         workbook: WorkbookData::from_json(&file),
         catalogs: Vec::new(),
-        scripts: vec![ScriptData::new("10_last.sql", "SELECT 10"), ScriptData::new("2_first.sql", "SELECT 2")],
+        scripts: vec![ScriptFile::new("10_last.sql", "SELECT 10"), ScriptFile::new("2_first.sql", "SELECT 2")],
         data: vec![DataFileData { name: "orders.parquet".to_string(), bytes: vec![0_u8; 5] }],
         results: Vec::new(),
     };
@@ -441,7 +446,7 @@ fn restores_the_catalogs_of_a_bundle_into_memory() {
             relations: Some("CREATE TABLE db.public.seeded(id integer);".to_string()),
             functions: None,
         }],
-        scripts: vec![ScriptData::new("1.sql", "SELECT 1")],
+        scripts: vec![ScriptFile::new("1.sql", "SELECT 1")],
         data: Vec::new(),
         results: Vec::new(),
     };

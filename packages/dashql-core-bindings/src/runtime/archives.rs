@@ -1,6 +1,6 @@
 //! The files of the imports and exports of workbooks on the platform (docs/design/dashql_core.md).
 //!
-//! The attachments, the cached query results and the entries of `.dashql` archives stay with the host: the module names
+//! The attachments, the stored results and the entries of `.dashql` archives stay with the host: the module names
 //! them by a handle of the handle table and knows their sizes, result data never enters it. The module reads and writes
 //! the texts of a workbook, its workbook file and the rows of the workbook tables (as Arrow IPC, the platform writes and
 //! scans their Parquet files with the embedded Hyper). The ZIP container stays with the platform as well (`archives`).
@@ -13,7 +13,7 @@ use dashql_core_runtime::host::{HostError, LogLevel, OnHost};
 use dashql_core_storage::restore::bundle::BundleFile;
 use dashql_core_storage::storage::FolderStamps;
 use dashql_core_storage::workbook_format::bundle::{
-    catalog_of_files, read_workbook_bundle, DataFileData, ScriptData, WorkbookBundle,
+    catalog_of_files, read_workbook_bundle, DataFileData, ScriptFile, WorkbookBundle,
 };
 use dashql_core_storage::workbook_format::data::WorkbookData;
 use dashql_core_storage::workbook_format::layout::{STORAGE_CATALOG_FUNCTIONS, STORAGE_CATALOG_RELATIONS};
@@ -25,7 +25,7 @@ use crate::host::{field, text, JsPlatform};
 use crate::runtime::storage::restore_view::RestoreScriptFile;
 use crate::runtime::workbooks::view::WorkbookDataFile;
 
-/// A file of the host by handle: an attachment, a cached query result or an entry of an archive
+/// A file of the host by handle: an attachment, a stored result or an entry of an archive
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct HostFile {
     /// The handle of the Blob or the bytes
@@ -92,7 +92,7 @@ pub(crate) async fn read_stored_bundle(
     let stored = WorkbookData::from_json(&super::storage::load_workbook(platform, stamps, workbook_id).await?);
     let scripts: Vec<RestoreScriptFile> =
         items(platform.storage_await("loadScripts", &[text(workbook_id)]).await?, "the scripts")?;
-    let scripts = scripts.into_iter().map(|script| ScriptData::new(script.name, script.sql)).collect();
+    let scripts = scripts.into_iter().map(|script| ScriptFile::new(script.name, script.sql)).collect();
     let listed: Vec<WorkbookDataFile> =
         items(platform.storage_await("listDataFiles", &[text(workbook_id)]).await?, "the data files")?;
     let mut data = Vec::with_capacity(listed.len());

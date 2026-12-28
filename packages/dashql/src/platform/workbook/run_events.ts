@@ -3,7 +3,7 @@
 import type * as arrow from 'apache-arrow';
 
 /// What happens in a run
-export type RunEvent =
+export type RunReportEvent =
     /// The run starts, with the scripts that it reports results of: the named ones, every one by default
     | { type: 'run_started'; scripts: string[] }
     /// A connection that statements run on can't be used, by its label, e.g. `trino http://localhost:8080`

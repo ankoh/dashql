@@ -14,7 +14,7 @@ import { createTestConnection } from '@akohn/dashql/runtime/testing/connection_f
 import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { StorageProvider } from '../storage/storage_provider.js';
 import { analyzeWorkbook } from '@akohn/dashql/runtime/testing/test_runtime';
-import { useComputeReady, useRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
+import { useComputeReady, useRuntime, useWorkbookRunner } from '@akohn/dashql-react/hooks';
 import { TestRuntime } from '../tests/test_runtime.js';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 
@@ -77,19 +77,19 @@ function fixture(workbookId: string, deferStream = false) {
 }
 
 type Fixture = ReturnType<typeof fixture>;
-type Execution = ReturnType<typeof useWorkbookExecution>;
+type Runner = ReturnType<typeof useWorkbookRunner>;
 
-function Consumer(props: { workbookId: string; capture: (execution: Execution) => void }) {
-    const execution = useWorkbookExecution(props.workbookId);
+function Consumer(props: { workbookId: string; capture: (runner: Runner) => void }) {
+    const runner = useWorkbookRunner(props.workbookId);
     const computeReady = useComputeReady();
-    React.useLayoutEffect(() => { if (computeReady) props.capture(execution); });
+    React.useLayoutEffect(() => { if (computeReady) props.capture(runner); });
     return null;
 }
 
 /// Captures the run of a workbook also before the compute database is set up
-function EarlyConsumer(props: { capture: (execution: Execution) => void }) {
-    const execution = useWorkbookExecution('first');
-    React.useLayoutEffect(() => props.capture(execution));
+function EarlyConsumer(props: { capture: (runner: Runner) => void }) {
+    const runner = useWorkbookRunner('first');
+    React.useLayoutEffect(() => props.capture(runner));
     return null;
 }
 
@@ -115,14 +115,14 @@ describe('the runs of workbooks in the app', () => {
     let container: HTMLDivElement;
     let root: Root;
     let fixtures: Fixture[];
-    let current: Execution;
-    let observer: Execution;
-    let early: Execution | null = null;
+    let current: Runner;
+    let observer: Runner;
+    let early: Runner | null = null;
     let observerCommits = 0;
     let backend: TestAppStorage;
     let setupDatabase: () => Promise<EmbeddedComputeDatabase>;
-    const capture = (execution: Execution) => { current = execution; };
-    const captureObserver = (execution: Execution) => { observer = execution; observerCommits += 1; };
+    const capture = (runner: Runner) => { current = runner; };
+    const captureObserver = (runner: Runner) => { observer = runner; observerCommits += 1; };
 
     beforeEach(() => {
         fixtures = [fixture('first'), fixture('second')];
@@ -154,7 +154,7 @@ describe('the runs of workbooks in the app', () => {
                             <SeedRuntime fixtures={fixtures}>
                                 {showConsumer ? <Consumer key={workbookId} workbookId={workbookId} capture={capture} /> : null}
                                 <Consumer workbookId="first" capture={captureObserver} />
-                                <EarlyConsumer capture={execution => { early = execution; }} />
+                                <EarlyConsumer capture={runner => { early = runner; }} />
                             </SeedRuntime>
                         </TestRuntime> : <></>}
                     </EmbeddedDatabaseProvider>

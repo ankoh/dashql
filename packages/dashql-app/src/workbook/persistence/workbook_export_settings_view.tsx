@@ -40,7 +40,7 @@ export interface WorkbookExportSettings {
     withCatalog: boolean;
     withLoginHint: boolean;
     preserveUUIDs: boolean;
-    /// Carry the cached query results of the scripts, only a file of the workbook does
+    /// Carry the stored results of the scripts, only a file of the workbook does
     withQueryResults?: boolean;
 }
 
@@ -53,7 +53,7 @@ interface Props {
     setSettings: (s: WorkbookExportSettings) => void;
     /// Show the toggles of the UUIDs and the catalog, an export of a single connection has neither
     withWorkbookParts?: boolean;
-    /// Offer the toggle of the query results, with a line below it, e.g. how many scripts have a cached result
+    /// Offer the toggle of the query results, with a line below it, e.g. how many scripts have a stored result
     queryResults?: { hint: string | null };
     /// Offer the choice of the view that the workbook opens in. It changes the workbook, like the bookmark beside the
     /// view switch of the workbook bar.

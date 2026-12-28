@@ -137,7 +137,7 @@ pub fn catalog_tables_from_hyper_cloud(
 
 /// A database that an update reads
 #[derive(Debug, Clone, PartialEq, Eq)]
-struct Target {
+struct TargetDatabase {
     /// The database that its relations are named with, the alias of an attached database
     database_name: String,
     /// The path
@@ -148,7 +148,7 @@ struct Target {
     query: Result<CatalogQuery, String>,
 }
 
-impl Target {
+impl TargetDatabase {
     /// The name of the database in the errors
     fn label(&self) -> &str {
         if self.database_name.is_empty() {
@@ -195,7 +195,7 @@ impl Target {
 #[derive(Debug)]
 pub struct HyperCatalogUpdate {
     /// The databases that the update reads
-    targets: Vec<Target>,
+    targets: Vec<TargetDatabase>,
     /// Does the update refresh the whole catalog? It asks about relations otherwise.
     full: bool,
     /// Does the update read only the functions?
@@ -266,7 +266,7 @@ impl HyperCatalogUpdate {
                 if functions_only || relations.as_ref().is_some_and(Vec::is_empty) {
                     return None;
                 }
-                let mut target = Target { database_name, path, relations, query: Err(String::new()) };
+                let mut target = TargetDatabase { database_name, path, relations, query: Err(String::new()) };
                 target.query = if !attached.is_empty() && target.database_name.trim().is_empty() {
                     Err("Attached databases require a non-empty alias for catalog refresh".to_string())
                 } else if alias_counts.get(&target.database_name).copied().unwrap_or(0) > 1 {

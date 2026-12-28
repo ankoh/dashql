@@ -10,9 +10,9 @@
 //! behind. A task that failed keeps its place, the later tasks of its files wait for it.
 //!
 //! A stopped writer writes nothing more: another tab took over the app (`hand_over`), or the app restarts. A blocked
-//! workbook keeps its tasks pending while something else owns its files (`Blocked`): a write that would overwrite a file
-//! that changed outside the app blocks its workbook until the host decided between the disk and the app, a check of a
-//! folder, an import that replaces the workbook and a move of its files block it as well. Blocks of a workbook may
+//! workbook keeps its tasks pending while something else owns its files (`BlockReason`): a write that would overwrite a
+//! file that changed outside the app blocks its workbook until the host decided between the disk and the app, a check
+//! of a folder, an import that replaces the workbook and a move of its files block it as well. Blocks of a workbook may
 //! overlap, each ends on its own and the tasks run once none is left. Nothing passes a stopped writer or a block, also
 //! not a flush when the page hides.
 //!
@@ -43,7 +43,7 @@ use super::keys::{
     script_rename_key, workbook_attachment_list_key, workbook_connection_copy_key, workbook_creation_key,
     workbook_drive_link_key, workbook_file_key, workbook_script_list_key,
 };
-use super::stamps::{Expect, FolderStamps};
+use super::stamps::{ExpectedStamp, FolderStamps};
 use super::workbook_file::{
     attachments_patch, created_workbook_file, drive_link_patch, properties_patch, same_file, upsert_connection_entry,
     CreatedWorkbook,
@@ -231,7 +231,7 @@ impl WriteTask {
 
 /// Why the writes of a workbook wait
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Blocked {
+pub enum BlockReason {
     /// A write would overwrite a file that changed outside the app, the host asks the user. The writer blocks the
     /// workbook itself, once until the host unblocks it.
     ChangedOnDisk,
@@ -263,7 +263,7 @@ pub struct WriterStatus {
     /// Another tab took over the app, nothing is written any more
     pub stopped: bool,
     /// The blocked workbooks by id, once for every block
-    pub blocked: Vec<(String, Blocked)>,
+    pub blocked: Vec<(String, BlockReason)>,
     /// The failed keys in the order they were scheduled
     pub failed: Vec<FailedWrite>,
 }
@@ -448,7 +448,7 @@ struct State {
     /// Nothing is written any more
     stopped: bool,
     /// The blocks of the workbooks that are blocked, a reason stands there once for every block that didn't end yet
-    blocks: BTreeMap<String, Vec<Blocked>>,
+    blocks: BTreeMap<String, Vec<BlockReason>>,
     /// The failures of the keys whose tasks failed last
     failures: HashMap<String, Failure>,
     /// Did the blocks or the failures change since the host was told?
@@ -488,9 +488,9 @@ impl State {
     }
 
     /// Block a workbook. A change outside the app blocks it once.
-    fn block(&mut self, workbook_id: &str, why: Blocked) {
+    fn block(&mut self, workbook_id: &str, why: BlockReason) {
         let blocks = self.blocks.entry(workbook_id.to_string()).or_default();
-        if why == Blocked::ChangedOnDisk && blocks.contains(&why) {
+        if why == BlockReason::ChangedOnDisk && blocks.contains(&why) {
             return;
         }
         blocks.push(why);
@@ -499,7 +499,7 @@ impl State {
     }
 
     /// End one block of a workbook. Once none is left, its pending tasks wait for their debounce duration again.
-    fn unblock(&mut self, workbook_id: &str, why: Blocked) {
+    fn unblock(&mut self, workbook_id: &str, why: BlockReason) {
         let Some(blocks) = self.blocks.get_mut(workbook_id) else { return };
         let Some(position) = blocks.iter().position(|block| *block == why) else { return };
         blocks.remove(position);
@@ -799,7 +799,7 @@ impl State {
                     "file changed outside the app, holding the write",
                     &[("key", &key), ("workbookId", &workbook_id), ("file", &file)],
                 );
-                self.block(&workbook_id, Blocked::ChangedOnDisk);
+                self.block(&workbook_id, BlockReason::ChangedOnDisk);
                 if self.is_subsumed(seq, &key, &pending.files) {
                     // A newer task with the same key was scheduled while this one ran
                     let resolver = pending.resolver.take();
@@ -1062,7 +1062,7 @@ async fn save_script_file<H: StorageHost>(
     workbook_id: &str,
     file_name: &str,
     text: &str,
-    expect: Expect,
+    expect: ExpectedStamp,
 ) -> Result<(), HostError> {
     let write = shared.host.save_script(workbook_id, file_name, text, expect);
     let stamp = timed_write(shared, &script_key(workbook_id, file_name), text.len(), write).await?;
@@ -1224,7 +1224,7 @@ async fn execute<H: StorageHost>(shared: &Rc<Shared<H>>, key: &str, task: &Write
             let expect_from = stamps.expect_script(workbook_id, from);
             // A rename that only changes the case or the Unicode form of a name moves the file onto itself
             let expect_to = if file_name_key(from) == file_name_key(to) {
-                Expect::Any
+                ExpectedStamp::Any
             } else {
                 stamps.expect_script(workbook_id, to)
             };
@@ -1320,12 +1320,12 @@ impl<H: StorageHost> StorageWriter<H> {
 
     /// Block a workbook: its writes stay pending, also those scheduled meanwhile, until every block of it ended. A task
     /// that runs already finishes, see `wait_for_running_writes`.
-    pub fn block(&self, workbook_id: &str, why: Blocked) {
+    pub fn block(&self, workbook_id: &str, why: BlockReason) {
         update(&self.shared, |state| state.block(workbook_id, why));
     }
 
     /// End one block of a workbook. Once none is left, its pending tasks wait for their debounce duration again.
-    pub fn unblock(&self, workbook_id: &str, why: Blocked) {
+    pub fn unblock(&self, workbook_id: &str, why: BlockReason) {
         update(&self.shared, |state| state.unblock(workbook_id, why));
     }
 
@@ -1442,7 +1442,10 @@ impl<H: StorageHost> StorageWriter<H> {
             let held: Vec<(String, String, String)> = {
                 let state = shared.state.borrow();
                 let is_kept = |workbook_id: &str| {
-                    state.blocks.get(workbook_id).is_some_and(|blocks| blocks.iter().any(|b| *b != Blocked::Replacing))
+                    state
+                        .blocks
+                        .get(workbook_id)
+                        .is_some_and(|blocks| blocks.iter().any(|b| *b != BlockReason::Replacing))
                 };
                 state
                     .pending
@@ -1458,7 +1461,7 @@ impl<H: StorageHost> StorageWriter<H> {
             for (workbook_id, file_name, text) in held {
                 for n in 1..=5 {
                     let name = recovery_name(&file_name, n);
-                    match save_script_file(&shared, &workbook_id, &name, &text, Expect::Absent).await {
+                    match save_script_file(&shared, &workbook_id, &name, &text, ExpectedStamp::Absent).await {
                         Ok(()) => {
                             shared.host.log(
                                 LogLevel::Warn,

@@ -8,7 +8,7 @@ import type { ScriptRef } from '@akohn/dashql/platform/workbook/script_types';
 import { useLogger } from '../../host/logger_provider.js';
 import { useRouteContext } from '../../app/router.js';
 import type { Runtime } from '@akohn/dashql/runtime';
-import { useConnectionViews, useRuntime, useScriptRun, useWorkbook, useWorkbookExecution } from '@akohn/dashql-react/hooks';
+import { useConnectionViews, useRuntime, useScriptRun, useWorkbook, useWorkbookRunner } from '@akohn/dashql-react/hooks';
 import { connectionHealthKey, WorkbookConnectionAttentionContext, useWorkbookConnectionAttention } from '../connections/workbook_connection_attention.js';
 import { WorkbookViewMode, useWorkbookViewMode } from '../workbook_view_mode.js';
 
@@ -41,18 +41,18 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
     const connections = useConnectionViews(workbookScripts?.connectionIds);
     const connectionAttention = useWorkbookConnectionAttention(workbookScripts?.workbookId ?? null, connectionHealthKey(connections));
     const runScript = useScriptRun();
-    const execution = useWorkbookExecution(workbookScripts?.workbookId ?? null);
+    const runner = useWorkbookRunner(workbookScripts?.workbookId ?? null);
     const selection = useScriptSelection();
 
     // The workbook and the connection change with the workbook and with every query event. Read them through a ref to
     // keep the key handlers stable.
-    const latest = React.useRef({ workbookScripts, connectionAttention, viewMode, workbookId: route.workbookId, runScript, execution });
-    latest.current = { workbookScripts, connectionAttention, viewMode, workbookId: route.workbookId, runScript, execution };
+    const latest = React.useRef({ workbookScripts, connectionAttention, viewMode, workbookId: route.workbookId, runScript, runner });
+    latest.current = { workbookScripts, connectionAttention, viewMode, workbookId: route.workbookId, runScript, runner };
 
     // Ctrl+E runs the selected script: the feed runs the script, the console its script with what it needs like Execute
     // of the bar.
     const executeQuery = React.useCallback(async () => {
-        const { workbookScripts, connectionAttention, viewMode, workbookId, runScript, execution } = latest.current;
+        const { workbookScripts, connectionAttention, viewMode, workbookId, runScript, runner } = latest.current;
         if (workbookScripts == null) {
             logger.warn("Workbook is null", {});
             return;
@@ -67,7 +67,7 @@ export const WorkbookCommands: React.FC<Props> = (props: Props) => {
             // The run of the workbook that targets the script, the core refuses it while the workbook is busy
             const index = selected == null ? -1 : workbookScripts.scriptKeys.indexOf(selected.scriptId);
             if (index < 0) logger.warn("Ignoring Ctrl+E because no committed script is selected", { workbookId }, LOG_CTX);
-            else execution.start({ targets: [index] });
+            else runner.start({ targets: [index] });
             return;
         }
         if (viewMode !== WorkbookViewMode.Feed) {

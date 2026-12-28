@@ -14,8 +14,8 @@ use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_storage::storage::keys::{self, chain_key};
 use dashql_core_storage::storage::writer::retry_delay_ms;
 use dashql_core_storage::storage::{
-    Blocked, ConnectionsUpdate, Expect, FileStamp, FolderListing, NamedStamp, StorageHost, StorageWriter, TextSource,
-    WriteError, WriteOutcome, WriteTask, WriterStatus,
+    BlockReason, ConnectionsUpdate, ExpectedStamp, FileStamp, FolderListing, NamedStamp, StorageHost, StorageWriter,
+    TextSource, WriteError, WriteOutcome, WriteTask, WriterStatus,
 };
 use dashql_core_storage::workbook_format::data::{WorkbookConnection, WorkbookScript, WORKBOOK_FORMAT_VERSION};
 use dashql_snapshots::executor::Executor;
@@ -143,11 +143,11 @@ impl Store {
 }
 
 /// Does the stamp on disk match what a write expects?
-fn matches(expect: Expect, actual: Option<FileStamp>) -> bool {
+fn matches(expect: ExpectedStamp, actual: Option<FileStamp>) -> bool {
     match expect {
-        Expect::Any => true,
-        Expect::Absent => actual.is_none(),
-        Expect::Stamp(stamp) => actual == Some(stamp),
+        ExpectedStamp::Any => true,
+        ExpectedStamp::Absent => actual.is_none(),
+        ExpectedStamp::Stamp(stamp) => actual == Some(stamp),
     }
 }
 
@@ -194,7 +194,7 @@ impl StorageHost for FakeHost {
         &self,
         workbook_id: &str,
         workbook: &Value,
-        expect: Expect,
+        expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError> {
         let mut store = self.store.borrow_mut();
         store.fail()?;
@@ -224,7 +224,7 @@ impl StorageHost for FakeHost {
         workbook_id: &str,
         file_name: &str,
         text: &str,
-        expect: Expect,
+        expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError> {
         let gate = self.store.borrow_mut().write_gate.take();
         if let Some(gate) = gate {
@@ -245,7 +245,7 @@ impl StorageHost for FakeHost {
         Ok(Some(stamp))
     }
 
-    async fn delete_script(&self, workbook_id: &str, file_name: &str, expect: Expect) -> Result<(), HostError> {
+    async fn delete_script(&self, workbook_id: &str, file_name: &str, expect: ExpectedStamp) -> Result<(), HostError> {
         let gate = {
             let mut store = self.store.borrow_mut();
             store.deleting.push(format!("{workbook_id}/{file_name}"));
@@ -270,8 +270,8 @@ impl StorageHost for FakeHost {
         workbook_id: &str,
         from: &str,
         to: &str,
-        expect_from: Expect,
-        expect_to: Expect,
+        expect_from: ExpectedStamp,
+        expect_to: ExpectedStamp,
     ) -> Result<(), HostError> {
         let mut store = self.store.borrow_mut();
         store.fail()?;
@@ -453,7 +453,7 @@ impl Harness {
     }
 
     /// Why the writes of a workbook wait, as the writer told the host
-    fn blocks(&self, workbook_id: &str) -> Vec<Blocked> {
+    fn blocks(&self, workbook_id: &str) -> Vec<BlockReason> {
         self.store.borrow().status.blocked.iter().filter(|(id, _)| id == workbook_id).map(|(_, why)| *why).collect()
     }
 
@@ -632,7 +632,7 @@ fn a_blocked_workbook_waits_for_the_debounce_again_and_the_other_workbooks_keep_
     let h = Harness::new();
     let held = h.start(h.writer.write(write_script(WORKBOOK, "a.sql", "1"), 100.0));
     h.advance(50);
-    h.writer.block(WORKBOOK, Blocked::Checking);
+    h.writer.block(WORKBOOK, BlockReason::Checking);
     h.run();
     assert_eq!(h.timers(), 0, "the block cleared the timer");
     let later = h.start(h.writer.write(write_script(WORKBOOK, "b.sql", "1"), 10.0));
@@ -641,7 +641,7 @@ fn a_blocked_workbook_waits_for_the_debounce_again_and_the_other_workbooks_keep_
     assert!(!held.done() && !later.done());
     assert!(written(&other.take()));
     assert!(h.writer.is_workbook_held(WORKBOOK) && !h.writer.is_workbook_held(OTHER));
-    h.writer.unblock(WORKBOOK, Blocked::Checking);
+    h.writer.unblock(WORKBOOK, BlockReason::Checking);
     assert!(!h.writer.is_workbook_held(WORKBOOK));
     h.advance(10);
     assert!(written(&later.take()));
@@ -665,8 +665,8 @@ fn a_handover_writes_the_pending_writes_and_then_nothing() {
     assert!(!later.done());
     assert!(h.writer.is_workbook_held(WORKBOOK));
     // The end of a block does not start the writer again
-    h.writer.block(WORKBOOK, Blocked::Checking);
-    h.writer.unblock(WORKBOOK, Blocked::Checking);
+    h.writer.block(WORKBOOK, BlockReason::Checking);
+    h.writer.unblock(WORKBOOK, BlockReason::Checking);
     h.advance(1000);
     assert!(!later.done());
     assert_eq!(h.calls().len(), 1);
@@ -921,7 +921,7 @@ fn a_rename_in_the_same_turn_as_the_creation_never_replaces_it() {
     for blocked in [false, true] {
         let h = Harness::new();
         if blocked {
-            h.writer.block(WORKBOOK, Blocked::Checking);
+            h.writer.block(WORKBOOK, BlockReason::Checking);
         }
         // The creation runs right away, the rename of the same turn is debounced
         let created = schedule(&h, creation(WORKBOOK, true), 0.0);
@@ -935,7 +935,7 @@ fn a_rename_in_the_same_turn_as_the_creation_never_replaces_it() {
             100.0,
         ));
         if blocked {
-            h.writer.unblock(WORKBOOK, Blocked::Checking);
+            h.writer.unblock(WORKBOOK, BlockReason::Checking);
         }
         h.advance(200);
         assert!(written(&created.take()) && written(&renamed.take()));
@@ -1183,10 +1183,10 @@ fn writes_an_attachment_once_its_workbook_is_released() {
     let key = task.key();
     assert_eq!(key, keys::attachment_key(WORKBOOK, "sales.parquet"));
     // An import blocks the workbook, the attachment waits for it like the scripts do
-    h.writer.block(WORKBOOK, Blocked::Replacing);
+    h.writer.block(WORKBOOK, BlockReason::Replacing);
     assert!(matches!(h.block_on(h.writer.write_durable(task)), WriteOutcome::Deferred));
     assert!(!h.store.borrow().calls.iter().any(|call| call.starts_with("data-file:")));
-    h.writer.unblock(WORKBOOK, Blocked::Replacing);
+    h.writer.unblock(WORKBOOK, BlockReason::Replacing);
     h.flush();
     assert!(written(&h.block_on(h.writer.write_durable(file("more rows")))));
     let calls: Vec<String> =
@@ -1210,10 +1210,10 @@ fn deletes_an_attachment_after_its_save_once_its_workbook_is_released() {
     // The deletion has a key of its own and keeps its order with the saves of the file, whatever the case of its name
     assert_eq!(delete.key(), keys::attachment_deletion_key(WORKBOOK, "Sales.parquet"));
     assert_eq!(delete.files(), save.files());
-    h.writer.block(WORKBOOK, Blocked::Replacing);
+    h.writer.block(WORKBOOK, BlockReason::Replacing);
     assert!(matches!(h.block_on(h.writer.write_durable(save)), WriteOutcome::Deferred));
     assert!(matches!(h.block_on(h.writer.write_durable(delete)), WriteOutcome::Deferred));
-    h.writer.unblock(WORKBOOK, Blocked::Replacing);
+    h.writer.unblock(WORKBOOK, BlockReason::Replacing);
     h.flush();
     let calls: Vec<String> =
         h.store.borrow().calls.iter().filter(|call| call.contains("data-file:")).cloned().collect();
@@ -1227,7 +1227,7 @@ fn deletes_an_attachment_after_its_save_once_its_workbook_is_released() {
 fn the_owner_of_a_blocked_workbook_writes_while_the_others_wait() {
     let h = Harness::new();
     h.set_workbook(WORKBOOK, test_workbook());
-    h.writer.block(WORKBOOK, Blocked::Replacing);
+    h.writer.block(WORKBOOK, BlockReason::Replacing);
     let held = h.start(h.writer.write(properties("stale"), 0.0));
     let list = script_list(&["a.sql"], Vec::new());
     assert!(h.block_on(h.writer.write_as_owner(list)).is_ok());
@@ -1383,7 +1383,7 @@ fn forgets_the_keys_blocks_and_stamps_of_a_deleted_workbook() {
     h.block_on(h.writer.write(write_script(WORKBOOK, "a.sql", "1"), 0.0));
     h.block_on(h.writer.write(write_script(OTHER, "a.sql", "1"), 0.0));
     h.acknowledge(WORKBOOK);
-    h.writer.block(WORKBOOK, Blocked::ChangedOnDisk);
+    h.writer.block(WORKBOOK, BlockReason::ChangedOnDisk);
     assert_eq!(h.writer.statistics().len(), 2);
     assert!(h.block_on(h.writer.delete_workbook(WORKBOOK)).is_ok());
     assert_eq!(
@@ -1420,11 +1420,11 @@ fn a_flush_of_a_blocked_workbook_writes_nothing() {
     let h = Harness::new();
     h.set_workbook(WORKBOOK, test_workbook());
     h.start(h.writer.write(patch(WORKBOOK, "held"), 10_000.0));
-    h.writer.block(WORKBOOK, Blocked::Checking);
+    h.writer.block(WORKBOOK, BlockReason::Checking);
     assert!(!h.block_on(h.writer.flush_workbook(WORKBOOK)));
     assert_eq!(h.writer.pending_keys_for_workbook(WORKBOOK).len(), 1);
     assert_eq!(h.workbook(WORKBOOK), test_workbook());
-    h.writer.unblock(WORKBOOK, Blocked::Checking);
+    h.writer.unblock(WORKBOOK, BlockReason::Checking);
     assert!(h.block_on(h.writer.flush_workbook(WORKBOOK)));
 }
 
@@ -1439,7 +1439,7 @@ fn holds_a_write_that_would_overwrite_an_external_change_until_the_workbook_resu
     let pending = h.start(h.writer.write(write_script(WORKBOOK, "a.sql", "select 1"), 0.0));
     h.advance(10);
     h.block_on(h.writer.wait_for_running_writes());
-    assert_eq!(h.blocks(WORKBOOK), [Blocked::ChangedOnDisk]);
+    assert_eq!(h.blocks(WORKBOOK), [BlockReason::ChangedOnDisk]);
     assert!(!pending.done());
     assert_eq!(h.writer.pending_keys_for_workbook(WORKBOOK), [key]);
     assert!(h.writer.is_workbook_held(WORKBOOK));
@@ -1454,7 +1454,7 @@ fn holds_a_write_that_would_overwrite_an_external_change_until_the_workbook_resu
     assert!(written(&h.block_on(h.writer.write_durable(other))));
 
     h.store.borrow_mut().externally_changed = false;
-    h.writer.unblock(WORKBOOK, Blocked::ChangedOnDisk);
+    h.writer.unblock(WORKBOOK, BlockReason::ChangedOnDisk);
     assert!(h.store.borrow().status.blocked.is_empty());
     h.advance(0);
     assert!(written(&pending.take()));
@@ -1495,12 +1495,12 @@ fn checks_the_writes_of_an_acknowledged_folder_against_its_stamps() {
     schedule(&h, write_script(WORKBOOK, "a.sql", "app 3"), 0.0);
     schedule(&h, write_script(WORKBOOK, "b.sql", "app b"), 0.0);
     h.advance(0);
-    assert_eq!(h.blocks(WORKBOOK), [Blocked::ChangedOnDisk]);
+    assert_eq!(h.blocks(WORKBOOK), [BlockReason::ChangedOnDisk]);
     assert_eq!(h.text(WORKBOOK, "a.sql").as_deref(), Some("edited outside"));
     assert_eq!(h.text(WORKBOOK, "b.sql").as_deref(), Some("added outside"));
     // Keeping the app version acknowledges the disk, the held writes run
     h.acknowledge(WORKBOOK);
-    h.writer.unblock(WORKBOOK, Blocked::ChangedOnDisk);
+    h.writer.unblock(WORKBOOK, BlockReason::ChangedOnDisk);
     h.advance(200);
     assert_eq!(h.text(WORKBOOK, "a.sql").as_deref(), Some("app 3"));
     assert_eq!(h.text(WORKBOOK, "b.sql").as_deref(), Some("app b"));
@@ -1530,7 +1530,7 @@ fn keeps_a_held_script_as_a_recovery_copy_next_to_it() {
     h.edit_outside(WORKBOOK, "a (recovered).sql", "an older copy");
     schedule(&h, write_script(WORKBOOK, "a.sql", "edited in the app"), 0.0);
     h.advance(0);
-    assert_eq!(h.blocks(WORKBOOK), [Blocked::ChangedOnDisk]);
+    assert_eq!(h.blocks(WORKBOOK), [BlockReason::ChangedOnDisk]);
     // The window closes while the question is open
     h.flush();
     h.block_on(h.writer.recover_held_scripts());
@@ -1566,7 +1566,7 @@ fn a_flush_writes_the_others_and_never_past_a_blocked_workbook() {
     h.set_workbook(WORKBOOK, test_workbook());
     h.set_workbook(OTHER, test_workbook());
     // A question about a change outside the app is open
-    h.writer.block(WORKBOOK, Blocked::ChangedOnDisk);
+    h.writer.block(WORKBOOK, BlockReason::ChangedOnDisk);
     let held = h.start(h.writer.write(properties("overwrites the disk"), 10_000.0));
     let other = h.start(h.writer.write(write_script(OTHER, "a.sql", "1"), 10_000.0));
     // The page hides
@@ -1595,21 +1595,21 @@ fn a_flush_never_writes_past_the_handover_to_another_tab() {
 #[test]
 fn overlapping_blocks_end_one_by_one() {
     let h = Harness::new();
-    h.writer.block(WORKBOOK, Blocked::Checking);
-    h.writer.block(WORKBOOK, Blocked::Checking);
-    h.writer.block(WORKBOOK, Blocked::Replacing);
+    h.writer.block(WORKBOOK, BlockReason::Checking);
+    h.writer.block(WORKBOOK, BlockReason::Checking);
+    h.writer.block(WORKBOOK, BlockReason::Replacing);
     let pending = h.start(h.writer.write(write_script(WORKBOOK, "a.sql", "1"), 10.0));
-    h.writer.unblock(WORKBOOK, Blocked::Checking);
+    h.writer.unblock(WORKBOOK, BlockReason::Checking);
     h.advance(100);
     assert!(!pending.done());
-    assert_eq!(h.blocks(WORKBOOK), [Blocked::Checking, Blocked::Replacing]);
-    h.writer.unblock(WORKBOOK, Blocked::Checking);
+    assert_eq!(h.blocks(WORKBOOK), [BlockReason::Checking, BlockReason::Replacing]);
+    h.writer.unblock(WORKBOOK, BlockReason::Checking);
     // The end of a block that the workbook doesn't have changes nothing, e.g. a check without a change outside the app
-    h.writer.unblock(WORKBOOK, Blocked::ChangedOnDisk);
+    h.writer.unblock(WORKBOOK, BlockReason::ChangedOnDisk);
     h.advance(100);
     assert!(!pending.done());
     assert_eq!(h.store.borrow().status.blocked.len(), 1);
-    h.writer.unblock(WORKBOOK, Blocked::Replacing);
+    h.writer.unblock(WORKBOOK, BlockReason::Replacing);
     assert!(h.store.borrow().status.blocked.is_empty());
     h.advance(9);
     assert!(!pending.done(), "the released task waits for its debounce duration again");
@@ -1621,12 +1621,12 @@ fn overlapping_blocks_end_one_by_one() {
 fn blocks_a_workbook_once_for_a_change_outside_the_app_and_keeps_the_other_blocks() {
     let h = Harness::new();
     // A check blocks the workbook while it reads the disk
-    h.writer.block(WORKBOOK, Blocked::Checking);
-    h.writer.block(WORKBOOK, Blocked::ChangedOnDisk);
-    h.writer.block(WORKBOOK, Blocked::ChangedOnDisk);
-    h.writer.unblock(WORKBOOK, Blocked::ChangedOnDisk);
-    assert_eq!(h.blocks(WORKBOOK), [Blocked::Checking]);
-    h.writer.unblock(WORKBOOK, Blocked::Checking);
+    h.writer.block(WORKBOOK, BlockReason::Checking);
+    h.writer.block(WORKBOOK, BlockReason::ChangedOnDisk);
+    h.writer.block(WORKBOOK, BlockReason::ChangedOnDisk);
+    h.writer.unblock(WORKBOOK, BlockReason::ChangedOnDisk);
+    assert_eq!(h.blocks(WORKBOOK), [BlockReason::Checking]);
+    h.writer.unblock(WORKBOOK, BlockReason::Checking);
     assert!(!h.writer.is_workbook_held(WORKBOOK));
 }
 

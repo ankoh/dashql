@@ -22,12 +22,12 @@
 //! (Parquet files of the workbooks that the embedded Hyper reads and writes), the analysis of the results on the compute database and the relations that a
 //! statement touches. The task decides when they happen.
 //!
-//! The host owns the run of a query (`ExecutorHost::Run`): the id of the query, its cancellation token and its
-//! controls, from the registration of the query on. The executor gets the run with the request and hands it to every
-//! call of the host, the task and its follow-ups hold it: the analysis of the result and the write of the stored
-//! result, which run after the query ended. The token is the one cancellation of the query: the requests of the query
-//! stop, the query is cancelled at the backend (a Trino or Hyper query by its request, a channel of the host by
-//! `channel_cancel`, also while it opens) and the task ends as cancelled. A cancel after the query ended stops the
+//! The host owns the run of a query (`ExecutorHost::Run`): the id of the query, its cancellation token and the
+//! views that show its profile, from the registration of the query on. The executor gets the run with the request and
+//! hands it to every call of the host, the task and its follow-ups hold it: the analysis of the result and the write of
+//! the stored result, which run after the query ended. The token is the one cancellation of the query: the requests of
+//! the query stop, the query is cancelled at the backend (a Trino or Hyper query by its request, a channel of the host
+//! by `channel_cancel`, also while it opens) and the task ends as cancelled. A cancel after the query ended stops the
 //! analysis of its result.
 
 pub mod connectors;
@@ -44,7 +44,7 @@ use crate::host::signal::Notify;
 use crate::host::{HostError, LogLevel};
 use crate::http::{Body, CancellationToken, Headers, HttpHost};
 use crate::hyper::{HyperError, HyperHttpChannel};
-pub use crate::query::QueryControls;
+pub use crate::query::ProfileViewers;
 use crate::query::{QueryExecutionMetrics, QueryExecutionProgress};
 use crate::trino::{NoTimeZones, SharedTrinoChannel, TimeZoneOffsets, TrinoError};
 
@@ -273,8 +273,8 @@ pub trait ExecutorRun: 'static {
     fn query_id(&self) -> QueryId;
     /// The one cancellation of the query
     fn token(&self) -> &CancellationToken;
-    /// What the views ask of the query while it runs
-    fn controls(&self) -> &QueryControls;
+    /// The views that show the profile of the query
+    fn profile_viewers(&self) -> &ProfileViewers;
 }
 
 /// What the executor asks of the host. Every call of a query gets its run.

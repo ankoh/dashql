@@ -28,7 +28,7 @@ import { ScriptProjection, WORKBOOK_PROJECTION, WorkbookDerivedProjection } from
 import type { ScriptData, WorkbookScripts } from '../platform/workbook/workbook_scripts.js';
 import { createRunMounts } from './run_mounts.js';
 import { AttachmentMounts } from '../platform/workbook/attachment_mounts.js';
-import { scriptRunEvent, workbookRunError, type ScriptRunEvent } from '../platform/workbook/workbook_execution.js';
+import { scriptRunEvent, workbookRunError, type ScriptRunEvent } from '../platform/workbook/script_run_events.js';
 
 const LOG_CTX = 'runtime';
 
@@ -139,17 +139,17 @@ export interface RunWorkbookListener {
     onScript?: (file: string, event: ScriptRunEvent) => void;
 }
 
-/// How a run ended: the outcome of the runtime, and what the platform failed with
-export interface RunResult {
-    outcome: core.RunOutcome;
+/// How a run ended: why it didn't start, how it failed, and what the platform failed with
+export interface RunResult extends core.WorkbookRunResult {
     /// The error of a failed run: what the platform failed with, a plan error, the cancellation or the error of a failed
     /// statement
     error: unknown;
 }
 
-/// The error of a run that failed, null for a run that succeeded or didn't start
-function runError(outcome: core.RunOutcome, value: unknown): unknown {
-    return outcome.failure == null ? null : workbookRunError(outcome.failure, value);
+/// The result of a run with its error, null for a run that succeeded or didn't start
+function runResult(answer: { result: core.WorkbookRunResult; error: unknown }): RunResult {
+    const { result, error } = answer;
+    return { ...result, error: result.failure == null ? null : workbookRunError(result.failure, error) };
 }
 
 /// Create the runtime of a platform once its core is there. The app creates it in its RuntimeProvider, the shell of
@@ -689,21 +689,19 @@ export class Runtime {
     /// Run the scripts of a workbook: all of them, the targets with what they need, or the scripts that a change of
     /// inputs affects. One run holds a workbook at a time, a run of the workbook takes its connections and starts only
     /// while they are idle; a change of inputs while the workbook is busy stops its run and starts once it is free.
-    /// Resolves once the run ended and its view is in the store, `outcome.refused` tells why a run didn't start.
+    /// Resolves once the run ended and its view is in the store, `refused` tells why a run didn't start.
     async runWorkbook(workbookId: string, options: core.RunWorkbookOptions = {}, listener: RunWorkbookListener = {}): Promise<RunResult> {
         const script = listener.onScript;
-        const result = await this.thenFlush(this.live().runWorkbook(workbookId, options, {
+        return runResult(await this.thenFlush(this.live().runWorkbook(workbookId, options, {
             script: script == null ? undefined : (file, event, value) => script(file, scriptRunEvent(event, value)),
-        }));
-        return { outcome: result.outcome, error: runError(result.outcome, result.error) };
+        })));
     }
 
-    /// Run a script of a workbook with the scripts it references, a refresh reads no cached results. A plan that fails
+    /// Run a script of a workbook with the scripts it references, a refresh reads no stored results. A plan that fails
     /// and a run that fails before its statements show their error on the script. Resolves once the run ended and its
     /// view is in the store.
     async runScript(workbookId: string, scriptKey: number, options: core.RunScriptOptions = {}): Promise<RunResult> {
-        const result = await this.thenFlush(this.live().runScript(workbookId, scriptKey, options));
-        return { outcome: result.outcome, error: runError(result.outcome, result.error) };
+        return runResult(await this.thenFlush(this.live().runScript(workbookId, scriptKey, options)));
     }
 
     /// Stop the run of a workbook, the running statements are cancelled
@@ -737,13 +735,13 @@ export class Runtime {
 
     // The imports and exports of workbooks
 
-    /// The cached results that an export of a workbook would carry, e.g. to show their size before a save
+    /// The stored results that an export of a workbook would carry, e.g. to show their size before a save
     async exportedResults(workbookId: string): Promise<core.ExportedResults> {
         return await this.live().exportedResults(workbookId);
     }
 
     /// Export a workbook as a `.dashql` archive: the workbook tables as Parquet, the attachments and, if asked for, the
-    /// cached results of the scripts. The connection params are sanitized for sharing. Resolves with the archive and
+    /// stored results of the scripts. The connection params are sanitized for sharing. Resolves with the archive and
     /// the results it carries.
     async exportArchive(workbookId: string, options: core.ExportOptions = {}): Promise<{ archive: Blob; results: core.ExportedResults }> {
         const outcome = await this.live().exportWorkbook(workbookId, options);

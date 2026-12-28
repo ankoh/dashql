@@ -33,7 +33,7 @@ use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, Wor
 use dashql_core_runtime::workbook_run::result_key::stored_result_keys;
 use dashql_core_runtime::workbook_run::{
     start_run, PinnedResult, ResultKey, RunFailureKind, RunHandle, RunHost, RunKind, RunOptions, RunResult, RunState,
-    ScriptEvent, StatementRequest, StatementTrace, LOG_TARGET,
+    ScriptRunEvent, StatementRequest, StatementTrace, LOG_TARGET,
 };
 use dashql_core_storage::workbook_format::results::results_mount_path;
 use js_sys::{Array, Function, Reflect};
@@ -46,11 +46,11 @@ use super::persistence::attachments_value;
 use super::queries::{QueryDescription, QueryOptions};
 use super::results::{self, ResultPin};
 use super::telemetry::{RunTelemetry, Telemetry};
-use super::workbooks::{Changed, Workbooks};
+use super::workbooks::{ChangedPart, Workbooks};
 use crate::host::JsPlatform;
 use dashql_core_runtime::telemetry::telemetry_connector_name;
 use view::{
-    RunOutcome, RunScriptOptions, RunWorkbookOptions, WorkbookRunState, WorkbookRunStep, WorkbookRunView,
+    RunScriptOptions, RunWorkbookOptions, WorkbookRunResult, WorkbookRunState, WorkbookRunStep, WorkbookRunView,
     WorkbookScriptRunEvent,
 };
 
@@ -440,9 +440,9 @@ impl Runs {
         workbook_id: &str,
         options: RunWorkbookOptions,
         listener: Option<JsValue>,
-    ) -> LocalFuture<(RunOutcome, JsValue)> {
-        let refused = |reason: &str| -> LocalFuture<(RunOutcome, JsValue)> {
-            Box::pin(std::future::ready((RunOutcome::refused(reason), JsValue::UNDEFINED)))
+    ) -> LocalFuture<(WorkbookRunResult, JsValue)> {
+        let refused = |reason: &str| -> LocalFuture<(WorkbookRunResult, JsValue)> {
+            Box::pin(std::future::ready((WorkbookRunResult::refused(reason), JsValue::UNDEFINED)))
         };
         if self.destroyed.get() {
             return refused("the runtime was destroyed");
@@ -521,7 +521,7 @@ impl Runs {
             unusable_connections: options.unusable_connections,
         };
         let run = self.start(workbook_id, &scope.workbook, options, can_run, scope.connections, listener);
-        Box::pin(async move { RunOutcome::of(&run.await) })
+        Box::pin(async move { WorkbookRunResult::of(&run.await) })
     }
 
     /// Run a script with the scripts it references. An outdated analysis of the script is analyzed first. A plan that
@@ -532,9 +532,9 @@ impl Runs {
         workbook_id: &str,
         script_key: u32,
         options: RunScriptOptions,
-    ) -> LocalFuture<(RunOutcome, JsValue)> {
-        let refused = |reason: &str| -> LocalFuture<(RunOutcome, JsValue)> {
-            Box::pin(std::future::ready((RunOutcome::refused(reason), JsValue::UNDEFINED)))
+    ) -> LocalFuture<(WorkbookRunResult, JsValue)> {
+        let refused = |reason: &str| -> LocalFuture<(WorkbookRunResult, JsValue)> {
+            Box::pin(std::future::ready((WorkbookRunResult::refused(reason), JsValue::UNDEFINED)))
         };
         if self.destroyed.get() {
             return refused("the runtime was destroyed");
@@ -580,7 +580,7 @@ impl Runs {
             unusable_connections: None,
         };
         let run = self.start(workbook_id, &scope.workbook, options, None, Vec::new(), None);
-        Box::pin(async move { RunOutcome::of(&run.await) })
+        Box::pin(async move { WorkbookRunResult::of(&run.await) })
     }
 
     /// Record an error of a run before its statements as a failed query of the script
@@ -610,7 +610,7 @@ impl Runs {
                 .change_query(connection_id, query_id, true, |history| history.failed(query_id, error, None, now))
         });
         let registered = recorded.and_then(|_| {
-            self.workbooks.change_part(workbook_id, Changed::Scripts { derives: false }, |workbook| {
+            self.workbooks.change_part(workbook_id, ChangedPart::Scripts { derives: false }, |workbook| {
                 workbook.register_query(script_key, query_id as u32)
             })
         });
@@ -1178,15 +1178,15 @@ impl RunHost for RuntimeRunHost {
         }
     }
 
-    fn script_event(&self, file: &str, event: &ScriptEvent) {
+    fn script_event(&self, file: &str, event: &ScriptRunEvent) {
         if let Some(telemetry) = &self.telemetry {
             telemetry.script_event(file, event, self.connector_of(file));
         }
         // A script that a run of the workbook can't plan, or one that doesn't run since it follows a script that
         // failed, shows why where it shows the error of a failed statement
         let shown = match event {
-            ScriptEvent::Failed { failure } if failure.kind == RunFailureKind::Plan => Some(failure.message.clone()),
-            ScriptEvent::Blocked { by, message } => Some(format!("Not run, {by} failed: {message}")),
+            ScriptRunEvent::Failed { failure } if failure.kind == RunFailureKind::Plan => Some(failure.message.clone()),
+            ScriptRunEvent::Blocked { by, message } => Some(format!("Not run, {by} failed: {message}")),
             _ => None,
         };
         if let (Some(message), Some(runs)) = (shown, self.runs.upgrade()) {

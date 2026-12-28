@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { WorkbookRunState } from '@akohn/dashql';
 
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
-import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionModel } from './workbook_execution_controls.js';
+import { WorkbookRunControls, useSkippedRunAttention, type WorkbookRunner } from './workbook_run_controls.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
@@ -19,11 +19,11 @@ function runState(phase: WorkbookRunState['phase'], extra: Partial<WorkbookRunSt
 }
 
 /// The run of a workbook as a plain model, its operations are spies
-function fakeExecution(state: WorkbookRunState | null, extra: Partial<WorkbookExecutionModel> = {}): WorkbookExecutionModel {
+function fakeRunner(state: WorkbookRunState | null, extra: Partial<WorkbookRunner> = {}): WorkbookRunner {
     return { state, busy: state?.busy ?? false, ready: true, runActive: state?.busy ?? false, start: vi.fn(), stop: vi.fn(), ...extra };
 }
 
-describe('WorkbookExecutionControls', () => {
+describe('WorkbookRunControls', () => {
     let container: HTMLDivElement;
     let root: Root;
 
@@ -38,8 +38,8 @@ describe('WorkbookExecutionControls', () => {
     });
 
     const showScript = vi.fn();
-    const render = (execution: WorkbookExecutionModel, startable = true) => act(() => root.render(
-        <WorkbookExecutionControls workbookId="workbook" execution={execution} startable={startable} showScript={showScript} />,
+    const render = (runner: WorkbookRunner, startable = true) => act(() => root.render(
+        <WorkbookRunControls workbookId="workbook" runner={runner} startable={startable} showScript={showScript} />,
     ));
     const executeAll = () => container.querySelector<HTMLButtonElement>('[data-testid="execute-all"]');
     const stopButton = () => container.querySelector<HTMLButtonElement>('[data-testid="stop-execution"]');
@@ -50,12 +50,12 @@ describe('WorkbookExecutionControls', () => {
     const closeDetails = () => act(() => document.querySelector<HTMLButtonElement>('[data-testid="execution-details-close"]')!.click());
 
     it('names the scripts that failed and shows them in the feed', () => {
-        render(fakeExecution(runState('failed', {
+        render(fakeRunner(runState('failed', {
             completedScripts: 3, error: 'aggregates are not allowed here',
             failedScripts: [{ fileName: 'events.sql', message: 'aggregates are not allowed here' }],
         })));
         expect(statusText()).toBe('3/5 completed · events failed');
-        render(fakeExecution(runState('failed', {
+        render(fakeRunner(runState('failed', {
             completedScripts: 3, error: 'aggregates are not allowed here',
             failedScripts: [
                 { fileName: 'events.sql', message: 'aggregates are not allowed here' },
@@ -73,57 +73,57 @@ describe('WorkbookExecutionControls', () => {
     });
 
     it('names the step that the run takes before its statements run', () => {
-        render(fakeExecution(runState('planning', { step: { type: 'analyzing' } })));
+        render(fakeRunner(runState('planning', { step: { type: 'analyzing' } })));
         expect(statusText()).toBe('Analyzing...');
         // A compact bar shows the count in place of the text
         expect(status().textContent).toBe('Analyzing...2/5');
-        render(fakeExecution(runState('planning', { step: { type: 'checking', fileName: 'shadow_samples.sql' } })));
+        render(fakeRunner(runState('planning', { step: { type: 'checking', fileName: 'shadow_samples.sql' } })));
         expect(statusText()).toBe('Checking shadow_samples...');
-        render(fakeExecution(runState('planning', { step: { type: 'reading', fileName: 'shadow_samples.sql' } })));
+        render(fakeRunner(runState('planning', { step: { type: 'reading', fileName: 'shadow_samples.sql' } })));
         expect(statusText()).toBe('Reading shadow_samples...');
-        render(fakeExecution(runState('running', { step: { type: 'mountingResults' } })));
+        render(fakeRunner(runState('running', { step: { type: 'mountingResults' } })));
         expect(statusText()).toBe('Mounting results...');
-        render(fakeExecution(runState('planning')));
+        render(fakeRunner(runState('planning')));
         expect(statusText()).toBe('Planning...');
         // A run that stops says so whatever its step
-        render(fakeExecution(runState('stopping', { step: { type: 'reading', fileName: 'shadow_samples.sql' } })));
+        render(fakeRunner(runState('stopping', { step: { type: 'reading', fileName: 'shadow_samples.sql' } })));
         expect(statusText()).toBe('Stopping · 2/5 completed');
     });
 
     it('starts the workbook once it can run', () => {
-        const execution = fakeExecution(null);
-        render(execution);
+        const runner = fakeRunner(null);
+        render(runner);
         expect(executeAll()?.disabled).toBe(false);
         expect(executeAll()?.getAttribute('aria-label')).toBe('Execute All');
         act(() => executeAll()!.click());
-        expect(execution.start).toHaveBeenCalledWith();
+        expect(runner.start).toHaveBeenCalledWith();
         // Not while the scripts can't run, e.g. a connection is busy or there are none
-        render(execution, false);
+        render(runner, false);
         expect(executeAll()?.disabled).toBe(true);
         // Nor while a script of the workbook runs
-        render(fakeExecution(null, { runActive: true }));
+        render(fakeRunner(null, { runActive: true }));
         expect(executeAll()?.disabled).toBe(true);
-        // Nor before the compute database that reads the cached results is set up
-        render(fakeExecution(null, { ready: false }));
+        // Nor before the compute database that reads the stored results is set up
+        render(fakeRunner(null, { ready: false }));
         expect(executeAll()?.disabled).toBe(true);
     });
 
     it('runs a target script with what it needs instead of the whole workbook', () => {
-        const execution = fakeExecution(null);
+        const runner = fakeRunner(null);
         act(() => root.render(
-            <WorkbookExecutionControls workbookId="workbook" execution={execution} startable showScript={showScript}
+            <WorkbookRunControls workbookId="workbook" runner={runner} startable showScript={showScript}
                 target={{ index: 2, fileName: 'orders.sql' }} />,
         ));
         expect(executeAll()?.textContent).toBe('Execute');
         expect(executeAll()?.getAttribute('aria-label')).toBe('Execute orders with what it needs');
         act(() => executeAll()!.click());
-        expect(execution.start).toHaveBeenCalledExactlyOnceWith({ targets: [2] });
+        expect(runner.start).toHaveBeenCalledExactlyOnceWith({ targets: [2] });
     });
 
     it('shows the execution progress and stops the running workbook', () => {
         const running = runState('running', { activeFileName: '3_customers.sql', activeStatementIndex: 2, activeStatementCount: 3 });
-        const execution = fakeExecution(running);
-        render(execution);
+        const runner = fakeRunner(running);
+        render(runner);
         expect(status().getAttribute('data-phase')).toBe('running');
         expect(container.querySelector('[data-testid="execution-indicator"]')).not.toBeNull();
         expect(details()).toBeNull();
@@ -135,14 +135,14 @@ describe('WorkbookExecutionControls', () => {
         const button = stopButton()!;
         expect(button.disabled).toBe(false);
         act(() => button.click());
-        expect(execution.stop).toHaveBeenCalledOnce();
+        expect(runner.stop).toHaveBeenCalledOnce();
 
-        render(fakeExecution({ ...running, phase: 'stopping' }));
+        render(fakeRunner({ ...running, phase: 'stopping' }));
         expect(status().getAttribute('data-phase')).toBe('stopping');
         expect(stopButton()?.disabled).toBe(true);
         expect(stopButton()).toBe(button);
 
-        render(fakeExecution({ ...running, phase: 'failed', busy: false, error: 'Backend failure' }));
+        render(fakeRunner({ ...running, phase: 'failed', busy: false, error: 'Backend failure' }));
         expect(status().getAttribute('data-phase')).toBe('failed');
         expect(stopButton()).toBeNull();
         expect(executeAll()).toBe(button);
@@ -154,7 +154,7 @@ describe('WorkbookExecutionControls', () => {
         closeDetails();
         expect(details()).toBeNull();
 
-        render(fakeExecution({ ...running, phase: 'succeeded', busy: false, completedScripts: 5 }));
+        render(fakeRunner({ ...running, phase: 'succeeded', busy: false, completedScripts: 5 }));
         expect(status().getAttribute('data-phase')).toBe('succeeded');
         expect(statusText()).toContain('5/5 succeeded');
         toggleDetails();
@@ -163,18 +163,18 @@ describe('WorkbookExecutionControls', () => {
 
     it('keeps the running status indicator mounted as execution progress changes', () => {
         const running = runState('running', { completedScripts: 1, completedStatements: 1 });
-        render(fakeExecution(running));
+        render(fakeRunner(running));
         const indicator = container.querySelector('[data-testid="execution-indicator"] svg');
         expect(indicator).not.toBeNull();
-        render(fakeExecution({ ...running, completedScripts: 2, completedStatements: 4 }));
+        render(fakeRunner({ ...running, completedScripts: 2, completedStatements: 4 }));
         expect(container.querySelector('[data-testid="execution-indicator"] svg')).toBe(indicator);
     });
 
     it('names the scripts that a run skipped for their connections', () => {
-        render(fakeExecution(runState('succeeded', { completedScripts: 3, skippedScripts: 2, skippedFiles: ['2.sql', '3.sql'] })));
+        render(fakeRunner(runState('succeeded', { completedScripts: 3, skippedScripts: 2, skippedFiles: ['2.sql', '3.sql'] })));
         expect(statusText()).toContain('3/5 completed · 2 need a connection');
         expect(status().getAttribute('title')).toBe('Need a connection: 2.sql, 3.sql');
-        render(fakeExecution(runState('succeeded', { completedScripts: 3 })));
+        render(fakeRunner(runState('succeeded', { completedScripts: 3 })));
         expect(statusText()).toContain('3/5 succeeded');
     });
 });
@@ -193,8 +193,8 @@ describe('useSkippedRunAttention', () => {
         container.remove();
     });
 
-    function Probe(props: { execution: WorkbookExecutionModel }) {
-        useSkippedRunAttention('workbook', props.execution);
+    function Probe(props: { runner: WorkbookRunner }) {
+        useSkippedRunAttention('workbook', props.runner);
         return null;
     }
 
@@ -202,7 +202,7 @@ describe('useSkippedRunAttention', () => {
         const attention = { active: false, request: vi.fn<() => void>() };
         const render = (phase: WorkbookRunState['phase'], skippedScripts: number) => act(() => root.render(
             <WorkbookConnectionAttentionContext.Provider value={attention}>
-                <Probe execution={fakeExecution(runState(phase, { skippedScripts, skippedFiles: ['2.sql', '3.sql'].slice(0, skippedScripts) }))} />
+                <Probe runner={fakeRunner(runState(phase, { skippedScripts, skippedFiles: ['2.sql', '3.sql'].slice(0, skippedScripts) }))} />
             </WorkbookConnectionAttentionContext.Provider>,
         ));
         // A run that settled before the page mounted points at nothing

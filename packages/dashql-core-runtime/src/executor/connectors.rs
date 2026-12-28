@@ -284,7 +284,7 @@ async fn run_trino<H: ExecutorHost>(
 ) -> Result<StreamEnd, QueryFailure> {
     let options = TrinoQueryOptions { time_zones: context.host.time_zones(), ..Default::default() };
     let transport = ChannelTransport { context, channel };
-    let query = TrinoQuery::new(&*context.host, &transport, context.run.controls(), options);
+    let query = TrinoQuery::new(&*context.host, &transport, context.run.profile_viewers(), options);
     let streamed = context
         .token
         .run(query.run(text, |event| {

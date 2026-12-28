@@ -69,7 +69,7 @@ pub struct ConnectionLinkOptions {
 #[serde(rename_all = "camelCase")]
 pub struct ExportedResults {
     /// The scripts with a stored result
-    pub cached_scripts: u32,
+    pub scripts_with_result: u32,
     /// The scripts
     pub total_scripts: u32,
     /// The bytes of their files. An archive stores them as they are, it grows by about as much.
@@ -148,7 +148,7 @@ impl Exports {
         let listing = results::listing(&self.platform, workbook_id, Some(&scripts)).await?;
         for script in &scripts {
             if let Some(result) = listing.result(script) {
-                counts.cached_scripts += 1;
+                counts.scripts_with_result += 1;
                 counts.bytes += result.size as f64;
             }
         }
@@ -195,7 +195,7 @@ impl Exports {
             };
             let file = files.keep(&file)?;
             counts.bytes += file.size as f64;
-            counts.cached_scripts += 1;
+            counts.scripts_with_result += 1;
             bundled.push(WorkbookBundleResult {
                 key: result.file.key,
                 generation: Some(result.generation),

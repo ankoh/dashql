@@ -228,7 +228,7 @@ describe('WorkbookViewsPage', () => {
         const render = (main: ConnectionState | null, workbook = scripts()) => show(<Page workbookScripts={workbook} connection={main} />);
         await render(null);
         expect(executeAll().disabled).toBe(true);
-        // The compute database that reads the cached results is set up a moment later
+        // The compute database that reads the stored results is set up a moment later
         await render(connection('main'));
         await vi.waitFor(() => expect(executeAll().disabled).toBe(false));
         await render({ ...connection('main'), queriesActiveOrdered: [1] });
@@ -241,7 +241,7 @@ describe('WorkbookViewsPage', () => {
         expect(executeAll().disabled).toBe(true);
     });
 
-    it('runs while the connections of the scripts are not connected, they serve their cached results', async () => {
+    it('runs while the connections of the scripts are not connected, they serve their stored results', async () => {
         const main = connection('main');
         const lake = connection('lake');
         // The script runs on another connection than the one of the composer

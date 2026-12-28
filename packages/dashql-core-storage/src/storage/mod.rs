@@ -12,10 +12,10 @@ use serde_json::Value;
 
 use dashql_core_runtime::host::{Host, HostError};
 use dashql_core_runtime::http::HostBytes;
-pub use stamps::{Expect, FileStamp, FolderListing, FolderStamps, NamedStamp};
+pub use stamps::{ExpectedStamp, FileStamp, FolderListing, FolderStamps, NamedStamp};
 pub use writer::{
-    Blocked, FailedWrite, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult, WriteStatistics, WriteTask,
-    WriterStatus,
+    BlockReason, FailedWrite, StorageWriter, TextSource, WriteError, WriteOutcome, WriteResult, WriteStatistics,
+    WriteTask, WriterStatus,
 };
 
 /// Rewrites the connection entries of the app manifest: gets the entries, none before the connections were
@@ -24,9 +24,9 @@ pub type ConnectionsUpdate = Box<dyn FnMut(Option<Vec<Value>>) -> Option<Vec<Val
 
 /// The storage operations of the host. Workbooks and connection entries cross as JSON values.
 ///
-/// The writes of a script and of the workbook file take what they expect on disk (`Expect`, see `stamps`): a host that
-/// keeps stamps refuses a write with an external change when the file differs and returns the stamp of what it wrote,
-/// a host without stamps ignores the expectation and returns none.
+/// The writes of a script and of the workbook file take what they expect on disk (`ExpectedStamp`, see `stamps`): a
+/// host that keeps stamps refuses a write with an external change when the file differs and returns the stamp of what
+/// it wrote, a host without stamps ignores the expectation and returns none.
 #[allow(async_fn_in_trait)] // The futures hold values of the host and run on its thread, they are not Send
 pub trait StorageHost: Host {
     /// Load the workbook file of a workbook, fails if there is none. A folder of an older format is migrated first.
@@ -37,7 +37,7 @@ pub trait StorageHost: Host {
         &self,
         workbook_id: &str,
         workbook: &Value,
-        expect: Expect,
+        expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError>;
     /// Save a script file atomically. A missing folder of the workbook is not created again, e.g. a native folder that
     /// was moved: the write fails as unavailable (`HostError::unavailable`).
@@ -46,18 +46,18 @@ pub trait StorageHost: Host {
         workbook_id: &str,
         file_name: &str,
         text: &str,
-        expect: Expect,
+        expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError>;
     /// Delete a script file, a missing file counts as deleted
-    async fn delete_script(&self, workbook_id: &str, file_name: &str, expect: Expect) -> Result<(), HostError>;
+    async fn delete_script(&self, workbook_id: &str, file_name: &str, expect: ExpectedStamp) -> Result<(), HostError>;
     /// Rename a script file, keeping its contents and its stamp. A missing source counts as renamed.
     async fn rename_script(
         &self,
         workbook_id: &str,
         from: &str,
         to: &str,
-        expect_from: Expect,
-        expect_to: Expect,
+        expect_from: ExpectedStamp,
+        expect_to: ExpectedStamp,
     ) -> Result<(), HostError>;
     /// The text of the `.gitignore` of the folder of a workbook, none if it has none or the storage keeps none
     async fn load_gitignore(&self, _workbook_id: &str) -> Result<Option<String>, HostError> {

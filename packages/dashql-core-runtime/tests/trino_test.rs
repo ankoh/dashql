@@ -27,7 +27,7 @@ use dashql_core_runtime::http::url::{form_encode, set_query_param};
 use dashql_core_runtime::http::CancellationToken;
 use dashql_core_runtime::js;
 use dashql_core_runtime::query::progress::EngineProgressPayload;
-use dashql_core_runtime::query::QueryControls;
+use dashql_core_runtime::query::ProfileViewers;
 use dashql_core_runtime::trino::arrow::{
     parse_trino_timestamp_ms, parse_trino_type, rows_to_record_batch, TimeZoneOffsets,
 };
@@ -703,7 +703,7 @@ impl TrinoTransport for Answers {
 /// A query that runs on a host whose time the test advances
 struct Harness {
     answers: &'static Answers,
-    controls: &'static QueryControls,
+    profile_viewers: &'static ProfileViewers,
     query: &'static TrinoQuery<'static, TestHost, Answers>,
     /// Cancels the query
     token: CancellationToken,
@@ -720,11 +720,11 @@ impl Harness {
     fn new(options: TrinoQueryOptions) -> Self {
         // The task of the query borrows what the test looks at
         let answers: &'static Answers = Box::leak(Box::default());
-        let controls: &'static QueryControls = Box::leak(Box::default());
-        let query: &'static _ = Box::leak(Box::new(TrinoQuery::new(&answers.host, answers, controls, options)));
+        let profile_viewers: &'static ProfileViewers = Box::leak(Box::default());
+        let query: &'static _ = Box::leak(Box::new(TrinoQuery::new(&answers.host, answers, profile_viewers, options)));
         let harness = Self {
             answers,
-            controls,
+            profile_viewers,
             query,
             token: CancellationToken::new(),
             events: Rc::default(),
@@ -895,7 +895,7 @@ fn requests_the_plans_of_the_stages_once_the_stages_exist() {
     harness.add_infos([
         json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true, "stages": { "stages": [] } }),
     ]);
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     harness.run();
     // The plans once, and the final QueryInfo of the finished query before the stream ends
     let kinds = harness.progress_kinds();
@@ -921,7 +921,7 @@ fn fetches_the_query_info_again_when_the_tasks_of_more_stages_are_done() {
     harness.add_infos([
         json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true, "stages": { "stages": [] } }),
     ]);
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     harness.run();
     // The plans, one QueryInfo per stage whose tasks are done, the final one. The last page drops the request of the
     // QueryInfo that still runs, the one of the finished query covers it.
@@ -936,7 +936,7 @@ fn fetches_the_query_info_again_when_the_tasks_of_more_stages_are_done() {
 fn fetches_the_query_info_again_while_a_stage_whose_tasks_are_done_has_no_operator_summaries() {
     let running = json!({ "state": "RUNNING", "rootStage": { "stageId": "0", "state": "PENDING" } });
     let harness = Harness::new(TrinoQueryOptions::default());
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     harness.add_pages([json_response(page(json!({ "stats": running, "nextUri": next(1) })))]);
     let stage = |summaries: Value| json!({ "stageId": "query-id.0", "state": "PENDING", "stageStats": { "operatorSummaries": summaries } });
     harness.add_infos([
@@ -969,7 +969,7 @@ fn fetches_the_query_info_of_a_finished_query_until_it_is_final() {
         json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": false }),
         json!({ "queryId": "query-id", "state": "FINISHED", "finalQueryInfo": true }),
     ]);
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     harness.run();
     assert_eq!(harness.progress_kinds(), ["trino_statement_stats", "trino_query_info"]);
     harness.add_pages([json_response(page(
@@ -988,7 +988,7 @@ fn asks_for_the_plans_again_when_the_last_page_arrives_before_them() {
         page(json!({ "stats": running, "nextUri": next(1) })),
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     harness.run();
     assert_eq!(harness.query_info_requests(), 2);
     // The first QueryInfo that arrives brings the plans
@@ -1006,7 +1006,7 @@ fn stops_waiting_for_the_final_query_info_after_a_deadline() {
         page(json!({ "columns": serde_json::from_str::<Value>(COLUMNS).unwrap(), "stats": state("FINISHED") })),
     ]);
     harness.add_infos([json!({ "queryId": "query-id", "state": "FINISHING" })]);
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     // The query ends once the final fetch gave up, before the deadline at the latest
     let half = QUERY_INFO_FINAL_TIMEOUT_MS / 2;
     harness.advance(half);
@@ -1029,7 +1029,7 @@ fn fetches_no_plans_while_nobody_shows_the_profile() {
     harness.run();
     assert_eq!(harness.query_info_requests(), 0);
     // Showing the profile after the stream ended fetches nothing either
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     harness.advance(10_000);
     assert_eq!(harness.query_info_requests(), 0);
 }
@@ -1047,7 +1047,7 @@ fn fetches_no_more_query_info_when_the_query_fails() {
         FetchOutcome::NetworkError("connection lost".into()),
     ]);
     harness.add_infos([json!({ "stages": { "stages": [{ "state": "PENDING" }] } })]);
-    harness.controls.watch_profile(1);
+    harness.profile_viewers.watch_profile(1);
     harness.advance(10_000);
     let error = harness.failure();
     assert_eq!((error.kind.clone(), error.message.as_str()), (TrinoErrorKind::Network, "connection lost"));

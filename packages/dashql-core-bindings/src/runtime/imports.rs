@@ -24,11 +24,11 @@ use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::natural::natural_compare;
 use dashql_core_runtime::workbook_run::result_key::UNMATCHED_RESULT_KEY;
 use dashql_core_runtime::workbook_run::ResultKey;
-use dashql_core_storage::storage::{Blocked, FolderListing, WriteError, WriteTask};
+use dashql_core_storage::storage::{BlockReason, FolderListing, WriteError, WriteTask};
 use dashql_core_storage::workbook_format::bundle::{
     assemble_workbook_bundle, catalog_seed_files, check_workbook_bundle, describe_workbook_bundle_difference,
     filter_invalid_workbook_catalogs, prepare_workbook_bundle_write, read_workbook_bundle, read_workbook_bundle_head,
-    reconcile_stored_workbook_files, rename_bundle_catalogs, DataFileData, ScriptData, WorkbookBundle,
+    reconcile_stored_workbook_files, rename_bundle_catalogs, DataFileData, ScriptFile, WorkbookBundle,
     WorkbookBundleResult,
 };
 use dashql_core_storage::workbook_format::connection_import::{
@@ -461,7 +461,7 @@ impl Imports {
                         }
                         FolderArchiveEntry::Script { name } => {
                             let value = self.platform.archives_call("readText", &[handle.clone(), index(*i)]).await?;
-                            read.scripts.push(ScriptData::new(name.clone(), value.as_string().unwrap_or_default()));
+                            read.scripts.push(ScriptFile::new(name.clone(), value.as_string().unwrap_or_default()));
                         }
                         FolderArchiveEntry::Attachment { name } => {
                             let (file, _) = self.read_entry_file(&handle, *i, false, files).await?;
@@ -515,7 +515,7 @@ impl Imports {
                 }
                 FolderArchiveEntry::Script { name } => {
                     let value = call_method(&file, "text", &[]).await?;
-                    read.scripts.push(ScriptData::new(name.clone(), value.as_string().unwrap_or_default()));
+                    read.scripts.push(ScriptFile::new(name.clone(), value.as_string().unwrap_or_default()));
                 }
                 FolderArchiveEntry::Attachment { name } => {
                     read.data.push(DataFileData { name: name.clone(), bytes: files.keep(&file)? })
@@ -600,7 +600,7 @@ impl Imports {
         let script_names: JsValue = listed(head.workbook.scripts.iter().map(|script| script.name.clone()).collect());
         let scripts: Vec<RestoreScriptFile> =
             items(call_method(folder, "scripts", &[script_names]).await?, "the scripts")?;
-        let scripts = scripts.into_iter().map(|script| ScriptData::new(script.name, script.sql)).collect();
+        let scripts = scripts.into_iter().map(|script| ScriptFile::new(script.name, script.sql)).collect();
         let attachment_names: JsValue =
             listed(head.workbook.attachments.iter().map(|file| file.name.clone()).collect());
         let attachments = call_method(folder, "attachments", &[attachment_names]).await?;
@@ -721,7 +721,7 @@ impl Imports {
     pub async fn duplicate(self: Rc<Self>, workbook_id: String, restorer: Restorer) -> Result<String, HostError> {
         let steps = Steps(None);
         let writer =
-            Writer { platform: self.platform.clone(), steps: &steps, storage: stored(&restorer)?, folder: None };
+            ImportWriter { platform: self.platform.clone(), steps: &steps, storage: stored(&restorer)?, folder: None };
         let files = HostFiles::new(self.platform.clone());
         let bundle = read_stored_bundle(&self.platform, writer.storage.stamps(), &files, &workbook_id, false).await?;
         let copy_id = self.new_uuid()?;
@@ -752,7 +752,7 @@ impl Imports {
         }
         let folder = self.platform.storage_call("folderStorage", &[text(&dir)])?;
         let steps = Steps(None);
-        let writer = Writer {
+        let writer = ImportWriter {
             platform: self.platform.clone(),
             steps: &steps,
             storage: stored(&restorer)?,
@@ -762,7 +762,7 @@ impl Imports {
         if !storage.flush_workbook(&workbook_id).await {
             return Err(HostError::new("The changes of the workbook are not saved yet, it is not moved"));
         }
-        storage.block(&workbook_id, Blocked::Moving);
+        storage.block(&workbook_id, BlockReason::Moving);
         storage.wait_for_running_writes().await;
         let moved = async {
             let files = HostFiles::new(self.platform.clone());
@@ -776,7 +776,7 @@ impl Imports {
             self.platform.storage_await("registerNativeWorkbook", &[text(&dir), text(&workbook_id)]).await.map(|_| ())
         }
         .await;
-        storage.unblock(&workbook_id, Blocked::Moving);
+        storage.unblock(&workbook_id, BlockReason::Moving);
         moved?;
         // The edits of the time of the move, the caller reloads the app
         if !storage.flush_workbook(&workbook_id).await {
@@ -880,7 +880,7 @@ impl Imports {
             outcome.restored = true;
             return Ok(outcome);
         };
-        let writer = Writer { platform: self.platform.clone(), steps: &steps, storage, folder: None };
+        let writer = ImportWriter { platform: self.platform.clone(), steps: &steps, storage, folder: None };
         let conflict = self.find_workbook(&bundle.workbook.workbook_id).await?;
         match &pending.native_path {
             Some(dir) => {
@@ -962,7 +962,7 @@ impl Imports {
     #[allow(clippy::too_many_arguments)]
     async fn restore_fresh(
         &self,
-        writer: &Writer<'_>,
+        writer: &ImportWriter<'_>,
         restorer: &Restorer,
         answers: &ImportAnswers,
         steps: &Steps,
@@ -1168,10 +1168,11 @@ fn with_fresh_identity(bundle: &WorkbookBundle<HostFile>, workbook_id: &str) -> 
     copy
 }
 
-/// Replace a registered workbook while its writes are blocked (`Blocked::Replacing`): the pending writes of the workbook
-/// reach the storage first, a rollback keeps them; the block keeps later writes off the files that the replacement
-/// writes. A replacement that succeeded discards them and keeps the block: the workbook of the runtime is the replaced
-/// version until the app reloads, nothing of it is written any more, not even by a flush when the page hides.
+/// Replace a registered workbook while its writes are blocked (`BlockReason::Replacing`): the pending writes of the
+/// workbook reach the storage first, a rollback keeps them; the block keeps later writes off the files that the
+/// replacement writes. A replacement that succeeded discards them and keeps the block: the workbook of the runtime is
+/// the replaced version until the app reloads, nothing of it is written any more, not even by a flush when the page
+/// hides.
 async fn blocked_replacement(
     storage: &RuntimeWriter,
     workbook_id: &str,
@@ -1182,12 +1183,12 @@ async fn blocked_replacement(
             "the changes of workbook {workbook_id} can't be saved, it is not replaced"
         )));
     }
-    storage.block(workbook_id, Blocked::Replacing);
+    storage.block(workbook_id, BlockReason::Replacing);
     storage.wait_for_running_writes().await;
     let replaced = replace.await;
     match replaced {
         Ok(()) => storage.cancel_pending_writes_for_workbook(workbook_id),
-        Err(_) => storage.unblock(workbook_id, Blocked::Replacing),
+        Err(_) => storage.unblock(workbook_id, BlockReason::Replacing),
     }
     replaced
 }
@@ -1204,7 +1205,7 @@ fn stored(restorer: &Restorer) -> Result<RuntimeWriter, HostError> {
 
 /// The writes of an import through the storage of the platform. The writer patches the
 /// file of a registered workbook, it knows the stamps.
-struct Writer<'a> {
+struct ImportWriter<'a> {
     platform: JsPlatform,
     steps: &'a Steps,
     storage: RuntimeWriter,
@@ -1213,7 +1214,7 @@ struct Writer<'a> {
     folder: Option<JsValue>,
 }
 
-impl Writer<'_> {
+impl ImportWriter<'_> {
     fn storage(&self, name: &str, args: &[JsValue]) -> Pin<Box<dyn Future<Output = Result<JsValue, HostError>>>> {
         match &self.folder {
             Some(folder) => Box::pin(call_method(folder, name, args)),
@@ -1295,7 +1296,7 @@ impl Writer<'_> {
             data.sort_by(|a, b| by_name(&a.name, &b.name));
             data
         };
-        let sorted = |scripts: &[ScriptData]| -> Vec<ScriptData> {
+        let sorted = |scripts: &[ScriptFile]| -> Vec<ScriptFile> {
             let mut scripts = scripts.to_vec();
             scripts.sort_by(|a, b| by_name(&a.name, &b.name));
             scripts
@@ -1313,8 +1314,8 @@ impl Writer<'_> {
         let stored = self.load_workbook(target).await?;
         let scripts: Vec<RestoreScriptFile> =
             items(self.storage("loadScripts", &[text(target)]).await?, "the scripts")?;
-        let scripts: Vec<ScriptData> =
-            scripts.into_iter().map(|script| ScriptData::new(script.name, script.sql)).collect();
+        let scripts: Vec<ScriptFile> =
+            scripts.into_iter().map(|script| ScriptFile::new(script.name, script.sql)).collect();
         let listed: Vec<WorkbookDataFile> =
             items(self.storage("listDataFiles", &[text(target)]).await?, "the data files")?;
         let mut data: Vec<DataFileData<u64>> = listed

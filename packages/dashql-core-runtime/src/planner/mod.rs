@@ -323,7 +323,7 @@ impl PlanState {
 /// The relations of a connection: the declarations of its catalog and of the planned scripts, and the live
 /// namespace while the statements are planned in order
 #[derive(Default)]
-struct ConnectionState<'a> {
+struct ConnectionRelations<'a> {
     /// The node of the statement that declares a table, by packed table id
     producers: BTreeMap<u64, u32>,
     /// The declarations by table id
@@ -344,7 +344,7 @@ struct ConnectionState<'a> {
     live_namespace: BTreeMap<Name, &'a TableDeclaration>,
 }
 
-impl<'a> ConnectionState<'a> {
+impl<'a> ConnectionRelations<'a> {
     /// The name of a relation and the declaration that it reads, None if it is unresolved or its declaration is
     /// incompatible or unavailable. Analysis can bind an earlier access to a later declaration of the same name, the
     /// live lifetime still owns that access.
@@ -604,8 +604,8 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
     let participates = |i: usize| node_of.range((i as u32, 0)..=(i as u32, u32::MAX)).next().is_some();
 
     // The relations of every connection
-    let mut connections: Vec<ConnectionState> =
-        (0..request.connections.len()).map(|_| ConnectionState::default()).collect();
+    let mut connections: Vec<ConnectionRelations> =
+        (0..request.connections.len()).map(|_| ConnectionRelations::default()).collect();
     // Catalog entry ids are unique within the catalog of a connection
     let participating_ids: BTreeSet<(u32, CatalogEntryId)> = request
         .scripts

@@ -20,8 +20,8 @@ use dashql_core_runtime::host::{Host, LogLevel};
 use dashql_core_runtime::names::free_workbook_name;
 use dashql_core_runtime::visible_scripts::{ScriptAnalyses, VisibleScripts};
 use dashql_core_runtime::workbook::{
-    next_revision, EditorUpdateId, ScriptConnection, ScriptKey, StoredScript, Workbook, WorkbookEffect,
-    WorkbookOutcome, WorkbookScript as Script,
+    next_revision, EditorUpdateId, ScriptConnection, ScriptKey, StoredScript, Workbook, WorkbookChange, WorkbookEffect,
+    WorkbookScript as Script,
 };
 use dashql_core_storage::storage::{WriteResult, WriteTask};
 use dashql_core_storage::workbook_format::data::DriveLink;
@@ -29,7 +29,7 @@ use serde_json::{json, Map, Value};
 
 use super::changes::Slice;
 use super::connections::Connections;
-use super::persistence::{CreatedWorkbook, Persistence};
+use super::persistence::{CreatedWorkbook, WorkbookStorage};
 use super::results;
 use super::runs::Runs;
 use crate::host::JsPlatform;
@@ -75,25 +75,25 @@ fn editor_update_id(key: &str) -> Option<EditorUpdateId> {
 /// What a change of a workbook changed: the script of an editor event or other scripts, with what the workbook derives
 /// if `derives`, or the workbook as a whole, its scripts, its names and its connections
 #[derive(Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Changed {
+pub(crate) enum ChangedPart {
     Editor { derives: bool },
     Scripts { derives: bool },
     Workbook,
 }
 
-impl Changed {
+impl ChangedPart {
     /// Does the change move what the workbook derives? The keys of the stored results come from the plan too.
     fn derives(self) -> bool {
         match self {
-            Changed::Editor { derives } | Changed::Scripts { derives } => derives,
-            Changed::Workbook => true,
+            ChangedPart::Editor { derives } | ChangedPart::Scripts { derives } => derives,
+            ChangedPart::Workbook => true,
         }
     }
 }
 
 /// What a change did to a workbook
 #[derive(Default)]
-pub(crate) struct Applied {
+pub(crate) struct AppliedChange {
     /// Did it change the workbook?
     pub changed: bool,
     /// The key of the script that it created
@@ -143,7 +143,7 @@ pub(crate) struct Workbooks {
     pub platform: JsPlatform,
     pub connections: Rc<Connections>,
     /// Where the workbooks are kept, nothing on a platform without storage
-    pub persistence: Persistence,
+    pub persistence: WorkbookStorage,
     /// The workbooks in the order they were registered
     pub entries: RefCell<Vec<WorkbookEntry>>,
     /// The workbook of a script by its key. A lookup checks the entry and searches the workbooks when it is gone.
@@ -161,7 +161,7 @@ pub(crate) struct Workbooks {
 }
 
 impl Workbooks {
-    pub fn new(platform: JsPlatform, connections: Rc<Connections>, persistence: Persistence) -> Rc<Self> {
+    pub fn new(platform: JsPlatform, connections: Rc<Connections>, persistence: WorkbookStorage) -> Rc<Self> {
         let workbooks = Rc::new(Workbooks {
             visible: VisibleScripts::new(platform.clone(), platform.settings().background_analysis_delay_ms),
             pending_derives: Rc::new(RefCell::new(PendingDerives {
@@ -276,34 +276,34 @@ impl Workbooks {
     pub fn change(
         &self,
         workbook_id: &str,
-        change: impl FnOnce(&mut Workbook) -> Result<WorkbookOutcome>,
-    ) -> Result<Applied> {
-        self.change_part(workbook_id, Changed::Workbook, change)
+        change: impl FnOnce(&mut Workbook) -> Result<WorkbookChange>,
+    ) -> Result<AppliedChange> {
+        self.change_part(workbook_id, ChangedPart::Workbook, change)
     }
 
     /// Analyze a script of a workbook if its analysis is outdated
-    pub fn analyze_outdated_script(&self, workbook_id: &str, key: ScriptKey) -> Result<Applied> {
-        self.change_part(workbook_id, Changed::Scripts { derives: true }, |workbook| {
+    pub fn analyze_outdated_script(&self, workbook_id: &str, key: ScriptKey) -> Result<AppliedChange> {
+        self.change_part(workbook_id, ChangedPart::Scripts { derives: true }, |workbook| {
             workbook.analyze_outdated_script(key)
         })
     }
 
-    /// Change a part of a workbook, e.g. only what its scripts show, and apply its outcome only to that part
+    /// Change a part of a workbook, e.g. only what its scripts show, and publish the change only for that part
     pub fn change_part(
         &self,
         workbook_id: &str,
-        changed: Changed,
-        change: impl FnOnce(&mut Workbook) -> Result<WorkbookOutcome>,
-    ) -> Result<Applied> {
+        changed: ChangedPart,
+        change: impl FnOnce(&mut Workbook) -> Result<WorkbookChange>,
+    ) -> Result<AppliedChange> {
         let workbook = self
             .get(workbook_id)
             .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let outcome =
+        let change =
             change(&mut *workbook.try_borrow_mut().map_err(|_| Error::invalid_argument("the workbook is busy"))?);
-        match outcome {
-            Ok(outcome) => {
-                let created = outcome.created;
-                Ok(Applied { changed: self.apply_outcome(workbook_id, &workbook, outcome, changed), created })
+        match change {
+            Ok(change) => {
+                let created = change.created;
+                Ok(AppliedChange { changed: self.publish_change(workbook_id, &workbook, change, changed), created })
             }
             Err(error) => {
                 self.platform.mark(Slice::Scripts(workbook_id));
@@ -314,7 +314,7 @@ impl Workbooks {
     }
 
     /// Apply an event of the editor of a script of a session generation and return the packed update for the editor
-    /// with its key: the update of the outcome, or the one that the script holds now. `known` is the key of the update
+    /// with its key: the update of the change, or the one that the script holds now. `known` is the key of the update
     /// that the editor holds. None for a script that holds another session.
     pub fn apply_editor_event(
         &self,
@@ -327,28 +327,28 @@ impl Workbooks {
         let workbook = self
             .get(workbook_id)
             .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let (outcome, update, update_key, derives) = {
+        let (change, update, update_key, derives) = {
             let mut held = workbook.try_borrow_mut().map_err(|_| Error::invalid_argument("the workbook is busy"))?;
             if held.script(key).is_none_or(|script| script.session_generation() != generation) {
                 return Ok(None);
             }
             let before = analysis_key(&held, key);
             let known = known.and_then(editor_update_id);
-            let outcome = held.apply_editor_event(key, event, known)?;
+            let change = held.apply_editor_event(key, event, known)?;
             let script = held.script(key);
-            let update = match &outcome.editor_update {
+            let update = match &change.editor_update {
                 Some(update) => finish!(update),
                 None => {
                     script.and_then(|script| script.editor_update()).map(|update| finish!(update)).unwrap_or_default()
                 }
             };
-            // The update of the outcome is the state of the script, the one that it holds or an equal one
+            // The update of the change is the state of the script, the one that it holds or an equal one
             let update_key = script.and_then(editor_update_key).unwrap_or_default();
             // A move of the cursor leaves the text and the analysis, the workbook derives nothing new
             let derives = before.is_none() || before != analysis_key(&held, key);
-            (outcome, update, update_key, derives)
+            (change, update, update_key, derives)
         };
-        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Editor { derives });
+        self.publish_change(workbook_id, &workbook, change, ChangedPart::Editor { derives });
         Ok(Some((update, update_key)))
     }
 
@@ -356,39 +356,39 @@ impl Workbooks {
     /// run analyzed scripts
     pub fn publish_run_changes(&self, workbook_id: &str, effects: Vec<WorkbookEffect>, analyzed: bool) {
         let Some(workbook) = self.get(workbook_id) else { return };
-        let outcome = WorkbookOutcome { changed: true, effects, editor_update: None, created: None };
-        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Scripts { derives: analyzed });
+        let change = WorkbookChange { changed: true, effects, editor_update: None, created: None };
+        self.publish_change(workbook_id, &workbook, change, ChangedPart::Scripts { derives: analyzed });
     }
 
-    /// Write the effects of an outcome, mark what changed and tell the host. A change of scripts marks them and what the
+    /// Write the effects of a change, mark what changed and tell the host. A change of scripts marks them and what the
     /// workbook derives if it `derives`, an editor event marks what the workbook derives once the typing paused; a
-    /// change of the workbook marks it as a whole, promotes it and tells the connections which workbooks use them. The scripts of the other workbooks on a catalog that the scripts changed
-    /// are outdated, the runs look up the stored results of the workbook again, and the outdated scripts that the
-    /// editors show analyze.
-    fn apply_outcome(
+    /// change of the workbook marks it as a whole, promotes it and tells the connections which workbooks use them. The
+    /// scripts of the other workbooks on a catalog that the scripts changed are outdated, the runs look up the stored
+    /// results of the workbook again, and the outdated scripts that the editors show analyze.
+    fn publish_change(
         &self,
         workbook_id: &str,
         workbook: &Rc<RefCell<Workbook>>,
-        outcome: WorkbookOutcome,
-        changed: Changed,
+        change: WorkbookChange,
+        changed: ChangedPart,
     ) -> bool {
-        let mut moved = outcome.changed;
-        self.write_effects(workbook_id, outcome.effects);
+        let mut moved = change.changed;
+        self.write_effects(workbook_id, change.effects);
         match changed {
-            Changed::Editor { derives } => {
+            ChangedPart::Editor { derives } => {
                 self.platform.mark(Slice::Scripts(workbook_id));
                 if derives {
                     self.derive_after_pause(workbook_id);
                 }
             }
-            Changed::Scripts { derives } => {
+            ChangedPart::Scripts { derives } => {
                 self.platform.mark(Slice::Scripts(workbook_id));
                 if derives {
                     self.pending_derives.borrow_mut().workbooks.remove(workbook_id);
                     self.platform.mark(Slice::Derived(workbook_id));
                 }
             }
-            Changed::Workbook => {
+            ChangedPart::Workbook => {
                 self.pending_derives.borrow_mut().workbooks.remove(workbook_id);
                 self.platform.mark(Slice::Workbook(workbook_id));
                 let taken = self.taken_names(workbook_id);
@@ -505,30 +505,30 @@ impl Workbooks {
         let workbook = self
             .get(workbook_id)
             .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let outcome = workbook
+        let change = workbook
             .try_borrow_mut()
             .map_err(|_| Error::invalid_argument("the workbook is busy"))?
             .rename_attachment(file_name, name);
-        let mut outcome = match outcome {
-            Ok(outcome) => outcome,
+        let mut change = match change {
+            Ok(change) => change,
             Err(error) => {
                 self.platform.mark(Slice::Scripts(workbook_id));
                 self.mark_published(workbook_id, &workbook);
                 return Err(error);
             }
         };
-        let rename = outcome
+        let rename = change
             .effects
             .iter()
             .position(|effect| matches!(effect, WorkbookEffect::RenameDataFile { .. }))
-            .map(|index| outcome.effects.remove(index));
+            .map(|index| change.effects.remove(index));
         let write = match rename {
             Some(WorkbookEffect::RenameDataFile { from, to }) => {
                 Some((to.clone(), self.persistence.rename_data_file(workbook_id, from, to)))
             }
             _ => None,
         };
-        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Workbook);
+        self.publish_change(workbook_id, &workbook, change, ChangedPart::Workbook);
         Ok(write)
     }
 
@@ -539,30 +539,30 @@ impl Workbooks {
         let workbook = self
             .get(workbook_id)
             .ok_or_else(|| Error::invalid_argument(format!("no workbook registered with id {workbook_id}")))?;
-        let outcome = workbook
+        let change = workbook
             .try_borrow_mut()
             .map_err(|_| Error::invalid_argument("the workbook is busy"))?
             .detach_attachment(file_name);
-        let mut outcome = match outcome {
-            Ok(outcome) => outcome,
+        let mut change = match change {
+            Ok(change) => change,
             Err(error) => {
                 self.platform.mark(Slice::Scripts(workbook_id));
                 self.mark_published(workbook_id, &workbook);
                 return Err(error);
             }
         };
-        let deletion = outcome
+        let deletion = change
             .effects
             .iter()
             .position(|effect| matches!(effect, WorkbookEffect::DeleteDataFile { .. }))
-            .map(|index| outcome.effects.remove(index));
+            .map(|index| change.effects.remove(index));
         let write = match deletion {
             Some(WorkbookEffect::DeleteDataFile { file_name }) => {
                 Some(self.persistence.delete_data_file(workbook_id, file_name))
             }
             _ => None,
         };
-        self.apply_outcome(workbook_id, &workbook, outcome, Changed::Workbook);
+        self.publish_change(workbook_id, &workbook, change, ChangedPart::Workbook);
         Ok(write)
     }
 
@@ -610,7 +610,7 @@ impl Workbooks {
     }
 
     /// Link a workbook to the file in a drive that it was saved to, none forgets the file
-    pub fn set_drive_link(&self, workbook_id: &str, link: Option<DriveLink>) -> Result<Applied> {
+    pub fn set_drive_link(&self, workbook_id: &str, link: Option<DriveLink>) -> Result<AppliedChange> {
         {
             let mut entries = self.entries.borrow_mut();
             let entry = entries
@@ -629,7 +629,7 @@ impl Workbooks {
         }
         self.persistence.write(WriteTask::WriteWorkbookDriveLink { workbook_id: workbook_id.to_string(), link }, 0.0);
         self.platform.changed(Slice::Workbook(workbook_id), true);
-        Ok(Applied { changed: true, created: None })
+        Ok(AppliedChange { changed: true, created: None })
     }
 
     /// The workbook that is saved to a file in a drive, and whether the file changed since
@@ -754,11 +754,11 @@ impl Workbooks {
         // A failure is reported once the workbook is whole again, it may have changed the workbook. Nothing is written
         // back.
         if replaced.as_ref().map_or(true, |changed| *changed) {
-            self.apply_outcome(
+            self.publish_change(
                 workbook_id,
                 &workbook,
-                WorkbookOutcome { changed: true, effects: Vec::new(), editor_update: None, created: None },
-                Changed::Workbook,
+                WorkbookChange { changed: true, effects: Vec::new(), editor_update: None, created: None },
+                ChangedPart::Workbook,
             );
         }
         replaced
@@ -766,8 +766,8 @@ impl Workbooks {
 
     /// The catalog of a connection changed, the scripts of a workbook on it are outdated. What the workbook derives
     /// follows once they analyze again.
-    fn outdate_scripts(&self, workbook_id: &str, connection_id: &str) -> Result<Applied> {
-        self.change_part(workbook_id, Changed::Scripts { derives: false }, |workbook| {
+    fn outdate_scripts(&self, workbook_id: &str, connection_id: &str) -> Result<AppliedChange> {
+        self.change_part(workbook_id, ChangedPart::Scripts { derives: false }, |workbook| {
             workbook.catalog_did_update(connection_id)
         })
     }

@@ -1,6 +1,6 @@
 // The runs of workbooks of the runtime (`runWorkbook`, `runScript`, `stopRun` and the `run` slice) on a runtime of the
 // tests: starting and stopping, the connections a run needs, changes of inputs, the runs of single scripts
-// and the cached results they read. The statements run on the executor of the runtime over channels of the tests. The
+// and the stored results they read. The statements run on the executor of the runtime over channels of the tests. The
 // scheduling of a run is tested in Rust (packages/dashql-core-runtime/tests/workbook_run_test.rs).
 import type * as arrow from 'apache-arrow';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -19,7 +19,7 @@ import { openTestHyperDB } from '../platform/testing/test_hyperdb.js';
 import { TaskStatus } from '../platform/compute/computation_types.js';
 import { TASK_UPDATE_SCHEDULER } from './store/update_scheduler.js';
 import { createTestRuntime, restoreTestWorkbook, type TestRuntime } from './testing/test_runtime.js';
-import type { ScriptRunEvent } from '../platform/workbook/workbook_execution.js';
+import type { ScriptRunEvent } from '../platform/workbook/script_run_events.js';
 
 function deferred() {
     let resolve!: () => void;
@@ -196,11 +196,11 @@ describe('the runs of workbooks of the runtime', () => {
         expect(current.active).toBe(true);
     }
 
-    it('starts no run without the compute database that reads the cached results', async () => {
+    it('starts no run without the compute database that reads the stored results', async () => {
         fixtures[0].database.health = ConnectionHealth.NOT_STARTED;
         await openWorkbook('first', { computeDatabase: false });
         const run = await current.start();
-        expect(run.outcome.refused).toBe('the compute database is not set up');
+        expect(run.refused).toBe('the compute database is not set up');
         expect(current.state).toBeNull();
         expect(current.active).toBe(false);
     });
@@ -223,13 +223,13 @@ describe('the runs of workbooks of the runtime', () => {
         await openWorkbook();
         const first = current.start();
         const second = await current.start();
-        expect(second.outcome.refused).toBe('a run holds the workbook');
+        expect(second.refused).toBe('a run holds the workbook');
         await vi.waitFor(() => expect(fixtures[0].stream.read).toHaveBeenCalledTimes(1));
-        expect((await current.start()).outcome.refused).toBe('a run holds the workbook');
+        expect((await current.start()).refused).toBe('a run holds the workbook');
         expect(fixtures[0].executeQuery).toHaveBeenCalledTimes(1);
         expect(fixtures[0].latestQueryId()).not.toBeNull();
         fixtures[0].execution.resolve();
-        expect((await first).outcome).toMatchObject({ refused: null, failure: null });
+        expect((await first)).toMatchObject({ refused: null, failure: null });
         expect(current.state?.phase).toBe('succeeded');
         expect(current.active).toBe(false);
     });
@@ -254,18 +254,18 @@ describe('the runs of workbooks of the runtime', () => {
         runtime!.flush();
         expect(current.state?.phase).toBe('stopping');
         expect(current.busy).toBe(true);
-        expect((await current.start()).outcome.refused).toBe('a run holds the workbook');
+        expect((await current.start()).refused).toBe('a run holds the workbook');
         expect(f.executeQuery).toHaveBeenCalledTimes(1);
 
         f.execution.resolve();
         f.cancellation.resolve();
-        expect((await run).outcome.failure?.kind).toBe('cancelled');
+        expect((await run).failure?.kind).toBe('cancelled');
         expect(current.state?.phase).toBe('cancelled');
         expect(current.busy).toBe(false);
         expect(current.active).toBe(false);
         expect(f.executeQuery).toHaveBeenCalledTimes(1);
 
-        expect((await current.start()).outcome.failure).toBeNull();
+        expect((await current.start()).failure).toBeNull();
         expect(current.state?.phase).toBe('succeeded');
         expect(f.executeQuery).toHaveBeenCalledTimes(3);
     });
@@ -327,7 +327,7 @@ describe('the runs of workbooks of the runtime', () => {
         // The active query runs on the channel
         await vi.waitFor(() => expect(f.executeQuery).toHaveBeenCalledTimes(1));
         const run = await current.start();
-        expect(run.outcome.refused).toBe(`the connection ${f.database.connectionId} runs a query`);
+        expect(run.refused).toBe(`the connection ${f.database.connectionId} runs a query`);
         expect(f.executeQuery).toHaveBeenCalledTimes(1);
         expect(current.state).toBeNull();
         expect(current.busy).toBe(false);
@@ -348,7 +348,7 @@ describe('the runs of workbooks of the runtime', () => {
         await openWorkbook();
         const run = await current.start({ inputs: ['min'] });
         // No script reads the input, the run settles without statements
-        expect(run.outcome.refused).toBeNull();
+        expect(run.refused).toBeNull();
         expect(current.state?.phase).toBe('succeeded');
     });
 
@@ -358,9 +358,9 @@ describe('the runs of workbooks of the runtime', () => {
         f.database.protocol = 'V3_GRPC';
         f.database.health = ConnectionHealth.CONNECTING;
         await openWorkbook();
-        expect((await current.start()).outcome.refused).toBe(`the connection ${f.database.connectionId} is connecting`);
+        expect((await current.start()).refused).toBe(`the connection ${f.database.connectionId} is connecting`);
         expect(current.state).toBeNull();
-        expect((await current.start({ inputs: ['min'] })).outcome.refused).toBe('the change of inputs waits for the workbook');
+        expect((await current.start({ inputs: ['min'] })).refused).toBe('the change of inputs waits for the workbook');
         runtime!.flush();
         expect(runtime!.store.get('run', f.workbookId)).toMatchObject({ pendingInputs: ['min'], busyInputs: ['min'] });
         expect(current.state).toBeNull();
@@ -382,7 +382,7 @@ describe('the runs of workbooks of the runtime', () => {
         };
         expect(view()?.busyInputs).toEqual([]);
         // The change stops the run that holds the workbook and waits for it
-        expect((await current.start({ inputs: ['min'] })).outcome.refused).toBe('the change of inputs waits for the workbook');
+        expect((await current.start({ inputs: ['min'] })).refused).toBe('the change of inputs waits for the workbook');
         await settle();
         expect(view()).toMatchObject({ pendingInputs: ['min'], busyInputs: ['min'], state: { phase: 'stopping' } });
         // Once the stopped run drained, the change runs, no script reads the input
@@ -468,7 +468,7 @@ describe('the runs of scripts of the runtime', () => {
     it('runs a script with the scripts it references and shows its result on the script', async () => {
         const f = await scripts([['base.sql', 'select 1 as a;'], ['bar.sql', 'select a from :base;']]);
         const run = await f.run('bar.sql');
-        expect(run.outcome).toMatchObject({ refused: null, failure: null });
+        expect(run).toMatchObject({ refused: null, failure: null });
         // The reference is inlined into the query of the script
         expect(f.statements).toHaveLength(1);
         expect(f.statements[0]).toContain('select 1 as a');
@@ -511,13 +511,13 @@ describe('the runs of scripts of the runtime', () => {
 
     it('is done before the analysis of the result of a script, which replaces the computation of the earlier result', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']]);
-        expect((await f.run('foo.sql')).outcome.failure).toBeNull();
+        expect((await f.run('foo.sql')).failure).toBeNull();
         const first = f.script('foo.sql').latestQueryId!;
         // The first analysis in a fresh compute database can take seconds on CI
         await vi.waitFor(() => expect(computationOf(f, first)?.rowNumberColumnName ?? null).not.toBeNull(), { timeout: 30_000 });
         // The import of the next result waits, the run doesn't
         const imports = holdImports(database!);
-        expect((await f.run('foo.sql')).outcome.failure).toBeNull();
+        expect((await f.run('foo.sql')).failure).toBeNull();
         await imports.importing;
         const latest = f.script('foo.sql').latestQueryId!;
         expect(latest).not.toBe(first);
@@ -558,7 +558,7 @@ describe('the runs of scripts of the runtime', () => {
         await vi.waitFor(() => expect(f.statements.some(text => text.includes('select 2'))).toBe(true));
         f.core.module.stopRun(f.workbookId);
         imports.release();
-        expect((await run).outcome.failure).not.toBeNull();
+        expect((await run).failure).not.toBeNull();
         const foo = f.script('foo.sql').latestQueryId!;
         expect(queryView(f.core, foo)?.status).toBe(QueryExecutionStatus.SUCCEEDED);
         await settle();
@@ -572,8 +572,8 @@ describe('the runs of scripts of the runtime', () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']]);
         const first = f.run('foo.sql');
         const second = await f.run('foo.sql');
-        expect(second.outcome.refused).toBe('a run holds the workbook');
-        expect((await first).outcome.failure).toBeNull();
+        expect(second.refused).toBe('a run holds the workbook');
+        expect((await first).failure).toBeNull();
         expect(f.executeQuery).toHaveBeenCalledOnce();
     });
 
@@ -589,7 +589,7 @@ describe('the runs of scripts of the runtime', () => {
             await vi.waitFor(() => expect(f.statements).toHaveLength(1));
             await f.core.cancelScript(f.workbookId, f.script(stopped).scriptKey);
             // The run was stopped, it didn't fail, and nothing runs after the statement that it stopped
-            expect((await run).outcome.failure?.kind).toBe('cancelled');
+            expect((await run).failure?.kind).toBe('cancelled');
             expect(f.statements).toEqual([expect.stringContaining('create table foo')]);
             expect(queryView(f.core, f.script('foo.sql').latestQueryId!)?.status).toBe(QueryExecutionStatus.CANCELLED);
             // The script that waited for it shows no error
@@ -601,7 +601,7 @@ describe('the runs of scripts of the runtime', () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']]);
         const run = f.run('foo.sql');
         await f.core.cancelScript(f.workbookId, f.script('foo.sql').scriptKey);
-        expect((await run).outcome).toMatchObject({ failure: { kind: 'cancelled' } });
+        expect((await run)).toMatchObject({ failure: { kind: 'cancelled' } });
         expect(f.executeQuery).not.toHaveBeenCalled();
         expect(f.script('foo.sql').latestQueryId).toBeNull();
     });
@@ -612,7 +612,7 @@ describe('the runs of scripts of the runtime', () => {
         const restored = await restoreTestWorkbook(f.core, f.rt.options.storage!, [['foo.sql', 'select 2 as b;', f.connectionId]]);
         const scriptKey = restored.scriptKeys[0];
         expect(f.core.store.get('script', scriptKey)?.analysisOutdated).toBe(true);
-        expect((await f.core.runScript(restored.workbookId, scriptKey)).outcome.failure).toBeNull();
+        expect((await f.core.runScript(restored.workbookId, scriptKey)).failure).toBeNull();
         expect(f.core.store.get('script', scriptKey)?.analysisOutdated).toBe(false);
         expect(f.statements).toEqual([expect.stringContaining('select 2 as b')]);
     });
@@ -620,16 +620,16 @@ describe('the runs of scripts of the runtime', () => {
     it('shows the errors of the plan of a script as failed queries of the script', async () => {
         const f = await scripts([['bar.sql', 'select * from :missing;'], ['empty.sql', '-- nothing']]);
         const bar = await f.run('bar.sql');
-        expect(bar.outcome.failure).toMatchObject({ kind: 'plan', message: expect.stringContaining(':missing') });
+        expect(bar.failure).toMatchObject({ kind: 'plan', message: expect.stringContaining(':missing') });
         expect((bar.error as Error).name).toBe('ScriptPlanError');
         const empty = await f.run('empty.sql');
-        expect(empty.outcome.failure).toMatchObject({ kind: 'plan', message: expect.stringContaining('no statement') });
+        expect(empty.failure).toMatchObject({ kind: 'plan', message: expect.stringContaining('no statement') });
         // Nothing runs, the scripts record the errors as failed queries that show where their results would be
         expect(f.executeQuery).not.toHaveBeenCalled();
         for (const [fileName, outcome] of [['bar.sql', bar], ['empty.sql', empty]] as const) {
             const query = queryView(f.core, f.script(fileName).latestQueryId!)!;
             expect(query.status).toBe(QueryExecutionStatus.FAILED);
-            expect(query.error?.message).toBe(outcome.outcome.failure?.message);
+            expect(query.error?.message).toBe(outcome.failure?.message);
             expect(query.queryMetadata.resultOwner).toBe(`${f.workbookId}/${f.script(fileName).scriptKey}`);
         }
     });
@@ -637,7 +637,7 @@ describe('the runs of scripts of the runtime', () => {
     it('stores the result of a script, reuses it while its key matches and refreshes it on request', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;']], { cache: true });
         const first = await f.run('foo.sql');
-        expect(first.outcome.failure).toBeNull();
+        expect(first.failure).toBeNull();
         await f.core.module.flushResultWrites();
         // The workbook keeps one file of the script, named after the script and its key
         expect(f.cache!.names(f.workbookId)).toEqual([expect.stringMatching(/^foo\.[0-9a-f]{64}\.[0-9a-f]{20}\.parquet$/)]);
@@ -658,7 +658,7 @@ describe('the runs of scripts of the runtime', () => {
 
     it('keeps the older file of a script until the run that wrote the newest ended', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select 2 as b;']], { cache: true });
-        expect((await f.core.runWorkbook(f.workbookId)).outcome.failure).toBeNull();
+        expect((await f.core.runWorkbook(f.workbookId)).failure).toBeNull();
         await f.core.module.flushResultWrites();
         const older = f.cache!.names(f.workbookId);
         expect(older).toHaveLength(2);
@@ -675,7 +675,7 @@ describe('the runs of scripts of the runtime', () => {
         expect(f.cache!.names(f.workbookId)).toHaveLength(3);
         expect(f.cache!.names(f.workbookId)).toEqual(expect.arrayContaining(older));
         held.resolve();
-        expect((await run).outcome.failure).toBeNull();
+        expect((await run).failure).toBeNull();
         const names = f.cache!.names(f.workbookId);
         expect(names).toHaveLength(2);
         expect(names.filter(name => older.includes(name))).toEqual([]);
@@ -699,14 +699,14 @@ describe('the runs of scripts of the runtime', () => {
     it('keeps the stored result of a script current while another script of the workbook can\'t be planned', async () => {
         const broken = ['select * from :missing;', 'selec 1', '/** @param :x */\nselect :x;'];
         const f = await scripts([['foo.sql', 'select 1 as a;'], ...broken.map((text, i): [string, string] => [`broken${i}.sql`, text])], { cache: true });
-        expect((await f.run('foo.sql')).outcome.failure).toBeNull();
+        expect((await f.run('foo.sql')).failure).toBeNull();
         await f.core.module.flushResultWrites();
         await f.settled(() => expect(f.script('foo.sql').storedResult).toMatchObject({ current: true, outdatedBy: [] }));
     });
 
     it('outdates the stored results downstream of a refreshed script and runs them again', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select a from :foo;']], { cache: true });
-        expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
+        expect((await f.core.runWorkbook(f.workbookId, {})).failure).toBeNull();
         await f.core.module.flushResultWrites();
         await f.settled(() => {
             expect(f.script('foo.sql').storedResult).toMatchObject({ current: true });
@@ -714,7 +714,7 @@ describe('the runs of scripts of the runtime', () => {
         });
         // Both results fit, a run of the workbook reuses them
         const calls = f.executeQuery.mock.calls.length;
-        expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
+        expect((await f.core.runWorkbook(f.workbookId, {})).failure).toBeNull();
         expect(f.executeQuery.mock.calls.length).toBe(calls);
         // A refresh of foo writes a new result of foo, the result of bar was computed from the old one
         await f.run('foo.sql', true);
@@ -725,7 +725,7 @@ describe('the runs of scripts of the runtime', () => {
         expect(f.script('foo.sql').storedResult).toMatchObject({ current: true, outdatedBy: [] });
         // The next run of the workbook reuses foo and runs bar
         const refreshed = f.executeQuery.mock.calls.length;
-        expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
+        expect((await f.core.runWorkbook(f.workbookId, {})).failure).toBeNull();
         expect(f.statements.slice(refreshed)).toEqual([expect.stringContaining('select a from foo')]);
         await f.core.module.flushResultWrites();
         await f.settled(() => expect(f.script('bar.sql').storedResult).toMatchObject({ current: true }));
@@ -734,7 +734,7 @@ describe('the runs of scripts of the runtime', () => {
     it('lets the steps of a run wait for the frame, its start and its end go out at once', async () => {
         const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
         const f = await scripts(files.map((name, i): [string, string] => [`${name}.sql`, `select ${i} as ${name};`]), { cache: true });
-        expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
+        expect((await f.core.runWorkbook(f.workbookId, {})).failure).toBeNull();
         await f.core.module.flushResultWrites();
         // The analyses of the results follow the run in the compute database: the import, the table aggregation, the
         // system columns and then the column aggregations one after another, the end of each step flushes at once. They
@@ -753,7 +753,7 @@ describe('the runs of scripts of the runtime', () => {
         // the urgent flushes are those of the start, the analysis, the planning and the end, whatever the scripts
         const urgent = vi.spyOn(TASK_UPDATE_SCHEDULER, 'afterTask');
         try {
-            expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
+            expect((await f.core.runWorkbook(f.workbookId, {})).failure).toBeNull();
             expect(urgent.mock.calls.length).toBeLessThan(files.length);
             expect(f.core.store.get('run', f.workbookId)?.state).toMatchObject({ phase: 'succeeded', completedScripts: files.length });
         } finally {
@@ -773,7 +773,7 @@ describe('the runs of scripts of the runtime', () => {
         expect(f.core.store.get('script', same)?.storedResult).toBeNull();
         expect(f.cache!.names(other.workbookId)).toEqual([]);
         // The other workbook runs its query anew
-        expect((await f.core.runScript(other.workbookId, same)).outcome.failure).toBeNull();
+        expect((await f.core.runScript(other.workbookId, same)).failure).toBeNull();
         expect(f.executeQuery).toHaveBeenCalledTimes(2);
     });
 
@@ -804,7 +804,7 @@ describe('the runs of scripts of the runtime', () => {
 
     it('imports the stored results of an archive under their keys and generations, current while they fit', async () => {
         const f = await scripts([['foo.sql', 'select 1 as a;'], ['bar.sql', 'select a from :foo;']], { cache: true, archives: true });
-        expect((await f.core.runWorkbook(f.workbookId, {})).outcome.failure).toBeNull();
+        expect((await f.core.runWorkbook(f.workbookId, {})).failure).toBeNull();
         await f.core.module.flushResultWrites();
         await f.rt.storage.flush();
         const published = f.cache!.names(f.workbookId);
@@ -914,9 +914,9 @@ describe('the runs of scripts of the runtime', () => {
         await f.core.module.flushResultWrites();
         await f.rt.storage.flush();
         const exported = async () => (await f.core.exportArchive(f.workbookId, { results: true })).results;
-        expect(await exported()).toMatchObject({ cachedScripts: 1, totalScripts: 1 });
+        expect(await exported()).toMatchObject({ scriptsWithResult: 1, totalScripts: 1 });
         f.cache!.readFile.mockRejectedValueOnce(new DOMException('The file is gone', 'NotFoundError'));
-        expect(await exported()).toMatchObject({ cachedScripts: 0, totalScripts: 1 });
+        expect(await exported()).toMatchObject({ scriptsWithResult: 0, totalScripts: 1 });
     });
 
     it('renames the result of a renamed script and removes the result of a deleted one as garbage', async () => {
@@ -988,7 +988,7 @@ describe('the runs of scripts of the runtime', () => {
             ['10_query.sql', 'select id from items;'],
         ]);
         const run = await f.core.runWorkbook(f.workbookId);
-        expect(run.outcome.failure).toBeNull();
+        expect(run.failure).toBeNull();
         expect(f.statements).toEqual(['create table items (id int)', 'insert into items values (7)', 'select id from items']);
         expect(f.core.store.get('run', f.workbookId)?.state).toMatchObject({ phase: 'succeeded', completedScripts: 3, completedStatements: 3 });
         // Every script shows the query of its statement, the output is the result of the last one
@@ -1059,7 +1059,7 @@ describe('the runs of scripts of the runtime', () => {
         });
         const events: Array<[string, ScriptRunEvent]> = [];
         const run = await f.core.runWorkbook(f.workbookId, {}, { onScript: (file, event) => events.push([file, event]) });
-        expect(run.outcome.failure).toMatchObject({ kind: 'error', message: 'the channel failed' });
+        expect(run.failure).toMatchObject({ kind: 'error', message: 'the channel failed' });
         const failed = events.find(([file, event]) => file === '2_bad.sql' && event.type === 'failed')?.[1];
         expect(failed).toMatchObject({ type: 'failed', error: expect.objectContaining({ message: 'the channel failed' }) });
         expect(queryView(f.core, (failed as { queryId: number }).queryId)?.queryText).toContain('select 2');

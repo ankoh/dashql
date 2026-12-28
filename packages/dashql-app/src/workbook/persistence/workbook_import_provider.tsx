@@ -45,7 +45,7 @@ export interface WorkbookImportOptions {
     reloadAfterSuccess?: boolean;
     /// Follow the steps of the import, e.g. to show the query results that weren't added
     onProgress?: WorkbookImportProgressConsumer;
-    /// Add the cached query results of the workbook to the cache, true by default. A link never does.
+    /// Add the stored results of the workbook, true by default. A link never does.
     results?: boolean;
     /// What to do with a registered workbook of the same id, for a caller that asked already. The import asks without.
     conflict?: ConflictChoice;

@@ -126,7 +126,7 @@ pub fn bind_hyper_link<'a>(
     }
 }
 
-/// A fingerprint of the token of a link: the keys of the opened connections and the signatures of cached results tell
+/// A fingerprint of the token of a link: the keys of the opened connections and the signatures of stored results tell
 /// links apart with it and never keep the token. FNV-1a over the bytes, as 16 hex digits.
 pub fn hyper_link_token_fingerprint(token: &str) -> String {
     let hash = token

@@ -134,7 +134,7 @@ describe('The handles of a runtime', () => {
 
         // A run of the workbook executes its statement on the connection, through the query executor of the runtime
         const run = await rt.runWorkbook(workbook.workbookId);
-        expect(run.outcome.refused).toBeNull();
+        expect(run.refused).toBeNull();
         expect(stream.read).toHaveBeenCalled();
         expect(rt.store.get('run', workbook.workbookId)?.active).toBe(false);
         expect(rt.connection(connectionId).queriesFinishedOrdered.length).toBeGreaterThan(0);

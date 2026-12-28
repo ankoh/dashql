@@ -7,7 +7,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use dashql_core_runtime::host::HostError;
-use dashql_core_storage::storage::{Expect, FileStamp, FolderListing, FolderStamps};
+use dashql_core_storage::storage::{ExpectedStamp, FileStamp, FolderListing, FolderStamps};
 use dashql_core_storage::workbook_format::data::STORAGE_VERSION;
 use dashql_core_storage::workbook_format::migration::{migrate_stamped_folder, FolderHost, WorkbookMigrationResult};
 use dashql_core_storage::workbook_format::storage_migration::{
@@ -397,7 +397,7 @@ fn records_the_stamp_of_the_workbook_file_that_a_migration_of_an_acknowledged_fo
         .find(|(name, _)| name == "dashql-workbook.json")
         .map(|(_, text)| text.len() as f64);
     let stamp = FileStamp { size: written.unwrap(), mtime_ms: 2.0 };
-    assert_eq!(stamps.expect_workbook(SESSION_A), Expect::Stamp(stamp));
+    assert_eq!(stamps.expect_workbook(SESSION_A), ExpectedStamp::Stamp(stamp));
     let listing = FolderListing { workbook: Some(stamp), ..FolderListing::default() };
     assert!(stamps.changes(SESSION_A, &listing).is_empty());
 }

@@ -13,12 +13,12 @@ use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalFuture, LocalTask, LogLevel};
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{
-    new_catalog, RunPlanRequest, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect, WorkbookOutcome,
+    new_catalog, RunPlanRequest, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookChange, WorkbookEffect,
 };
 use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, ResultKey, UNMATCHED_RESULT_KEY};
 use dashql_core_runtime::workbook_run::{
     start_run, PinnedResult, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep,
-    ScriptEvent, ScriptFailure, StatementRequest, StatementTrace,
+    ScriptFailure, ScriptRunEvent, StatementRequest, StatementTrace,
 };
 
 use dashql_snapshots::executor::Executor;
@@ -263,16 +263,16 @@ impl RunHost for FakeHost {
     fn state(&self, state: &RunState) {
         self.state.borrow_mut().states.push(state.clone());
     }
-    fn script_event(&self, file: &str, event: &ScriptEvent) {
+    fn script_event(&self, file: &str, event: &ScriptRunEvent) {
         let name = match event {
-            ScriptEvent::Planned { .. } => "planned",
-            ScriptEvent::Reused { .. } => "cached",
-            ScriptEvent::Skipped { .. } => "skipped",
-            ScriptEvent::Started => "started",
-            ScriptEvent::Done { .. } => "done",
-            ScriptEvent::Failed { .. } => "failed",
-            ScriptEvent::Cancelled => "cancelled",
-            ScriptEvent::Blocked { .. } => "blocked",
+            ScriptRunEvent::Planned { .. } => "planned",
+            ScriptRunEvent::Reused { .. } => "cached",
+            ScriptRunEvent::Skipped { .. } => "skipped",
+            ScriptRunEvent::Started => "started",
+            ScriptRunEvent::Done { .. } => "done",
+            ScriptRunEvent::Failed { .. } => "failed",
+            ScriptRunEvent::Cancelled => "cancelled",
+            ScriptRunEvent::Blocked { .. } => "blocked",
         };
         self.state.borrow_mut().events.push((file.to_string(), name.to_string()));
     }
@@ -1538,7 +1538,7 @@ fn running_two_scripts(
 fn a_change_of_the_scripts_during_a_run_fails_it() {
     // A rename, a delete and a move to another connection change the scripts of the plan
     let other = connection("other", false);
-    type Change = Box<dyn Fn(&mut Workbook) -> dashql_core::error::Result<WorkbookOutcome>>;
+    type Change = Box<dyn Fn(&mut Workbook) -> dashql_core::error::Result<WorkbookChange>>;
     let changes: Vec<(Change, &str)> = vec![
         (Box::new(|workbook| workbook.rename_script("2_b.sql", "2_c")), "Workbook changed during execution"),
         (Box::new(|workbook| workbook.delete_script("2_b.sql")), "Workbook changed during execution"),

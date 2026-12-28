@@ -4,7 +4,7 @@
 //! shell, keeps its workbooks in memory: the effects of their actions are dropped, the commands of the storage resolve at
 //! once, and a workbook enters the runtime by an import into memory. Memory keeps one thing that the state of a workbook
 //! doesn't hold, the files of its attachments, by handle until the workbook goes; the embedded Hyper mounts them from
-//! there (`Persistence::attachments`). The workbooks name their effects here, the storage writer and its tasks stay
+//! there (`WorkbookStorage::attachments`). The workbooks name their effects here, the storage writer and its tasks stay
 //! behind this module; the services that are about the storage itself (the restore, the imports into storage, the
 //! changes of native folders) ask for the writer and do nothing without one.
 
@@ -35,7 +35,7 @@ pub(crate) type PersistenceFuture<T> = Pin<Box<dyn Future<Output = T>>>;
 
 /// Where the runtime keeps its workbooks
 #[derive(Clone)]
-pub(crate) enum Persistence {
+pub(crate) enum WorkbookStorage {
     /// The storage writer over the storage of the platform
     Writer(RuntimeWriter),
     /// Memory, the platform has no storage
@@ -155,7 +155,7 @@ pub(crate) fn connection_copy(connection_id: &str, params: Option<&ConnectionPar
     WorkbookConnection::new(connection_id, params.map_or(Value::Null, ConnectionParams::to_value))
 }
 
-/// A workbook to write, `Persistence::create_workbook`
+/// A workbook to write, `WorkbookStorage::create_workbook`
 pub(crate) struct CreatedWorkbook {
     pub workbook_id: String,
     pub name: Option<String>,
@@ -165,20 +165,20 @@ pub(crate) struct CreatedWorkbook {
     pub original_file_name: Option<String>,
 }
 
-impl Persistence {
+impl WorkbookStorage {
     /// The storage writer, none without storage
     pub fn writer(&self) -> Option<&RuntimeWriter> {
         match self {
-            Persistence::Writer(writer) => Some(writer),
-            Persistence::Memory(_) => None,
+            WorkbookStorage::Writer(writer) => Some(writer),
+            WorkbookStorage::Memory(_) => None,
         }
     }
 
     /// The files in memory, none with storage
     pub fn memory(&self) -> Option<&Rc<MemoryFiles>> {
         match self {
-            Persistence::Writer(_) => None,
-            Persistence::Memory(files) => Some(files),
+            WorkbookStorage::Writer(_) => None,
+            WorkbookStorage::Memory(files) => Some(files),
         }
     }
 

@@ -257,7 +257,7 @@ export function useTableComputation(load: (() => Promise<arrow.Table>) | null, c
 // The runs
 
 /// The options of a run of a workbook
-export interface WorkbookExecutionOptions {
+export interface WorkbookRunnerOptions {
     /// Run the scripts that a change of these inputs affects. A run that holds the workbook stops, the run starts
     /// once the workbook is free, with the inputs of every change since.
     inputs?: readonly string[];
@@ -297,7 +297,7 @@ export function useComputeDatabase(): EmbeddedComputeDatabase | null {
 /// the workbook, a run of the workbook or of one of its scripts: the workbook starts no other run then. A run reads the
 /// stored results and the results of the queries with the compute database, a run is `ready` once the compute database
 /// of the runtime is (`useComputeReady`). Without a workbook nothing runs.
-export function useWorkbookExecution(workbookId: string | null) {
+export function useWorkbookRunner(workbookId: string | null) {
     const runtime = useRuntime();
     const run = useWorkbookRun(workbookId);
     const ready = useComputeReady();
@@ -310,7 +310,7 @@ export function useWorkbookExecution(workbookId: string | null) {
             busy,
             ready,
             runActive,
-            start: (options?: WorkbookExecutionOptions) => {
+            start: (options?: WorkbookRunnerOptions) => {
                 if (workbookId == null) return;
                 // A failed statement and a failed plan show on their scripts, a run that fails otherwise shows as an error
                 const failed = (error: unknown) => runtime.logger.error('The run of the workbook failed', { workbookId, error: stringifyError(error) }, 'workbook_execution');
@@ -318,7 +318,7 @@ export function useWorkbookExecution(workbookId: string | null) {
                     inputs: options?.inputs == null ? undefined : [...options.inputs],
                     targets: options?.targets == null ? undefined : [...options.targets],
                 }).then(result => {
-                    const failure = result.outcome.failure;
+                    const failure = result.failure;
                     if (failure != null && failure.kind === 'error' && failure.queryId == null) failed(result.error);
                 }, failed);
             },
@@ -327,7 +327,7 @@ export function useWorkbookExecution(workbookId: string | null) {
     }, [state, runActive, runtime, workbookId, ready]);
 }
 
-/// Run a script of a workbook with the scripts it references, a refresh reads no cached results. Resolves once the run
+/// Run a script of a workbook with the scripts it references, a refresh reads no stored results. Resolves once the run
 /// ended, a failure shows on the script.
 export type ScriptRun = (workbookId: string, scriptKey: number, options?: { refresh?: boolean }) => Promise<void>;
 

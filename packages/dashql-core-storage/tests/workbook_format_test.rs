@@ -722,7 +722,7 @@ fn prepares_the_write_of_a_bundle() {
     let bundle: WorkbookBundle<Vec<u8>> = assemble_workbook_bundle(
         test_workbook(json!({ "workbookPath": "opfs://x", "name": " Sales " })),
         vec![],
-        vec![ScriptData::new("01_query.sql", "SELECT 1")],
+        vec![ScriptFile::new("01_query.sql", "SELECT 1")],
         vec![DataFileData { name: "d.parquet".into(), bytes: vec![1] }],
     );
     let target = "99999999-8888-4777-8666-555555555555";
@@ -751,7 +751,7 @@ fn reads_the_files_of_a_stored_bundle_in_natural_order() {
     let data = |name: &str| DataFileData { name: name.into(), bytes: vec![1] };
     let bundle: WorkbookBundle<Vec<u8>> = read_workbook_bundle(
         &test_workbook(json!({})),
-        vec![ScriptData::new("10_b.sql", "SELECT 10"), ScriptData::new("2_a.sql", "SELECT 2")],
+        vec![ScriptFile::new("10_b.sql", "SELECT 10"), ScriptFile::new("2_a.sql", "SELECT 2")],
         vec![],
         vec![data("q10.parquet"), data("Q2.parquet")],
     );
@@ -777,7 +777,7 @@ fn describes_the_difference_of_bundles() {
     let bundle: WorkbookBundle<Vec<u8>> = assemble_workbook_bundle(
         test_workbook(json!({})),
         vec![],
-        vec![ScriptData::new("a.sql", "SELECT 1")],
+        vec![ScriptFile::new("a.sql", "SELECT 1")],
         vec![DataFileData { name: "d.parquet".into(), bytes: vec![1, 2] }],
     );
     assert_eq!(describe_workbook_bundle_difference(&bundle, &bundle.clone()), None);
@@ -816,7 +816,7 @@ fn read_folder_zip(files: &[(&str, &str)]) -> Result<WorkbookBundle<Vec<u8>>> {
         let content = files[*index].1.to_string();
         match entry {
             FolderArchiveEntry::Text { path } => read.texts.push((path.clone(), content)),
-            FolderArchiveEntry::Script { name } => read.scripts.push(ScriptData::new(name.clone(), content)),
+            FolderArchiveEntry::Script { name } => read.scripts.push(ScriptFile::new(name.clone(), content)),
             FolderArchiveEntry::Attachment { name } => {
                 read.data.push(DataFileData { name: name.clone(), bytes: content.into_bytes() })
             }
@@ -866,7 +866,7 @@ fn appends_unlisted_scripts_in_natural_order_and_ignores_derived_files() {
     assert!(bundle.data.is_empty());
     assert_eq!(
         bundle.scripts,
-        vec![ScriptData::new("2_first.sql", "SELECT 2"), ScriptData::new("10_last.sql", "SELECT 10")]
+        vec![ScriptFile::new("2_first.sql", "SELECT 2"), ScriptFile::new("10_last.sql", "SELECT 10")]
     );
 }
 
@@ -1051,7 +1051,7 @@ fn tables_bundle() -> WorkbookBundle<Vec<u8>> {
             relations: Some(relations()),
             functions: Some(functions()),
         }],
-        scripts: vec![ScriptData::new("b.sql", "select 1"), ScriptData::new("a.sql", "select 'it''s'")],
+        scripts: vec![ScriptFile::new("b.sql", "select 1"), ScriptFile::new("a.sql", "select 'it''s'")],
         data: vec![DataFileData { name: "d.parquet".into(), bytes: vec![1, 2, 3] }],
         results: vec![WorkbookBundleResult {
             key: "k1".into(),
@@ -1419,7 +1419,7 @@ fn shares_a_workbook_without_secrets_drafts_and_the_draft_script() {
     let mut bundle = tables_bundle();
     bundle.workbook.connections[0].params = json!({ "hyper": { "protocol": "V3_HTTP", "metadata": { "authorization": "secret" }, "queryParameters": { "token": "x" } } });
     bundle.workbook.connections[0].params_draft = Some(json!({ "hyper": { "endpoint": "draft" } }));
-    bundle.scripts.push(ScriptData::new("dashql-draft.sql", "draft"));
+    bundle.scripts.push(ScriptFile::new("dashql-draft.sql", "draft"));
     let tables = shared_workbook_tables(&bundle, &mut uuids()).unwrap();
     assert!(!tables.connections[0].params.contains("secret"));
     assert!(!tables.connections[0].params.contains("token"));

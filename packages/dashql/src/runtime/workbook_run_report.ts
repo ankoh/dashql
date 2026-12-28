@@ -5,8 +5,8 @@ import * as arrow from 'apache-arrow';
 import type * as core from '../core/index.js';
 import type { ConnectionParams } from '../platform/connections/connection_params.js';
 import { LoggableException } from '../platform/logger/logger.js';
-import type { RunEvent } from '../platform/workbook/run_events.js';
-import type { ScriptRunEvent } from '../platform/workbook/workbook_execution.js';
+import type { RunReportEvent } from '../platform/workbook/run_events.js';
+import type { ScriptRunEvent } from '../platform/workbook/script_run_events.js';
 import type { WorkbookScripts } from '../platform/workbook/workbook_scripts.js';
 import type { RunResult, Runtime } from './runtime.js';
 
@@ -51,7 +51,7 @@ export interface ReportedRunOptions {
 
 /// Run the scripts of a workbook and report what happens. The events arrive in order: a result is read before it is
 /// reported, so the reports wait for each other. The run ends with run_finished.
-export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookScripts, options: ReportedRunOptions, emit: (event: RunEvent) => void): Promise<void> {
+export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookScripts, options: ReportedRunOptions, emit: (event: RunReportEvent) => void): Promise<void> {
     const { workbookId } = workbook;
     const files = [...workbook.scriptOrder];
     const { selected, requested } = runScriptsOf(runtime.core, workbook, options.scripts);
@@ -79,7 +79,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
     const startedAt = new Map<string, number>();
     const elapsed = (script: string) => performance.now() - (startedAt.get(script) ?? runStarted);
     let reports = Promise.resolve();
-    const report = (task: () => Promise<RunEvent | null>) => {
+    const report = (task: () => Promise<RunReportEvent | null>) => {
         reports = reports.then(task).then(event => { if (event != null) emit(event); }, error => options.onReportError?.(error));
     };
     /// The schema and the first rows of the result of a query, null without a computation: a result without columns
@@ -95,7 +95,7 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
             return null;
         }
     };
-    const resultOf = async (script: string, queryId: number | null, fromStoredResult: boolean): Promise<RunEvent> => {
+    const resultOf = async (script: string, queryId: number | null, fromStoredResult: boolean): Promise<RunReportEvent> => {
         const ms = elapsed(script);
         // The history of the connection counts the rows of the result of the query
         const rows = queryId == null ? null : queryOf(queryId)?.resultTable?.rows ?? null;
@@ -164,12 +164,12 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
     await reports;
 
     const interrupted = signal.aborted;
-    const failure = run?.outcome.failure;
+    const failure = run?.failure;
     const end = runtime.core.finishRunReport({
         selected,
         outcomes,
         interrupted,
-        refused: run?.outcome.refused ?? undefined,
+        refused: run?.refused ?? undefined,
         failure: failure != null && failure.kind !== 'cancelled' ? failure.message : undefined,
     });
     if (end.runError != null) emit({ type: 'run_failed', error: end.runError });

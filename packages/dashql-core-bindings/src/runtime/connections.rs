@@ -18,7 +18,7 @@ use std::rc::{Rc, Weak};
 use dashql_core::error::{Error, Result};
 use dashql_core_runtime::compute::service::ComputeService;
 use dashql_core_runtime::compute::types::TableId;
-use dashql_core_runtime::connections::registry::{ConnectionRegistry, RegistryOutcome};
+use dashql_core_runtime::connections::registry::{ConnectionRegistry, RegistryChange};
 use dashql_core_runtime::connections::{
     CatalogUpdateScope, ConnectionAction, ConnectionDetails, ConnectionParams, ConnectionState, ConnectionStateOptions,
     ConnectorType, JsonObject,
@@ -26,7 +26,7 @@ use dashql_core_runtime::connections::{
 use dashql_core_runtime::executor::QueryExecutor;
 use dashql_core_runtime::host::{Host, LogLevel};
 use dashql_core_runtime::http::CancellationToken;
-use dashql_core_runtime::query::{QueryExecutionHistory, QueryExecutionOutcome, QueryExecutionState, QueryId};
+use dashql_core_runtime::query::{QueryExecutionHistory, QueryExecutionState, QueryHistoryChange, QueryId};
 use dashql_core_runtime::workbook::{next_revision, CatalogHandle};
 use dashql_core_storage::connection_persistence::{
     connection_entry, connection_writes, save_connection, saved_entry, saved_params, schedule_connection_writes,
@@ -150,44 +150,44 @@ impl Connections {
         self.platform.now()
     }
 
-    /// Hand the outcome of the registry to the host and to the services: the effects on handles, the cancelled setup and
+    /// Hand a change of the registry to the host and to the services: the effects on handles, the cancelled setup and
     /// catalog updates, the queries that stop and the computations of the results that a later result of their
     /// connection superseded. The change marks the query of the action, or the queries of the history; the connection
     /// moves with the lists of the history. A change that is urgent lets the catalog loader follow the registry, e.g. a
     /// query that started or finished.
-    pub fn apply_outcome(
+    pub fn publish_change(
         self: &Rc<Self>,
         connection_id: &str,
-        outcome: &RegistryOutcome,
+        change: &RegistryChange,
         urgent: bool,
         query: Option<QueryId>,
     ) {
-        if outcome.changed || !outcome.effects.is_empty() {
+        if change.changed || !change.effects.is_empty() {
             self.platform.mark(match query {
                 Some(query_id) => Slice::Query(connection_id, query_id),
                 None => Slice::Queries(connection_id),
             });
         }
-        self.platform.push_effects(&outcome.effects);
-        for query_id in &outcome.stopped {
+        self.platform.push_effects(&change.effects);
+        for query_id in &change.stopped {
             // The cancel happens in the call, the query ends on its own
             self.cancel_now(*query_id);
         }
         // The history decides which result of a connection is the latest, the others keep no computation
-        for query_id in &outcome.superseded {
+        for query_id in &change.superseded {
             self.delete_computation_of(*query_id);
         }
-        if let Some(setup) = &outcome.cancelled_setup {
+        if let Some(setup) = &change.cancelled_setup {
             setup.cancel();
         }
         if let Some(loader) = self.loader() {
-            if let Some((task_id, reason)) = outcome.cancelled_update {
+            if let Some((task_id, reason)) = change.cancelled_update {
                 loader.cancel(task_id, reason);
             }
         }
-        if outcome.changed || !outcome.effects.is_empty() {
+        if change.changed || !change.effects.is_empty() {
             self.platform.signal(urgent);
-            if urgent || outcome.deleted {
+            if urgent || change.deleted {
                 self.follow_later();
             }
         }
@@ -292,7 +292,7 @@ impl Connections {
         connection_id: &str,
         action: ConnectionAction,
         catalog_changed: Option<bool>,
-    ) -> Result<RegistryOutcome> {
+    ) -> Result<RegistryChange> {
         let connection = self.registry.borrow().get(connection_id).cloned();
         let prev = connection.as_ref().map(|connection| PersistedConnection::of_state(&connection.state.borrow()));
         let change = match &action {
@@ -320,17 +320,17 @@ impl Connections {
         let profile = connection.as_ref().and_then(|connection| {
             connection.state.try_borrow().ok().map(|state| state.script_connection().profile().clone())
         });
-        let outcome = self.registry.borrow_mut().apply(connection_id, action, now)?;
-        if outcome.changed {
+        let applied = self.registry.borrow_mut().apply(connection_id, action, now)?;
+        if applied.changed {
             for workbook_id in &workbooks {
                 self.platform.mark(Slice::Workbook(workbook_id));
             }
         }
-        if outcome.changed || !outcome.effects.is_empty() {
+        if applied.changed || !applied.effects.is_empty() {
             self.platform.mark(Slice::Connection(connection_id));
         }
-        self.apply_outcome(connection_id, &outcome, true, None);
-        if outcome.changed {
+        self.publish_change(connection_id, &applied, true, None);
+        if applied.changed {
             let changed_profile = connection.as_ref().zip(profile).is_some_and(|(connection, profile)| {
                 connection.state.try_borrow().is_ok_and(|state| *state.script_connection().profile() != profile)
             });
@@ -338,16 +338,16 @@ impl Connections {
             if let (true, Some(workbooks)) = (changed_profile, self.workbooks()) {
                 workbooks.connection_profile_changed(connection_id);
             }
-            // The keys of the stored results cover the params of the connection
+            // Which stored results fit depends on whether the connection is online
             if let Some(runs) = self.workbook_runs() {
                 runs.check_stored_results(&workbooks);
             }
         }
-        if outcome.deleted {
+        if applied.deleted {
             self.saves.borrow_mut().retain(|(id, _)| id != connection_id);
             self.catalog_ids.borrow_mut().retain(|(id, _, _)| id != connection_id);
         }
-        let (Some(connection), Some(prev)) = (connection, prev) else { return Ok(outcome) };
+        let (Some(connection), Some(prev)) = (connection, prev) else { return Ok(applied) };
         // The decisions of the persistence on the connection after the change
         let writes = {
             let state = connection.state.borrow();
@@ -355,7 +355,7 @@ impl Connections {
             connection_writes(connection_id, &prev, &state, &change, &workbooks)
         };
         if writes.writes.is_empty() && !writes.cancel_file_writes {
-            return Ok(outcome);
+            return Ok(applied);
         }
         let writer = self.writer.borrow().clone();
         match writer {
@@ -367,14 +367,14 @@ impl Connections {
                 &[("connection", connection_id)],
             ),
         }
-        Ok(outcome)
+        Ok(applied)
     }
 
     /// Start a query in the history of a connection
     pub fn start_query(self: &Rc<Self>, connection_id: &str, state: QueryExecutionState) -> Result<()> {
         let query_id = state.query_id;
-        let outcome = self.registry.borrow_mut().start_query(connection_id, state)?;
-        self.apply_outcome(connection_id, &outcome, true, Some(query_id));
+        let change = self.registry.borrow_mut().start_query(connection_id, state)?;
+        self.publish_change(connection_id, &change, true, Some(query_id));
         Ok(())
     }
 
@@ -385,10 +385,10 @@ impl Connections {
         connection_id: &str,
         query_id: QueryId,
         urgent: bool,
-        change: impl FnOnce(&mut QueryExecutionHistory) -> QueryExecutionOutcome,
+        change: impl FnOnce(&mut QueryExecutionHistory) -> QueryHistoryChange,
     ) -> Result<()> {
-        let outcome = self.registry.borrow_mut().change_query(connection_id, change)?;
-        self.apply_outcome(connection_id, &outcome, urgent, Some(query_id));
+        let change = self.registry.borrow_mut().change_query(connection_id, change)?;
+        self.publish_change(connection_id, &change, urgent, Some(query_id));
         Ok(())
     }
 

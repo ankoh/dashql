@@ -51,7 +51,7 @@ describe('global workbook execution feedback', () => {
         workbookId = workbook.workbookId;
         scriptKey = workbook.scriptKeys[0];
         runScript = vi.spyOn(runtime, 'runScript').mockResolvedValue(undefined as never);
-        runWorkbook = vi.spyOn(runtime, 'runWorkbook').mockResolvedValue({ outcome: { failure: null } } as never);
+        runWorkbook = vi.spyOn(runtime, 'runWorkbook').mockResolvedValue({ failure: null } as never);
         refreshCatalog = vi.spyOn(runtime, 'refreshCatalog').mockReturnValue(undefined as never);
         container = document.createElement('div');
         document.body.appendChild(container);

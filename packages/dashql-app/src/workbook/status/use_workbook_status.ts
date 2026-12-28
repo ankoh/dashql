@@ -3,7 +3,7 @@ import * as React from 'react';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { QueryExecutionState } from '@akohn/dashql/platform/query/query_execution_state';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { useRuntime, useWorkbookExecution } from '@akohn/dashql-react/hooks';
+import { useRuntime, useWorkbookRunner } from '@akohn/dashql-react/hooks';
 import type { AgentConversation } from '../../agent/agent_conversation.js';
 import type { ConnectionLabelParts } from '../../connections/connection_label.js';
 import { workbookEvents, type ReportWorkbookEvent, type WorkbookEvent } from './workbook_events.js';
@@ -56,7 +56,7 @@ export interface WorkbookStatusArgs {
 /// The status of the workbook that shows. The runtime tells only states, so what ended is found between two of them.
 export function useWorkbookStatus({ workbookScripts, connections: connectionStates, label, agent, attachingFiles, lastEvent, onEvent }: WorkbookStatusArgs): WorkbookStatus | null {
     const workbookId = workbookScripts.workbookId;
-    const run = useWorkbookExecution(workbookId).state;
+    const run = useWorkbookRunner(workbookId).state;
     const queries = useLatestScriptQueries(workbookScripts.scriptKeys);
     const activity = React.useMemo<WorkbookActivity>(() => ({
         agent,

@@ -79,9 +79,9 @@ pub struct RunEnd {
     pub interrupted: bool,
 }
 
-/// The end of the report of a run
+/// The last line of the report of a run
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RunReportEnd {
+pub struct RunReportSummary {
     /// The error of the run itself, e.g. a script that can't be planned; a failed script reports its own
     pub run_error: Option<String>,
     /// The scripts that the run reports and that have no outcome, with the reason
@@ -92,13 +92,13 @@ pub struct RunReportEnd {
     pub not_run_count: u32,
 }
 
-/// The end of the report of a run: the outcomes of the scripts as their events had them, the scripts that the run
+/// The last line of the report of a run: the outcomes of the scripts as their events had them, the scripts that the run
 /// reports and how the run ended
 pub fn finish_run_report(
     selected: &[String],
     outcomes: &[(String, ReportedScriptOutcome)],
     end: &RunEnd,
-) -> RunReportEnd {
+) -> RunReportSummary {
     // The last outcome of a script counts
     let mut scripts: Vec<(&str, ReportedScriptOutcome)> = Vec::new();
     for (script, outcome) in outcomes {
@@ -139,7 +139,7 @@ pub fn finish_run_report(
         tally(ReportedScriptOutcome::Cancelled),
     );
     let not_run_count = tally(ReportedScriptOutcome::NotRun) + not_run.len() as u32;
-    RunReportEnd { run_error, not_run, ok, failed, cancelled, not_run_count }
+    RunReportSummary { run_error, not_run, ok, failed, cancelled, not_run_count }
 }
 
 #[cfg(test)]

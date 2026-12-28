@@ -398,7 +398,7 @@ export interface RuntimeResults {
     /** The Parquet files of the results of a workbook with their sizes and the times they were written, empty without a folder */
     files(workbookId: string): Promise<{ name: string; size: number; mtimeMs: number }[]>;
     /** Read a file into a table of the handle table, null if the file is gone */
-    read(workbookId: string, name: string): Promise<RuntimeCachedTable | null>;
+    read(workbookId: string, name: string): Promise<StoredResultTable | null>;
     /** Write a table of the handle table as a file, moved in place once it is complete. Resolves with its rows. */
     write(workbookId: string, name: string, table: number): Promise<number>;
     /** The Blob of a file, e.g. for an export */
@@ -455,7 +455,7 @@ extern "C" {
 /// A stored result that the platform read into a table of the handle table
 #[derive(Deserialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-pub struct RuntimeCachedTable {
+pub struct StoredResultTable {
     #[tsify(type = "number")]
     pub table: Handle,
     pub rows: f64,
@@ -1185,7 +1185,7 @@ impl JsPlatform {
         &self,
         workbook_id: &str,
         name: &str,
-    ) -> impl Future<Output = Result<Option<RuntimeCachedTable>, HostError>> + 'static {
+    ) -> impl Future<Output = Result<Option<StoredResultTable>, HostError>> + 'static {
         let pin = self.result_pins().pin(workbook_id, name);
         let call = pin
             .is_some()

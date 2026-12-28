@@ -2,7 +2,7 @@ import {
     type DataFile,
     type DataFileContent,
     type ExpectedStamp,
-    type ScriptData,
+    type ScriptFile,
     type WorkbookData,
     type WorkbookFiles,
     ExternalScriptChangeError,
@@ -123,13 +123,13 @@ export class NativeWorkbookFolder implements WorkbookFiles, core.RuntimeWorkbook
 
     /// The script files of the folder. A folder in `scripts/`, the draft script of an older layout and
     /// other files are no scripts of the workbook, they are left alone.
-    async loadScripts(_workbookId: string): Promise<ScriptData[]> {
+    async loadScripts(_workbookId: string): Promise<ScriptFile[]> {
         const scriptsDir = await this.abs(STORAGE_SCRIPTS_FOLDER);
         if (!(await this.fs.exists(scriptsDir))) {
             return [];
         }
         const entries = await this.fs.readDir(scriptsDir);
-        const scripts: ScriptData[] = [];
+        const scripts: ScriptFile[] = [];
         for (const entry of entries) {
             if (!entry.isFile || !this.core.isScriptFileName(entry.name)) {
                 continue;

@@ -23,7 +23,7 @@ use dashql_core_runtime::http::HostBytes;
 use dashql_core_runtime::workbook::next_revision;
 use dashql_core_storage::restore::{RestoreHost, RestoreProgress};
 use dashql_core_storage::storage::{
-    ConnectionsUpdate, Expect, FileStamp, FolderListing, FolderStamps, NamedStamp, StorageHost, StorageWriter,
+    ConnectionsUpdate, ExpectedStamp, FileStamp, FolderListing, FolderStamps, NamedStamp, StorageHost, StorageWriter,
     WriterStatus,
 };
 use dashql_core_storage::workbook_format::data::WORKBOOK_FORMAT_VERSION;
@@ -79,11 +79,11 @@ pub(crate) fn stamp_of(value: &JsValue) -> Option<FileStamp> {
 }
 
 /// What a write expects on disk for the platform: undefined for any file, null for none, else the stamp
-fn expect_value(expect: Expect) -> JsValue {
+fn expect_value(expect: ExpectedStamp) -> JsValue {
     match expect {
-        Expect::Any => JsValue::UNDEFINED,
-        Expect::Absent => JsValue::NULL,
-        Expect::Stamp(stamp) => {
+        ExpectedStamp::Any => JsValue::UNDEFINED,
+        ExpectedStamp::Absent => JsValue::NULL,
+        ExpectedStamp::Stamp(stamp) => {
             let object = Object::new();
             let _ = Reflect::set(&object, &JsValue::from_str("size"), &JsValue::from_f64(stamp.size));
             let _ = Reflect::set(&object, &JsValue::from_str("mtimeMs"), &JsValue::from_f64(stamp.mtime_ms));
@@ -290,7 +290,7 @@ impl StorageHost for JsStorage {
         &self,
         workbook_id: &str,
         workbook: &Value,
-        expect: Expect,
+        expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError> {
         let workbook = JsonValue(workbook.clone()).to_js().map_err(|e| HostError::new(e.to_string()))?;
         Ok(stamp_of(&self.call("saveWorkbook", &[text(workbook_id), workbook, expect_value(expect)]).await?))
@@ -301,14 +301,14 @@ impl StorageHost for JsStorage {
         workbook_id: &str,
         file_name: &str,
         script: &str,
-        expect: Expect,
+        expect: ExpectedStamp,
     ) -> Result<Option<FileStamp>, HostError> {
         Ok(stamp_of(
             &self.call("saveScript", &[text(workbook_id), text(file_name), text(script), expect_value(expect)]).await?,
         ))
     }
 
-    async fn delete_script(&self, workbook_id: &str, file_name: &str, expect: Expect) -> Result<(), HostError> {
+    async fn delete_script(&self, workbook_id: &str, file_name: &str, expect: ExpectedStamp) -> Result<(), HostError> {
         self.call("deleteScript", &[text(workbook_id), text(file_name), expect_value(expect)]).await.map(|_| ())
     }
 
@@ -317,8 +317,8 @@ impl StorageHost for JsStorage {
         workbook_id: &str,
         from: &str,
         to: &str,
-        expect_from: Expect,
-        expect_to: Expect,
+        expect_from: ExpectedStamp,
+        expect_to: ExpectedStamp,
     ) -> Result<(), HostError> {
         let args = [text(workbook_id), text(from), text(to), expect_value(expect_from), expect_value(expect_to)];
         self.call("renameScript", &args).await.map(|_| ())

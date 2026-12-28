@@ -127,7 +127,7 @@ pub trait RunHost: Host {
     /// The state of the run changed
     fn state(&self, state: &RunState);
     /// Something happened to a script of the run
-    fn script_event(&self, file: &str, event: &ScriptEvent);
+    fn script_event(&self, file: &str, event: &ScriptRunEvent);
     /// Let the host do other work, e.g. paint
     fn cooperate(&self) -> impl Future<Output = ()> + 'static;
 }
@@ -263,7 +263,7 @@ impl RunFailure {
 /// script that follows a script that failed is `Blocked`. A planned script that never starts, e.g. because the run
 /// stopped first, gets no further event.
 #[derive(Clone, Debug)]
-pub enum ScriptEvent {
+pub enum ScriptRunEvent {
     /// It runs once the scripts that it follows in the plan are done, by their files
     Planned { follows: Vec<String> },
     /// Its stored result was reused instead of running it on its connection
@@ -284,10 +284,10 @@ pub enum ScriptEvent {
     Cancelled,
 }
 
-impl ScriptEvent {
+impl ScriptRunEvent {
     /// Is it the last event of its script in the run?
     pub fn ends_script(&self) -> bool {
-        !matches!(self, ScriptEvent::Planned { .. } | ScriptEvent::Started)
+        !matches!(self, ScriptRunEvent::Planned { .. } | ScriptRunEvent::Started)
     }
 }
 

@@ -41,8 +41,8 @@ async function packAndCompressFile(
         results: withResults,
     });
     const fields = {
-        workbookId, bytes: archive.size.toString(), results: results.cachedScripts.toString(), resultBytes: results.bytes.toString(),
-        cachedScripts: results.cachedScripts.toString(), totalScripts: results.totalScripts.toString(),
+        workbookId, bytes: archive.size.toString(), results: results.scriptsWithResult.toString(), resultBytes: results.bytes.toString(),
+        scriptsWithResult: results.scriptsWithResult.toString(), totalScripts: results.totalScripts.toString(),
         durationMs: Math.round(performance.now() - started).toString(),
     };
     // The archive without results is packed with every change of the workbook, only a save with results is news
@@ -53,8 +53,8 @@ async function packAndCompressFile(
 
 /// The line below the toggle of the query results
 function queryResultsHint(counts: ExportedResults | null): string {
-    const cached = counts == null ? '' : `${counts.cachedScripts} of ${counts.totalScripts} scripts have a stored result. `;
-    return `${cached}Results contain query data.`;
+    const stored = counts == null ? '' : `${counts.scriptsWithResult} of ${counts.totalScripts} scripts have a stored result. `;
+    return `${stored}Results contain query data.`;
 }
 
 /// A packed archive and what it was packed of

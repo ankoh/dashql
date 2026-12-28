@@ -1,6 +1,6 @@
 // The tool that runs scripts of the workbook
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
-import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
+import type { RunReportEvent } from '@akohn/dashql/platform/workbook/run_events';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 import { describeRunError, runScriptsOf, runWorkbookReported } from '@akohn/dashql/runtime/workbook_run_report';
@@ -30,7 +30,7 @@ function unusableConnections(page: AgentToolPage, workbook: WorkbookScripts): Ma
 
 /// Run scripts of a workbook for the agent: the feed shows the run as any other, the events go to `emit` with the
 /// first `rows` rows of every result. A run takes only the connections that the agent may use and that are set up.
-export async function runForAgent(page: AgentToolPage, workbook: WorkbookScripts, scripts: readonly string[], refresh: boolean, rows: number, signal: AbortSignal, emit: (event: RunEvent) => void): Promise<void> {
+export async function runForAgent(page: AgentToolPage, workbook: WorkbookScripts, scripts: readonly string[], refresh: boolean, rows: number, signal: AbortSignal, emit: (event: RunReportEvent) => void): Promise<void> {
     const { runtime } = page;
     try {
         await runWorkbookReported(runtime, workbook, {
@@ -68,7 +68,7 @@ function runScripts(runtime: Runtime, workbook: WorkbookScripts, names: readonly
 }
 
 /// Follow the agent to the scripts of a run while it runs
-export function followRun(page: AgentToolPage, workbook: WorkbookScripts, event: RunEvent): void {
+export function followRun(page: AgentToolPage, workbook: WorkbookScripts, event: RunReportEvent): void {
     if (event.type !== 'script_started' && event.type !== 'script_done' && event.type !== 'script_failed') return;
     const ref = workbook.scriptRefs[event.script];
     if (ref != null) page.onFollow(workbook.workbookId, ref.scriptId, 'result');
@@ -89,7 +89,7 @@ export const runTool: AgentTool = {
         const scripts = runScripts(runtime, workbook, names as string[]);
         const rows = integerArg(call.args, 'rows', DEFAULT_RUN_ROWS, 0, MAX_RUN_ROWS);
         const text = new RunText(reply.out, rows);
-        let finished: Extract<RunEvent, { type: 'run_finished' }> | null = null;
+        let finished: Extract<RunReportEvent, { type: 'run_finished' }> | null = null;
         let failed = false;
         await runForAgent(page, workbook, scripts, call.args.refresh === true, rows, signal, event => {
             followRun(page, workbook, event);
@@ -97,7 +97,7 @@ export const runTool: AgentTool = {
             if (event.type === 'run_failed' || event.type === 'connection_failed') failed = true;
             text.event(event);
         });
-        const end = finished as Extract<RunEvent, { type: 'run_finished' }> | null;
+        const end = finished as Extract<RunReportEvent, { type: 'run_finished' }> | null;
         if (end == null || failed || end.failed + end.cancelled + end.notRun > 0 || end.interrupted) return EXIT_FAILED;
         return EXIT_OK;
     },

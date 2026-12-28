@@ -18,15 +18,15 @@ use super::plan::{
 };
 use super::result_key::{ResultKey, ResultKeys};
 use super::{
-    RunFailure, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep, ScriptEvent,
-    ScriptFailure, StatementRequest, StatementTrace,
+    RunFailure, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep, ScriptFailure,
+    ScriptRunEvent, StatementRequest, StatementTrace,
 };
 use crate::executor::{FailureKind, QueryFailure, QueryId, ResultRequest, StoredFile};
 use crate::host::{LocalFuture, LogLevel};
 use crate::perf_marks;
 use crate::planner::has_manual_tag;
 use crate::planner::NONE;
-use crate::workbook::{RunPlanRequest, ScriptKey, ScriptVisualization, SessionHandle, Workbook, WorkbookOutcome};
+use crate::workbook::{RunPlanRequest, ScriptKey, ScriptVisualization, SessionHandle, Workbook, WorkbookChange};
 
 /// The statements that finish between two yields to the host
 const EXECUTION_YIELD_INTERVAL: usize = 8;
@@ -269,7 +269,7 @@ struct Run<H: RunHost> {
     connections: Vec<String>,
     state: RefCell<RunState>,
     /// What last happened to every script, by feed index, see `report`
-    events: RefCell<Vec<Option<ScriptEvent>>>,
+    events: RefCell<Vec<Option<ScriptRunEvent>>>,
     /// The first failure of a script: the run goes on with the scripts that don't follow the failed ones and fails with
     /// it once it ended
     script_failure: RefCell<Option<RunFailure>>,
@@ -395,7 +395,7 @@ impl<H: RunHost> Run<H> {
 
     /// Something happened to a script: its event goes to the host, the state follows it. The last event of a script ends
     /// it, what comes after it is dropped, e.g. a script that failed is no skipped one.
-    fn report(&self, script: u32, event: ScriptEvent) {
+    fn report(&self, script: u32, event: ScriptRunEvent) {
         if self.has_ended(script) {
             return;
         }
@@ -404,23 +404,23 @@ impl<H: RunHost> Run<H> {
         }
         let file = self.file(script);
         if event.ends_script() {
-            if let ScriptEvent::Failed { failure } = &event {
+            if let ScriptRunEvent::Failed { failure } = &event {
                 self.script_failure.borrow_mut().get_or_insert_with(|| failure.clone());
             }
             self.emit(|state| {
                 let waited = state.waiting_files.contains(&file);
                 state.waiting_files.retain(|waiting| *waiting != file);
                 match &event {
-                    ScriptEvent::Done { .. } | ScriptEvent::Skipped { needs_connection: false, .. } => {
+                    ScriptRunEvent::Done { .. } | ScriptRunEvent::Skipped { needs_connection: false, .. } => {
                         state.completed_scripts += 1
                     }
                     // A run of some scripts also reuses the results of scripts that it doesn't count
-                    ScriptEvent::Reused { .. } => state.completed_scripts += waited as usize,
-                    ScriptEvent::Skipped { needs_connection: true, .. } => {
+                    ScriptRunEvent::Reused { .. } => state.completed_scripts += waited as usize,
+                    ScriptRunEvent::Skipped { needs_connection: true, .. } => {
                         state.skipped_files.push(file.clone());
                         state.skipped_scripts = state.skipped_files.len();
                     }
-                    ScriptEvent::Failed { failure } => {
+                    ScriptRunEvent::Failed { failure } => {
                         state.failed.push(ScriptFailure { file: file.clone(), message: failure.message.clone() })
                     }
                     _ => {}
@@ -433,12 +433,12 @@ impl<H: RunHost> Run<H> {
     /// Did a script end in the run?
     fn has_ended(&self, script: u32) -> bool {
         let events = self.events.borrow();
-        events.get(script as usize).and_then(Option::as_ref).is_some_and(ScriptEvent::ends_script)
+        events.get(script as usize).and_then(Option::as_ref).is_some_and(ScriptRunEvent::ends_script)
     }
 
     /// Did a script start in the run and didn't end?
     fn script_runs(&self, script: u32) -> bool {
-        matches!(self.events.borrow().get(script as usize), Some(Some(ScriptEvent::Started)))
+        matches!(self.events.borrow().get(script as usize), Some(Some(ScriptRunEvent::Started)))
     }
 
     fn connection_of(&self, script: u32) -> &str {
@@ -516,14 +516,14 @@ impl<H: RunHost> Run<H> {
     /// fails the run.
     fn change(
         &self,
-        change: impl FnOnce(&mut Workbook) -> dashql_core::error::Result<WorkbookOutcome>,
+        change: impl FnOnce(&mut Workbook) -> dashql_core::error::Result<WorkbookChange>,
     ) -> Result<(), RunFailure> {
-        let outcome = {
+        let change = {
             let mut workbook = self.workbook.try_borrow_mut().map_err(|_| RunFailure::error("The workbook is busy"))?;
             change(&mut workbook).map_err(|error| RunFailure::error(error.message))?
         };
-        if outcome.changed || !outcome.effects.is_empty() {
-            self.host.workbook_changed(outcome.effects, false);
+        if change.changed || !change.effects.is_empty() {
+            self.host.workbook_changed(change.effects, false);
         }
         Ok(())
     }
@@ -689,7 +689,7 @@ impl<H: RunHost> Run<H> {
                             ],
                         );
                     }
-                    self.report(script, ScriptEvent::Reused { key: key.key.clone(), query_id });
+                    self.report(script, ScriptRunEvent::Reused { key: key.key.clone(), query_id });
                     self.cooperate().await?;
                     reused.insert(script, file.name.clone());
                     keys.set(script, key, Some(file.covered_name().to_string()));
@@ -792,7 +792,7 @@ impl<H: RunHost> Run<H> {
         // The scripts without statements are done
         for script in targets.unwrap_or_else(|| (0..self.files.len() as u32).collect()) {
             if !plan.has_statements(script) {
-                self.report(script, ScriptEvent::Done { key: None, query_id: None });
+                self.report(script, ScriptRunEvent::Done { key: None, query_id: None });
             }
         }
 
@@ -907,7 +907,7 @@ impl<H: RunHost> Run<H> {
         }
         for (script, reason) in &left_out {
             if let LeftOut::Unplannable(message) = reason {
-                self.report(*script, ScriptEvent::Failed { failure: RunFailure::plan(message.clone()) });
+                self.report(*script, ScriptRunEvent::Failed { failure: RunFailure::plan(message.clone()) });
             }
         }
         left_out
@@ -973,7 +973,7 @@ impl<H: RunHost> Run<H> {
             }
             if let Some((by, message)) = earlier.iter().filter_map(|e| blocked_by.get(e).copied()).min() {
                 blocked_by.insert(script, (by, message));
-                self.report(script, ScriptEvent::Blocked { by: self.file(by), message: message.to_string() });
+                self.report(script, ScriptRunEvent::Blocked { by: self.file(by), message: message.to_string() });
             }
         }
     }
@@ -988,7 +988,7 @@ impl<H: RunHost> Run<H> {
             .collect();
         for script in scripts {
             let earlier = follows.get(script as usize).into_iter().flatten();
-            self.report(script, ScriptEvent::Planned { follows: earlier.map(|e| self.file(*e)).collect() });
+            self.report(script, ScriptRunEvent::Planned { follows: earlier.map(|e| self.file(*e)).collect() });
         }
     }
 
@@ -1046,7 +1046,7 @@ impl<H: RunHost> Run<H> {
         );
         for (script, reason) in reasons {
             let needs_connection = !opens && !without_connection.contains(&script);
-            self.report(script, ScriptEvent::Skipped { reason, needs_connection });
+            self.report(script, ScriptRunEvent::Skipped { reason, needs_connection });
         }
         skipped
     }
@@ -1060,7 +1060,7 @@ impl<H: RunHost> Run<H> {
         let finished = |script: &u32| {
             matches!(
                 self.events.borrow().get(*script as usize),
-                Some(Some(ScriptEvent::Done { .. } | ScriptEvent::Failed { .. }))
+                Some(Some(ScriptRunEvent::Done { .. } | ScriptRunEvent::Failed { .. }))
             ) || self.failed_reads.borrow().contains(script)
         };
         let scripts: Vec<u32> = (0..self.files.len() as u32).filter(|script| !finished(script)).collect();
@@ -1268,7 +1268,7 @@ impl<H: RunHost> Run<H> {
             }
             // The scripts that started and didn't finish were stopped by the run
             for script in (0..self.files.len() as u32).filter(|script| self.script_runs(*script)) {
-                self.report(script, ScriptEvent::Cancelled);
+                self.report(script, ScriptRunEvent::Cancelled);
             }
             return Err(self.stopped.take().unwrap_or_else(RunFailure::cancelled));
         }
@@ -1370,7 +1370,7 @@ impl<H: RunHost> Run<H> {
             *running += 1;
         }
         if !self.script_runs(script) {
-            self.report(script, ScriptEvent::Started);
+            self.report(script, ScriptRunEvent::Started);
         }
         let Some(origin) = plan.plan.origins.get(index).cloned() else {
             return Err(RunFailure::error(format!("The plan has no statement {index}")));
@@ -1535,7 +1535,7 @@ impl<H: RunHost> Run<H> {
                 *finished += 1;
                 if Some(*finished) == plan.nodes_of_script.get(script as usize).map(Vec::len) {
                     let query_id = schedule.outputs.get(script as usize).copied().flatten();
-                    self.report(script, ScriptEvent::Done { key: plan.done_key(script), query_id });
+                    self.report(script, ScriptRunEvent::Done { key: plan.done_key(script), query_id });
                 }
             }
             Err(failure) => {
@@ -1560,7 +1560,7 @@ impl<H: RunHost> Run<H> {
                     // The script fails, the statements that follow it don't run, the others run on
                     self.log(LogLevel::Warn, "A planned statement failed", details);
                     self.block_followers(plan, schedule, index, script, &failure.message);
-                    self.report(script, ScriptEvent::Failed { failure });
+                    self.report(script, ScriptRunEvent::Failed { failure });
                 }
             }
         }
@@ -1587,7 +1587,7 @@ impl<H: RunHost> Run<H> {
         schedule.ready.retain(|node| !schedule.blocked.contains(node));
         let by = self.file(script);
         for other in blocked {
-            self.report(other, ScriptEvent::Blocked { by: by.clone(), message: message.to_string() });
+            self.report(other, ScriptRunEvent::Blocked { by: by.clone(), message: message.to_string() });
         }
     }
 

@@ -67,7 +67,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
     // runtime, so several editors may show the same script.
     const [view, setViewState] = React.useState<EditorView | null>(null);
     // Update the editor script whenever the script changes: its session, its analysis, its diff or its connection, a
-    // new script object alone (e.g. a new cached result) doesn't bind it again, nor does a change of the extensions
+    // new script object alone (e.g. a new stored result) doesn't bind it again, nor does a change of the extensions
     const bindScript = React.useEffectEvent(() => {
         if (config == null || view == null || scriptData == null) return;
         // Binding a script replaces the editor state, which has to keep the extensions of the mount

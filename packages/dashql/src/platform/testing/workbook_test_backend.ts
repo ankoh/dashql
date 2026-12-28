@@ -6,7 +6,7 @@ import type {
     DataFile,
     WorkbookData,
     WorkbookEntry,
-    ScriptData,
+    ScriptFile,
 } from '../storage/storage_backend.js';
 
 /// The storage of a runtime in memory, a test reads and seeds its maps
@@ -70,7 +70,7 @@ export class WorkbookTestBackend implements core.RuntimeStorage {
     async registerNativeWorkbook(_dir: string, _workbookId: string): Promise<void> { throw new Error('the storage in memory has no native workbooks'); }
     async loadGitignore(_workbookId: string): Promise<string | null> { return null; }
     async saveGitignore(_workbookId: string, _text: string): Promise<void> { }
-    async loadScripts(workbookId: string): Promise<ScriptData[]> {
+    async loadScripts(workbookId: string): Promise<ScriptFile[]> {
         return [...(this.scripts.get(workbookId) ?? new Map())]
             .map(([name, sql]) => ({ name, sql }))
             .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));

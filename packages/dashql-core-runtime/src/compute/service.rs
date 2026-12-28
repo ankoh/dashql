@@ -374,12 +374,12 @@ fn host_failed(error: HostError, failed: impl FnOnce(HostError) -> Error) -> Run
 }
 
 /// Ends a run once its future ended or was dropped
-struct RunEnd<H: ComputeHost> {
+struct EndRunOnDrop<H: ComputeHost> {
     shared: Rc<Shared<H>>,
     run: RunId,
 }
 
-impl<H: ComputeHost> Drop for RunEnd<H> {
+impl<H: ComputeHost> Drop for EndRunOnDrop<H> {
     fn drop(&mut self) {
         if let Ok(mut inner) = self.shared.inner.try_borrow_mut() {
             inner.runs.remove(&self.run);
@@ -419,7 +419,7 @@ where
     let cancel = CancellationToken::new();
     let future = cancel.run(future);
     shared.inner.borrow_mut().runs.insert(run, Run { table_id, kind, cancel });
-    let end = RunEnd { shared: shared.clone(), run };
+    let end = EndRunOnDrop { shared: shared.clone(), run };
     async move {
         let _end = end;
         future.await.unwrap_or(Err(RunError::Cancelled))

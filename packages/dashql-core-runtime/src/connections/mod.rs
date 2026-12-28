@@ -107,7 +107,7 @@ impl ConnectionAction {
 
 /// What an action did
 #[derive(Debug, Default)]
-pub struct ConnectionOutcome {
+pub struct ConnectionStateChange {
     /// Did the action change the connection?
     pub changed: bool,
     /// The channels of the host that the connection owned, the host closes them
@@ -323,13 +323,13 @@ impl ConnectionState {
     }
 
     /// Apply an action that happened at a time. A failed action leaves the connection unchanged.
-    pub fn apply(&mut self, action: ConnectionAction, now: Timestamp) -> Result<ConnectionOutcome> {
-        let mut outcome = ConnectionOutcome::default();
+    pub fn apply(&mut self, action: ConnectionAction, now: Timestamp) -> Result<ConnectionStateChange> {
+        let mut change = ConnectionStateChange::default();
         match action {
             ConnectionAction::SetDraft(draft) => {
                 if draft.connector == self.connector_type() && self.params_draft.as_ref() != Some(&draft) {
                     self.params_draft = Some(draft);
-                    outcome.changed = true;
+                    change.changed = true;
                 }
             }
             ConnectionAction::CommitParams(params) => {
@@ -342,20 +342,20 @@ impl ConnectionState {
                     if draft_saved {
                         self.params_draft = None;
                     }
-                    outcome.changed = true;
+                    change.changed = true;
                 }
             }
             ConnectionAction::Rename(name) => {
                 let name = Some(name.trim().to_string()).filter(|name| !name.is_empty());
                 if name != self.name {
                     self.name = name;
-                    outcome.changed = true;
+                    change.changed = true;
                 }
             }
             ConnectionAction::DiscardDraft => {
                 if self.health() != ConnectionHealth::Connecting {
                     let dropped = self.params_draft.take().is_some();
-                    outcome.changed = self.details.error.take().is_some() || dropped;
+                    change.changed = self.details.error.take().is_some() || dropped;
                 }
             }
             ConnectionAction::SwitchConnectorType(connector) => {
@@ -365,11 +365,11 @@ impl ConnectionState {
                     || self.params_draft.is_some()
                     || self.setup.is_some();
                 if !configured && connector != self.connector_type() {
-                    details::replace_channel(&mut self.details.channel, None, &mut outcome.effects);
+                    details::replace_channel(&mut self.details.channel, None, &mut change.effects);
                     self.details = ConnectionDetails::default_for(connector);
                     self.params = ConnectionParams::default_for(connector);
                     self.params_draft = None;
-                    outcome.changed = true;
+                    change.changed = true;
                 }
             }
             ConnectionAction::Reset => {
@@ -377,15 +377,15 @@ impl ConnectionState {
                 let mut catalog =
                     catalog.try_borrow_mut().map_err(|_| Error::invalid_argument("the catalog is in use"))?;
                 // Pending publishers are stopped before the catalog is cleared
-                self.stop("Connection was reset", &mut outcome);
+                self.stop("Connection was reset", &mut change);
                 catalog.clear();
-                outcome.changed = true;
+                change.changed = true;
             }
             ConnectionAction::Delete => {
                 let catalog = self.catalog.clone();
                 let mut catalog =
                     catalog.try_borrow_mut().map_err(|_| Error::invalid_argument("the catalog is in use"))?;
-                self.stop("Connection was deleted", &mut outcome);
+                self.stop("Connection was deleted", &mut change);
                 // The descriptors may have been dropped already, that is no error
                 let _ = catalog.drop_descriptor(self.relation_entry_id);
                 if let Some(script) = self.function_script.take() {
@@ -393,7 +393,7 @@ impl ConnectionState {
                 }
                 // Other holders of the catalog see it empty, it drops with the last of them
                 catalog.clear();
-                outcome.changed = true;
+                change.changed = true;
             }
             ConnectionAction::RelationsTouched(names) => {
                 // A name without a database needs one, without a default the statement can't have touched anything
@@ -403,45 +403,45 @@ impl ConnectionState {
                     .map(|name| read_relation_name(name, &defaults.database_name))
                     .filter(|relation| !relation.database_name.is_empty())
                     .collect();
-                outcome.changed = self.catalog_updates.touch(&relations);
+                change.changed = self.catalog_updates.touch(&relations);
             }
             ConnectionAction::FunctionsTouched(described) => {
-                outcome.changed = self.catalog_updates.touch_functions(described);
+                change.changed = self.catalog_updates.touch_functions(described);
             }
             ConnectionAction::RefreshCatalog { force } => {
                 let request = if force { CatalogRefreshRequest::Forced } else { CatalogRefreshRequest::Missing };
                 self.catalog_updates.request(request);
-                self.supersede_update(&mut outcome);
+                self.supersede_update(&mut change);
             }
             ConnectionAction::UpdateCatalog(task) => {
                 self.catalog_updates.start(task);
-                outcome.changed = true;
+                change.changed = true;
             }
             ConnectionAction::CatalogUpdateFinished { task_id, status } => {
-                outcome.changed = self.catalog_updates.finish(task_id, status, now);
+                change.changed = self.catalog_updates.finish(task_id, status, now);
             }
             ConnectionAction::Setup { token, event } if self.setup.as_ref() == Some(&token) => {
-                self.apply_setup(event, &mut outcome);
+                self.apply_setup(event, &mut change);
             }
             action @ ConnectionAction::Setup { .. } => {
                 // An event of a setup that was replaced, e.g. the failure of a setup that a newer one cancelled. The
                 // channel of the host that it made ready belongs to no connection, it is closed.
-                outcome.effects.extend(action.ready_channel().map(|handle| HandleEffect::Close { handle }));
+                change.effects.extend(action.ready_channel().map(|handle| HandleEffect::Close { handle }));
             }
             ConnectionAction::TokenRefreshFailed { channel, error } => {
                 // A refresh that ends after the connection went offline or got a new channel changes nothing
                 if self.details.channel.as_ref() == Some(&channel) && self.health() == ConnectionHealth::Online {
                     self.status = ConnectionStatus::AuthFailed;
                     self.details.error = Some(error);
-                    outcome.changed = true;
+                    change.changed = true;
                 }
             }
         }
-        if outcome.changed {
+        if change.changed {
             self.revision = next_revision();
             self.refresh_script_connection();
         }
-        Ok(outcome)
+        Ok(change)
     }
 
     /// Restore the state of the catalog updates that the files of a restored catalog hold: whether the catalog
@@ -466,21 +466,21 @@ impl ConnectionState {
     }
 
     /// A forced refresh of a connection that is online cancels the running update and starts once it ended
-    fn supersede_update(&self, outcome: &mut ConnectionOutcome) {
+    fn supersede_update(&self, change: &mut ConnectionStateChange) {
         let updates = &self.catalog_updates;
         if self.health() == ConnectionHealth::Online && updates.requested == Some(CatalogRefreshRequest::Forced) {
-            outcome.cancelled_update = updates.running.as_ref().map(|task| (task.task_id, SUPERSEDED_MESSAGE));
+            change.cancelled_update = updates.running.as_ref().map(|task| (task.task_id, SUPERSEDED_MESSAGE));
         }
     }
 
     /// Stop a connection that is reset or deleted: cancel the setup, the catalog updates and the queries, close the
     /// channel.
-    fn stop(&mut self, reason: &'static str, outcome: &mut ConnectionOutcome) {
-        outcome.stopped = true;
-        outcome.cancelled_setup = self.setup.take();
+    fn stop(&mut self, reason: &'static str, change: &mut ConnectionStateChange) {
+        change.stopped = true;
+        change.cancelled_setup = self.setup.take();
         let updates = std::mem::take(&mut self.catalog_updates);
-        outcome.cancelled_update = updates.running.map(|task| (task.task_id, reason));
+        change.cancelled_update = updates.running.map(|task| (task.task_id, reason));
         self.status = ConnectionStatus::NotStarted;
-        self.details.reset(&mut outcome.effects);
+        self.details.reset(&mut change.effects);
     }
 }

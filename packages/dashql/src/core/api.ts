@@ -324,7 +324,7 @@ export class DashQL {
     }
 
     /// The end of the report of a run: the errors, the scripts that didn't run, the counts and how it ended
-    public finishRunReport(input: glue.RunReportInput): glue.RunReportEnd {
+    public finishRunReport(input: glue.RunReportInput): glue.RunReportSummary {
         return this.bindings.Runtime.finishRunReport(input);
     }
 

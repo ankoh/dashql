@@ -23,7 +23,7 @@ export type {
     RuntimeOAuth,
     RuntimeOAuthFlowInfo,
     RuntimeResults,
-    RuntimeCachedTable,
+    StoredResultTable,
     RuntimeMounts,
     RuntimeMemoryFile,
     RuntimeStorage,

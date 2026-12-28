@@ -201,7 +201,7 @@ async fn await_writes<H: RestoreHost>(host: &H, writes: Vec<PendingWrite>, messa
 }
 
 /// How the restore of a workbook ended
-enum WorkbookOutcome {
+enum WorkbookRestoreResult {
     Restored(RestoredWorkbook),
     /// The workbook failed its validation, nothing was attempted
     Skipped(InvalidWorkbook),
@@ -365,7 +365,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
     }
 
     /// Restore a workbook of the workbook tree
-    async fn restore_workbook(&mut self, workbook_id: &str) -> WorkbookOutcome {
+    async fn restore_workbook(&mut self, workbook_id: &str) -> WorkbookRestoreResult {
         // The id is the key the storage routes on, a workbook with an invalid one can't be loaded
         if !is_valid_uuid(workbook_id) {
             let invalid = describe_invalid_workbook(workbook_id, WorkbookValidationError::InvalidWorkbookId, None);
@@ -374,7 +374,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                 "Refusing to load workbook with an invalid id",
                 &[("workbookId", workbook_id), ("reason", invalid.error.code())],
             );
-            return WorkbookOutcome::Skipped(invalid);
+            return WorkbookRestoreResult::Skipped(invalid);
         }
 
         // Resolve the connections
@@ -418,7 +418,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                     "Failed to restore workbook",
                     &[("workbookId", workbook_id), ("error", "a connection can't be restored")],
                 );
-                return WorkbookOutcome::Failed(invalid);
+                return WorkbookRestoreResult::Failed(invalid);
             }
             Err(invalid) => {
                 if stored.is_some() {
@@ -428,7 +428,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                         &[("workbookId", workbook_id), ("reason", invalid.error.code())],
                     );
                 }
-                return WorkbookOutcome::Skipped(invalid);
+                return WorkbookRestoreResult::Skipped(invalid);
             }
         };
         if let Err(error) = self.create_registered_connections() {
@@ -437,7 +437,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                 "Failed to restore workbook",
                 &[("workbookId", workbook_id), ("error", &error.message)],
             );
-            return WorkbookOutcome::Failed(describe_invalid_workbook(
+            return WorkbookRestoreResult::Failed(describe_invalid_workbook(
                 workbook_id,
                 WorkbookValidationError::WorkbookNotRestored,
                 None,
@@ -479,7 +479,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
             Err(invalid) => {
                 self.progress.workbook_scripts.failed += 1;
                 self.report();
-                return WorkbookOutcome::ScriptsFailed(invalid);
+                return WorkbookRestoreResult::ScriptsFailed(invalid);
             }
         };
         if !plan.missing_scripts.is_empty() {
@@ -536,7 +536,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                 );
                 self.progress.workbook_scripts.succeeded += 1;
                 self.report();
-                WorkbookOutcome::Restored(restored)
+                WorkbookRestoreResult::Restored(restored)
             }
             Err(error) => {
                 self.log(
@@ -548,7 +548,7 @@ impl<'a, H: RestoreHost, W: StorageHost> Run<'a, H, W> {
                 self.report();
                 let invalid =
                     describe_invalid_workbook(workbook_id, WorkbookValidationError::WorkbookNotRestored, Some(&data));
-                WorkbookOutcome::ScriptsFailed(invalid)
+                WorkbookRestoreResult::ScriptsFailed(invalid)
             }
         }
     }
@@ -727,7 +727,7 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
                         &[("index", &position), ("workbookId", workbook_id)],
                     );
                     match run.restore_workbook(workbook_id).await {
-                        WorkbookOutcome::Restored(workbook) => {
+                        WorkbookRestoreResult::Restored(workbook) => {
                             host.log(
                                 LogLevel::Info,
                                 "Workbook restored",
@@ -735,18 +735,18 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
                             );
                             workbooks.push(workbook);
                         }
-                        WorkbookOutcome::Skipped(invalid) => {
+                        WorkbookRestoreResult::Skipped(invalid) => {
                             run.progress.skip_workbook();
                             run.report();
                             invalid_workbooks.push(invalid);
                         }
-                        WorkbookOutcome::Failed(invalid) => {
+                        WorkbookRestoreResult::Failed(invalid) => {
                             run.progress.fail_workbook();
                             run.report();
                             invalid_workbooks.push(invalid);
                         }
                         // The workbook stays visible as invalid, the user can delete it
-                        WorkbookOutcome::ScriptsFailed(invalid) => invalid_workbooks.push(invalid),
+                        WorkbookRestoreResult::ScriptsFailed(invalid) => invalid_workbooks.push(invalid),
                     }
                 }
             }
@@ -781,14 +781,14 @@ impl<H: RestoreHost, W: StorageHost> AppRestore<H, W> {
         let AppRestore { host, writer, options, live } = self;
         let mut run = Run::new(&host, writer.as_ref(), options, live);
         let workbook = match run.restore_workbook(workbook_id).await {
-            WorkbookOutcome::Restored(workbook) => workbook,
+            WorkbookRestoreResult::Restored(workbook) => workbook,
             failed => {
                 // What the host failed with keeps its value, e.g. an error of the storage that the caller recognizes
                 if let Some(error) = run.load_error.take() {
                     return Err(error);
                 }
                 return Err(match failed {
-                    WorkbookOutcome::Skipped(invalid) => {
+                    WorkbookRestoreResult::Skipped(invalid) => {
                         HostError::new(format!("invalid workbook {workbook_id}: {}", invalid.error.code()))
                     }
                     _ => HostError::new(not_restored_error(workbook_id).what()),

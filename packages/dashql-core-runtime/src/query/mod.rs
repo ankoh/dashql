@@ -5,7 +5,7 @@
 //! returns the effects that the host applies afterwards: the handles that it lets go of. The result tables are Arrow tables that stay with the host, the history
 //! knows them and what the host keeps of a query (its record) by their handles (`crate::handles`).
 
-pub mod controls;
+pub mod profile_viewers;
 pub mod progress;
 
 use std::collections::HashMap;
@@ -15,7 +15,7 @@ use dashql_core::error::{Error, Result};
 use crate::handles::{Handle, HandleEffect};
 use crate::workbook::next_revision;
 
-pub use controls::QueryControls;
+pub use profile_viewers::ProfileViewers;
 use progress::{EngineProgressPayload, QueryProfileProgress};
 
 /// The id of a query, unique among the queries of the app
@@ -282,9 +282,9 @@ impl QueryExecutionState {
     }
 }
 
-/// The outcome of a change of the history
+/// What a change of the history did
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct QueryExecutionOutcome {
+pub struct QueryHistoryChange {
     /// Did the history change? A change of an unknown query changes nothing.
     pub changed: bool,
     /// The result tables that nothing shows anymore, the host releases them
@@ -375,7 +375,7 @@ impl QueryExecutionHistory {
     }
 
     /// A query was requested, its id must be new
-    pub fn start(&mut self, state: QueryExecutionState) -> Result<QueryExecutionOutcome> {
+    pub fn start(&mut self, state: QueryExecutionState) -> Result<QueryHistoryChange> {
         let query_id = state.query_id;
         if self.query(query_id).is_some() {
             return Err(Error::invalid_argument(format!("the query {query_id} exists already")));
@@ -384,11 +384,11 @@ impl QueryExecutionHistory {
         self.queries_active_ordered.push(query_id);
         self.snapshot_queries_active_finished += 1;
         self.revision = next_revision();
-        Ok(QueryExecutionOutcome { changed: true, ..Default::default() })
+        Ok(QueryHistoryChange { changed: true, ..Default::default() })
     }
 
     /// The query is sent to the backend
-    pub fn sending(&mut self, query_id: QueryId, now: Timestamp) -> QueryExecutionOutcome {
+    pub fn sending(&mut self, query_id: QueryId, now: Timestamp) -> QueryHistoryChange {
         self.change_active(query_id, now, |query| {
             query.status = QueryExecutionStatus::Sending;
             query.metrics.query_sending_started_at = Some(now);
@@ -396,7 +396,7 @@ impl QueryExecutionHistory {
     }
 
     /// The backend runs the query
-    pub fn running(&mut self, query_id: QueryId, now: Timestamp) -> QueryExecutionOutcome {
+    pub fn running(&mut self, query_id: QueryId, now: Timestamp) -> QueryHistoryChange {
         self.change_active(query_id, now, |query| {
             query.status = QueryExecutionStatus::Running;
             query.metrics.query_running_started_at = Some(now);
@@ -410,7 +410,7 @@ impl QueryExecutionHistory {
         query_id: QueryId,
         mut progress: QueryExecutionProgress,
         now: Timestamp,
-    ) -> QueryExecutionOutcome {
+    ) -> QueryHistoryChange {
         self.change_active(query_id, now, |query| {
             if progress.profile_progress.is_none() {
                 progress.profile_progress =
@@ -431,7 +431,7 @@ impl QueryExecutionHistory {
         query_id: QueryId,
         metrics: QueryExecutionMetrics,
         now: Timestamp,
-    ) -> QueryExecutionOutcome {
+    ) -> QueryHistoryChange {
         self.change_active(query_id, now, |query| {
             query.status = QueryExecutionStatus::ReceivedFirstBatch;
             query.metrics.received_first_batch_at.get_or_insert(now);
@@ -448,20 +448,20 @@ impl QueryExecutionHistory {
         table: QueryResultTable,
         metrics: QueryExecutionMetrics,
         now: Timestamp,
-    ) -> QueryExecutionOutcome {
+    ) -> QueryHistoryChange {
         let mut unused = Some(table);
-        let mut outcome = self.change_active(query_id, now, |query| {
+        let mut change = self.change_active(query_id, now, |query| {
             query.status = QueryExecutionStatus::ReceivedAllBatches;
             query.metrics.received_all_batches_at = Some(now);
             query.metrics.stream_metrics = metrics;
             unused = query.result_table.replace(table).filter(|previous| previous.id != table.id);
         });
-        outcome.effects.extend(unused.map(|table| HandleEffect::Release { handle: table.id }));
-        outcome
+        change.effects.extend(unused.map(|table| HandleEffect::Release { handle: table.id }));
+        change
     }
 
     /// The query succeeded
-    pub fn succeeded(&mut self, query_id: QueryId, now: Timestamp) -> QueryExecutionOutcome {
+    pub fn succeeded(&mut self, query_id: QueryId, now: Timestamp) -> QueryHistoryChange {
         self.end(query_id, now, |query| {
             query.status = QueryExecutionStatus::Succeeded;
             query.metrics.query_succeeded_at = Some(now);
@@ -475,7 +475,7 @@ impl QueryExecutionHistory {
         error: QueryError,
         metrics: Option<QueryExecutionMetrics>,
         now: Timestamp,
-    ) -> QueryExecutionOutcome {
+    ) -> QueryHistoryChange {
         self.end(query_id, now, |query| {
             query.status = QueryExecutionStatus::Failed;
             query.metrics.query_failed_at = Some(now);
@@ -490,7 +490,7 @@ impl QueryExecutionHistory {
         error: QueryError,
         metrics: Option<QueryExecutionMetrics>,
         now: Timestamp,
-    ) -> QueryExecutionOutcome {
+    ) -> QueryHistoryChange {
         self.end(query_id, now, |query| {
             query.status = QueryExecutionStatus::Cancelled;
             query.metrics.query_cancelled_at = Some(now);
@@ -500,34 +500,34 @@ impl QueryExecutionHistory {
 
     /// The result of an active or a finished query is the stored result of its script: it was written to its file, which
     /// ends after the query, or read from it (`read_from_file`)
-    pub fn stored_result(&mut self, query_id: QueryId, read_from_file: bool) -> QueryExecutionOutcome {
+    pub fn stored_result(&mut self, query_id: QueryId, read_from_file: bool) -> QueryHistoryChange {
         let query = match self.queries_active.get_mut(&query_id) {
             Some(query) => Some(query),
             None => self.queries_finished.get_mut(&query_id),
         };
-        let Some(query) = query else { return QueryExecutionOutcome::default() };
+        let Some(query) = query else { return QueryHistoryChange::default() };
         query.read_from_file = read_from_file;
         query.revision = next_revision();
         self.revision = next_revision();
-        QueryExecutionOutcome { changed: true, ..Default::default() }
+        QueryHistoryChange { changed: true, ..Default::default() }
     }
 
     /// Drop every query, e.g. of a connection that is reset or deleted, and release their result tables. The caller
     /// stops the active queries.
-    pub fn clear(&mut self) -> QueryExecutionOutcome {
+    pub fn clear(&mut self) -> QueryHistoryChange {
         let active = std::mem::take(&mut self.queries_active_ordered);
         let finished = std::mem::take(&mut self.queries_finished_ordered);
         let mut queries_active = std::mem::take(&mut self.queries_active);
         let mut queries_finished = std::mem::take(&mut self.queries_finished);
-        let mut outcome = QueryExecutionOutcome { changed: true, ..Default::default() };
+        let mut change = QueryHistoryChange { changed: true, ..Default::default() };
         for query_id in active.iter().chain(finished.iter()) {
             if let Some(query) = queries_active.remove(query_id).or_else(|| queries_finished.remove(query_id)) {
-                query.release(&mut outcome.effects);
+                query.release(&mut change.effects);
             }
         }
         self.snapshot_queries_active_finished += 1;
         self.revision = next_revision();
-        outcome
+        change
     }
 
     /// Change an active query. Late changes of a query that finished already are expected, they change nothing.
@@ -536,13 +536,13 @@ impl QueryExecutionHistory {
         query_id: QueryId,
         now: Timestamp,
         change: impl FnOnce(&mut QueryExecutionState),
-    ) -> QueryExecutionOutcome {
-        let Some(query) = self.queries_active.get_mut(&query_id) else { return QueryExecutionOutcome::default() };
+    ) -> QueryHistoryChange {
+        let Some(query) = self.queries_active.get_mut(&query_id) else { return QueryHistoryChange::default() };
         change(query);
         query.metrics.last_updated_at = Some(now);
         query.revision = next_revision();
         self.revision = next_revision();
-        QueryExecutionOutcome { changed: true, ..Default::default() }
+        QueryHistoryChange { changed: true, ..Default::default() }
     }
 
     /// End an active query
@@ -551,13 +551,13 @@ impl QueryExecutionHistory {
         query_id: QueryId,
         now: Timestamp,
         change: impl FnOnce(&mut QueryExecutionState),
-    ) -> QueryExecutionOutcome {
-        let mut outcome = self.change_active(query_id, now, |query| {
+    ) -> QueryHistoryChange {
+        let mut change = self.change_active(query_id, now, |query| {
             query.metrics.query_duration_ms = Some(query.duration_until(now));
             change(query);
         });
-        self.finish_query(query_id, &mut outcome);
-        outcome
+        self.finish_query(query_id, &mut change);
+        change
     }
 
     /// Move a done query to the finished queries and add it to the metrics of the connection.
@@ -568,7 +568,7 @@ impl QueryExecutionHistory {
     /// succeeded query with a result owner releases the result tables of the other queries of its owner, except for a
     /// later one, like the latest result of a script. The queries that lose their result this way are superseded, the
     /// host drops their computations.
-    fn finish_query(&mut self, query_id: QueryId, outcome: &mut QueryExecutionOutcome) {
+    fn finish_query(&mut self, query_id: QueryId, change: &mut QueryHistoryChange) {
         let Some(mut query) = self.queries_active.remove(&query_id) else {
             return;
         };
@@ -576,7 +576,7 @@ impl QueryExecutionHistory {
         let user_provided = query.query_metadata.query_type == QueryType::UserProvided;
         if !user_provided || query.status != QueryExecutionStatus::Succeeded {
             if let Some(table) = query.result_table.take() {
-                outcome.effects.push(HandleEffect::Release { handle: table.id });
+                change.effects.push(HandleEffect::Release { handle: table.id });
             }
         }
 
@@ -601,14 +601,14 @@ impl QueryExecutionHistory {
                 } else {
                     other.result_table = None;
                     other.revision = next_revision();
-                    outcome.effects.push(HandleEffect::Release { handle: table.id });
-                    outcome.superseded.push(*other_id);
+                    change.effects.push(HandleEffect::Release { handle: table.id });
+                    change.superseded.push(*other_id);
                 }
             }
             if !keep_own {
                 if let Some(table) = query.result_table.take() {
-                    outcome.effects.push(HandleEffect::Release { handle: table.id });
-                    outcome.superseded.push(query_id);
+                    change.effects.push(HandleEffect::Release { handle: table.id });
+                    change.superseded.push(query_id);
                 }
             }
         }
@@ -630,7 +630,7 @@ impl QueryExecutionHistory {
                 return true;
             }
             if let Some(query) = finished.remove(id) {
-                query.release(&mut outcome.effects);
+                query.release(&mut change.effects);
             }
             excess -= 1;
             false

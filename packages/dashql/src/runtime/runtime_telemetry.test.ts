@@ -74,7 +74,7 @@ describe('the telemetry events of a runtime', () => {
         const connectionId = crypto.randomUUID();
         await rt.addConnection({ connectionId, params: { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams, channel: { executeQuery: async () => stream } });
         const workbook = rt.addWorkbook(connectionId, [['three.sql', 'select n from numbers']], { name: 'telemetry' });
-        expect((await rt.runWorkbook(workbook.workbookId)).outcome.failure).toBeNull();
+        expect((await rt.runWorkbook(workbook.workbookId)).failure).toBeNull();
 
         await rt.telemetry.flush();
         const status = rt.telemetry.status()!;
