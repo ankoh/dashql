@@ -149,16 +149,13 @@ impl DescriptorEntry {
     pub fn new(catalog: &Catalog, id: CatalogEntryId, bytes: &[u8]) -> Result<Self> {
         let descriptor = validate_descriptor(bytes)?;
         let mut out = DescriptorEntry {
-            entry: Arc::new(CatalogEntryData::new(id, catalog.version())),
+            entry: Arc::new(CatalogEntryData::new(id)),
             names: Vec::new(),
             name_objects: Vec::new(),
             bytes: bytes.to_vec(),
             name_search_index: Default::default(),
         };
-        // The new entry is published with the next catalog version, as are its tables
-        Arc::make_mut(&mut out.entry).catalog_version = catalog.version() + 1;
         Arc::make_mut(&mut out.entry).functions_complete = descriptor.functions_complete();
-        let table_version = catalog.version() + 1;
         let mut names_by_text = std::collections::HashMap::<Arc<str>, NameId>::new();
         let mut register = |out: &mut DescriptorEntry, text: &str, tag: NameTag| -> Name {
             // The keys of `names_by_text` are the texts of `out.names`
@@ -188,11 +185,9 @@ impl DescriptorEntry {
                     Some(db) => db.object_id,
                     None => {
                         let db_id = catalog.reserve_database_id(&database.text);
-                        entry.database_references.push(DatabaseReference {
-                            object_id: db_id,
-                            database_name: database.text.clone(),
-                            database_alias: Arc::from(""),
-                        });
+                        entry
+                            .database_references
+                            .push(DatabaseReference { object_id: db_id, database_name: database.text.clone() });
                         let index = entry.database_references.len() - 1;
                         entry.databases_by_name.insert(database.text.clone(), index);
                         out.name_objects.push((
@@ -248,7 +243,6 @@ impl DescriptorEntry {
                 let table_id = catalog.reserve_table_id(id, &key, next_occurrence(&mut table_occurrences, &key));
                 let mut table = TableDeclaration::new(schema_id, table_id, qualified_name);
                 let mut column_occurrences: std::collections::HashMap<Arc<str>, u32> = Default::default();
-                table.catalog_version = table_version;
                 table.location = source.location().map(|l| TextSpan::new(l.offset(), l.length()));
                 let table_loc = TableLoc { entry: id, index: table_index as u32 };
                 out.name_objects.push((table_name.id, CatalogObjectRef::Table(table_loc)));

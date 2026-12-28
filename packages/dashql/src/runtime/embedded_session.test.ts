@@ -33,9 +33,12 @@ describe('a session on a connection to the embedded Hyper', () => {
         await runtime.settleCatalog(session.connectionId);
     };
     /// The tables of the catalog as `table(a, b)`, like completion sees them
-    const tables = () => (session.catalog.describeEntries().unpack() as dashql.buffers.catalog.CatalogEntriesT).entries.flatMap(entry =>
-        entry.schemas.flatMap(schema => schema.tables.map(table =>
-            `${table.tableName}(${table.columns.map(column => String(column.columnName)).join(', ')})`)));
+    const tables = () => {
+        const flat = session.catalog.flatten().read();
+        const { tables, columns } = flat.catalogReader.unpack();
+        return tables.map(table =>
+            `${flat.readName(table.nameId)}(${columns.slice(table.childBegin, table.childBegin + table.childCount).map(column => flat.readName(column.nameId)).join(', ')})`);
+    };
 
     beforeAll(async () => {
         dql = await dashql.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED });

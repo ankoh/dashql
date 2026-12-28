@@ -288,11 +288,10 @@ impl NameResolutionPass {
             None => {
                 let db_id = state.catalog.reserve_database_id(&database_name.text);
                 let index = state.out.entry.database_references.len();
-                state.entry_mut().database_references.push(DatabaseReference {
-                    object_id: db_id,
-                    database_name: database_name.text.clone(),
-                    database_alias: Arc::from(""),
-                });
+                state
+                    .entry_mut()
+                    .database_references
+                    .push(DatabaseReference { object_id: db_id, database_name: database_name.text.clone() });
                 state.entry_mut().databases_by_name.insert(database_name.text.clone(), index);
                 state.resolve_name(database_name, CatalogObjectRef::Database(state.loc(index)));
                 db_id
@@ -803,7 +802,6 @@ impl NameResolutionPass {
             table_name: table.table_name.clone(),
             catalog_schema_id: table.catalog_schema_id,
             catalog_table_id: table.object_id,
-            referenced_catalog_version: table.catalog_version,
         };
         let aliases = (alias.clone(), column_aliases.clone());
         let id = Self::push_table_ref(state, node, table.table_name.clone(), Some(resolved), aliases, TableRole::Read);
@@ -1032,7 +1030,6 @@ impl NameResolutionPass {
                         table_name: t.table_name.clone(),
                         catalog_schema_id: t.catalog_schema_id,
                         catalog_table_id: t.object_id,
-                        referenced_catalog_version: t.catalog_version,
                     })
                     .collect();
                 // A location that the catalog doesn't hold keeps the referenced name
@@ -3284,7 +3281,6 @@ impl NameResolutionPass {
         Some(ResolvedColumnIds {
             catalog_schema_id: table.catalog_schema_id,
             catalog_table_column_id: column.object_id,
-            referenced_catalog_version: table.catalog_version,
         })
     }
 

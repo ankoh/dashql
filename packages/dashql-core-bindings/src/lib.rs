@@ -236,18 +236,6 @@ impl Catalog {
         self.inner.borrow().contains(id)
     }
 
-    /// The `CatalogEntries` of all entries in rank order
-    #[wasm_bindgen(js_name = describeEntries)]
-    pub fn describe_entries(&self) -> Vec<u8> {
-        finish!(self.inner.borrow().describe_entries())
-    }
-
-    /// The `CatalogEntries` of one entry, empty if the entry is unknown
-    #[wasm_bindgen(js_name = describeEntriesOf)]
-    pub fn describe_entries_of(&self, id: u32) -> Option<Vec<u8>> {
-        self.inner.borrow().describe_entries_of(id).map(|e| finish!(e))
-    }
-
     /// The `FlatCatalog`
     pub fn flatten(&self) -> Vec<u8> {
         finish!(self.inner.borrow().flatten())

@@ -454,7 +454,7 @@ fn editing_published_script_keeps_catalog_entry_until_republished() {
 
     let published_revision = catalog.borrow().version();
     let published_analysis = session.script().analyzed.clone().unwrap();
-    assert_ne!(published_analysis.entry.catalog_version, published_revision);
+    assert_ne!(published_analysis.snapshot.version(), published_revision);
     let no_op = session.replace_text(session.text_version(), "create table items (id int)");
     assert!(!no_op.text_changed);
     assert!(!no_op.analysis_available);
@@ -466,7 +466,7 @@ fn editing_published_script_keeps_catalog_entry_until_republished() {
     assert!(refreshed.analysis_available);
     let analyzed = session.script().analyzed.clone().unwrap();
     assert!(!std::sync::Arc::ptr_eq(&analyzed, &published_analysis));
-    assert_eq!(analyzed.entry.catalog_version, published_revision);
+    assert_eq!(analyzed.snapshot.version(), published_revision);
     assert_eq!(refreshed.catalog_revision, published_revision as u64);
     assert_eq!(catalog.borrow().version(), published_revision);
     assert!(!session.analyze().analysis_updated);

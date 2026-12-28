@@ -1049,19 +1049,6 @@ export class DashQLCatalog {
     public containsEntryId(entryId: number): boolean {
         return this.ptr.assertNotNull().containsEntryId(entryId);
     }
-    /// Describe catalog entries
-    public describeEntries(): FlatBufferPtr<buffers.catalog.CatalogEntries> {
-        const bytes = this.ptr.assertNotNull().describeEntries();
-        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.catalog.CatalogEntries());
-    }
-    /// Describe the catalog entries of an entry
-    public describeEntriesOf(id: number): FlatBufferPtr<buffers.catalog.CatalogEntries> {
-        const bytes = this.ptr.assertNotNull().describeEntriesOf(id);
-        if (bytes == null) {
-            throw new Error(`unknown catalog entry: ${id}`);
-        }
-        return new FlatBufferPtr(this.ptr.api, bytes, () => new buffers.catalog.CatalogEntries());
-    }
     /// The catalog as one read-only view, merged across its entries. It is cached until the version of the catalog
     /// changes, so its identity tells when the catalog changed.
     public flatten(): DashQLFlatCatalog {

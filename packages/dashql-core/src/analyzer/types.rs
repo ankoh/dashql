@@ -91,8 +91,6 @@ pub struct ResolvedTableEntry {
     pub catalog_schema_id: QualifiedCatalogObjectId,
     /// The catalog id of the table
     pub catalog_table_id: QualifiedCatalogObjectId,
-    /// The catalog version of the resolved table
-    pub referenced_catalog_version: CatalogVersion,
 }
 
 /// A relation expression
@@ -217,8 +215,6 @@ pub struct ResolvedColumnIds {
     pub catalog_schema_id: QualifiedCatalogObjectId,
     /// The catalog id of the table column
     pub catalog_table_column_id: QualifiedCatalogObjectId,
-    /// The catalog version of the table
-    pub referenced_catalog_version: CatalogVersion,
 }
 
 /// A column reference

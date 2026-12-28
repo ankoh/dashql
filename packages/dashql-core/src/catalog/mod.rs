@@ -16,9 +16,7 @@ pub use names::{IndexedName, NameSearchIndex};
 use crate::capabilities::Capabilities;
 use crate::error::{Error, Result};
 use crate::hash::HashMap;
-use dashql_buffers::catalog::{
-    FlatCatalogEntryT, FlatCatalogT, IndexedFlatDatabaseEntryT, IndexedFlatSchemaEntryT, IndexedFlatTableEntryT,
-};
+use dashql_buffers::catalog::{FlatCatalogEntryT, FlatCatalogT};
 use dashql_buffers::status::StatusCode;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -75,8 +73,6 @@ pub struct DatabaseDeclaration {
     pub object_id: QualifiedCatalogObjectId,
     /// The database name
     pub database_name: Arc<str>,
-    /// The database alias, empty when not aliased
-    pub database_alias: Arc<str>,
 }
 
 /// A schema declared by the catalog
@@ -559,11 +555,7 @@ impl Catalog {
                 }
                 databases.insert(
                     db.database_name.clone(),
-                    Arc::new(DatabaseDeclaration {
-                        object_id: db.object_id,
-                        database_name: db.database_name.clone(),
-                        database_alias: db.database_alias.clone(),
-                    }),
+                    Arc::new(DatabaseDeclaration { object_id: db.object_id, database_name: db.database_name.clone() }),
                 );
             }
             for ((db_name, schema_name), &i) in &data.schemas_by_qualified_name {
@@ -884,26 +876,18 @@ impl CatalogSnapshot {
         let mut schemas = Vec::new();
         let mut tables = Vec::new();
         let mut columns = Vec::new();
-        let mut databases_by_id = Vec::new();
-        let mut schemas_by_id = Vec::new();
-        let mut tables_by_id = Vec::new();
         for db in root.values().filter_map(|&n| database_nodes.get(n)) {
             let db_idx = databases.len();
             databases.push(entry(db_idx, 0, db.database_id as u64, db.name_id, schemas.len(), db.children.len()));
-            databases_by_id
-                .push(IndexedFlatDatabaseEntryT { database_id: db.database_id, flat_entry_idx: db_idx as u32 });
             for schema in db.children.values().filter_map(|&n| schema_nodes.get(n)) {
                 let schema_idx = schemas.len();
                 let schema_id = schema.schema_id as u64;
                 schemas.push(entry(schema_idx, db_idx, schema_id, schema.name_id, tables.len(), schema.children.len()));
-                schemas_by_id
-                    .push(IndexedFlatSchemaEntryT { schema_id: schema.schema_id, flat_entry_idx: schema_idx as u32 });
                 for table in schema.children.values().filter_map(|&n| table_nodes.get(n)) {
                     let table_idx = tables.len();
                     let table_id = table.table_id.pack();
                     let column_count = table.column_count;
                     tables.push(entry(table_idx, schema_idx, table_id, table.name_id, columns.len(), column_count));
-                    tables_by_id.push(IndexedFlatTableEntryT { table_id, flat_entry_idx: table_idx as u32 });
                     let table_columns = table.columns_begin..table.columns_begin + table.column_count;
                     for &(column_id, name_id) in column_nodes.get(table_columns).unwrap_or_default() {
                         columns.push(entry(columns.len(), table_idx, column_id as u64, name_id, 0, 0));
@@ -911,9 +895,6 @@ impl CatalogSnapshot {
                 }
             }
         }
-        databases_by_id.sort_by_key(|e| e.database_id);
-        schemas_by_id.sort_by_key(|e| e.schema_id);
-        tables_by_id.sort_by_key(|e| e.table_id);
 
         let mut out = FlatCatalogT::default();
         out.catalog_version = self.version as u64;
@@ -922,9 +903,6 @@ impl CatalogSnapshot {
         out.schemas = Some(schemas);
         out.tables = Some(tables);
         out.columns = Some(columns);
-        out.databases_by_id = Some(databases_by_id);
-        out.schemas_by_id = Some(schemas_by_id);
-        out.tables_by_id = Some(tables_by_id);
         out
     }
 
@@ -1081,110 +1059,4 @@ fn same_relation(a: &QualifiedKey, b: &QualifiedKey) -> bool {
         return a.1 == b.1 && part(&a.0, &b.0);
     }
     a.2 == b.2 && part(&a.0, &b.0) && part(&a.1, &b.1)
-}
-
-/// Describe a catalog entry of a layer
-fn describe_entry(
-    snapshot: &CatalogSnapshot,
-    layer: CatalogLayer,
-    entry: &CatalogEntryRef,
-) -> dashql_buffers::catalog::CatalogEntryT {
-    use dashql_buffers::catalog::{
-        CatalogEntryT, CatalogEntryType, SchemaDescriptorT, SchemaTableColumnT, SchemaTableT,
-    };
-    let data = entry.data();
-    let mut out = CatalogEntryT::default();
-    out.catalog_entry_id = data.catalog_entry_id;
-    out.layer = layer;
-    match entry {
-        // Scripts are described as one anonymous schema with all tables
-        CatalogEntryRef::Script(_) => {
-            out.catalog_entry_type = CatalogEntryType::SCRIPT;
-            let tables = data
-                .table_declarations
-                .iter()
-                .enumerate()
-                .filter(|(_, table)| !snapshot.is_absent(data.catalog_entry_id, table))
-                .map(|(i, table)| {
-                    let mut t = SchemaTableT::default();
-                    t.table_id = i as u32;
-                    t.table_name = Some(table.table_name.table_name.text.to_string());
-                    t.columns = Some(
-                        table
-                            .table_columns
-                            .iter()
-                            .map(|c| {
-                                let mut column = SchemaTableColumnT::default();
-                                column.column_name = Some(c.column_name.text.to_string());
-                                column
-                            })
-                            .collect(),
-                    );
-                    t
-                })
-                .collect();
-            let mut schema = SchemaDescriptorT::default();
-            schema.tables = Some(tables);
-            out.schemas = Some(vec![schema]);
-        }
-        CatalogEntryRef::Descriptor(_) => {
-            out.catalog_entry_type = CatalogEntryType::DESCRIPTOR_POOL;
-            let schemas = data
-                .schemas_by_qualified_name
-                .iter()
-                .map(|((db, name), &i)| {
-                    // A schema without its reference has no tables
-                    let schema_id = data.schema_references.get(i).map(|s| s.object_id);
-                    let tables = data
-                        .table_declarations
-                        .iter()
-                        .filter(|t| Some(t.catalog_schema_id) == schema_id)
-                        .map(|table| {
-                            let mut t = SchemaTableT::default();
-                            t.table_id = table.table_id().object;
-                            t.table_name = Some(table.table_name.table_name.text.to_string());
-                            t.columns = Some(
-                                table
-                                    .table_columns
-                                    .iter()
-                                    .enumerate()
-                                    .map(|(i, c)| {
-                                        let mut column = SchemaTableColumnT::default();
-                                        column.column_name = Some(c.column_name.text.to_string());
-                                        column.ordinal_position = i as u32;
-                                        column
-                                    })
-                                    .collect(),
-                            );
-                            t
-                        })
-                        .collect();
-                    let mut schema = SchemaDescriptorT::default();
-                    schema.database_name = Some(db.to_string());
-                    schema.schema_name = Some(name.to_string());
-                    schema.tables = Some(tables);
-                    schema
-                })
-                .collect();
-            out.schemas = Some(schemas);
-        }
-    }
-    out
-}
-
-impl CatalogSnapshot {
-    /// Describe all entries in resolution order
-    pub fn describe_entries(&self) -> dashql_buffers::catalog::CatalogEntriesT {
-        let mut out = dashql_buffers::catalog::CatalogEntriesT::default();
-        out.entries = Some(self.entries_ranked().map(|(layer, e)| describe_entry(self, layer, e)).collect());
-        out
-    }
-
-    /// Describe one entry, None if the entry is unknown
-    pub fn describe_entries_of(&self, id: CatalogEntryId) -> Option<dashql_buffers::catalog::CatalogEntriesT> {
-        let (entry, layer) = self.entries.get(&id)?;
-        let mut out = dashql_buffers::catalog::CatalogEntriesT::default();
-        out.entries = Some(vec![describe_entry(self, *layer, entry)]);
-        Some(out)
-    }
 }

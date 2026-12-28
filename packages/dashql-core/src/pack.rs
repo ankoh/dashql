@@ -14,11 +14,11 @@ use dashql_buffers::algebra::{
     FunctionCallExpressionT, LiteralT, ResolvedColumnT, UnaryExpressionT,
 };
 use dashql_buffers::analyzer::{
-    AnalyzedScriptT, AnalyzerErrorT, ConstantExpressionT, FunctionDeclarationT, FunctionParamT,
-    IndexedColumnReferenceT, IndexedTableReferenceT, InferredColumnT, InferredTableSchemaT, InsertStatementT,
-    InsertTargetColumnT, NameScopeT, ParameterKind as PackedParameterKind, ParameterT, QualifiedColumnNameT,
-    QualifiedFunctionNameT, QualifiedTableNameT, ResolvedTableT, SqlTypeKind as PackedSqlTypeKind, SqlTypeT,
-    TableColumnT, TableReferenceRole, TableReferenceT, TableResolutionType, TableT, VisualizationSpecT,
+    AnalyzedScriptT, AnalyzerErrorT, ConstantExpressionT, FunctionDeclarationT, FunctionParamT, InferredColumnT,
+    InferredTableSchemaT, InsertStatementT, InsertTargetColumnT, NameScopeT, ParameterKind as PackedParameterKind,
+    ParameterT, QualifiedColumnNameT, QualifiedFunctionNameT, QualifiedTableNameT, ResolvedTableT,
+    SqlTypeKind as PackedSqlTypeKind, SqlTypeT, TableColumnT, TableReferenceRole, TableReferenceT, TableResolutionType,
+    TableT, VisualizationSpecT,
 };
 use dashql_buffers::parser::{
     AttachDatabaseStatementT, AttributeKey, CommentBlockT, ErrorT, Node, NodeT, NodeType, ParsedScriptT,
@@ -440,7 +440,6 @@ fn resolved_column(ids: &ResolvedColumnIds) -> ResolvedColumnT {
         catalog_schema_id: schema,
         catalog_table_id: table_id.pack(),
         column_id: column,
-        referenced_catalog_version: ids.referenced_catalog_version,
     })
 }
 
@@ -563,7 +562,6 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
                         catalog_database_id: db,
                         catalog_schema_id: schema,
                         catalog_table_id: t.catalog_table_id.unpack_table_id().pack(),
-                        referenced_catalog_version: t.referenced_catalog_version,
                         table_name: Some(Box::new(qualified_table_name(&t.table_name))),
                     }))
                 }),
@@ -597,7 +595,6 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
                                 let ids = ResolvedColumnIds {
                                     catalog_schema_id: table.catalog_schema_id,
                                     catalog_table_column_id: table.table_columns.get(loc.column as usize)?.object_id,
-                                    referenced_catalog_version: table.catalog_version,
                                 };
                                 Some(Box::new(resolved_column(&ids)))
                             }),
@@ -608,50 +605,6 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
         })
         .collect();
     let expressions = script.expressions.iter().map(|e| pack_expression(script, e)).collect();
-
-    // Index the resolved table and column refs by catalog id, then by their own id
-    let mut table_refs_by_id: Vec<IndexedTableReferenceT> = script
-        .table_references
-        .iter()
-        .enumerate()
-        .filter_map(|(i, r)| {
-            let resolved = r.inner.as_ref()?.resolved_table.as_ref()?;
-            let (db, schema) = resolved.catalog_schema_id.unpack_schema_id();
-            Some(build!(IndexedTableReferenceT {
-                catalog_database_id: db,
-                catalog_schema_id: schema,
-                catalog_table_id: resolved.catalog_table_id.unpack_table_id().pack(),
-                table_reference_id: i as u32,
-            }))
-        })
-        .collect();
-    table_refs_by_id.sort_unstable_by_key(|r| {
-        (r.catalog_database_id, r.catalog_schema_id, r.catalog_table_id, r.table_reference_id)
-    });
-    let mut column_refs_by_id: Vec<IndexedColumnReferenceT> = script
-        .expressions
-        .iter()
-        .enumerate()
-        .filter_map(|(i, e)| {
-            let c = e.column_ref()?;
-            if !c.resolved.is_resolved() {
-                return None;
-            }
-            let ids = c.resolved_ids.as_ref()?;
-            let (db, schema) = ids.catalog_schema_id.unpack_schema_id();
-            let (table_id, column) = ids.catalog_table_column_id.unpack_table_column_id();
-            Some(build!(IndexedColumnReferenceT {
-                catalog_database_id: db,
-                catalog_schema_id: schema,
-                catalog_table_id: table_id.pack(),
-                table_column_id: column,
-                expression_id: i as u32,
-            }))
-        })
-        .collect();
-    column_refs_by_id.sort_unstable_by_key(|r| {
-        (r.catalog_database_id, r.catalog_schema_id, r.catalog_table_id, r.table_column_id, r.expression_id)
-    });
 
     let name_scopes = script
         .name_scopes
@@ -762,9 +715,7 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
         tables: Some(tables),
         table_references: Some(table_references),
         insert_statements: Some(insert_statements),
-        resolved_table_references_by_id: Some(table_refs_by_id),
         expressions: Some(expressions),
-        resolved_column_references_by_id: Some(column_refs_by_id),
         constant_expressions: Some(constant_expressions),
         name_scopes: Some(name_scopes),
         function_declarations: Some(function_declarations),
@@ -975,7 +926,6 @@ pub fn pack_completion(
                                 o.catalog_database_id = db;
                                 o.catalog_schema_id = schema;
                                 o.catalog_table_id = table.table_id().pack();
-                                o.referenced_catalog_version = table.catalog_version;
                             }
                         }
                         CandidateObjectRef::Column(loc) => {
@@ -989,7 +939,6 @@ pub fn pack_completion(
                                 o.catalog_schema_id = schema;
                                 o.catalog_table_id = table_id.pack();
                                 o.table_column_id = column;
-                                o.referenced_catalog_version = table.catalog_version;
                             }
                         }
                         CandidateObjectRef::Function(loc) => {

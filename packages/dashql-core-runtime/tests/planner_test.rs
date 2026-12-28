@@ -65,14 +65,14 @@ fn published_sessions_refresh_at_final_catalog_revision_before_planning() {
     query.load_into_catalog(&mut catalog, CatalogLayer::SESSION).unwrap();
 
     let final_revision = catalog.version();
-    assert_ne!(query.script().analyzed.as_ref().unwrap().entry.catalog_version, final_revision);
+    assert_ne!(query.script().analyzed.as_ref().unwrap().snapshot.version(), final_revision);
     for session in [&mut schema, &mut query] {
         let update = session.analyze(&catalog);
         assert_eq!(update.status, EditorUpdateStatus::OK);
         assert!(update.analysis_updated);
         assert!(update.analysis_available);
         assert_eq!(update.catalog_revision, final_revision as u64);
-        assert_eq!(session.script().analyzed.as_ref().unwrap().entry.catalog_version, final_revision);
+        assert_eq!(session.script().analyzed.as_ref().unwrap().snapshot.version(), final_revision);
         assert_eq!(catalog.version(), final_revision);
     }
     for session in [&mut schema, &mut query] {

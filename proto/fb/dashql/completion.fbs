@@ -54,9 +54,6 @@ table CompletionCandidateObject {
     catalog_table_id: uint64;
     /// The column idx
     table_column_id: uint32;
-    /// The referenced catalog version of this particular candidate.
-    /// Note that this is not the global catalog version but the version of this catalog entry.
-    referenced_catalog_version: uint32;
     /// The candidate tags
     candidate_tags: uint32;
     /// The candidate score

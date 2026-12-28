@@ -1,6 +1,5 @@
-//! Tests of the catalog: loading, publishing, describing, resolving and dropping entries.
+//! Tests of the catalog: loading, publishing, resolving and dropping entries.
 
-use dashql_buffers::catalog::CatalogEntryType;
 use dashql_buffers::status::StatusCode;
 use dashql_core::analyzer::ColumnResolution;
 use dashql_core::capabilities::Capabilities;
@@ -237,41 +236,6 @@ fn load_scripts_validation_failure_preserves_catalog() {
     assert_eq!(error.status, Some(StatusCode::CATALOG_MISMATCH));
     assert_eq!(catalog.version(), previous_version);
     assert!(!catalog.contains(valid.catalog_entry_id()));
-}
-
-#[test]
-fn describe_entries_lists_scripts_as_one_anonymous_schema() {
-    let mut catalog = Catalog::new();
-    assert!(catalog.describe_entries().entries.unwrap().is_empty());
-    let first =
-        analyze(&catalog, "create table db.main.items(id int, name text); create table db.main.tags(tag text);");
-    let second = analyze(&catalog, "create table other.misc(x int);");
-    catalog.load_script(first.analyzed.clone().unwrap(), CatalogLayer::CONNECTION).unwrap();
-    catalog.load_script(second.analyzed.clone().unwrap(), CatalogLayer::SESSION).unwrap();
-
-    // The entries are described in resolution order, with their layers
-    let entries = catalog.describe_entries().entries.unwrap();
-    assert_eq!(entries.len(), 2);
-    assert_eq!(entries[0].catalog_entry_id, first.catalog_entry_id());
-    assert_eq!(entries[1].catalog_entry_id, second.catalog_entry_id());
-    assert_eq!(entries[0].layer, CatalogLayer::CONNECTION);
-    assert_eq!(entries[1].layer, CatalogLayer::SESSION);
-    assert_eq!(entries[0].catalog_entry_type, CatalogEntryType::SCRIPT);
-    assert_eq!(entries[1].catalog_entry_type, CatalogEntryType::SCRIPT);
-    let schemas = entries[0].schemas.as_ref().unwrap();
-    assert_eq!(schemas.len(), 1);
-    let tables = schemas[0].tables.as_ref().unwrap();
-    assert_eq!(tables.len(), 2);
-    assert_eq!(tables[0].table_id, 0);
-    assert_eq!(tables[0].table_name.as_deref(), Some("items"));
-    let columns = tables[0].columns.as_ref().unwrap();
-    assert_eq!(columns.iter().map(|c| c.column_name.as_deref().unwrap()).collect::<Vec<_>>(), vec!["id", "name"]);
-    assert_eq!(tables[1].table_id, 1);
-
-    let single = catalog.describe_entries_of(second.catalog_entry_id()).unwrap().entries.unwrap();
-    assert_eq!(single.len(), 1);
-    assert_eq!(single[0].catalog_entry_id, second.catalog_entry_id());
-    assert!(catalog.describe_entries_of(9999).is_none());
 }
 
 #[test]

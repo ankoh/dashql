@@ -147,7 +147,7 @@ describe('DashQL script sessions', () => {
         expect(parsed.tokens()!.tokenTypes(0)).toBe(dashql.buffers.parser.ScannerTokenType.KEYWORD);
         const analyzed = session.getAnalyzed().read();
         expect(analyzed.tableReferencesLength()).toBe(1);
-        expect(analyzed.resolvedTableReferencesByIdLength()).toBe(1);
+        expect(analyzed.tableReferences(0)!.resolution()).toBe(dashql.buffers.analyzer.TableResolutionType.CATALOG);
         session.destroy();
         schema.destroy();
         catalog.destroy();

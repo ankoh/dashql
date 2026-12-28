@@ -75,7 +75,7 @@ struct PreparedChange<'e> {
 }
 
 /// The catalog ids of a resolved table
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 struct ResolvedTableIds {
     /// The database id
     database_id: u32,
@@ -83,26 +83,13 @@ struct ResolvedTableIds {
     schema_id: u32,
     /// The packed table id
     table_id: u64,
-    /// The catalog version the reference was resolved against
-    catalog_version: u32,
-}
-
-impl ResolvedTableIds {
-    fn same_table(&self, other: &ResolvedTableIds) -> bool {
-        self.database_id == other.database_id && self.schema_id == other.schema_id && self.table_id == other.table_id
-    }
 }
 
 /// The ids of the table a reference resolved to
 fn resolved_table_ids(reference: &TableReference) -> Option<ResolvedTableIds> {
     let resolved = reference.inner.as_ref()?.resolved_table.as_ref()?;
     let (database_id, schema_id) = resolved.catalog_schema_id.unpack_schema_id();
-    Some(ResolvedTableIds {
-        database_id,
-        schema_id,
-        table_id: resolved.catalog_table_id.unpack_table_id().pack(),
-        catalog_version: resolved.referenced_catalog_version,
-    })
+    Some(ResolvedTableIds { database_id, schema_id, table_id: resolved.catalog_table_id.unpack_table_id().pack() })
 }
 
 /// The ids of the table and column of a resolved column reference
@@ -113,15 +100,7 @@ fn resolved_column_ids(expression: &crate::analyzer::Expression) -> Option<(Reso
     let resolved = column.resolved_ids?;
     let (database_id, schema_id) = resolved.catalog_schema_id.unpack_schema_id();
     let (table_id, column_id) = resolved.catalog_table_column_id.unpack_table_column_id();
-    Some((
-        ResolvedTableIds {
-            database_id,
-            schema_id,
-            table_id: table_id.pack(),
-            catalog_version: resolved.referenced_catalog_version,
-        },
-        column_id,
-    ))
+    Some((ResolvedTableIds { database_id, schema_id, table_id: table_id.pack() }, column_id))
 }
 
 /// The entry that declares a resolved table, and the text of the declaration in the script of that
@@ -894,7 +873,6 @@ impl ScriptSession {
                 span.catalog_database_id = resolved.database_id;
                 span.catalog_schema_id = resolved.schema_id;
                 span.catalog_table_id = resolved.table_id;
-                span.referenced_catalog_version = resolved.catalog_version;
             } else if reference.inner.as_ref().is_some_and(|r| r.resolved_cte.is_some()) {
                 // A CTE has no catalog ids
                 span.resolution = EditorSemanticResolution::RESOLVED;
@@ -938,7 +916,6 @@ impl ScriptSession {
                 span.catalog_schema_id = table.schema_id;
                 span.catalog_table_id = table.table_id;
                 span.catalog_column_id = column_id;
-                span.referenced_catalog_version = table.catalog_version;
             }
             semantic_spans.push(span);
         }
@@ -1095,7 +1072,6 @@ impl ScriptSession {
             context.catalog_schema_id = table.schema_id;
             context.catalog_table_id = table.table_id;
             context.catalog_column_id = column.unwrap_or(0);
-            context.referenced_catalog_version = table.catalog_version;
             if let Some((entry_id, location)) =
                 declaration(analyzed, catalog, CatalogTableId::unpack(table.table_id), column)
             {
@@ -1106,14 +1082,14 @@ impl ScriptSession {
                 .table_references
                 .iter()
                 .enumerate()
-                .filter(|(_, r)| resolved_table_ids(r).is_some_and(|t| t.same_table(&table)))
+                .filter(|(_, r)| resolved_table_ids(r).is_some_and(|t| t == table))
                 .map(|(i, _)| i as u32)
                 .collect();
             let related_columns: Vec<u32> = analyzed
                 .expressions
                 .iter()
                 .enumerate()
-                .filter(|(_, e)| resolved_column_ids(e).is_some_and(|(t, _)| t.same_table(&table)))
+                .filter(|(_, e)| resolved_column_ids(e).is_some_and(|(t, _)| t == table))
                 .map(|(i, _)| i as u32)
                 .collect();
             context.related_table_reference_ids = non_empty(related_tables);

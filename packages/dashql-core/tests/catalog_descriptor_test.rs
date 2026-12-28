@@ -4,7 +4,7 @@
 use dashql_buffers::analyzer::{
     FunctionDeclarationT, FunctionParamT, QualifiedFunctionNameT, QualifiedTableNameT, TableColumnT, TableT,
 };
-use dashql_buffers::catalog::{CatalogDescriptorT, CatalogEntryType};
+use dashql_buffers::catalog::CatalogDescriptorT;
 use dashql_core::analyzer::ColumnResolution;
 use dashql_core::catalog::descriptor::validate_descriptor;
 use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer};
@@ -438,34 +438,6 @@ fn name_search_index_finds_substrings() {
     assert!(index.search(b"customer").all(|n| n.text.starts_with("customer")));
     assert!(!index.is_empty());
     assert!(index.byte_size() > 0);
-}
-
-#[test]
-fn descriptors_are_described_with_their_schemas() {
-    let mut catalog = Catalog::new();
-    let id = add(
-        &mut catalog,
-        CatalogLayer::CONNECTION,
-        &tables_only(vec![table("db", "main", "t", &["a", "b"]), table("db", "other", "u", &["c"])]),
-    );
-    let described = catalog.describe_entries_of(id).unwrap().entries.unwrap();
-    assert_eq!(described.len(), 1);
-    let entry = &described[0];
-    assert_eq!(entry.catalog_entry_id, id);
-    assert_eq!(entry.catalog_entry_type, CatalogEntryType::DESCRIPTOR_POOL);
-    assert_eq!(entry.layer, CatalogLayer::CONNECTION);
-    let mut schemas: Vec<_> = entry.schemas.as_ref().unwrap().iter().collect();
-    schemas.sort_by_key(|s| s.schema_name.clone());
-    assert_eq!(schemas.len(), 2);
-    assert_eq!(schemas[0].database_name.as_deref(), Some("db"));
-    assert_eq!(schemas[0].schema_name.as_deref(), Some("main"));
-    let tables = schemas[0].tables.as_ref().unwrap();
-    assert_eq!(tables.len(), 1);
-    assert_eq!(tables[0].table_name.as_deref(), Some("t"));
-    let columns = tables[0].columns.as_ref().unwrap();
-    assert_eq!(columns.iter().map(|c| c.column_name.clone().unwrap()).collect::<Vec<_>>(), vec!["a", "b"]);
-    assert_eq!(columns.iter().map(|c| c.ordinal_position).collect::<Vec<_>>(), vec![0, 1]);
-    assert_eq!(schemas[1].tables.as_ref().unwrap()[0].table_name.as_deref(), Some("u"));
 }
 
 #[test]

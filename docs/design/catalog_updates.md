@@ -98,8 +98,8 @@ doesn't have stays out. The SQL text of the functions keeps only the names.
 ## Relations that are gone
 
 A relation that the connection reported as gone would come back through the declaration of a script. The snapshot
-remembers it (`absent_relations`) and hides declarations of that name in resolution, completion, `flatten` and
-`describe_entries`, until the connection has it again. A script still resolves its own declarations.
+remembers it (`absent_relations`) and hides declarations of that name in resolution, completion and `flatten`, until
+the connection has it again. A script still resolves its own declarations.
 
 ## Failures
 

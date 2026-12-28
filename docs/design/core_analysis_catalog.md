@@ -113,7 +113,6 @@ Both kinds expose their declarations as one shared `Arc<CatalogEntryData>` (`cat
 | `table_columns_by_name` | Columns by name across all tables of the entry |
 | `functions_by_*` | Function lookups |
 | `functions_complete` | Are the functions all functions of the engine? Set from `CatalogDescriptor.functions_complete`, see [Function checks](#function-checks) |
-| `catalog_version` | The catalog version the entry was created against |
 
 Names are `Name { entry, id, text: Arc<str> }`. The text is shared, so a qualified name copied from
 another entry stays valid without borrowing that entry's name registry.
@@ -126,8 +125,7 @@ source, other expressions have no type because the analyzer doesn't type express
 **Descriptor entries** (`catalog/descriptor.rs`) import a `CatalogDescriptor` FlatBuffer: validated
 (`validate_descriptor`), then registered name by name. The relations of a connection are always a descriptor, built from
 the rows of its metadata query, see [Catalog Updates](catalog_updates.md). They keep their bytes
-(`DescriptorEntry.bytes`), a replacement with the same bytes changes nothing. Their tables carry
-`catalog_version = version + 1`, the version they are published with. Script tables carry 0.
+(`DescriptorEntry.bytes`), a replacement with the same bytes changes nothing.
 
 ### Declaration locations
 
@@ -169,7 +167,7 @@ pub struct CatalogSnapshot {
 }
 ```
 
-All reads (resolution, lookups, `flatten`, `describe_entries`) are methods of `CatalogSnapshot`;
+All reads (resolution, lookups, `flatten`) are methods of `CatalogSnapshot`;
 `Catalog` derefs to its current snapshot. Modifications go through `DerefMut`, which is
 `Arc::make_mut`: the first modification copies the snapshot if an analysis still holds it, so a
 published snapshot never changes. The copy clones the maps of entry `Arc`s, O(entries + schemas).
@@ -211,8 +209,7 @@ catalog, so it only moves when what other entries resolve against may have chang
 
 `same_declarations` compares what other entries resolve against: the ids and names of databases,
 schemas, tables, columns and functions, plus column order, function params and return types. It
-ignores AST positions, source locations and name ids. Tables also compare `is_view` and their
-`catalog_version`. So typing in a query of a script that also declares
+ignores AST positions, source locations and name ids. Tables also compare `is_view`. So typing in a query of a script that also declares
 tables republishes without a version bump, while adding a column, renaming a table or changing the layer
 bumps it. Other scripts read the locations for the declaration under the cursor: an analysis that is
 current reads them from the catalog, its snapshot holds the locations of the earlier publish.
@@ -472,8 +469,7 @@ version of both alive. A snapshot owns no analysis, so the chain stops after one
 | Field | Use |
 |---|---|
 | `snapshot` | The declarations behind its cross-entry locations; its id and version decide whether the analysis is current and whether it may be published into a catalog |
-| `entry.catalog_version` | The catalog version its own declarations were created against |
-| Resolved ids in table and column refs | Exposed to the editor (semantic spans, cursor context) with `referenced_catalog_version` |
+| Resolved ids in table and column refs | Exposed to the editor (semantic spans, cursor context) |
 
 ## Staleness
 
@@ -685,8 +681,6 @@ database and schema, statements on `t` and `db.schema.t` are ordered as one rela
   every global index, O(all entries).
 - **Analysis side effect.** Id reservations go through `RefCell<IdReservations>` behind `&Catalog`.
   Snapshots are `Sync`, the catalog itself is not.
-- **Script table versions.** Script tables carry `catalog_version = 0`, so `referenced_catalog_version`
-  of references to script tables is 0.
 
 ## Code map
 

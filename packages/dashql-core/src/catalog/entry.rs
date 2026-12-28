@@ -137,8 +137,6 @@ impl TableColumn {
 pub struct TableDeclaration {
     /// The qualified object id of the table
     pub object_id: QualifiedCatalogObjectId,
-    /// The catalog version
-    pub catalog_version: CatalogVersion,
     /// The schema of the table
     pub catalog_schema_id: QualifiedCatalogObjectId,
     /// The AST node id of the declaration in the declaring script
@@ -164,7 +162,6 @@ impl TableDeclaration {
     pub fn new(schema: QualifiedCatalogObjectId, table_id: CatalogTableId, table_name: QualifiedTableName) -> Self {
         Self {
             object_id: QualifiedCatalogObjectId::table(table_id),
-            catalog_version: 0,
             catalog_schema_id: schema,
             ast_node_id: None,
             ast_statement_id: None,
@@ -245,8 +242,6 @@ pub struct DatabaseReference {
     pub object_id: QualifiedCatalogObjectId,
     /// The database name
     pub database_name: Arc<str>,
-    /// The database alias, empty when not aliased
-    pub database_alias: Arc<str>,
 }
 
 impl DatabaseReference {
@@ -328,8 +323,6 @@ impl CatalogObjectRef {
 pub struct CatalogEntryData {
     /// The id of the catalog entry
     pub catalog_entry_id: CatalogEntryId,
-    /// The catalog version when the entry was created
-    pub catalog_version: CatalogVersion,
     /// The databases the entry references, in registration order
     pub database_references: Vec<DatabaseReference>,
     /// The schemas the entry references, in registration order
@@ -362,8 +355,8 @@ pub struct CatalogEntryData {
 }
 
 impl CatalogEntryData {
-    pub fn new(catalog_entry_id: CatalogEntryId, catalog_version: CatalogVersion) -> Self {
-        Self { catalog_entry_id, catalog_version, ..Default::default() }
+    pub fn new(catalog_entry_id: CatalogEntryId) -> Self {
+        Self { catalog_entry_id, ..Default::default() }
     }
 
     /// Does another version of the entry declare the same objects?
@@ -380,7 +373,6 @@ impl CatalogEntryData {
         }
         fn same_table(a: &TableDeclaration, b: &TableDeclaration) -> bool {
             a.object_id == b.object_id
-                && a.catalog_version == b.catalog_version
                 && a.catalog_schema_id == b.catalog_schema_id
                 && a.is_view == b.is_view
                 && same_table_name(&a.table_name, &b.table_name)
@@ -408,7 +400,7 @@ impl CatalogEntryData {
         }
         self.catalog_entry_id == other.catalog_entry_id
             && same(&self.database_references, &other.database_references, |a, b| {
-                a.object_id == b.object_id && a.database_name == b.database_name && a.database_alias == b.database_alias
+                a.object_id == b.object_id && a.database_name == b.database_name
             })
             && same(&self.schema_references, &other.schema_references, |a, b| {
                 a.object_id == b.object_id && a.database_name == b.database_name && a.schema_name == b.schema_name

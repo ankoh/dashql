@@ -6,7 +6,7 @@ use std::sync::Arc;
 use arrow_array::builder::{ListBuilder, StringBuilder};
 use arrow_array::{ArrayRef, BooleanArray, Int32Array, Int64Array, RecordBatch, StringArray};
 use dashql_buffers::analyzer::QualifiedTableNameT;
-use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer};
+use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogEntryRef, CatalogLayer};
 use dashql_core::script::Script;
 use dashql_core_runtime::catalog_loader::batch::{publish_catalog_batch_sync, CatalogBatch, CatalogBatchEntry};
 use dashql_core_runtime::catalog_loader::hyper::{catalog_tables_from_hyper_cloud, hyper_cloud_catalog_query_sql};
@@ -930,8 +930,7 @@ fn loads_the_bundled_function_catalog_as_a_descriptor() {
     let entry = catalog.allocate_entry_id();
     let count = publish_functions(&mut catalog, entry, PREFETCHED_HYPER_FUNCTIONS_SQL).unwrap();
     assert_eq!(count, bundled_function_count());
-    let entries = catalog.describe_entries().entries.unwrap();
-    assert_eq!(entries[0].catalog_entry_type, dashql_buffers::catalog::CatalogEntryType::DESCRIPTOR_POOL);
+    assert!(matches!(catalog.entry(entry), Some(CatalogEntryRef::Descriptor(_))));
     assert!(
         PREFETCHED_HYPER_FUNCTIONS_SQL.contains("CREATE FUNCTION \"hyper\".\"pg_catalog\".\"date_add\"() RETURNS any;")
     );
@@ -1538,10 +1537,7 @@ fn salesforce_loads_the_metadata_relations_and_the_bundled_functions() {
     assert_eq!(functions.as_deref(), Some(PREFETCHED_HYPER_FUNCTIONS_SQL));
     assert_eq!(salesforce.function_count(), bundled_function_count());
     let catalog = salesforce.connection.catalog().borrow();
-    let entries = catalog.describe_entries().entries.unwrap();
-    assert!(entries
-        .iter()
-        .all(|entry| entry.catalog_entry_type == dashql_buffers::catalog::CatalogEntryType::DESCRIPTOR_POOL));
+    assert!(catalog.entries_ranked().all(|(_, entry)| matches!(entry, CatalogEntryRef::Descriptor(_))));
 }
 
 #[test]

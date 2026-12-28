@@ -1,6 +1,7 @@
 //! Tests of the batch processing: the scripts of a `BatchRequest` are scanned, parsed and analyzed
 //! against shared catalog descriptors, and report diagnostics and packed stage buffers.
 
+use dashql_buffers::algebra::ExpressionT;
 use dashql_buffers::analyzer::AnalyzedScript;
 use dashql_buffers::batch::{
     BatchRequestT, BatchResult, BatchResultT, BatchScriptInputT, BatchScriptResultT, DescriptorBufferT,
@@ -55,7 +56,7 @@ fn run_one(text: &str, outputs: u32, descriptors: Vec<Vec<u8>>) -> BatchScriptRe
 /// The number of table references of the analyzed output that resolved to catalog tables
 fn resolved_table_references(result: &BatchScriptResultT) -> usize {
     let analyzed = flatbuffers::root::<AnalyzedScript>(result.analyzed.as_ref().unwrap()).unwrap().unpack();
-    analyzed.resolved_table_references_by_id.map_or(0, |r| r.len())
+    analyzed.table_references.iter().flatten().filter(|r| r.resolved_table.is_some()).count()
 }
 
 /// A script that fails in the analyzer
@@ -288,7 +289,9 @@ fn descriptors_are_ranked_by_position() {
     let column_references = |text: &str| {
         let result = run_one(text, ANALYZED, vec![first.clone(), second.clone()]);
         let analyzed = flatbuffers::root::<AnalyzedScript>(result.analyzed.as_ref().unwrap()).unwrap().unpack();
-        analyzed.resolved_column_references_by_id.map_or(0, |r| r.len())
+        let resolved =
+            |e: &&ExpressionT| e.inner.as_column_ref_expression().is_some_and(|c| c.resolved_column.is_some());
+        analyzed.expressions.iter().flatten().filter(resolved).count()
     };
     assert_eq!(column_references("select a from t"), 1);
     assert_eq!(column_references("select z from t"), 0);

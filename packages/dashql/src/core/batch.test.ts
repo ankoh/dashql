@@ -246,7 +246,6 @@ describe('DashQL catalog descriptors', () => {
         const flat = catalog.flatten();
         expect(flat.read().catalogReader.catalogVersion()).toBe(version + 1n);
         expect(flat.read().catalogReader.tablesLength()).toBe(1);
-        expect(catalog.describeEntries().unpack().entries[0].layer).toBe(dashql.buffers.catalog.CatalogLayer.CONNECTION);
         bytes.fill(0);
 
         const query = dql.createScript(catalog);
@@ -255,7 +254,8 @@ describe('DashQL catalog descriptors', () => {
         const analyzed = query.getAnalyzed().unpack();
         // The id of the entry in the upper half, the first table of it in the lower one
         expect(analyzed.tableReferences[0].resolvedTable.catalogTableId).toBe(BigInt(id) << 32n);
-        expect(analyzed.resolvedColumnReferencesById).toHaveLength(1);
+        const column = analyzed.expressions[0].inner as dashql.buffers.algebra.ColumnRefExpressionT;
+        expect(column.resolvedColumn?.catalogTableId).toBe(BigInt(id) << 32n);
         for (const [text, expected] of [
             ['select * from ite', 'items'],
             ['select item_c', 'item_count()'],
@@ -293,14 +293,12 @@ describe('DashQL catalog descriptors', () => {
         const current = catalog.flatten();
         expect(current.read().catalogReader.catalogVersion()).toBe(version + 1n);
         expect(current.read().catalogReader.tablesLength()).toBe(2);
-        expect(catalog.describeEntriesOf(id).unpack().entries[0].layer).toBe(dashql.buffers.catalog.CatalogLayer.SESSION);
         expect(() => catalog.replaceDescriptor(otherId, dashql.buffers.catalog.CatalogLayer.CONNECTION, new Uint8Array([0, 1, 2, 3]))).toThrow();
         expect(catalog.flatten()).toBe(current);
         expect(catalog.containsEntryId(otherId)).toBe(false);
         expect(current.read().catalogReader.catalogVersion()).toBe(version + 1n);
         expect(() => catalog.replaceDescriptor(id, dashql.buffers.catalog.CatalogLayer.CONNECTION, new Uint8Array([0, 1, 2, 3]))).toThrow();
         expect(catalog.flatten()).toBe(current);
-        expect(catalog.describeEntriesOf(id).unpack().entries[0].layer).toBe(dashql.buffers.catalog.CatalogLayer.SESSION);
         const query = dql.createScript(catalog);
         query.replaceText('select id from updated');
         query.analyze();
@@ -316,10 +314,29 @@ describe('DashQL catalog descriptors', () => {
         expect(catalog.containsEntryId(script.getCatalogEntryId())).toBe(true);
         expect(catalog.containsEntryId(otherId)).toBe(true);
         expect(next.read().catalogReader.tablesLength()).toBe(3);
-        expect(catalog.describeEntriesOf(otherId).unpack().entries[0].layer).toBe(dashql.buffers.catalog.CatalogLayer.CONNECTION);
         catalog.dropDescriptor(id);
         expect(catalog.containsEntryId(otherId)).toBe(true);
         expect(catalog.containsEntryId(script.getCatalogEntryId())).toBe(true);
+    });
+
+    it('resolves names against the layer that a descriptor was published in', () => {
+        const { CatalogLayer } = dashql.buffers.catalog;
+        const catalog = dql.createCatalog();
+        const session = catalog.allocateEntryId();
+        const connection = catalog.allocateEntryId();
+        catalog.replaceDescriptor(session, CatalogLayer.SESSION, descriptor('create table items(id int)'));
+        const entryOfItems = () => {
+            const query = dql.createScript(catalog);
+            query.replaceText('select * from items');
+            query.analyze();
+            return query.getAnalyzed().unpack().tableReferences[0].resolvedTable.catalogTableId >> 32n;
+        };
+        const items = descriptor('create table items(id int, title text)');
+        catalog.replaceDescriptor(connection, CatalogLayer.CONNECTION, items);
+        expect(entryOfItems()).toBe(BigInt(connection));
+        // Within a layer the older entry wins
+        catalog.replaceDescriptor(connection, CatalogLayer.SESSION, items);
+        expect(entryOfItems()).toBe(BigInt(session));
     });
 
     it('rejects colliding script ids and unallocated ids without invalidating the flat catalog', () => {

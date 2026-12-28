@@ -94,8 +94,6 @@ table ResolvedTable {
     // <uint32, uint32> that may point into the catalog.
     // Referencing a local table only if the upper u32 equals the scripts external id.
     catalog_table_id: uint64;
-    /// The referenced catalog version
-    referenced_catalog_version: uint32;
     /// The name of the table that is referenced
     table_name: QualifiedTableName;
 }
@@ -279,30 +277,6 @@ struct ConstantExpression {
     expression_id: uint32;
 }
 
-struct IndexedTableReference {
-    /// The catalog database id
-    catalog_database_id: uint32;
-    /// The catalog schema id
-    catalog_schema_id: uint32;
-    /// The catalog table id
-    catalog_table_id: uint64;
-    /// The table reference id
-    table_reference_id: uint32;
-}
-
-struct IndexedColumnReference {
-    /// The catalog database id
-    catalog_database_id: uint32;
-    /// The catalog schema id
-    catalog_schema_id: uint32;
-    /// The catalog table id
-    catalog_table_id: uint64;
-    /// The column id
-    table_column_id: uint32;
-    /// The expression id
-    expression_id: uint32;
-}
-
 table NameScope {
     /// The scope id
     scope_id: uint32;
@@ -441,17 +415,9 @@ table AnalyzedScript {
     tables: [Table];
     /// The table references
     table_references: [TableReference];
-    /// The indexed table references, sorted by (database_id, schema_id, table_id).
-    /// This allows resolving table references in logarithmic time using catalog ids.
-    /// Does not contain entries for unresolved table refs.
-    resolved_table_references_by_id: [IndexedTableReference];
 
     /// A subset of expressions relevant for the analyzer output
     expressions: [algebra.Expression];
-    /// The indexed column references, sorted by (database_id, schema_id, table_id, column_id)
-    /// This allows resolving column references in logarithmic time using catalog ids.
-    /// Does not contain entries for unresolved column refs.
-    resolved_column_references_by_id: [IndexedColumnReference];
     /// The constant expressions.
     /// We track constant expressions in the AST and emit an entry for the expression root.
     constant_expressions: [ConstantExpression];

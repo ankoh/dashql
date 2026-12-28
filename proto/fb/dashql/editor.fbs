@@ -115,7 +115,6 @@ struct EditorSemanticSpan {
     catalog_database_id: uint32;
     catalog_schema_id: uint32;
     catalog_column_id: uint32;
-    referenced_catalog_version: uint32;
     kind: EditorSemanticReferenceKind;
     resolution: EditorSemanticResolution;
 }
@@ -145,7 +144,6 @@ table EditorCursorSemanticContext {
     catalog_schema_id: uint32;
     catalog_table_id: uint64;
     catalog_column_id: uint32;
-    referenced_catalog_version: uint32;
     related_table_reference_ids: [uint32];
     related_column_reference_ids: [uint32];
     /// The catalog entry that declares the resolved table, the script of a session or the script a

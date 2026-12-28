@@ -50,7 +50,7 @@ impl<'a> AnalysisState<'a> {
         let out = AnalyzedScript {
             parsed: parsed.clone(),
             snapshot: catalog.snapshot().clone(),
-            entry: Arc::new(CatalogEntryData::new(entry_id, catalog.version())),
+            entry: Arc::new(CatalogEntryData::new(entry_id)),
             names,
             name_tags,
             name_objects: Vec::new(),
