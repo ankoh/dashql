@@ -411,6 +411,29 @@ describe('Workbook prompt', () => {
         await waitForRender(() => expect(conversation()?.props.session).toBe(promptState.session));
     });
 
+    it('keeps the conversation hidden and the feed where the user left it when the view switches', async () => {
+        promptState.agent = { mode: ComposerMode.Ai, setMode: vi.fn() } as unknown as AgentControls;
+        promptState.session = agentSession([question(1)]);
+        render(workbook(['1_alpha.sql']));
+        const followed = feed.followAgent;
+        expect(followed).toHaveBeenCalledOnce();
+        const conversation = () => promptState.composerProps?.conversation as React.ReactElement<{ onHide: () => void }> | undefined;
+        act(() => conversation()!.props.onHide());
+        // The page passes another feed with every view
+        feed = { follow: vi.fn(), show: vi.fn(), followAgent: vi.fn(), appended: vi.fn() };
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, WorkbookPromptSize.Expanded);
+        // The update of an effect shows with the next render
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, WorkbookPromptSize.Expanded);
+        expect(conversation()).toBeUndefined();
+        expect(followed).toHaveBeenCalledOnce();
+        expect(feed.followAgent).not.toHaveBeenCalled();
+        // The next question follows the agent in the feed of the view
+        promptState.session = agentSession([question(1, null), question(2)]);
+        render(workbook(['1_alpha.sql']), vi.fn(), onlineConn, WorkbookPromptPlacement.Overlay, WorkbookPromptSize.Expanded);
+        await waitForRender(() => expect(conversation()).toBeDefined());
+        expect(feed.followAgent).toHaveBeenCalledOnce();
+    });
+
     it('grows the prompt out of the bar to show the conversation', () => {
         promptState.agent = { mode: ComposerMode.Sql, setMode: vi.fn() } as unknown as AgentControls;
         promptState.session = agentSession([question(1, null)]);

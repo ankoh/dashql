@@ -238,13 +238,15 @@ export const WorkbookPrompt: React.FC<WorkbookPromptProps> = (props) => {
     const handleAsk = React.useCallback((question: string) => {
         agentControls?.ask({ workbookId, question, dialect: describeSqlDialect(composerConnectorType), scriptNames });
     }, [agentControls, workbookId, composerConnectorType, scriptNames]);
-    // Every new question of the session follows the agent again and shows the conversation that the user hid
+    // Every new question of the session follows the agent again and shows the conversation that the user hid. A switch of
+    // the view, which brings another feed, does neither.
     const latestTurnId = session != null && session.turns.length > 0 ? session.turns[session.turns.length - 1].turnId : null;
     const [conversationHidden, setConversationHidden] = React.useState(false);
+    const followAgent = React.useEffectEvent(() => feed.followAgent());
     React.useEffect(() => {
         setConversationHidden(false);
-        if (latestTurnId != null) feed.followAgent();
-    }, [latestTurnId, feed]);
+        if (latestTurnId != null) followAgent();
+    }, [workbookId, latestTurnId]);
     const hideConversation = React.useCallback(() => setConversationHidden(true), []);
     const status = useWorkbookStatus({
         workbookScripts: props.workbookScripts,
