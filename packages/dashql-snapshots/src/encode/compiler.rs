@@ -166,7 +166,7 @@ impl RunHost for RecordingHost {
     fn state(&self, _state: &RunState) {}
     fn script_event(&self, file: &str, event: &ScriptEvent) {
         let what = match event {
-            ScriptEvent::Skipped { reason } => format!("skipped: {reason}"),
+            ScriptEvent::Skipped { reason, .. } => format!("skipped: {reason}"),
             ScriptEvent::Failed { failure } => format!("failed: {}", failure.message),
             ScriptEvent::Blocked { by, message } => format!("blocked by {by}: {message}"),
             ScriptEvent::Cancelled => "cancelled".to_string(),

@@ -695,7 +695,7 @@ To read them:
 | `planner:references`, `planner:dataflow`, `planner:inputs` | `planner/` | The passes of the derived view |
 | `core:analyze` | `Workbook::analyze_at` | The analysis of one script, its file as detail |
 | `run:workbook` | `Run::run_plan` (`workbook_run/engine.rs`) | A run of a workbook from its analysis to the release of its files |
-| `run:decideResults` | `Run::plan_and_run` | The keys of the scripts of a run and the stored results that they reuse |
+| `run:decideResults` | `Run::run` | The keys of the scripts of a run and the stored results that they reuse |
 | `query:open`, `query:run` | `QueryChannels` | A query of a channel of the host until its first answer, and until its last batch |
 | `results:mount`, `results:read`, `results:write`, `results:import` | `QueryChannels` | The stored results of the scripts |
 | `compute:importTable`, `compute:createTable`, `compute:query` | `createComputePlatform` | The computations of the results in the compute database |

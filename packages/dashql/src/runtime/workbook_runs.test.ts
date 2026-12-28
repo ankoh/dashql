@@ -476,7 +476,6 @@ describe('the runs of scripts of the runtime', () => {
         expect(f.statements).toHaveLength(1);
         expect(f.statements[0]).toContain('select 1 as a');
         const queryId = f.script('bar.sql').latestQueryId!;
-        expect(run.outcome.outputs[1]).toBe(queryId);
         const query = queryView(f.core, queryId)!;
         expect(query.status).toBe(QueryExecutionStatus.SUCCEEDED);
         expect(query.queryMetadata).toMatchObject({ queryType: QueryType.USER_PROVIDED, workbookId: f.workbookId, issuer: expect.any(String) });

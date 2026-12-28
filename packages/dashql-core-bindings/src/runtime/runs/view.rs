@@ -266,7 +266,7 @@ impl WorkbookScriptRunEvent {
             ScriptEvent::Cached { key, query_id } => {
                 WorkbookScriptRunEvent::Cached { key: key.clone(), query_id: *query_id }
             }
-            ScriptEvent::Skipped { reason } => WorkbookScriptRunEvent::Skipped { reason: reason.clone() },
+            ScriptEvent::Skipped { reason, .. } => WorkbookScriptRunEvent::Skipped { reason: reason.clone() },
             ScriptEvent::Started => WorkbookScriptRunEvent::Started,
             ScriptEvent::Done { key, query_id } => {
                 WorkbookScriptRunEvent::Done { key: key.clone(), query_id: *query_id }
@@ -291,15 +291,13 @@ impl WorkbookScriptRunEvent {
 pub struct RunOutcome {
     /// Why the run didn't start, e.g. another run holds the workbook, null for a run that started
     pub refused: Option<String>,
-    /// The queries of the last outputs of the scripts in feed order
-    pub outputs: Vec<Option<u64>>,
     pub failure: Option<WorkbookRunFailure>,
 }
 
 impl RunOutcome {
     /// A run that didn't start
     pub fn refused(reason: impl Into<String>) -> Self {
-        RunOutcome { refused: Some(reason.into()), outputs: Vec::new(), failure: None }
+        RunOutcome { refused: Some(reason.into()), failure: None }
     }
 
     /// How a run ended and what the platform failed with, undefined without
@@ -308,7 +306,7 @@ impl RunOutcome {
             Some((failure, value)) => (Some(failure), value),
             None => (None, wasm_bindgen::JsValue::UNDEFINED),
         };
-        (RunOutcome { refused: None, outputs: result.outputs.clone(), failure }, value)
+        (RunOutcome { refused: None, failure }, value)
     }
 }
 

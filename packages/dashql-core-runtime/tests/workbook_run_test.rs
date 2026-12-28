@@ -453,7 +453,6 @@ fn runs_the_scripts_of_a_workbook_in_the_order_of_the_plan() {
     let script = workbook.script_by_file("3_query.sql").unwrap();
     assert_eq!(script.latest_query_id(), Some(query as u32));
     assert_eq!(script.latest_result_query_id(), Some(query as u32));
-    assert_eq!(result.outputs.get(2).copied().flatten(), Some(query));
     // Only the output of a script analyzes its result, the planned statement says where it comes from
     let statements = &s.state.borrow().statements;
     assert!(!statements[0].request.analyze_results && statements[2].request.analyze_results);
@@ -1342,7 +1341,7 @@ fn runs_a_script_with_the_queries_it_inlines() {
     assert_eq!(texts.len(), 2, "{texts:?}");
     assert_eq!(texts[0], "create table t as select 1 as x");
     assert!(texts[1].contains("with foo as") && texts[1].ends_with("select count(*) from foo"), "{}", texts[1]);
-    let query = result.outputs.get(2).copied().flatten().unwrap();
+    let query = s.query_of(&texts[1]);
     assert_eq!(workbook.borrow().script_by_file("bar.sql").unwrap().latest_query_id(), Some(query as u32));
     assert!(s.state.borrow().states.is_empty());
     // A script of the run that holds no statement fails the plan

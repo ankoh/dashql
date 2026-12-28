@@ -274,8 +274,9 @@ pub enum ScriptEvent {
     Planned { follows: Vec<String> },
     /// Its stored result was reused instead of running it on its connection
     Cached { key: String, query_id: QueryId },
-    /// It doesn't run: its connection can't run or could not be set up, or it follows a script that doesn't run
-    Skipped { reason: String },
+    /// It doesn't run: its connection can't run or could not be set up, or it follows a script that doesn't run.
+    /// `needs_connection` tells whether it would run with the connections.
+    Skipped { reason: String, needs_connection: bool },
     /// Its first statement started
     Started,
     /// Its statements are done: the key of its result if the key is reusable, the query of its last output
@@ -287,6 +288,13 @@ pub enum ScriptEvent {
     Blocked { by: String, message: String },
     /// The run stopped the script while it ran
     Cancelled,
+}
+
+impl ScriptEvent {
+    /// Is it the last event of its script in the run?
+    pub fn ends_script(&self) -> bool {
+        !matches!(self, ScriptEvent::Planned { .. } | ScriptEvent::Started)
+    }
 }
 
 /// What a run runs, the scripts by their indexes in feed order
@@ -325,8 +333,6 @@ pub struct RunOptions {
 /// How a run ended
 #[derive(Debug)]
 pub struct RunResult {
-    /// The queries of the last outputs of the scripts, in feed order
-    pub outputs: Vec<Option<QueryId>>,
     /// Why the run failed, none if it succeeded
     pub failure: Option<RunFailure>,
     /// Did the run hand a statement to the host?
