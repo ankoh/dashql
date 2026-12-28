@@ -3,15 +3,12 @@ import * as styles from './connection_label_view.module.css';
 
 import type { ConnectionLabelParts } from './connection_label.js';
 import { Tag } from '@akohn/dashql-react/components/tag';
-import { classNames } from '@akohn/dashql-react/dom/classnames';
 
-/// The label of a connection, the protocol is a small muted tag.
-/// The label fills its row and the tag sits at the right end, an inline label puts the tag right
-/// after the name, e.g. in a title.
-export function ConnectionLabelView(props: { parts: ConnectionLabelParts, inline?: boolean }): React.ReactElement {
+/// The label of a connection, the protocol is a small muted tag. The label fills its row, the tag sits at the right end.
+export function ConnectionLabelView(props: { parts: ConnectionLabelParts }): React.ReactElement {
     const { name, detail } = props.parts;
     return (
-        <span className={classNames(styles.label, props.inline && styles.inline)}>
+        <span className={styles.label}>
             <span className={styles.name}>{name}</span> <ConnectionProtocolTag detail={detail} />
         </span>
     );

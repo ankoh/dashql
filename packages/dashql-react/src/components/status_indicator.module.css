@@ -13,6 +13,8 @@
 .status_dot {
     display: inline-block;
     flex: none;
+    box-sizing: border-box;
+    border: 1px solid var(--color_mark_edge);
     border-radius: 50%;
 }
 
@@ -36,4 +38,48 @@
     .status_dot[data-status="running"] {
         animation: none;
     }
+}
+
+/* The colors of the pills, the same as those of the icons and dots of a status */
+.succeeded {
+    --status_fg: var(--color_success_fg);
+    --status_muted: var(--color_success_muted);
+}
+
+.running {
+    --status_fg: var(--color_attention_fg);
+    --status_muted: var(--color_attention_muted);
+}
+
+.failed {
+    --status_fg: var(--color_danger_fg);
+    --status_muted: var(--color_danger_muted);
+}
+
+.neutral {
+    --status_fg: var(--color_neutral_fg);
+    --status_muted: var(--color_neutral_muted);
+}
+
+.pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    box-sizing: border-box;
+    max-width: 100%;
+    height: 22px;
+    padding: 0 8px 0 7px;
+    border: 1px solid color-mix(in srgb, var(--status_fg) 40%, transparent);
+    border-radius: 11px;
+    background: var(--status_muted);
+    color: var(--status_fg);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.pill_text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }

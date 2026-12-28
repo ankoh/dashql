@@ -55,6 +55,6 @@ describe('ScriptConnectionPicker', () => {
         });
         const trigger = container.querySelector('[data-testid="script-connection-picker"]')!;
         expect(trigger.textContent).toBe('Hyper');
-        expect(trigger.querySelector('circle')).not.toBeNull();
+        expect(trigger.querySelector('[title="Connected"]')).not.toBeNull();
     });
 });

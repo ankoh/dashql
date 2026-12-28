@@ -66,6 +66,14 @@ export interface LoggerLike {
     exception(error: unknown): void;
 }
 
+/// The message of an error with its data: what Trino says, or the message with the status of a failed request
+export function describeErrorData(message: string, data: Readonly<Record<string, unknown>>): string {
+    const text = (value: unknown) => typeof value === 'string' && value.length > 0 ? value : null;
+    const [errorMessage, status, statusMessage] = [text(data.errorMessage), text(data.status), text(data.message)];
+    if (errorMessage) return errorMessage;
+    return status ? `${message} (${status}${statusMessage ? ` ${statusMessage}` : ''})` : message;
+}
+
 export class LoggableException extends Error {
     /// The keyValues
     keyValues: LogKeyValues;

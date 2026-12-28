@@ -65,22 +65,8 @@
     gap: 8px;
 }
 
-.status_indicator {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    margin-left: 8px;
-    height: 20px;
-}
-
-.status_indicator :global(svg) {
-    width: 16px;
-    height: 16px;
-}
-
-.status_text {
-    font-size: 0.8rem;
-    font-weight: 500;
+.status_pill {
+    flex-shrink: 0;
 }
 
 .embedded_label {

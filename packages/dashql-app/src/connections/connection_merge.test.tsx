@@ -8,8 +8,8 @@ import { connectionMergeCandidates } from './connection_merge.js';
 import { createDefaultConnectionParamsForConnector } from '@akohn/dashql/platform/connections/connection_params';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { CONNECTOR_INFOS, CONNECTOR_TYPES, ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { ConnectionRowMenu } from './connection_list.js';
-import { testConnectionListActions } from './connection_list_test_actions.js';
+import { ConnectionActionMenu } from './connection_action_menu.js';
+import { testConnectionActions } from './connection_test_actions.js';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { FakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
@@ -111,14 +111,14 @@ describe('connection merge ui', () => {
         const merge = vi.fn();
         const render = (mergeCandidateCount: number) => {
             act(() => root.render(
-                <FakeRuntime><ConnectionRowMenu
+                <FakeRuntime><ConnectionActionMenu
                     database={database('target', grpc('http://hyper'))}
                     label="Hyper gRPC"
-                    actions={testConnectionListActions({ merge, mergeCandidateCount: () => mergeCandidateCount })}
+                    actions={testConnectionActions({ merge, mergeCandidateCount: () => mergeCandidateCount })}
                     onRename={vi.fn()}
                 /></FakeRuntime>,
             ));
-            act(() => (container.querySelector('[data-testid="connection-row-menu"]') as HTMLButtonElement).click());
+            act(() => (container.querySelector('[data-testid="connection-menu"]') as HTMLButtonElement).click());
             return document.querySelector<HTMLElement>('[data-testid="connection-menu-item"][data-action="merge"]');
         };
         expect(render(0)).toBeNull();

@@ -91,40 +91,43 @@
     white-space: nowrap;
 }
 
-.logo {
-    flex-shrink: 0;
+.name_input {
+    appearance: none;
+    flex: 0 1 280px;
+    box-sizing: border-box;
+    min-width: 0;
+    height: 28px;
+    padding: 0 6px;
+    border: 1px solid var(--color_focus);
+    border-radius: var(--border_radius);
+    background-color: var(--color_bg_card);
+    color: inherit;
+    font-family: var(--font_family);
+    font-size: var(--font_size_body);
+    font-weight: 600;
 }
 
-.health {
-    display: inline-flex;
+.logo {
     flex-shrink: 0;
-    align-items: center;
-    gap: 2px;
 }
 
 .actions {
     display: flex;
     flex-shrink: 0;
-    gap: 8px;
+    gap: 4px;
     margin-left: auto;
 }
 
 .stage {
     display: grid;
     flex: 1;
-    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
-    /* A window too low for the cards scrolls the stage */
-    grid-template-rows: auto minmax(240px, 1fr);
-    gap: 16px;
+    /* The catalog keeps its width with and without a relation next to it */
+    grid-template-columns: clamp(220px, 32%, 320px) minmax(0, 1fr);
+    /* A window too low for the panes scrolls the stage */
+    grid-template-rows: auto auto minmax(240px, 1fr);
     min-height: 0;
-    padding: 16px var(--page_gutter, 24px);
-    background: var(--stage_background);
+    background: var(--color_bg_pane);
     overflow: hidden auto;
-}
-
-/* Without a relation the catalog has the stage */
-.stage_single {
-    grid-template-columns: minmax(0, 1fr);
 }
 
 .stage > .notice {
@@ -132,31 +135,52 @@
     grid-column: 1 / -1;
 }
 
-/* The details of the connection above its catalog, a label next to each value: two columns, one without the room */
-.stage > .details {
-    display: grid;
+/* The details of the connection above its catalog: a row of values below their labels, it wraps without the room */
+.details {
+    display: flex;
+    flex-wrap: wrap;
+    grid-row: 1;
     grid-column: 1 / -1;
-    grid-template-columns: repeat(auto-fit, minmax(max(240px, 40%), 1fr));
-    gap: 8px 32px;
+    gap: 14px 32px;
     margin: 0;
-    padding: 12px 16px;
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--color_border);
 }
 
 .detail {
-    display: grid;
-    grid-template-columns: 80px minmax(0, 1fr);
-    align-items: baseline;
-    gap: 12px;
+    min-width: 0;
 }
 
 .detail_label {
+    margin-bottom: 6px;
     color: var(--color_fg_muted);
+    font-size: 11px;
 }
 
 .detail_value {
     margin: 0;
     font-size: 13px;
     overflow-wrap: anywhere;
+}
+
+/* The pill of the status doesn't make the row of the details higher */
+.status {
+    margin-block: -3px;
+    vertical-align: middle;
+}
+
+/* Why the connection failed, between its details and its catalog */
+.failure {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    max-height: 96px;
+    margin: 0;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--color_border);
+    background: var(--color_danger_muted);
+    overflow: auto;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 
 .notice {
@@ -175,29 +199,36 @@
     margin: 0;
 }
 
-.card {
+.pane {
     display: flex;
+    grid-row: 3;
     flex-direction: column;
     min-width: 0;
     min-height: 0;
-    border: 1px solid var(--color_border);
-    border-radius: var(--border_radius);
-    background: var(--color_bg_card);
     overflow: hidden;
 }
 
-/* The catalog and the relation are as high as their rows, these scroll once the card has the height of the stage */
-.catalog_card,
-.relation_card {
-    align-self: start;
-    max-height: 100%;
+.catalog_pane {
+    grid-column: 1;
+    border-right: 1px solid var(--color_border);
 }
 
-.catalog_card {
-    padding-bottom: 8px;
+.relation_pane,
+.relation_empty {
+    grid-column: 2;
 }
 
-.card_header {
+/* The place of the relation until the user selects a table */
+.relation_empty {
+    grid-row: 3;
+    place-self: center;
+    margin: 0;
+    padding: 16px;
+    color: var(--color_fg_muted);
+    text-align: center;
+}
+
+.pane_header {
     display: flex;
     flex-shrink: 0;
     align-items: center;
@@ -211,7 +242,7 @@
     font-weight: 600;
 }
 
-.card .filter {
+.pane .filter {
     flex-shrink: 0;
     width: auto;
     margin: 8px;
@@ -220,7 +251,7 @@
 .catalog_rows {
     position: relative;
     display: grid;
-    flex: 0 1 auto;
+    flex: 1 1 0;
     min-height: 0;
     overflow: hidden;
 }
@@ -263,54 +294,52 @@
     min-width: 0;
     margin: 0;
     font-size: 13px;
-    font-weight: 600;
+    font-weight: 400;
 }
 
-.columns {
-    flex: 0 1 auto;
-    min-height: 0;
-    overflow: auto;
-}
-
-.section_label {
-    margin: 0;
-    color: var(--color_fg_muted);
-    font-size: 10px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-}
-
-.columns .section_label {
-    position: sticky;
-    top: 0;
-    padding: 10px 12px;
-    border-bottom: 1px solid var(--color_border);
-    background: var(--color_bg_card);
-}
-
-.column_list {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
-
-.column {
+/* Only the rows scroll, below the header: a sticky header would need an opaque background, which the panes of the dark
+   page don't have. The header and the rows share the columns of the table: the names take the room that the types leave,
+   a type is as wide as its text up to a limit. */
+.column_table {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
-    align-items: center;
-    gap: 12px;
-    height: 27px;
-    padding: 0 12px;
-    border-bottom: 1px solid var(--color_border_muted);
+    flex: 1 1 0;
+    grid-template-rows: auto minmax(0, 1fr);
+    grid-template-columns: minmax(0, 1fr) fit-content(224px);
+    min-height: 0;
     font-size: 12px;
 }
 
-.column:last-child {
-    border-bottom: none;
+.column_table thead,
+.column_table tbody,
+.column_table tr {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
 }
 
-.column_type {
+.column_table tbody {
+    align-content: start;
+    overflow: hidden auto;
+}
+
+.column_table th,
+.column_table td {
+    box-sizing: border-box;
+    align-content: center;
+    height: 28px;
+    min-width: 0;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--color_border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.column_table th {
+    color: var(--color_fg_muted);
+    font-weight: 500;
+}
+
+.column_table .column_type {
     color: var(--color_fg_muted);
 }
 
@@ -358,7 +387,7 @@
     }
     .page:not([data-level='list']) .list_pane,
     .page[data-level='list'] .main_pane,
-    .page[data-level='relation'] .catalog_card {
+    .page[data-level='relation'] .catalog_pane {
         visibility: hidden;
         pointer-events: none;
     }
@@ -368,68 +397,55 @@
         padding-left: 16px;
         background: var(--color_bg_pane);
     }
-    .health {
-        order: 1;
-        padding: 0;
-        border: none;
-        background: none;
-    }
-    .health_name,
     .action_label {
         display: none;
     }
     .actions {
-        order: 2;
         gap: 0;
         margin: 0;
+    }
+    .name_input {
+        flex-grow: 1;
     }
     .actions .action {
         min-width: 36px;
         padding: 0;
-        border-color: transparent;
-        background: none;
-        box-shadow: none;
         --button_visual_gap: 0px;
     }
     /* The relation keeps the breadcrumbs only */
-    .page[data-level='relation'] .bar > :is(.health, .actions) {
+    .page[data-level='relation'] .actions {
         display: none;
     }
     .stage {
         grid-template-columns: minmax(0, 1fr);
-        gap: 0;
-        padding: 0;
-        background: none;
     }
-    .card {
-        grid-row: 2;
+    .pane {
         grid-column: 1;
-        border: none;
-        border-radius: 0;
-        background: none;
+        border-right: none;
     }
-    .columns .section_label {
-        background: var(--color_bg_pane);
+    .relation_empty {
+        display: none;
     }
-    .card .filter {
-        margin-inline: 16px;
-    }
-    .stage > .details {
-        grid-row: 1;
-        border-bottom: 1px solid var(--color_border_muted);
+    .details,
+    .failure {
+        padding-inline: 16px;
     }
     /* The relation has the page to itself */
-    .page[data-level='relation'] .stage > .details {
+    .page[data-level='relation'] .details,
+    .page[data-level='relation'] .failure {
         display: none;
     }
-    /* The breadcrumbs name the catalog */
-    .catalog_card > .card_header {
-        display: none;
+    .pane_header {
+        padding-left: 16px;
     }
-    .column {
+    .column_table td {
         height: 36px;
     }
-    .columns {
+    .column_table th:first-child,
+    .column_table td:first-child {
+        padding-left: 16px;
+    }
+    .column_table tbody {
         padding-bottom: var(--safe_area_bottom, 0px);
     }
 }

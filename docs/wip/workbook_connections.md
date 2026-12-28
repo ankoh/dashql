@@ -36,12 +36,12 @@ picking it for a script, in the header of the script or in the composer; the sec
 ## A row
 
 A connection is a small card of one line, the cards wrap in a row like the filters of the parameters: the logo of the
-connector and the label of the connection, its health at the right like in the list of the connections (a dot, a
-spinner while it connects), in words in its tooltip. A click on the card opens the settings of the connection
-(`ConnectionSettingsOverlay`), where it connects, nothing connects by itself; the arrow at its end shows the
-connection with its catalog on the page of the connections. A hovered run button that a connection blocks pulses the rows that are not
-connected. The cards are the one place that shows the health of a connection of the workbook. A connection that is gone
-has no row yet, the import maps it.
+connector and the label of the connection, its health at the right like in the list of the connections (a dot in
+the color of the health, it pulses while the connection connects), in words in its tooltip. A click on the card opens
+the settings of the connection (`ConnectionSettingsOverlay`), where it connects, nothing connects by itself. The
+catalog of a connection is on the page of the connections, the last page of the rail. A hovered run button that a
+connection blocks pulses the rows that are not connected. The cards are the one place that shows the health of a
+connection of the workbook. A connection that is gone has no row yet, the import maps it.
 
 The board shows the same section as the feed. Collapsing the sections by themselves, e.g. while every connection is
 online, is left for later, together with the script cards.
@@ -65,16 +65,25 @@ relation of its catalog (`?database=hive&schema=sales&table=orders`, `relationSe
 the route keeps the workbook, so the other pages of the rail lead back to it. The views of the workbook stay mounted
 behind the page.
 
-- **The list** has every connection of the app in one flat list with its health, and in the menu of a row the settings,
-  the rename, the refresh, the shared link, the merge, the replacement and the deletion. The button above it creates a
-  connection and opens its settings; no workbook uses the connection until a script runs on it.
-- **The bar** names the connection and its health. Refresh and Settings are at its end.
-- **The details** (`ConnectionDetails`) are a card below the bar in two columns, one without the room: the connector, the
-  protocol, the endpoint, the user, the tables of the catalog and the workbooks that use the connection.
-- **The catalog** is a virtualized tree of the databases, the schemas and the tables, built from the flat catalog of the
+- **The list** has every connection of the app in one flat list with its health, by connector: Hyper, Database.com,
+  Salesforce, Trino (`ConnectionListView`). The pickers of a connection follow the same order after the connections of
+  the workbook. The button above the list creates a connection and opens its settings; no workbook uses the connection
+  until a script runs on it.
+- **The bar** names the connection. Refresh, Settings and the menu of the connection (`ConnectionActionMenu`) are at its end:
+  the rename, the shared link, the merge, the replacement and the deletion. The rename edits the name in the bar, a
+  double click on it as well.
+- **The details** (`ConnectionDetails`) are a row below the bar, each value below its label: the status, the protocol,
+  the endpoint, the user, the tables of the catalog and the workbooks that use the connection. The row wraps without the
+  room and leaves out what a connection doesn't have. It stays above the catalog and the relation. The status is a
+  pill (`StatusPill`) that names the step of the setup that runs or failed (`connectionStatusText`), like the settings of
+  the connection. The error of a failed connection shows below the row.
+- **The panes** below the details are the catalog and the relation, flat and as high as the page. The catalog keeps its
+  width, the pane next to it asks for a table until the user selects one.
+- **The catalog** (`CatalogPane`) is a virtualized tree of the databases, the schemas and the tables, built from the flat catalog of the
   core (`connection_catalog.ts`). The filter runs in the core (`flattenMatching`) and keeps the tables whose qualified
   name contains the text.
-- **The relation** shows its columns. The button Preview in its header reads its first 100 rows and shows them in a
+- **The relation** (`RelationPane`) shows its columns with their types. The button Preview in its header reads its first
+  100 rows and shows them in a
   card over the page (`ResultTableOverlay`), like the full result of a script. The page never reads rows by itself, and
   the result goes when the card closes. The core writes the query (`describeRelation`).
 

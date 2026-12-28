@@ -6,8 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
 
-import { ConnectionRowMenu, type ConnectionListActions } from './connection_list.js';
-import { testConnectionListActions } from './connection_list_test_actions.js';
+import { ConnectionActionMenu, type ConnectionActions } from './connection_action_menu.js';
+import { testConnectionActions } from './connection_test_actions.js';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { FakeRuntime, fakeRuntime } from '@akohn/dashql-react/testing/fake_runtime';
 
@@ -23,16 +23,10 @@ function database(connectorType: ConnectorType = ConnectorType.HYPER): Connectio
         embedded: !trino,
         details: { setupParams: {}, channel: null },
         params: trino ? { trino: { endpoint: 'https://trino.example' } } : { hyper: {} },
-        catalogUpdates: {
-            running: false,
-            refreshRunning: false,
-            outOfDate: false,
-        },
-        canRefresh: true,
     } as unknown as ConnectionState;
 }
 
-describe('ConnectionRowMenu', () => {
+describe('ConnectionActionMenu', () => {
     // The share overlay asks for the link of the connection
     const runtime = fakeRuntime({
         core: { connectionParamsLoginHint: () => null } as unknown as Runtime['core'],
@@ -40,13 +34,13 @@ describe('ConnectionRowMenu', () => {
     });
     let container: HTMLDivElement;
     let root: Root;
-    let actions: ConnectionListActions;
+    let actions: ConnectionActions;
 
     beforeEach(() => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
-        actions = testConnectionListActions();
+        actions = testConnectionActions();
     });
 
     afterEach(() => {
@@ -56,7 +50,7 @@ describe('ConnectionRowMenu', () => {
 
     function renderMenu(onRename = vi.fn(), connection = database(), fallback = false) {
         act(() => root.render(
-            <FakeRuntime runtime={runtime}><ConnectionRowMenu
+            <FakeRuntime runtime={runtime}><ConnectionActionMenu
                 database={connection}
                 label="Hyper / WASM"
                 actions={actions}
@@ -65,7 +59,7 @@ describe('ConnectionRowMenu', () => {
             /></FakeRuntime>,
         ));
         act(() => {
-            (container.querySelector('[data-testid="connection-row-menu"]') as HTMLButtonElement).click();
+            (container.querySelector('[data-testid="connection-menu"]') as HTMLButtonElement).click();
         });
     }
 
@@ -75,14 +69,7 @@ describe('ConnectionRowMenu', () => {
         });
     }
 
-    it('opens connection settings from the intermediary menu', () => {
-        renderMenu();
-        clickAction('settings');
-
-        expect(actions.openSettings).toHaveBeenCalledWith('database-1', expect.any(HTMLButtonElement));
-    });
-
-    it('renames the connection from the intermediary menu', () => {
+    it('renames the connection', () => {
         const onRename = vi.fn();
         renderMenu(onRename);
         clickAction('rename');
@@ -96,18 +83,11 @@ describe('ConnectionRowMenu', () => {
         expect(document.querySelector('[data-testid="connection-menu-item"][data-action="share-url"]')).toBeNull();
     });
 
-    it('opens the link of a connection from the intermediary menu', () => {
+    it('opens the link of a connection', () => {
         renderMenu(vi.fn(), database(ConnectorType.TRINO));
         clickAction('share-url');
 
         expect(document.querySelector('[data-testid="connection-share-overlay"]')).not.toBeNull();
-    });
-
-    it('forces a catalog refresh from the intermediary menu', () => {
-        renderMenu();
-        clickAction('refresh');
-
-        expect(actions.refreshCatalog).toHaveBeenCalledWith('database-1');
     });
 
     it('deletes another connection to the embedded Hyper', () => {

@@ -191,6 +191,8 @@ export interface StatusDotProps {
     status: IndicatorStatus;
     /// The diameter in pixels
     size?: number;
+    /// What the status means, the tooltip of the dot
+    title?: string;
 }
 
 /// A status as a plain dot in the colors of the status indicator, for lines of text where the symbols are too much.
@@ -202,7 +204,33 @@ export const StatusDot: React.FC<StatusDotProps> = (props: StatusDotProps) => {
             className={classNames(styles.status_dot, props.className)}
             style={{ width: size, height: size, backgroundColor: getIndicatorColor(props.status) }}
             data-status={IndicatorStatus[props.status].toLowerCase()}
+            title={props.title}
             aria-hidden="true"
         />
     );
 };
+
+const STATUS_CLASSES: Record<IndicatorStatus, string> = {
+    [IndicatorStatus.None]: styles.neutral,
+    [IndicatorStatus.Running]: styles.running,
+    [IndicatorStatus.Failed]: styles.failed,
+    [IndicatorStatus.Succeeded]: styles.succeeded,
+    [IndicatorStatus.Blocked]: styles.neutral,
+    [IndicatorStatus.Skip]: styles.neutral,
+};
+
+interface StatusPillProps {
+    className?: string;
+    status: IndicatorStatus;
+    children: React.ReactNode;
+}
+
+/// A status in words: a pill in a tint of the color of the status with its dot
+export function StatusPill(props: StatusPillProps): React.ReactElement {
+    return (
+        <span className={classNames(styles.pill, STATUS_CLASSES[props.status], props.className)}>
+            <StatusDot status={props.status} size={8} />
+            <span className={styles.pill_text}>{props.children}</span>
+        </span>
+    );
+}

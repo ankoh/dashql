@@ -4,7 +4,7 @@ import * as arrow from 'apache-arrow';
 
 import type * as core from '../core/index.js';
 import type { ConnectionParams } from '../platform/connections/connection_params.js';
-import { LoggableException } from '../platform/logger/logger.js';
+import { describeErrorData, LoggableException } from '../platform/logger/logger.js';
 import type { RunReportEvent } from '../platform/workbook/run_events.js';
 import type { ScriptRunEvent } from '../platform/workbook/script_run_events.js';
 import type { WorkbookScripts } from '../platform/workbook/workbook_scripts.js';
@@ -12,13 +12,7 @@ import type { RunResult, Runtime } from './runtime.js';
 
 /// The message of an error: what Trino says, the status of a failed request, or why a request failed
 export function describeRunError(error: unknown): string {
-    if (error instanceof LoggableException) {
-        const text = (value: unknown) => typeof value === 'string' && value.length > 0 ? value : null;
-        const [errorMessage, status, message] = [text(error.keyValues.errorMessage), text(error.keyValues.status), text(error.keyValues.message)];
-        if (errorMessage) return errorMessage;
-        if (status) return `${error.message} (${status}${message ? ` ${message}` : ''})`;
-        return error.message;
-    }
+    if (error instanceof LoggableException) return describeErrorData(error.message, error.keyValues);
     if (!(error instanceof Error)) return String(error);
     // fetch names the reason of a failed request only in the cause, e.g. a refused connection
     return error.cause instanceof Error ? `${error.message}: ${error.cause.message}` : error.message;

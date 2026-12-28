@@ -82,19 +82,6 @@ describe('WorkbookConnectionRows', () => {
         expect(endpoint()).toBe('https://warehouse.example');
     });
 
-    it('shows a connection when the page offers it', () => {
-        const connections = [trino('lake', ConnectionHealth.ONLINE)];
-        const show = () => container.querySelector<HTMLButtonElement>('[data-testid="workbook-connection-show"]');
-        act(() => root.render(<FakeRuntime runtime={runtime}><WorkbookConnectionRows connections={connections} attention={false} /></FakeRuntime>));
-        expect(show()).toBeNull();
-        const onShowConnection = vi.fn();
-        act(() => root.render(<FakeRuntime runtime={runtime}><WorkbookConnectionRows connections={connections} attention={false} onShowConnection={onShowConnection} /></FakeRuntime>));
-        expect(show()!.getAttribute('aria-label')).toBe('Show the connection Trino Http');
-        act(() => show()!.click());
-        expect(onShowConnection).toHaveBeenCalledWith('lake');
-        expect(settings()).toBeNull();
-    });
-
     it('draws attention to the connections that are not connected', () => {
         const connections = [trino('lake', ConnectionHealth.ONLINE), trino('warehouse', ConnectionHealth.FAILED)];
         act(() => root.render(<FakeRuntime runtime={runtime}><WorkbookConnectionRows connections={connections} attention /></FakeRuntime>));

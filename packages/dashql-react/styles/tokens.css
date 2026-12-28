@@ -91,6 +91,9 @@
     --color_done_emphasis: var(--base_color_purple_5);
     --color_done_muted: light-dark(var(--base_color_purple_0), color-mix(in srgb, var(--base_color_purple_4) 20%, transparent));
 
+    /* The edge of a small filled mark, it darkens the color below it */
+    --color_mark_edge: hsla(0, 0%, 0%, 0.3);
+
     /* The primary button: rest, hovered, pressed or with an open menu, and disabled */
     --color_primary_emphasis: var(--color_success_emphasis);
     --color_primary_emphasis_hover: light-dark(var(--base_color_green_5), #2ea043);

@@ -40,6 +40,7 @@ deliberately, with a role that other stylesheets can share. The groups:
 | Borders | `--color_border`, `--color_border_muted`, `--color_border_strong` | Cards and controls, dividers inside them, the edges and nodes of graphs |
 | Accent | `--color_accent_fg`, `--color_accent_emphasis`, `--color_accent_muted`, `--color_focus` | Links and highlights, solid accent backgrounds, highlighted rows, the focus rings of text fields |
 | Status | `--color_{success,danger,attention,neutral,done}_{fg,emphasis,muted}` | Status text and icons, solid status backgrounds with white text, muted status backgrounds |
+| Mark edge | `--color_mark_edge` | The edge of a small filled mark (`StatusDot`), a translucent shade over the color of the mark |
 | Primary button | `--color_primary_emphasis`, `_hover`, `_active`, `_disabled` | The primary action |
 | Elevation | `--shadow_small`, `--shadow_medium`, `--shadow_large`, `--shadow_extra_large` | Box shadows with their offsets |
 | Chrome | `--chrome_bg`, `--chrome_bg_80`, `--chrome_bg_100`, `--chrome_bg_active`, `--background` | The always dark top bar, rail and backdrop |

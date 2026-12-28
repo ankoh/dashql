@@ -9,9 +9,9 @@ import { PlugIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { Button, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { ConnectionHealth, ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { ConnectorInfo } from '@akohn/dashql/platform/connections/connector_info';
-import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
+import { IndicatorStatus, StatusPill } from '@akohn/dashql-react/components/status_indicator';
 import { SegmentedControl } from '@akohn/dashql-react/components/segmented_control';
-import { CONNECTION_STATUS_TEXTS, getConnectionHealthIndicator } from './connection_status.js';
+import { connectionErrorText, connectionStatusText, getConnectionHealthIndicator } from './connection_status.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from './connector_icon.js';
 import { useConnectionList, useConnectionViews, useRuntime } from '@akohn/dashql-react/hooks';
 import { useConnectionLabeler } from '../workbook/connections/connection_labels.js';
@@ -123,12 +123,12 @@ export function ConnectionInlineHeader(props: Props): React.ReactElement {
         statusText = "Connector is unavailable on this platform";
         indicatorStatus = IndicatorStatus.Skip;
     } else if (props.statusText == null && props.indicatorStatus == null) {
-        statusText = props.connection == null ? '' : CONNECTION_STATUS_TEXTS[props.connection.connectionStatus];
+        statusText = props.connection == null ? '' : connectionStatusText(props.connection);
         indicatorStatus = getConnectionHealthIndicator(props.connection?.connectionHealth ?? null);
     }
 
     // Get the connection error (if any)
-    const connectionError = props.statusError ?? props.connection?.details.error?.message;
+    const connectionError = props.statusError ?? (props.connection == null ? null : connectionErrorText(props.connection));
 
     return (
         <div className={style.container}>
@@ -182,12 +182,7 @@ export function ConnectionInlineHeader(props: Props): React.ReactElement {
             <div className={style.status_row}>
                 {!props.embedded && (
                     <div className={style.status_left} data-testid="connection-status">
-                        <div className={style.status_indicator}>
-                            <StatusIndicator status={indicatorStatus} />
-                        </div>
-                        <div className={style.status_text}>
-                            {statusText}
-                        </div>
+                        {statusText !== '' && <StatusPill className={style.status_pill} status={indicatorStatus}>{statusText}</StatusPill>}
                         {connectionError && (
                             <div className={style.status_error}>
                                 {connectionError}

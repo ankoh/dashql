@@ -4,7 +4,7 @@ import symbols from '@akohn/dashql-svg-symbols';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
-import { ConnectionHealthIcon } from './connection_status.js';
+import { ConnectionHealthDot } from './connection_status.js';
 import type { ConnectionLabelParts } from './connection_label.js';
 import { ConnectionLabelView } from './connection_label_view.js';
 import type { ConnectionReplaceCandidates } from './connection_replace.js';
@@ -50,7 +50,7 @@ export const ConnectionReplacePicker: React.FC<Props> = ({ source, candidates, l
                 </ActionList.ItemTextTitle>
             </ActionList.ItemText>
             <ActionList.Trailing>
-                <ConnectionHealthIcon health={connection.connectionHealth} />
+                <ConnectionHealthDot health={connection.connectionHealth} />
             </ActionList.Trailing>
         </ActionList.ListItem>
     );

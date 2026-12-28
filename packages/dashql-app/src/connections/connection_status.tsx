@@ -1,5 +1,7 @@
-import { ConnectionHealth, ConnectionStatus } from '@akohn/dashql/platform/connections/connection_state';
-import { IndicatorStatus, StatusIndicator, STATUS_COLOR_FAILED, STATUS_COLOR_IN_PROGRESS, STATUS_COLOR_OTHER, STATUS_COLOR_SUCCESS } from '@akohn/dashql-react/components/status_indicator';
+import * as React from 'react';
+import { ConnectionHealth, ConnectionStatus, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import { describeErrorData } from '@akohn/dashql/platform/logger/logger';
+import { IndicatorStatus, StatusDot, STATUS_COLOR_FAILED, STATUS_COLOR_IN_PROGRESS, STATUS_COLOR_OTHER, STATUS_COLOR_SUCCESS } from '@akohn/dashql-react/components/status_indicator';
 
 export const CONNECTION_HEALTH_NAMES: string[] = [
     "Disconnected",
@@ -9,6 +11,7 @@ export const CONNECTION_HEALTH_NAMES: string[] = [
     "Failed",
 ]
 
+/// The colors of the marks that a canvas draws itself, the same as those of the dots
 export const CONNECTION_HEALTH_COLORS: string[] = [
     STATUS_COLOR_OTHER,
     STATUS_COLOR_IN_PROGRESS,
@@ -17,26 +20,20 @@ export const CONNECTION_HEALTH_COLORS: string[] = [
     STATUS_COLOR_FAILED,
 ];
 
-interface ConnectionHealthIconProps {
-    health: ConnectionHealth | null;
-    /// The width and height in px, 16 by default
-    size?: number;
+interface ConnectionHealthDotProps {
+    health: ConnectionHealth;
     className?: string;
-    /// The test id of the dot
-    testId?: string;
 }
 
-/// The health of a connection: a dot in the color of the health, a spinner while it connects
-export function ConnectionHealthIcon(props: ConnectionHealthIconProps) {
-    const size = `${props.size ?? 16}px`;
-    const health = props.health ?? ConnectionHealth.NOT_STARTED;
-    if (health === ConnectionHealth.CONNECTING) {
-        return <StatusIndicator className={props.className} status={IndicatorStatus.Running} width={size} height={size} />;
-    }
+/// The health of a connection where only a mark has room, its tooltip names the health
+export function ConnectionHealthDot(props: ConnectionHealthDotProps): React.ReactElement {
     return (
-        <svg className={props.className} width={size} height={size} viewBox="0 0 16 16" aria-hidden="true" data-testid={props.testId}>
-            <circle cx="8" cy="8" r="4" style={{ fill: CONNECTION_HEALTH_COLORS[health] ?? CONNECTION_HEALTH_COLORS[ConnectionHealth.NOT_STARTED] }} />
-        </svg>
+        <StatusDot
+            className={props.className}
+            status={getConnectionHealthIndicator(props.health)}
+            size={8}
+            title={CONNECTION_HEALTH_NAMES[props.health]}
+        />
     );
 }
 
@@ -65,6 +62,19 @@ export const CONNECTION_STATUS_TEXTS: Record<ConnectionStatus, string> = {
     [ConnectionStatus.HEALTH_CHECK_CANCELLED]: "Health check cancelled",
     [ConnectionStatus.HEALTH_CHECK_SUCCEEDED]: "Health check succeeded",
 };
+
+/// The status of a connection in words: the step of a setup that runs, failed or was cancelled, else the health
+export function connectionStatusText(connection: Pick<ConnectionState, 'connectionHealth' | 'connectionStatus'>): string {
+    return connection.connectionHealth === ConnectionHealth.ONLINE
+        ? CONNECTION_HEALTH_NAMES[ConnectionHealth.ONLINE]
+        : CONNECTION_STATUS_TEXTS[connection.connectionStatus];
+}
+
+/// Why the last setup of a connection failed, null without an error
+export function connectionErrorText(connection: Pick<ConnectionState, 'details'>): string | null {
+    const error = connection.details.error;
+    return error == null ? null : describeErrorData(error.message, error.data ?? {});
+}
 
 export function getConnectionHealthIndicator(health: ConnectionHealth | null) {
     switch (health) {

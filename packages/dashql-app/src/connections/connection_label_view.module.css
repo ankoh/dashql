@@ -7,13 +7,6 @@
     min-width: 0;
 }
 
-.inline {
-    display: inline-flex;
-    width: auto;
-    max-width: 100%;
-    vertical-align: middle;
-}
-
 .name {
     min-width: 0;
     overflow: hidden;

@@ -5,14 +5,14 @@ import { useLogger } from '../host/logger_provider.js';
 import { useConnectionLabeler } from '../workbook/connections/connection_labels.js';
 import { useReplaceConnections } from '../workbook/connections/workbook_connection_replace.js';
 import { useConfirmedConnectionDeletion } from './connection_deletion.js';
-import type { ConnectionListActions, ConnectionUsage } from './connection_list.js';
+import type { ConnectionActions, ConnectionUsage } from './connection_action_menu.js';
 import { connectionMergeCandidates } from './connection_merge.js';
 import { connectionReplaceBlocker, connectionReplaceCandidates } from './connection_replace.js';
 
 const LOG_CTX = 'connections';
 
-/// The commands on the connections of the list, the page opens the settings
-export function useConnectionListActions(openSettings: ConnectionListActions['openSettings']): ConnectionListActions {
+/// The commands on the connections of the app
+export function useConnectionActions(): ConnectionActions {
     const runtime = useRuntime();
     const connections = useConnections();
     const connectionList = useConnectionList();
@@ -24,19 +24,17 @@ export function useConnectionListActions(openSettings: ConnectionListActions['op
     const storageWriter = runtime.storage;
 
     // The runtime decides which workbooks keep a connection. The views of the connections and of the workbooks don't
-    // enter the callback, a change of them changes what the runtime answers: the list asks again.
+    // enter the callback, a change of them changes what the runtime answers: the page asks again.
     const describeUsage = React.useCallback((connectionId: string): ConnectionUsage => {
         const usage = runtime.connectionUsage(connectionId);
         return { workbookCount: usage.workbookCount, blockingWorkbookCount: usage.blockingWorkbookCount, fallback: usage.fallback };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [runtime, connections, workbooks]);
 
-    return React.useMemo<ConnectionListActions>(() => ({
+    return React.useMemo<ConnectionActions>(() => ({
         describeUsage,
-        openSettings,
         // A blank name restores the default label
         rename: (connectionId, name) => runtime.dispatch({ connection: connectionId }, { kind: 'rename', value: { name } }),
-        refreshCatalog: connectionId => runtime.refreshCatalog(connectionId, true),
         delete: deleteConnection,
         mergeCandidateCount: connectionId => connectionMergeCandidates(runtime.core, connections, connectionList, connectionId).length,
         // Merge the duplicates of a connection into it, their workbooks move to the connection
@@ -63,5 +61,5 @@ export function useConnectionListActions(openSettings: ConnectionListActions['op
                     logger.warn('failed to replace the connection', { connectionId, target: targetId, error: String(error) }, LOG_CTX);
                 });
         },
-    }), [connectionList, connections, deleteConnection, describeUsage, labelOf, logger, openSettings, replaceConnections, runtime, storageWriter]);
+    }), [connectionList, connections, deleteConnection, describeUsage, labelOf, logger, replaceConnections, runtime, storageWriter]);
 }

@@ -59,7 +59,7 @@ describe('ConnectionsPage', () => {
         );
     }
 
-    async function add(connectionId: string, params: ConnectionParams, options: { active?: boolean; health?: ConnectionHealth } = {}): Promise<void> {
+    async function add(connectionId: string, params: ConnectionParams, options: { active?: boolean; health?: ConnectionHealth; error?: string } = {}): Promise<void> {
         await act(async () => { await addTestConnection(runtime, { connectionId, params, active: true, ...options }); });
     }
 
@@ -77,10 +77,14 @@ describe('ConnectionsPage', () => {
 
     const byTestId = (testId: string) => root.container.querySelector<HTMLElement>(`[data-testid="${testId}"]`);
     const rows = () => [...root.container.querySelectorAll<HTMLButtonElement>('[data-testid="connection-row"]')];
-    const row = (connectionId: string) => root.container.querySelector<HTMLButtonElement>(`[data-connection-id="${connectionId}"] [data-testid="connection-row"]`)!;
+    const row = (connectionId: string) => root.container.querySelector<HTMLButtonElement>(`[data-testid="connection-row"][data-connection-id="${connectionId}"]`)!;
     const settingsConnector = () => document.querySelector('[data-testid="connector-name"]')?.textContent;
-    function menuItem(connectionId: string, action: string): HTMLButtonElement | null {
-        act(() => root.container.querySelector<HTMLButtonElement>(`[data-connection-id="${connectionId}"] [data-testid="connection-row-menu"]`)!.click());
+    /// Show a connection and open the menu of its bar
+    async function menuItem(connectionId: string, action: string): Promise<HTMLButtonElement | null> {
+        act(() => row(connectionId).click());
+        // The path changes before the page shows the connection
+        await waitForRender(() => expect(row(connectionId).getAttribute('aria-current')).toBe('page'));
+        act(() => byTestId('connection-menu')!.click());
         return document.querySelector(`[data-testid="connection-menu-item"][data-action="${action}"]`);
     }
 
@@ -114,7 +118,23 @@ describe('ConnectionsPage', () => {
         expect(details).toContainEqual(['Endpoint', 'http://trino']);
         expect(details).toContainEqual(['User', 'ada']);
         expect(details).toContainEqual(['Used by', '0 workbooks']);
+        // The embedded Hyper has no user
+        act(() => row(LOCAL).click());
+        await waitForRender(() => expect(byTestId('connection-details')!.textContent).toContain('In this window'));
+        expect(byTestId('connection-details')!.textContent).not.toContain('User');
+        act(() => row('lake').click());
+        await waitForRender(() => expect(location.pathname).toBe(connectionsPath('lake')));
+        expect(byTestId('connection-failure')).toBeNull();
         expect(byTestId('connection-catalog')!.textContent).toContain('Connect to read the catalog');
+    });
+
+    it('tells why a connection failed', async () => {
+        await add('lake', trino('http://trino'), { health: ConnectionHealth.FAILED, error: 'the server refused the user ada' });
+        render(true);
+        act(() => row('lake').click());
+        // What Trino says, not that the query failed
+        await waitForRender(() => expect(byTestId('connection-failure')?.textContent).toBe('the server refused the user ada'));
+        expect(byTestId('connection-details')!.textContent).toContain('Health check failed');
     });
 
     it('creates a connection that no workbook uses and opens its settings', async () => {
@@ -129,18 +149,21 @@ describe('ConnectionsPage', () => {
         expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.TRINO].names.displayLong);
     });
 
-    it('renames a connection in its row', async () => {
+    it('renames a connection in its bar', async () => {
         await add(LOCAL, EMBEDDED);
         render(true);
         const input = () => root.container.querySelector<HTMLInputElement>('input[aria-label="Connection name"]');
-        act(() => menuItem(LOCAL, 'rename')!.click());
+        const rename = (await menuItem(LOCAL, 'rename'))!;
+        act(() => rename.click());
         expect(document.activeElement).toBe(input());
         act(() => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));
         expect(input()).toBeNull();
-        act(() => row(LOCAL).dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+        const title = () => root.container.querySelector('main h1')!;
+        act(() => title().dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
         input()!.value = 'Scratch';
         act(() => input()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })));
-        await waitForRender(() => expect(row(LOCAL).textContent).toContain('Scratch'));
+        await waitForRender(() => expect(title().textContent).toBe('Scratch'));
+        expect(row(LOCAL).textContent).toContain('Scratch');
     });
 
     it('leaves a connection that is deleted, and deletes none that scripts use', async () => {
@@ -156,16 +179,15 @@ describe('ConnectionsPage', () => {
         });
         render(true);
         // The workbooks fall back to the embedded Hyper
-        expect(menuItem(LOCAL, 'delete')).toBeNull();
+        expect(await menuItem(LOCAL, 'delete')).toBeNull();
         closeMenu();
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
-        act(() => menuItem('used', 'delete')!.click());
+        const used = (await menuItem('used', 'delete'))!;
+        act(() => used.click());
         expect(confirm).not.toHaveBeenCalled();
         closeMenu();
 
-        act(() => row('lake').click());
-        await waitForRender(() => expect(location.pathname).toBe(connectionsPath('lake')));
-        const remove = menuItem('lake', 'delete')!;
+        const remove = (await menuItem('lake', 'delete'))!;
         expect(remove.disabled).toBe(false);
         await act(async () => remove.click());
         await waitForRender(() => expect(location.pathname).toBe(connectionsPath()));
@@ -195,11 +217,13 @@ describe('ConnectionsPage', () => {
             await waitForRender(() => expect(root.container.querySelectorAll('[data-testid="catalog-schema"]')).toHaveLength(2));
             // The schemas are collapsed until the user expands one
             expect(tables()).toHaveLength(0);
+            expect(root.container.textContent).toContain('Select a table to see its columns');
             act(() => root.container.querySelector<HTMLButtonElement>('[data-testid="catalog-schema"]')!.click());
             expect(tables().map(table => table.textContent)).toEqual(['customers1 col', 'orders2 cols']);
             act(() => tables()[1].click());
             await waitForRender(() => expect(location.search).toBe(relationSearch(ORDERS)));
             expect(byTestId('connection-relation')!.getAttribute('aria-label')).toBe('hive.sales.orders');
+            expect(root.container.textContent).not.toContain('Select a table to see its columns');
             expect([...root.container.querySelectorAll('[data-testid="connection-relation-column"]')].map(column => column.textContent))
                 .toEqual(['idbigint', 'Totalnumeric(10,2)']);
         });

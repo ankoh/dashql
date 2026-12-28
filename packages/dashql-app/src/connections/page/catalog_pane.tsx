@@ -35,7 +35,7 @@ interface Props {
 
 /// The catalog of a connection: a tree of its databases, schemas and tables with a filter. The columns of a table show
 /// next to it, the tree only counts them.
-export function CatalogCard(props: Props): React.ReactElement {
+export function CatalogPane(props: Props): React.ReactElement {
     const { catalog, selected } = props;
     const filtered = props.filter.trim() !== '';
     // The rows that the user expanded or collapsed, apart for the tree with a filter
@@ -72,8 +72,8 @@ export function CatalogCard(props: Props): React.ReactElement {
         },
     };
     return (
-        <section className={classNames(styles.card, styles.catalog_card)} aria-label="Catalog" data-testid="connection-catalog">
-            <h2 className={styles.card_header}>Catalog</h2>
+        <section className={classNames(styles.pane, styles.catalog_pane)} aria-label="Catalog" data-testid="connection-catalog">
+            <h2 className={styles.pane_header}>Catalog</h2>
             <TextInput
                 className={styles.filter}
                 block
@@ -84,8 +84,7 @@ export function CatalogCard(props: Props): React.ReactElement {
                 value={props.filter}
                 onChange={event => props.onFilter(event.currentTarget.value)}
             />
-            {/* The card grows with the rows, the stylesheet limits it to the height of the stage */}
-            <div ref={containerRef} className={styles.catalog_rows} style={rows.length === 0 ? undefined : { height: rows.length * rowHeight }}>
+            <div ref={containerRef} className={styles.catalog_rows}>
                 {rows.length === 0
                     ? <div className={styles.notice}>{filtered ? 'No table matches the filter' : props.empty}</div>
                     : <>

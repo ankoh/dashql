@@ -10,9 +10,8 @@ import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/c
 import type { ConnectorInfo } from '@akohn/dashql/platform/connections/connector_info';
 import { useConnectionList, useConnections, useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { ConnectionHealthIcon } from '../../connections/connection_status.js';
+import { ConnectionHealthDot } from '../../connections/connection_status.js';
 import { connectionLabelOf, connectionLabels, type ConnectionLabelParts } from '../../connections/connection_label.js';
-import { ConnectionLabelView } from '../../connections/connection_label_view.js';
 import { listedConnections } from '../../connections/connection_label.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
@@ -120,7 +119,7 @@ export const ScriptConnectionPicker: React.FC<Props> = React.memo(function Scrip
                     disabled={props.disabled}
                     leadingVisual={props.connection == null ? undefined : props.entryHeader
                         ? <ConnectorIcon connectorInfo={props.connection.connectorInfo} size={14} />
-                        : <ConnectionHealthIcon className={styles.health} health={props.connection.connectionHealth} />}
+                        : <ConnectionHealthDot className={styles.health} health={props.connection.connectionHealth} />}
                     aria-label={`Connection of ${props.scriptName} script: ${label}`}
                     data-testid={props.testId ?? "script-connection-picker"}
                     title={label}
@@ -185,13 +184,11 @@ export function ConnectionMenu(props: MenuProps) {
                 <ConnectorIcon connectorInfo={connectorInfoOf(connection)} />
             </ActionList.Leading>
             <ActionList.ItemText>
-                <ActionList.ItemTextTitle>
-                    <ConnectionLabelView parts={connectionLabelOf(connection, labels)} />
-                </ActionList.ItemTextTitle>
+                <ActionList.ItemTextTitle>{connectionLabelOf(connection, labels).name}</ActionList.ItemTextTitle>
             </ActionList.ItemText>
             <ActionList.Trailing>
                 {props.checked == null
-                    ? <ConnectionHealthIcon className={styles.health} health={connection.connectionHealth} />
+                    ? <ConnectionHealthDot className={styles.health} health={connection.connectionHealth} />
                     : <input type="checkbox" className={styles.check} checked={props.checked(connection.connectionId)} readOnly tabIndex={-1} aria-hidden="true" />}
             </ActionList.Trailing>
         </ActionList.ListItem>

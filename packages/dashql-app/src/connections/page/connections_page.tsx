@@ -5,10 +5,10 @@ import symbols from '@akohn/dashql-svg-symbols';
 import * as ActionList from '@akohn/dashql-react/components/action_list';
 import { AnchoredOverlay } from '@akohn/dashql-react/components/anchored_overlay';
 import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
+import { NameInput } from '@akohn/dashql-react/components/name_input';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
 import { IndicatorStatus, StatusIndicator } from '@akohn/dashql-react/components/status_indicator';
 import { AlertIcon, PlusIcon, SymbolIcon, SyncIcon } from '@akohn/dashql-react/components/symbol_icon';
-import { Tag } from '@akohn/dashql-react/components/tag';
 import { AnchorAlignment, AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
@@ -28,20 +28,22 @@ import { ATTACHABLE_CONNECTORS } from '../attached_connection.js';
 import { catalogTableCount, relationKey } from '../connection_catalog.js';
 import { listedConnections } from '../connection_label.js';
 import { ConnectionList } from '../connection_list.js';
-import { useConnectionListActions } from '../connection_list_actions.js';
+import { useConnectionActions } from '../connection_actions.js';
+import { ConnectionActionMenu, type ConnectionActions } from '../connection_action_menu.js';
 import { ConnectionSettingsOverlay } from '../connection_settings_overlay.js';
-import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from '../connection_status.js';
+import { connectionErrorText, connectionStatusText, getConnectionHealthIndicator } from '../connection_status.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../connector_icon.js';
-import { CatalogCard } from './catalog_card.js';
+import { CatalogPane } from './catalog_pane.js';
 import { ConnectionDetails, type ConnectionDetail } from './connection_details.js';
-import { RelationCard } from './relation_card.js';
+import { RelationPane } from './relation_pane.js';
 import { RelationPreview } from './relation_preview.js';
 import * as styles from './connections_page.module.css';
 
 const SettingsIcon = SymbolIcon('settings_16');
 
-/// The width of the list in pixels, the handle next to it resizes it
-const LIST_DEFAULT_WIDTH = 276;
+/// The width of the list in pixels, the handle next to it resizes it. The list is narrower than the one of the
+/// workbooks, it has only names.
+const LIST_DEFAULT_WIDTH = 220;
 const LIST_MIN_WIDTH = 200;
 const LIST_MAX_WIDTH = 560;
 
@@ -67,7 +69,7 @@ export function ConnectionsPage(props: { workbookId: string }): React.ReactEleme
         settingsAnchorRef.current = anchor;
         setSettingsConnectionId(connectionId);
     }, []);
-    const actions = useConnectionListActions(openSettings);
+    const actions = useConnectionActions();
 
     const listed = React.useMemo(
         () => listedConnections(connections, connectionList, []),
@@ -103,7 +105,6 @@ export function ConnectionsPage(props: { workbookId: string }): React.ReactEleme
                 </header>
                 <ConnectionList
                     connections={listed}
-                    actions={actions}
                     labelOf={labelOf}
                     tableCountOf={id => tableCountOf(runtime, id)}
                     selectedId={connectionId}
@@ -124,7 +125,7 @@ export function ConnectionsPage(props: { workbookId: string }): React.ReactEleme
                         key={connection.connectionId}
                         workbookId={props.workbookId}
                         connection={connection}
-                        workbookCount={actions.describeUsage(connection.connectionId).workbookCount}
+                        actions={actions}
                         openSettings={openSettings}
                     />
                     : <>
@@ -200,13 +201,12 @@ function CreateConnectionButton(props: { onCreated: (connectionId: string, ancho
 interface ConnectionViewProps {
     workbookId: string;
     connection: ConnectionState;
-    /// The workbooks that use the connection
-    workbookCount: number;
+    actions: ConnectionActions;
     openSettings: OpenSettings;
 }
 
 /// A connection: the bar with its name and commands, its details, and its catalog next to the relation that the URL names
-function ConnectionView({ workbookId, connection, workbookCount, openSettings }: ConnectionViewProps): React.ReactElement {
+function ConnectionView({ workbookId, connection, actions, openSettings }: ConnectionViewProps): React.ReactElement {
     const runtime = useRuntime();
     const location = useLocation();
     const showConnections = useShowConnections();
@@ -216,6 +216,8 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
     const { connectionId, connectionHealth, catalogUpdates } = connection;
     const online = connectionHealth === ConnectionHealth.ONLINE;
     const label = labelOf(connection);
+    const { workbookCount, blockingWorkbookCount, fallback } = actions.describeUsage(connectionId);
+    const [renaming, setRenaming] = React.useState(false);
 
     // The catalog caches its flat form until its version changes, the identity tells that the catalog changed
     const nativeCatalog = runtime.catalog(connectionId);
@@ -240,38 +242,54 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
         [runtime, connectionId, relation, catalog],
     );
 
-    // Every connection has the same values at the same places
+    // The logo in the bar tells the connector
     const details: ConnectionDetail[] = [
-        { label: 'Connector', value: connectorInfoOf(connection).names.displayLong },
-        { label: 'Endpoint', value: connection.embedded ? 'In this window' : connection.location ?? '–' },
+        {
+            label: 'Status',
+            value: connectionStatusText(connection),
+            status: getConnectionHealthIndicator(connectionHealth),
+        },
         { label: 'Protocol', value: label.detail },
-        { label: 'User', value: connection.user ?? '–' },
+        { label: 'Endpoint', value: connection.embedded ? 'In this window' : connection.location },
+        { label: 'User', value: connection.user },
         { label: 'Tables', value: tableCount.toLocaleString() },
         { label: 'Used by', value: `${workbookCount} ${workbookCount === 1 ? 'workbook' : 'workbooks'}` },
     ];
+    const failure = connectionHealth === ConnectionHealth.FAILED ? connectionErrorText(connection) : null;
     const refreshing = catalogUpdates.refreshRunning;
     const refreshVisual = refreshing ? <StatusIndicator status={IndicatorStatus.Running} width="16px" height="16px" />
         : catalogUpdates.outOfDate ? <AlertIcon size={16} /> : <SyncIcon size={16} />;
     const ancestors = [{ label: 'Connections', onClick: () => showConnections(null) }];
     if (relation != null) ancestors.push({ label: label.name, onClick: () => showConnections(connectionId) });
+    const nameInput = renaming && (
+        <NameInput
+            autoSelect
+            className={styles.name_input}
+            name={connection.name ?? null}
+            onCommit={name => {
+                setRenaming(false);
+                actions.rename(connectionId, name);
+            }}
+            onCancel={() => setRenaming(false)}
+            ariaLabel="Connection name"
+            placeholder={label.connector}
+        />
+    );
     return (
         <>
             <header className={styles.bar} data-electron-drag-region>
-                {compact ? <Breadcrumbs ancestors={ancestors} current={relation?.table ?? label.name} /> : <>
+                {compact ? nameInput || <Breadcrumbs ancestors={ancestors} current={relation?.table ?? label.name} /> : <>
                     <WorkbenchToggle workbookId={workbookId} subject="connections" />
                     <WorkbookBarSeparator />
                     <svg className={styles.logo} width="16" height="16" aria-hidden="true">
                         <use xlinkHref={`${symbols}#${connectorIcon(connectorInfoOf(connection))}`} style={CONNECTOR_ICON_STYLE} />
                     </svg>
-                    <h1 className={styles.title}>{label.name}</h1>
+                    {nameInput || <h1 className={styles.title} onDoubleClick={() => setRenaming(true)}>{label.name}</h1>}
                 </>}
-                <Tag className={styles.health} title={CONNECTION_HEALTH_NAMES[connectionHealth]} data-testid="connection-health">
-                    <ConnectionHealthIcon health={connectionHealth} size={14} />
-                    <span className={styles.health_name}>{CONNECTION_HEALTH_NAMES[connectionHealth]}</span>
-                </Tag>
                 <div className={styles.actions}>
                     <Button
                         className={styles.action}
+                        variant={ButtonVariant.Invisible}
                         size={ButtonSize.Small}
                         leadingVisual={refreshVisual}
                         disabled={!connection.canRefresh}
@@ -285,6 +303,7 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
                     </Button>
                     <Button
                         className={styles.action}
+                        variant={ButtonVariant.Invisible}
                         size={ButtonSize.Small}
                         leadingVisual={SettingsIcon}
                         aria-label="Settings"
@@ -293,24 +312,35 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
                     >
                         <span className={styles.action_label}>Settings</span>
                     </Button>
+                    <ConnectionActionMenu
+                        database={connection}
+                        label={label.text}
+                        actions={actions}
+                        onRename={() => setRenaming(true)}
+                        labelOf={labelOf}
+                        workbookCount={blockingWorkbookCount}
+                        fallback={fallback}
+                    />
                 </div>
             </header>
-            <div className={classNames(styles.stage, relation == null && styles.stage_single)}>
+            <div className={styles.stage}>
                 <ConnectionDetails details={details} />
-                {shownCatalog != null && <CatalogCard
+                {failure != null && <p className={styles.failure} role="alert" data-testid="connection-failure">{failure}</p>}
+                {shownCatalog != null && <CatalogPane
                     catalog={shownCatalog}
                     tableCount={tableCount}
                     filter={filter}
                     onFilter={setFilter}
                     selected={relation}
                     onSelect={selected => showConnections(connectionId, selected)}
-                    empty={refreshing ? 'Reading the catalog' : online ? 'The catalog has no tables' : <>
+                    empty={refreshing ? 'Reading the catalog' : online ? 'The catalog has no tables' : connectionHealth === ConnectionHealth.CONNECTING ? 'Connecting' : <>
                         <p>Connect to read the catalog</p>
                         <Button onClick={event => openSettings(connectionId, event.currentTarget)}>Connect</Button>
                     </>}
                 />}
+                {relation == null && tableCount > 0 && <p className={styles.relation_empty}>Select a table to see its columns</p>}
                 {relation != null && (description != null
-                    ? <RelationCard
+                    ? <RelationPane
                         relation={description}
                         preview={<RelationPreview
                             key={relationKey(relation)}
@@ -319,7 +349,7 @@ function ConnectionView({ workbookId, connection, workbookCount, openSettings }:
                             onConnect={anchor => openSettings(connectionId, anchor)}
                         />}
                     />
-                    : <section className={classNames(styles.card, styles.relation_card)}>
+                    : <section className={classNames(styles.pane, styles.relation_pane)}>
                         <p className={styles.notice}>The catalog has no table {relation.table}</p>
                     </section>)}
             </div>

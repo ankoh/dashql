@@ -9,16 +9,14 @@
     list-style: none;
 }
 
-/* A connection: the button with the logo, the name and the health at the right, then the arrow to its page. As high as a
-   filter of the parameters. */
+/* A connection: the button with the logo, the name and the health at the right. As high as a filter of the
+   parameters. */
 .row {
     display: inline-flex;
     align-items: center;
-    gap: 2px;
     box-sizing: border-box;
     max-width: 100%;
     height: 28px;
-    padding: 0 2px 0 0;
     border: 1px solid var(--color_border);
     border-radius: var(--border_radius);
     background-color: var(--color_bg_card);
@@ -35,7 +33,7 @@
     gap: 8px;
     min-width: 0;
     height: 26px;
-    padding: 0 6px 0 8px;
+    padding: 0 8px;
     border: none;
     border-radius: var(--border_radius);
     background: none;
@@ -56,7 +54,7 @@
     flex: none;
 }
 
-/* The health at the right of the name: a dot, a spinner while connecting, a lock in a preview */
+/* The health at the right of the name: a dot that pulses while connecting */
 .health {
     display: inline-flex;
     flex: none;
@@ -69,10 +67,6 @@
     font-weight: 600;
     white-space: nowrap;
     text-overflow: ellipsis;
-}
-
-.show {
-    flex: none;
 }
 
 .row[data-attention] {

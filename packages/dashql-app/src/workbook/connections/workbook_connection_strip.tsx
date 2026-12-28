@@ -2,16 +2,13 @@ import * as React from 'react';
 import symbols from '@akohn/dashql-svg-symbols';
 
 import { AnchorSide } from '@akohn/dashql-react/dom/anchored_position';
-import { ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
-import { ChevronRightIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { useConnectionViews, useWorkbook } from '@akohn/dashql-react/hooks';
 import { ConnectionHealth, connectorInfoOf, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { scriptConnectionIds } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { CONNECTION_HEALTH_NAMES, ConnectionHealthIcon } from '../../connections/connection_status.js';
+import { CONNECTION_HEALTH_NAMES, ConnectionHealthDot } from '../../connections/connection_status.js';
 import { ConnectionSettingsOverlay } from '../../connections/connection_settings_overlay.js';
 import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../../connections/connector_icon.js';
 import { StageSection } from '../stage_section.js';
-import { useShowConnections } from '../../app/router.js';
 import { useConnectionLabeler } from './connection_labels.js';
 import { WorkbookConnectionAttentionContext } from './workbook_connection_attention.js';
 
@@ -22,8 +19,6 @@ interface RowsProps {
     connections: readonly ConnectionState[];
     /// The workbook asks for attention to its connections, e.g. when a blocked run button is hovered
     attention: boolean;
-    /// Show a connection on the page of the connections, without it the rows have no button for it
-    onShowConnection?: ((connectionId: string) => void) | null;
 }
 
 /// The connections of a workbook, a small card each: the logo of the connector and the name, the health at the right
@@ -66,21 +61,9 @@ export function WorkbookConnectionRows(props: RowsProps): React.ReactElement | n
                             </svg>
                             <span className={styles.name}>{name}</span>
                             <span className={styles.health} aria-hidden="true" data-testid="workbook-connection-health">
-                                <ConnectionHealthIcon health={health} size={14} />
+                                <ConnectionHealthDot health={health} />
                             </span>
                         </button>
-                        {props.onShowConnection != null && (
-                            <IconButton
-                                className={styles.show}
-                                variant={ButtonVariant.Invisible}
-                                size={ButtonSize.Tiny}
-                                aria-label={`Show the connection ${name}`}
-                                data-testid="workbook-connection-show"
-                                onClick={() => props.onShowConnection?.(connection.connectionId)}
-                            >
-                                <ChevronRightIcon size={12} />
-                            </IconButton>
-                        )}
                     </li>
                 );
             })}
@@ -111,11 +94,10 @@ export function WorkbookConnectionStrip(props: Props): React.ReactElement | null
     const ids = React.useMemo(() => (workbook != null ? scriptConnectionIds(workbook) : []), [workbook]);
     const connections = useConnectionViews(ids);
     const attention = React.useContext(WorkbookConnectionAttentionContext);
-    const showConnection = useShowConnections();
     if (connections == null || connections.length === 0) return null;
     return (
         <StageSection label="Connections" className={props.className} testId="workbook-connection-strip">
-            <WorkbookConnectionRows connections={connections} attention={attention?.active === true} onShowConnection={showConnection} />
+            <WorkbookConnectionRows connections={connections} attention={attention?.active === true} />
         </StageSection>
     );
 }
