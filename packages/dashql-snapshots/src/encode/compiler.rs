@@ -21,7 +21,7 @@ use dashql_core_runtime::planner::session_inputs::{collect_session_inputs, Input
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{new_catalog, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::{
-    start_run, RetainedFile, RunHost, RunKind, RunOptions, RunState, ScriptEvent, StatementRequest, StatementTrace,
+    start_run, PinnedResult, RunHost, RunKind, RunOptions, RunState, ScriptEvent, StatementRequest, StatementTrace,
 };
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -131,26 +131,26 @@ impl RunHost for RecordingHost {
     fn has_results(&self) -> bool {
         false
     }
-    fn result_retain(&self, _script: &str) -> impl Future<Output = Result<Option<RetainedFile>, HostError>> + 'static {
+    fn pin_result(&self, _script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static {
         std::future::ready(Ok(None))
     }
-    fn result_release(&self, _file: u64) -> impl Future<Output = ()> + 'static {
+    fn release_pin(&self, _pin: u64) -> impl Future<Output = ()> + 'static {
         std::future::ready(())
     }
     fn mount_prefix(&self) -> Option<String> {
         Some(PLANNER_MOUNT_PREFIX.to_string())
     }
-    fn mount_file_name(&self, _result: Option<(&str, &str)>) -> String {
+    fn new_file_name(&self, _result: Option<(&str, &str)>) -> String {
         self.next_file.set(self.next_file.get() + 1);
         format!("t{}.parquet", self.next_file.get())
     }
-    fn mount_pin(&self, _path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
+    fn pin_file(&self, _path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
         std::future::ready(Ok(0))
     }
-    fn mount_write(&self, _path: &str, _query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static {
+    fn write_file(&self, _path: &str, _query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static {
         std::future::ready(Ok(1))
     }
-    fn mount_remove(&self, _name: &str) -> impl Future<Output = ()> + 'static {
+    fn remove_file(&self, _name: &str) -> impl Future<Output = ()> + 'static {
         std::future::ready(())
     }
     fn mounts_attachments(&self) -> bool {
@@ -300,26 +300,26 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
         .borrow()
         .iter()
         .map(|request| {
-            let planned = &request.planned;
+            let origin = &request.origin;
             let mut m = Map::new();
-            m.plain("script", &planned.script);
-            m.plain("statement", &format!("{}/{}", planned.statement, planned.statements));
+            m.plain("script", &origin.script);
+            m.plain("statement", &format!("{}/{}", origin.statement, origin.statements));
             if several {
                 m.plain("connection", &request.connection_id);
             }
             m.insert("sql", sql_node(&request.text));
-            if planned.result {
+            if origin.result {
                 m.boolean("result", true);
                 let workbook = workbook.borrow();
-                let visualization = workbook.script_by_file(&planned.script).and_then(|s| s.visualization());
+                let visualization = workbook.script_by_file(&origin.script).and_then(|s| s.visualization());
                 if let Some(renderer) = visualization.and_then(|v| v.visualization.renderer.as_deref()) {
                     m.plain("visualization", renderer);
                 }
             }
-            if !planned.inlined.is_empty() {
-                m.insert("inlines", Node::flow_seq(planned.inlined.iter().map(|s| super::plain(s)).collect()));
+            if !origin.inlined.is_empty() {
+                m.insert("inlines", Node::flow_seq(origin.inlined.iter().map(|s| super::plain(s)).collect()));
             }
-            if let Some(path) = &planned.materializes {
+            if let Some(path) = &origin.materializes {
                 m.plain("materializes", path);
             }
             m.into_node()

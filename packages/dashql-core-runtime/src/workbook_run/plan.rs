@@ -38,13 +38,13 @@ pub struct StatementScan {
     pub script: String,
     /// The path of the file of the result
     pub path: String,
-    /// Does the host provide the file of an earlier run?
-    pub cached: bool,
+    /// Is it the stored result of an earlier run?
+    pub stored: bool,
 }
 
 /// Where a statement of a plan comes from
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PlannedStatement {
+pub struct StatementOrigin {
     /// The file of the script that a run of one script runs, none for a run of the workbook
     pub target: Option<String>,
     /// The node of the plan
@@ -59,8 +59,8 @@ pub struct PlannedStatement {
     pub statement_type: String,
     /// Is the statement the result of its script?
     pub result: bool,
-    /// Is the statement the cached result of its script? The executor reads the file instead of running it.
-    pub cached: bool,
+    /// Does the statement read the stored result of its script instead of running?
+    pub reads_stored_result: bool,
     /// The scripts whose queries the statement inlines
     pub inlined: Vec<String>,
     /// The materialized results that the statement scans
@@ -71,11 +71,11 @@ pub struct PlannedStatement {
     pub after: Vec<(u32, String)>,
 }
 
-impl PlannedStatement {
+impl StatementOrigin {
     /// The title in the query history, e.g. `bar.sql 2/3 · inlines foo.sql`
     pub fn title(&self) -> String {
         let mut parts = vec![format!("{} {}/{}", self.script, self.statement, self.statements)];
-        if self.cached {
+        if self.reads_stored_result {
             parts.push("stored result".to_string());
         }
         if !self.inlined.is_empty() {
@@ -85,7 +85,7 @@ impl PlannedStatement {
             let scans: Vec<String> = self
                 .scans
                 .iter()
-                .map(|scan| if scan.cached { format!("{} (stored)", scan.script) } else { scan.script.clone() })
+                .map(|scan| if scan.stored { format!("{} (stored)", scan.script) } else { scan.script.clone() })
                 .collect();
             parts.push(format!("scans {}", scans.join(", ")));
         }
@@ -103,7 +103,7 @@ impl PlannedStatement {
         }
         first.push_str(&format!(", run of {}", self.target.as_deref().unwrap_or("the workbook")));
         let mut parts = vec![first];
-        if self.cached {
+        if self.reads_stored_result {
             parts.push("reads the stored result of the script".to_string());
         }
         if !self.inlined.is_empty() {
@@ -112,7 +112,7 @@ impl PlannedStatement {
         for scan in &self.scans {
             parts.push(format!(
                 "scans the {} result of {} at {}",
-                if scan.cached { "cached" } else { "materialized" },
+                if scan.stored { "cached" } else { "materialized" },
                 scan.script,
                 scan.path
             ));
@@ -141,7 +141,7 @@ impl PlannedStatement {
         let scans: Vec<String> = self
             .scans
             .iter()
-            .map(|scan| format!("{}{}: {}", scan.script, if scan.cached { " (cached)" } else { "" }, scan.path))
+            .map(|scan| format!("{}{}: {}", scan.script, if scan.stored { " (cached)" } else { "" }, scan.path))
             .collect();
         let after: Vec<String> = self.after.iter().map(|(node, reason)| format!("{node} {reason}")).collect();
         vec![
@@ -151,7 +151,7 @@ impl PlannedStatement {
             ("statement".to_string(), format!("{}/{}", self.statement, self.statements)),
             ("statementType".to_string(), self.statement_type.clone()),
             ("result".to_string(), self.result.to_string()),
-            ("cached".to_string(), self.cached.to_string()),
+            ("cached".to_string(), self.reads_stored_result.to_string()),
             ("inlined".to_string(), self.inlined.join(", ")),
             ("scans".to_string(), scans.join(", ")),
             ("materializes".to_string(), self.materializes.clone().unwrap_or_default()),
@@ -166,7 +166,7 @@ pub(super) fn run_name(target: Option<&str>) -> String {
 }
 
 /// Where the statements of a plan come from, one per node. `target` is the file of the script of a run of one script.
-pub fn planned_statements(graph: &ExecutionGraphT, files: &[String], target: Option<&str>) -> Vec<PlannedStatement> {
+pub fn statement_origins(graph: &ExecutionGraphT, files: &[String], target: Option<&str>) -> Vec<StatementOrigin> {
     let nodes = nodes(graph);
     let mut statements_of: BTreeMap<u32, Vec<u32>> = BTreeMap::new();
     for (index, node) in nodes.iter().enumerate() {
@@ -196,10 +196,10 @@ pub fn planned_statements(graph: &ExecutionGraphT, files: &[String], target: Opt
                 .map(|m| StatementScan {
                     script: file_of(files, m.script),
                     path: m.path.clone().unwrap_or_default(),
-                    cached: m.node == NONE,
+                    stored: m.node == NONE,
                 })
                 .collect();
-            PlannedStatement {
+            StatementOrigin {
                 target: target.map(str::to_string),
                 node: index as u32,
                 script: file_of(files, node.script),
@@ -211,7 +211,7 @@ pub fn planned_statements(graph: &ExecutionGraphT, files: &[String], target: Opt
                     .map(str::to_string)
                     .unwrap_or_else(|| node.statement_type.0.to_string()),
                 result: node.script_result,
-                cached: false,
+                reads_stored_result: false,
                 inlined: node.inlined_scripts.iter().flatten().map(|script| file_of(files, *script)).collect(),
                 scans,
                 materializes: (node.materialization != NONE)
@@ -342,13 +342,13 @@ pub fn affected_scripts(dataflow: &Dataflow, inputs: &[String]) -> Vec<u32> {
 /// The scripts that a run of target scripts runs: the targets and, upstream of them, the scripts that create or write
 /// the relations they read, by the relation edges of the dataflow. The plan of the targets brings the queries of the
 /// scripts that they reference, the walk goes through these references to the relations that their queries read. A
-/// script that runs only on request (`@manual`) is held back unless it is a target. Its statements don't run, so the
+/// script that runs only on request (`@manual`) is left out unless it is a target. Its statements don't run, so the
 /// walk goes on through it only along the relation that led to it: a relation edge starts at the latest writer of the
 /// relation, the scripts before it created or wrote the relation. Indexes the scripts of the dataflow, in feed order.
 pub fn required_scripts(dataflow: &Dataflow, targets: &[u32]) -> Vec<u32> {
     let mut required: BTreeSet<u32> = targets.iter().copied().collect();
-    // A script whose statements run or whose queries a plan brings is walked along all its edges (`None`), a held
-    // back script only along a relation
+    // A script whose statements run or whose queries a plan brings is walked along all its edges (`None`), a left out
+    // script only along a relation
     let mut pending: Vec<(u32, Option<&str>)> = targets.iter().map(|&target| (target, None)).collect();
     let mut visited: BTreeSet<(u32, Option<&str>)> = pending.iter().copied().collect();
     while let Some((script, relation)) = pending.pop() {

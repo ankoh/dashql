@@ -388,7 +388,7 @@ impl QueryView {
                 .as_ref()
                 .map(|e| QueryErrorView { message: e.message.clone(), details: e.details.clone() }),
             result_table: query.result_table.map(|t| QueryResultTableView { id: t.id, rows: t.rows }),
-            served_from_cache: query.served_from_cache,
+            served_from_cache: query.read_from_file,
             latest_progress_update: query
                 .latest_progress_update
                 .as_ref()

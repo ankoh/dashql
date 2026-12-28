@@ -11,8 +11,8 @@
 //! there: the analysis of the result runs on after it and holds up neither the statements that follow it nor the end
 //! of the run, a Stop of the run stops the analyses of its results that still run. A failed statement fails its script:
 //! the statements that follow it don't run, the other scripts run on. A Stop, or a change of the workbook, cancels the
-//! running statements. The run settles once they are done and then releases its files: the stored files it kept and the
-//! pins of the files it scans and writes, then it removes its transient files (docs/design/workbook_results.md).
+//! running statements. The run ends once they are done, then it releases the pins of the files that it read, scanned and
+//! wrote and removes its transient files (docs/design/workbook_results.md).
 
 mod engine;
 pub mod plan;
@@ -25,7 +25,7 @@ use crate::executor::{HostValue, QueryFailure, QueryId, ResultRequest, StoredFil
 use crate::host::{Host, HostError, LocalFuture};
 use crate::workbook::{ScriptKey, WorkbookEffect};
 pub use engine::{start_run, RunHandle};
-pub use plan::PlannedStatement;
+pub use plan::StatementOrigin;
 pub use result_key::ResultKey;
 
 /// The target of the log messages of the runs
@@ -62,16 +62,16 @@ pub struct StatementRequest {
     /// What the statement does with the stored result of its script, none for a statement that isn't its last output
     pub result: Option<ResultRequest>,
     /// Where the statement comes from
-    pub planned: PlannedStatement,
+    pub origin: StatementOrigin,
     /// The trace of its log messages
     pub trace: StatementTrace,
 }
 
-/// The stored result of a script that a run keeps until it ends
+/// The stored result of a script, its file is neither replaced nor removed until the run releases the pin
 #[derive(Clone, Debug, PartialEq)]
-pub struct RetainedFile {
-    /// The id of the host, the run releases the file by it
-    pub id: u64,
+pub struct PinnedResult {
+    /// The id of the pin
+    pub pin: u64,
     /// The file below the mount prefix, with its key and when it was written
     pub file: StoredFile,
 }
@@ -99,25 +99,25 @@ pub trait RunHost: Host {
 
     /// Does the workbook store the results of its scripts?
     fn has_results(&self) -> bool;
-    /// Keep the stored result of a script until the run releases it, none if the script has none
-    fn result_retain(&self, script: &str) -> impl Future<Output = Result<Option<RetainedFile>, HostError>> + 'static;
-    /// Release a file that the run kept: a retained file or a pin
-    fn result_release(&self, file: u64) -> impl Future<Output = ()> + 'static;
+    /// Look up the stored result of a script and pin its file, none if the script has none
+    fn pin_result(&self, script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static;
+    /// Release a pin
+    fn release_pin(&self, pin: u64) -> impl Future<Output = ()> + 'static;
 
     /// The directory of the files of the materialized results of the run, the results of the workbook; none without
     /// the compute database
     fn mount_prefix(&self) -> Option<String>;
     /// The name of a new file of the result of a script: the file of the script under its key, a transient file
     /// without a key
-    fn mount_file_name(&self, result: Option<(&str, &str)>) -> String;
+    fn new_file_name(&self, result: Option<(&str, &str)>) -> String;
     /// Mount the results of the workbook in the compute database and pin a file below the prefix, also one that the
-    /// run is about to write. Returns the id that `result_release` releases the pin with.
-    fn mount_pin(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static;
+    /// run is about to write. Returns the id of the pin.
+    fn pin_file(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static;
     /// Write the result of a statement as Parquet file at a path below the prefix that the run pinned, returns its rows.
     /// The older files of the script stay until the run ended.
-    fn mount_write(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static;
+    fn write_file(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static;
     /// Remove a transient file of the run that nobody pins any more
-    fn mount_remove(&self, name: &str) -> impl Future<Output = ()> + 'static;
+    fn remove_file(&self, name: &str) -> impl Future<Output = ()> + 'static;
     /// Can the host mount the attachments of the workbook?
     fn mounts_attachments(&self) -> bool;
     /// Mount the attachments of the workbook in the embedded Hyper
@@ -264,7 +264,7 @@ impl RunFailure {
     }
 }
 
-/// What happens to a script in a run. A script of the plan is `Planned`, `Cached` or `Skipped`, or `Failed` if a run
+/// What happens to a script in a run. A script of the plan is `Planned`, `Reused` or `Skipped`, or `Failed` if a run
 /// of the workbook can't plan it. A planned script that starts is then `Done`, `Failed` or `Cancelled`. A planned
 /// script that follows a script that failed is `Blocked`. A planned script that never starts, e.g. because the run
 /// stopped first, gets no further event.
@@ -273,7 +273,7 @@ pub enum ScriptEvent {
     /// It runs once the scripts that it follows in the plan are done, by their files
     Planned { follows: Vec<String> },
     /// Its stored result was reused instead of running it on its connection
-    Cached { key: String, query_id: QueryId },
+    Reused { key: String, query_id: QueryId },
     /// It doesn't run: its connection can't run or could not be set up, or it follows a script that doesn't run.
     /// `needs_connection` tells whether it would run with the connections.
     Skipped { reason: String, needs_connection: bool },

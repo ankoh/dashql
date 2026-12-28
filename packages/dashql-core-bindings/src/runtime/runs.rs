@@ -33,7 +33,7 @@ use dashql_core_runtime::query::{QueryError, QueryExecutionState, QueryMetadata,
 use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::result_key::stored_result_keys;
 use dashql_core_runtime::workbook_run::{
-    start_run, ResultKey, RetainedFile, RunFailureKind, RunHandle, RunHost, RunKind, RunOptions, RunResult, RunState,
+    start_run, PinnedResult, ResultKey, RunFailureKind, RunHandle, RunHost, RunKind, RunOptions, RunResult, RunState,
     ScriptEvent, StatementRequest, StatementTrace, LOG_TARGET,
 };
 use dashql_core_storage::workbook_format::results::results_mount_path;
@@ -250,13 +250,13 @@ impl Runs {
     }
 
     /// Forget the run of a workbook that was deleted or replaced: a run that holds it stops, the slice goes, and the
-    /// attachments and results of the workbook leave the compute database once the unmounts settled
+    /// attachments and results of the workbook leave the compute database once the unmounts are done
     pub fn forget(&self, workbook_id: &str) {
         let unmounted = self.forget_and_unmount(workbook_id);
         self.platform.spawn(Box::pin(unmounted));
     }
 
-    /// Forget the run of a workbook like `forget`, the future settles once its attachments and results are unmounted.
+    /// Forget the run of a workbook like `forget`, the future ends once its attachments and results are unmounted.
     /// A write of a result that began before refuses to mount them again (`WorkbookResultFiles`).
     pub fn forget_and_unmount(&self, workbook_id: &str) -> impl Future<Output = ()> + 'static {
         // The run stops first, so it starts no write of a result
@@ -314,15 +314,15 @@ impl Runs {
     fn scope(&self, workbook_id: &str) -> Option<WorkbookScope> {
         let workbook = self.workbooks.get(workbook_id)?;
         let (connections, empty) = {
-            let held = workbook.try_borrow().ok()?;
+            let workbook = workbook.try_borrow().ok()?;
             let mut connections: Vec<String> = Vec::new();
-            for script in held.scripts() {
+            for script in workbook.scripts() {
                 let id = &script.connection().connection_id;
                 if !connections.contains(id) {
                     connections.push(id.clone());
                 }
             }
-            (connections, held.scripts().is_empty())
+            (connections, workbook.scripts().is_empty())
         };
         Some(WorkbookScope { workbook, connections, empty })
     }
@@ -782,7 +782,7 @@ impl Runs {
     }
 
     /// Stop every run, e.g. when the runtime is destroyed. The changes of inputs that wait are dropped. The telemetry
-    /// of a run records it as cancelled right away, the runs settle only after the shutdown cancelled their queries.
+    /// of a run records it as cancelled right away, the runs end only after the shutdown cancelled their queries.
     pub fn stop_all(&self) {
         self.destroyed.set(true);
         let (handles, dropped) = {
@@ -854,7 +854,7 @@ impl Runs {
         })
     }
 
-    /// Tests of the seam: call a function while the runs are borrowed. None if they are held.
+    /// Tests of the seam: call a function while the runs are borrowed. None if they are borrowed already.
     pub fn hold<R>(&self, f: impl FnOnce() -> R) -> Option<R> {
         let _held = self.entries.try_borrow_mut().ok()?;
         Some(f())
@@ -1070,14 +1070,14 @@ impl RunHost for RuntimeRunHost {
     }
 
     fn execute(&self, request: StatementRequest) -> (QueryId, LocalFuture<Result<bool, QueryFailure>>) {
-        let planned = &request.planned;
+        let origin = &request.origin;
         let mut metadata = QueryMetadata::new(QueryType::UserProvided);
-        metadata.title = Some(planned.title());
-        metadata.description = Some(planned.description());
-        metadata.issuer = Some(planned.issuer());
+        metadata.title = Some(origin.title());
+        metadata.description = Some(origin.description());
+        metadata.issuer = Some(origin.issuer());
         metadata.workbook_id = Some(self.workbook_id.clone());
         metadata.result_owner = Some(result_owner(&self.workbook_id, request.script_key));
-        metadata.plan_node = Some(planned.node);
+        metadata.plan_node = Some(origin.node);
         let query = QueryDescription {
             connection_id: request.connection_id,
             text: request.text,
@@ -1127,25 +1127,25 @@ impl RunHost for RuntimeRunHost {
         self.platform.has_results()
     }
 
-    fn result_retain(&self, script: &str) -> impl Future<Output = Result<Option<RetainedFile>, HostError>> + 'static {
+    fn pin_result(&self, script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static {
         let platform = self.platform.clone();
         let workbook_id = self.workbook_id.clone();
         let script = script.to_string();
         async move {
-            let retained = results::retain(&platform, &workbook_id, &script).await?;
-            Ok(retained.map(|(id, result)| RetainedFile { id, file: result.file }))
+            let pinned = results::pin_result(&platform, &workbook_id, &script).await?;
+            Ok(pinned.map(|(pin, result)| PinnedResult { pin, file: result.file }))
         }
     }
 
-    fn result_release(&self, file: u64) -> impl Future<Output = ()> + 'static {
-        self.platform.results_release(file)
+    fn release_pin(&self, pin: u64) -> impl Future<Output = ()> + 'static {
+        self.platform.results_release(pin)
     }
 
     fn mount_prefix(&self) -> Option<String> {
         self.platform.has_results().then(|| results_mount_path(&self.workbook_id))
     }
 
-    fn mount_file_name(&self, result: Option<(&str, &str)>) -> String {
+    fn new_file_name(&self, result: Option<(&str, &str)>) -> String {
         let name = match result {
             Some((script, key)) => results::new_file_name(&self.platform, script, key).ok().flatten(),
             None => None,
@@ -1156,7 +1156,7 @@ impl RunHost for RuntimeRunHost {
         }
     }
 
-    fn mount_write(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static {
+    fn write_file(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static {
         // The result table of the statement is the one of its query in the history of its connection
         let table = {
             let registry = self.connections.registry.borrow();
@@ -1178,7 +1178,7 @@ impl RunHost for RuntimeRunHost {
         async move { write?.await }
     }
 
-    fn mount_pin(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
+    fn pin_file(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
         let platform = self.platform.clone();
         let workbook_id = self.workbook_id.clone();
         let name = self.file_of_path(path);
@@ -1189,7 +1189,7 @@ impl RunHost for RuntimeRunHost {
         }
     }
 
-    fn mount_remove(&self, name: &str) -> impl Future<Output = ()> + 'static {
+    fn remove_file(&self, name: &str) -> impl Future<Output = ()> + 'static {
         let remove = self.platform.results_remove(&self.workbook_id, name);
         async move {
             let _ = remove.await;
@@ -1211,8 +1211,8 @@ impl RunHost for RuntimeRunHost {
 
     fn workbook_live(&self) -> bool {
         match (self.workbooks.upgrade(), self.workbook.upgrade()) {
-            (Some(workbooks), Some(held)) => {
-                workbooks.get(&self.workbook_id).is_some_and(|current| Rc::ptr_eq(&current, &held))
+            (Some(workbooks), Some(workbook)) => {
+                workbooks.get(&self.workbook_id).is_some_and(|current| Rc::ptr_eq(&current, &workbook))
             }
             _ => false,
         }
@@ -1220,7 +1220,7 @@ impl RunHost for RuntimeRunHost {
 
     fn workbook_changed(&self, effects: Vec<WorkbookEffect>, analyzed: bool) {
         if let Some(workbooks) = self.workbooks.upgrade() {
-            workbooks.settle_run(&self.workbook_id, effects, analyzed);
+            workbooks.publish_run_changes(&self.workbook_id, effects, analyzed);
         }
     }
 

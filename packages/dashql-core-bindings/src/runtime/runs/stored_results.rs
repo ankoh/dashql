@@ -36,7 +36,7 @@ pub(crate) struct StoredResults {
     generation: Cell<u64>,
     /// The workbooks that were shown and read their stored results
     opened: RefCell<BTreeSet<String>>,
-    /// The workbooks that were shown while a run held them, they read their stored results once it ended
+    /// The workbooks that were shown during a run, they read their stored results once it ended
     waiting: RefCell<BTreeSet<String>>,
 }
 

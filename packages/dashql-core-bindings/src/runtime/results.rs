@@ -48,7 +48,7 @@ pub(crate) async fn remove_garbage(platform: &JsPlatform, workbook_id: &str, lis
 /// The result of a script, pinned until the pin is released: the id of the pin and the file. None if the script has
 /// none. A file that another window removes before the pin is none either: the pinned file is looked up again, once it
 /// is pinned nobody removes it.
-pub(crate) async fn retain(
+pub(crate) async fn pin_result(
     platform: &JsPlatform,
     workbook_id: &str,
     script: &str,

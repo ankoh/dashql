@@ -511,9 +511,9 @@ impl Connections {
                 let error = query_error(&failure);
                 self.change_query(connection_id, query_id, true, |h| h.cancelled(query_id, error, metrics, now))
             }
-            QueryEvent::CacheRecorded { served_from_cache } => {
+            QueryEvent::StoredResult { read_from_file } => {
                 let recorded =
-                    self.change_query(connection_id, query_id, false, |h| h.stored_result(query_id, served_from_cache));
+                    self.change_query(connection_id, query_id, false, |h| h.stored_result(query_id, read_from_file));
                 // The scripts of the workbooks on the connection show the stored results of their queries
                 if recorded.is_ok() {
                     let workbooks = self.registry.borrow().workbooks_of(connection_id).to_vec();

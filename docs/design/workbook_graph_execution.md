@@ -6,8 +6,10 @@ writes of a run.
 
 | Area | Where |
 |---|---|
-| The graph executor | `workbook_run/engine.rs` |
-| The plan as a run reads it (statements, keys, skipped nodes) | `workbook_run/plan.rs` |
+| What a run runs and what it needs from its host | `RunKind` and `RunHost` of `workbook_run/mod.rs` |
+| The steps of a run | `Run::run` of `workbook_run/engine.rs` |
+| What a run reads from a plan (the origins of the statements, the scripts of a run, the skipped nodes) | `workbook_run/plan.rs` |
+| The keys of the stored results | `workbook_run/result_key.rs` |
 | Plan-shape guarantees | The run counts every pair of nodes once and fails a plan with a cycle |
 
 ## Background
@@ -21,8 +23,13 @@ order conflicting accesses. The run (`workbook_run`) executes that graph for a r
 
 ## The run
 
-A run is an async task on a `RunHost`. It analyzes the scripts on the workbook, plans them, serves the stored results of the
-workbook, plans again with their files and runs the nodes: a node starts when its predecessors released
+What a run runs is its `RunKind`: `Workbook` (every script), `Scripts` (named scripts), `Inputs` (the scripts that a
+change of inputs affects), `Script` (one script, a failure shows as its failed query) or `Open` (what a workbook that is
+shown can run on the embedded Hyper).
+
+A run is an async task on a `RunHost`. `Run::run` names its steps in their order: it analyzes the scripts on the
+workbook, finds the target scripts, plans them, decides which scripts reuse their stored results, plans again with the
+files of these results, sets up the connections, reads the stored results and runs the nodes. A node starts when its predecessors released
 it, at most a number of statements of a connection run at once, a failed statement fails its script and blocks the
 nodes that follow it while the other scripts run on. A statement is done once its result is there, the analysis of
 the result (the computation of the data table, the column summaries and the cross filters) runs on after it and holds
@@ -30,7 +37,8 @@ up neither the run nor its other statements; a Stop of the run stops the analyse
 registers the queries, the results and the visualizations of the scripts on the workbook. The state of the run names
 the scripts that wait for it (`waiting_files`): a run of the whole workbook starts with every script, the scripts that
 it targets remain once they are known, and a script leaves with its last event (reused, done, failed, blocked, skipped,
-stopped). A card of the dashboard shows a skeleton while its script waits, not its older result next to new ones. A
+stopped). `Run::report` is the one place that sends the event of a script to the host and derives the lists and the
+counts of the state from it. A card of the dashboard shows a skeleton while its script waits, not its older result next to new ones. A
 change of inputs starts with none, the cards that it doesn't run keep their charts. See
 `docs/design/dashql_core.md`, Runs of workbooks.
 

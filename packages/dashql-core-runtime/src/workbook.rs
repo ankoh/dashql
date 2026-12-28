@@ -681,12 +681,12 @@ pub struct WorkbookOutcome {
 pub struct RunPlanRequest<'a> {
     /// The target scripts by their indexes in feed order, every script without
     pub targets: Option<&'a [u32]>,
-    /// The scripts whose materialized results the host provides
-    pub materialized: &'a [u32],
-    /// The directory that the host mounts materialized results in
+    /// The scripts whose stored results the plan scans instead of running them
+    pub reused: &'a [u32],
+    /// The directory that the host mounts the results in
     pub mount_prefix: &'a str,
-    /// The files of the materialized results of scripts below the mount prefix, by script index
-    pub materialization_files: &'a [(u32, String)],
+    /// The files of the results that the plan scans or writes below the mount prefix, by script index
+    pub result_files: &'a [(u32, String)],
     /// Plan every script and leave out what can't be planned instead of failing (`PlanScope::Tolerant`), for a run of
     /// the whole workbook
     pub tolerant: bool,
@@ -916,8 +916,7 @@ impl Workbook {
 
     /// Run a function with a plan request of the scripts and attachments of the workbook and the sessions of its
     /// scripts in feed order, e.g. to derive the views of the planner in the offset unit of each session. The run gives
-    /// the scope, the scripts whose materialized results the host provides, the mount prefix and the files of the
-    /// materialized results, its default plans the whole workbook.
+    /// the scope, the scripts whose stored results it scans, the mount prefix and the files of the results, its default plans the whole workbook.
     pub fn with_planner<R>(
         &self,
         run: &RunPlanRequest,
@@ -966,7 +965,7 @@ impl Workbook {
                     .get(*connection as usize)
                     .is_some_and(|catalog| script.current_by_own_publish(session, catalog)),
                 materialization_file: run
-                    .materialization_files
+                    .result_files
                     .iter()
                     .find(|(script, _)| *script as usize == index)
                     .map(|(_, file)| file.as_str()),
@@ -988,7 +987,7 @@ impl Workbook {
                 (None, true) => PlanScope::Tolerant,
                 (None, false) => PlanScope::Session,
             },
-            materialized: run.materialized,
+            materialized: run.reused,
             mount_prefix: run.mount_prefix,
             attachments: &planner_attachments,
             attachment_prefix: &attachment_prefix,
@@ -1027,13 +1026,8 @@ impl Workbook {
         if !reads_parameters {
             return Ok(None);
         }
-        let materialized: Vec<u32> = files.iter().map(|(script, _)| *script).collect();
-        let run = RunPlanRequest {
-            materialized: &materialized,
-            mount_prefix,
-            materialization_files: files,
-            ..RunPlanRequest::default()
-        };
+        let reused: Vec<u32> = files.iter().map(|(script, _)| *script).collect();
+        let run = RunPlanRequest { reused: &reused, mount_prefix, result_files: files, ..RunPlanRequest::default() };
         let index = self.scripts.len() as u32;
         let profile = connection.profile();
         let graph = self.with_planner(&run, |request, _| {

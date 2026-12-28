@@ -318,7 +318,7 @@ fn event_name(event: &QueryEvent) -> Option<String> {
         QueryEvent::Succeeded => "succeeded".into(),
         QueryEvent::Failed { failure, .. } => format!("failed:{}", failure.message),
         QueryEvent::Cancelled { .. } => "cancelled".into(),
-        QueryEvent::CacheRecorded { served_from_cache } => format!("cache:{served_from_cache}"),
+        QueryEvent::StoredResult { read_from_file } => format!("cache:{read_from_file}"),
         QueryEvent::TouchRelations => "touch".into(),
         QueryEvent::Timing { .. } => return None,
         QueryEvent::Log { .. } => return None,

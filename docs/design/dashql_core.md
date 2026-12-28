@@ -328,7 +328,7 @@ online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)
 
 - A run analyzes the outdated scripts and publishes their declarations until none is outdated
   (`Workbook::analyze_for_run`), plans with `planner::plan_session` (all scripts, targets with what they need, or the
-  scripts that a change of inputs affects, `plan::affected_scripts`), derives the result keys, serves the stored ones
+  scripts that a change of inputs affects, `plan::affected_scripts`), derives the result keys, reuses the stored results
   and plans again with their files. A script that changed its text or its signature between the two plans, e.g. typed
   while the run looked up the stored results, fails the run: its keys and files come from the first plan.
 - A node starts once its predecessors released it, at most `max_concurrent_queries` statements of a connection at once
@@ -340,7 +340,7 @@ online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)
   set up are skipped with what follows them. A script of a connection that can't run uses its stored result whatever
   its key, it is skipped only without one.
 - A run of the whole workbook plans tolerantly (`PlanScope::Tolerant`): a script that doesn't analyze, can't be planned
-  or whose visualization doesn't decode fails on its own and blocks what follows it. It holds back the scripts that run
+  or whose visualization doesn't decode fails on its own and blocks what follows it. It leaves out the scripts that run
   only on request (`@manual`) and what follows them. A run of targets, of a script or
   of a change of inputs, still needs all of its plan.
 - One run holds a workbook. A run of the whole workbook takes the connections of its scripts and starts only while they
@@ -351,10 +351,10 @@ online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)
 - A workbook that is deleted or replaced (a restore or an import under the same id) takes its `run` slice with it: the
   run that holds it stops, the inputs that wait are dropped, and a run changes the slice only while it holds it.
 - A listener may prepare connections (`prepareConnection`), which is how `dashql run` sets up its connections.
-- The run keeps its files: the stored files it retained and the pins of the files it scans and writes
-  (`RunHost::mount_pin`), by the ids of the host, and the names of its transient files. Once it settled, a failed run
-  after its running statements ended, it releases them (`result_release`) and then removes the transient files
-  (`mount_remove`). A file that the run retained while the run stopped is released with the others.
+- The run pins the stored results that it looks up (`RunHost::pin_result`) and the files that it scans and writes
+  (`pin_file`), and knows its transient files by their names. Once it ended, a failed run after its running statements
+  ended, it releases the pins (`release_pin`) and then removes the transient files (`remove_file`). A file that it
+  pinned while it stopped is released with the others.
 
 See [workbook_graph_execution.md](workbook_graph_execution.md).
 
@@ -435,7 +435,7 @@ follows from it with every call of the other host, only the log may differ. A se
 | `connection_setup::OAuthHost`, `SetupHost` | The OAuth flows, PKCE and random ids; connecting and closing channels, the token of a Hyper link, the probe of a health check |
 | `executor::ExecutorHost` | The run of a query (`ExecutorHost::Run`) that every call gets: the events of a query, the parts of its result, the stored results of the workbook, the analysis of a result, host channels, time zones |
 | `catalog_loader::CatalogLoaderHost` | The start and end of updates, metadata queries |
-| `workbook_run::RunHost` | Statements, preparing connections, stored results, the files of a run (mounts), the workbook |
+| `workbook_run::RunHost` | Statements, preparing connections, stored results, the files of a run and their pins, the workbook |
 | `compute::host::ComputeHost` | The compute database by handle |
 | `workbook_format` (`dashql_core_storage`): `FolderHost`, `StorageRootHost` | Folders and the storage root |
 

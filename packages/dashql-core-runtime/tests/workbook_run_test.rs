@@ -17,7 +17,7 @@ use dashql_core_runtime::workbook::{
 };
 use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, ResultKey, UNMATCHED_RESULT_KEY};
 use dashql_core_runtime::workbook_run::{
-    start_run, RetainedFile, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep,
+    start_run, PinnedResult, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep,
     ScriptEvent, ScriptFailure, StatementRequest, StatementTrace,
 };
 
@@ -70,15 +70,15 @@ struct HostState {
     changes: usize,
     effects: Vec<WorkbookEffect>,
     /// Do the statements that read stored results wait for the test?
-    gate_cached: bool,
+    gate_reads: bool,
     /// Are the stored results gone when they are read?
     missing: bool,
     /// Does the host set up the connections of a run, the ones that fail, and a gate that the setups wait for
     prepares: bool,
     failing_setups: BTreeSet<String>,
     prepare_gate: Option<Receiver<()>>,
-    /// Gates that the next retain of a stored file and the next pin wait for
-    retain_gate: Option<Receiver<()>>,
+    /// Gates that the next lookup of a stored result and the next pin wait for
+    result_gate: Option<Receiver<()>>,
     pin_gate: Option<Receiver<()>>,
     /// Don't end the statements that the run cancels, the test ends them
     slow_cancel: bool,
@@ -147,7 +147,7 @@ impl RunHost for FakeHost {
         let fails = state.failing.iter().any(|text| request.text.contains(text.as_str()));
         let cached = matches!(&request.result, Some(ResultRequest::Read { .. }));
         let miss = cached && (state.missing || !state.stored.values().any(|key| *key == key_of(&request)));
-        if (self.auto && !(cached && state.gate_cached)) || (cached && !state.gate_cached) {
+        if (self.auto && !(cached && state.gate_reads)) || (cached && !state.gate_reads) {
             let end = if fails {
                 Err(failed(format!("{} failed", request.text)))
             } else if miss {
@@ -203,10 +203,10 @@ impl RunHost for FakeHost {
     fn has_results(&self) -> bool {
         !self.state.borrow().without_results
     }
-    fn result_retain(&self, script: &str) -> impl Future<Output = Result<Option<RetainedFile>, HostError>> + 'static {
+    fn pin_result(&self, script: &str) -> impl Future<Output = Result<Option<PinnedResult>, HostError>> + 'static {
         let key = self.state.borrow().stored.get(script).cloned();
-        let file = key.map(|key| RetainedFile {
-            id: self.next_file(),
+        let file = key.map(|key| PinnedResult {
+            pin: self.next_file(),
             file: StoredFile {
                 name: self.state.borrow().names.get(script).cloned().unwrap_or_else(|| format!("{script}.parquet")),
                 key,
@@ -216,9 +216,9 @@ impl RunHost for FakeHost {
         });
         let mut state = self.state.borrow_mut();
         if let Some(file) = &file {
-            state.calls.push(format!("retain {}", file.id));
+            state.calls.push(format!("pin-result {}", file.pin));
         }
-        let gate = state.retain_gate.take();
+        let gate = state.result_gate.take();
         async move {
             if let Some(gate) = gate {
                 gate.await;
@@ -226,20 +226,20 @@ impl RunHost for FakeHost {
             Ok(file)
         }
     }
-    fn result_release(&self, file: u64) -> impl Future<Output = ()> + 'static {
+    fn release_pin(&self, file: u64) -> impl Future<Output = ()> + 'static {
         self.state.borrow_mut().calls.push(format!("release {file}"));
         std::future::ready(())
     }
     fn mount_prefix(&self) -> Option<String> {
         self.mounts.clone()
     }
-    fn mount_file_name(&self, result: Option<(&str, &str)>) -> String {
+    fn new_file_name(&self, result: Option<(&str, &str)>) -> String {
         let Some((script, key)) = result else { return "transient.parquet".to_string() };
         let mut state = self.state.borrow_mut();
         state.generations += 1;
         format!("{script}.{key}.{}.parquet", state.generations)
     }
-    fn mount_pin(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
+    fn pin_file(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
         let pin = self.next_file();
         let mut state = self.state.borrow_mut();
         state.calls.push(format!("pin {pin} {path}"));
@@ -251,11 +251,11 @@ impl RunHost for FakeHost {
             Ok(pin)
         }
     }
-    fn mount_write(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static {
+    fn write_file(&self, path: &str, query_id: QueryId) -> impl Future<Output = Result<u64, HostError>> + 'static {
         self.state.borrow_mut().calls.push(format!("write {query_id} {path}"));
         std::future::ready(Ok(1))
     }
-    fn mount_remove(&self, name: &str) -> impl Future<Output = ()> + 'static {
+    fn remove_file(&self, name: &str) -> impl Future<Output = ()> + 'static {
         self.state.borrow_mut().calls.push(format!("remove {name}"));
         std::future::ready(())
     }
@@ -279,7 +279,7 @@ impl RunHost for FakeHost {
     fn script_event(&self, file: &str, event: &ScriptEvent) {
         let name = match event {
             ScriptEvent::Planned { .. } => "planned",
-            ScriptEvent::Cached { .. } => "cached",
+            ScriptEvent::Reused { .. } => "cached",
             ScriptEvent::Skipped { .. } => "skipped",
             ScriptEvent::Started => "started",
             ScriptEvent::Done { .. } => "done",
@@ -303,7 +303,7 @@ fn key_of(request: &StatementRequest) -> String {
     }
 }
 
-/// The key in the name of a file that a run stores, see `mount_file_name`
+/// The key in the name of a file that a run stores, see `new_file_name`
 fn key_of_name(name: &str) -> String {
     name.rsplit('.').nth(2).unwrap_or_default().to_string()
 }
@@ -456,7 +456,7 @@ fn runs_the_scripts_of_a_workbook_in_the_order_of_the_plan() {
     // Only the output of a script analyzes its result, the planned statement says where it comes from
     let statements = &s.state.borrow().statements;
     assert!(!statements[0].request.analyze_results && statements[2].request.analyze_results);
-    assert!(statements[2].request.planned.title().starts_with("3_query.sql"));
+    assert!(statements[2].request.origin.title().starts_with("3_query.sql"));
 }
 
 #[test]
@@ -471,7 +471,7 @@ fn the_statements_of_a_script_share_a_trace_of_the_log() {
     s.run(&workbook, workbook_run());
     let state = s.state.borrow();
     let traces = |file: &str| -> Vec<StatementTrace> {
-        state.statements.iter().filter(|s| s.request.planned.script == file).map(|s| s.request.trace).collect()
+        state.statements.iter().filter(|s| s.request.origin.script == file).map(|s| s.request.trace).collect()
     };
     let (items, other) = (traces("1_items.sql"), traces("2_other.sql"));
     assert_eq!((items.len(), other.len()), (3, 1));
@@ -789,7 +789,7 @@ fn a_failed_run_leaves_the_analyses_of_its_results_alone() {
 }
 
 #[test]
-fn serves_the_cached_results_of_scripts_and_runs_the_others() {
+fn reuses_the_stored_results_of_scripts_and_runs_the_others() {
     let main = connection("main", false);
     let workbook = workbook(&[("foo.sql", "select 1 as a", &main), ("bar.sql", "select a + 1 from :foo", &main)]);
     let s = setup(true, None, 1);
@@ -836,7 +836,7 @@ fn serves_the_cached_results_of_scripts_and_runs_the_others() {
         ]
     );
     let statements = &s.state.borrow().statements;
-    assert!(reads_file(&statements[0]) && statements[0].request.planned.cached);
+    assert!(reads_file(&statements[0]) && statements[0].request.origin.reads_stored_result);
     assert!(matches!(statements[1].request.result, Some(ResultRequest::Store { .. })));
     assert_eq!(s.events("foo.sql").last().map(String::as_str), Some("cached"));
 }
@@ -934,7 +934,7 @@ fn a_shown_workbook_reads_the_stored_results_of_every_key_of_the_connections_tha
     assert_eq!(s.events("bar.sql"), vec!["cached"]);
     let shown: Vec<bool> = ["foo.sql", "bar.sql", "baz.sql", "broken.sql"]
         .iter()
-        .map(|file| statements.iter().any(|s| reads_file(s) && s.request.planned.script == *file))
+        .map(|file| statements.iter().any(|s| reads_file(s) && s.request.origin.script == *file))
         .collect();
     assert_eq!(shown, vec![true, true, false, true]);
     // The scripts that don't run are done, they need no connection
@@ -984,7 +984,7 @@ fn a_shown_workbook_runs_no_script_that_runs_only_on_request() {
 }
 
 #[test]
-fn execute_all_holds_back_the_scripts_that_run_only_on_request() {
+fn execute_all_leaves_out_the_scripts_that_run_only_on_request() {
     let local = connection("local", true);
     let workbook = workbook(&[
         ("manual.sql", "/* @manual */\nselect 1 as a", &local),
@@ -1010,7 +1010,7 @@ fn reads(s: &Setup) -> Vec<String> {
         .statements
         .iter()
         .filter(|statement| reads_file(statement))
-        .map(|statement| statement.request.planned.script.clone())
+        .map(|statement| statement.request.origin.script.clone())
         .collect()
 }
 
@@ -1038,11 +1038,11 @@ fn a_shown_workbook_whose_run_fails_shows_the_stored_results_of_the_scripts_it_d
     let workbook = workbook.borrow();
     let c = workbook.script_by_file("c.sql").unwrap();
     assert!(c.latest_result_query_id().is_some());
-    // The run released every file that it retained
+    // The run released every file that it pinned
     let calls = s.calls();
-    let retained = calls.iter().filter(|call| call.starts_with("retain ")).count();
+    let pinned = calls.iter().filter(|call| call.starts_with("pin-result ")).count();
     let released = calls.iter().filter(|call| call.starts_with("release ")).count();
-    assert!(retained > 0 && released >= retained, "{calls:?}");
+    assert!(pinned > 0 && released >= pinned, "{calls:?}");
 }
 
 #[test]
@@ -1129,8 +1129,8 @@ fn a_result_over_an_outdated_result_upstream_is_outdated_downstream_of_it() {
     assert_eq!(outdated_by(&lookup(&before, [true; 3], files.clone())), vec![Vec::<u32>::new(); 3]);
     // While the connection of a and c is offline the results fit as well
     assert_eq!(outdated_by(&lookup(&before, [false, true, false], files.clone())), vec![Vec::<u32>::new(); 3]);
-    // a changed while its connection is offline: it stands in with its file. b runs over that file and c stands in
-    // with its file over the file of b, their keys fit their files, but both show what a no longer computes.
+    // a changed while its connection is offline: the run uses its file. b runs over that file and the run
+    // uses the file of c over the file of b, their keys fit their files, but both show what a no longer computes.
     let after = scripts("select 2 as a");
     assert_eq!(outdated_by(&lookup(&after, [false, true, false], files.clone())), vec![vec![0], vec![0], vec![0]]);
     // Once the connection is online every key is new, each script is outdated by itself
@@ -1168,7 +1168,7 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     let lookup = |online: bool| stored_result_keys(&graph, |script| online || script != 0, &files);
     let keys = lookup(false);
     let (orders_key, top_key_now) = (keys[0].clone().unwrap(), keys[1].clone().unwrap());
-    // orders is outdated, the key of its file stands in for it only in the runs. top has its own key but is computed
+    // orders is outdated, only the runs use the key of its file. top has its own key but is computed
     // over the outdated result of orders, it is outdated too.
     assert_eq!(top_key_now.key, top_key);
     assert_eq!(top_key_now.own, top_key);
@@ -1244,7 +1244,7 @@ fn removes_the_transient_files_of_a_run_after_it_released_their_pins() {
 }
 
 #[test]
-fn releases_the_pins_of_a_failed_run_once_its_statements_settled() {
+fn releases_the_pins_of_a_failed_run_once_its_statements_ended() {
     let (local, remote, other) = (connection("local", true), connection("remote", false), connection("other", false));
     let workbook = workbook(&[
         ("foo.sql", "select 1 as a", &remote),
@@ -1272,7 +1272,7 @@ fn releases_the_pins_of_a_failed_run_once_its_statements_settled() {
 }
 
 #[test]
-fn releases_a_cached_file_that_was_retained_while_the_run_stopped() {
+fn releases_a_stored_file_that_was_pinned_while_the_run_stopped() {
     let main = connection("main", false);
     let workbook = workbook(&[("foo.sql", "select 1 as a", &main)]);
     let s = setup(true, None, 1);
@@ -1281,9 +1281,9 @@ fn releases_a_cached_file_that_was_retained_while_the_run_stopped() {
     assert!(first.failure.is_none(), "{:?}", first.failure);
     let key = key_of(&s.state.borrow().statements[0].request);
     s.state.borrow_mut().stored.insert("foo.sql".into(), key);
-    // The run stops while it retains the file
+    // The run stops while it pins the file
     let (open, gate) = oneshot();
-    s.state.borrow_mut().retain_gate = Some(gate);
+    s.state.borrow_mut().result_gate = Some(gate);
     let (handle, result) = s.start(&workbook, workbook_run());
     handle.cancel();
     open.send(());
@@ -1291,8 +1291,8 @@ fn releases_a_cached_file_that_was_retained_while_the_run_stopped() {
     let result = result.borrow_mut().take().expect("the run ended");
     assert_eq!(result.failure.map(|failure| failure.kind), Some(RunFailureKind::Cancelled));
     let calls = s.calls();
-    let retained = calls.iter().find_map(|call| call.strip_prefix("retain ")).expect("a retained file");
-    assert_eq!(calls.last(), Some(&format!("release {retained}")), "{calls:?}");
+    let pinned = calls.iter().find_map(|call| call.strip_prefix("pin-result ")).expect("a pinned file");
+    assert_eq!(calls.last(), Some(&format!("release {pinned}")), "{calls:?}");
 }
 
 #[test]
@@ -1386,7 +1386,7 @@ fn skips_the_scripts_of_a_connection_that_can_not_run() {
 }
 
 #[test]
-fn an_imported_result_that_fits_its_script_stands_in_but_never_replaces_a_query() {
+fn an_imported_result_that_fits_its_script_is_used_but_never_replaces_a_query() {
     let main = connection("main", false);
     let workbook = workbook(&[("foo.sql", "select 1 as a", &main)]);
     let s = setup(true, None, 1);
@@ -1406,7 +1406,7 @@ fn an_imported_result_that_fits_its_script_stands_in_but_never_replaces_a_query(
     let [(script, stored_key, _)] = <[_; 1]>::try_from(stores(&s)).unwrap();
     assert_eq!((script.as_str(), stored_key.as_str()), ("foo.sql", key.as_str()));
     assert_eq!(s.events("foo.sql").last().map(String::as_str), Some("done"));
-    // The connection can't run: the imported result stands in
+    // The connection can't run: the run uses the imported result
     s.state.borrow_mut().offline.insert("main".into());
     s.state.borrow_mut().statements.clear();
     assert!(s.run(&workbook, workbook_run()).failure.is_none());
@@ -1479,11 +1479,11 @@ fn a_script_of_a_connection_that_can_not_run_uses_its_stored_result_of_any_key()
     assert_eq!(script, "bar.sql");
     assert!(s.texts().iter().any(|text| text.contains("/mnt/cache/foo.sql.other.1.parquet")), "{:?}", s.texts());
     assert_eq!(s.last_state().skipped_scripts, 0);
-    // Every file that the run retained is released
+    // Every file that the run pinned is released
     let calls = s.calls();
-    let retained = calls.iter().filter(|call| call.starts_with("retain ")).count();
+    let pinned = calls.iter().filter(|call| call.starts_with("pin-result ")).count();
     let released = calls.iter().filter(|call| call.starts_with("release ")).count();
-    assert!(retained > 0 && released >= retained, "{calls:?}");
+    assert!(pinned > 0 && released >= pinned, "{calls:?}");
 }
 
 #[test]
@@ -1504,7 +1504,7 @@ fn a_refresh_skips_the_scripts_of_a_connection_that_can_not_run() {
     s.state.borrow_mut().statements.clear();
     let result = s.run(&workbook, workbook_run());
     assert!(result.failure.is_none(), "{:?}", result.failure);
-    // The stored result is read while the run settles its keys, before 1_a runs
+    // The stored result is read while the run derives its keys, before 1_a runs
     assert_eq!(s.texts(), vec!["select 2", "select 1"]);
     assert_eq!(s.events("2_b.sql").last().map(String::as_str), Some("cached"));
     assert_eq!(s.last_state().skipped_scripts, 0);
@@ -1616,7 +1616,7 @@ fn a_run_waits_for_a_statement_that_it_started_but_could_not_show() {
 }
 
 /// A workbook whose first script has a stored result of its key
-fn cached_workbook(s: &Setup) -> Rc<RefCell<Workbook>> {
+fn workbook_with_a_stored_result(s: &Setup) -> Rc<RefCell<Workbook>> {
     let main = connection("main", false);
     let workbook = workbook(&[("foo.sql", "select 1 as a", &main), ("bar.sql", "select a + 1 from :foo", &main)]);
     let first = s.run(&workbook, workbook_run());
@@ -1632,9 +1632,9 @@ fn cached_workbook(s: &Setup) -> Rc<RefCell<Workbook>> {
 }
 
 #[test]
-fn runs_a_script_whose_cached_result_is_gone() {
+fn runs_a_script_whose_stored_result_is_gone() {
     let s = setup(true, None, 1);
-    let workbook = cached_workbook(&s);
+    let workbook = workbook_with_a_stored_result(&s);
     s.state.borrow_mut().missing = true;
     let result = s.run(&workbook, workbook_run());
     assert!(result.failure.is_none(), "{:?}", result.failure);
@@ -1647,10 +1647,10 @@ fn runs_a_script_whose_cached_result_is_gone() {
 }
 
 #[test]
-fn cancels_a_run_that_serves_a_cached_result() {
+fn cancels_a_run_that_reads_a_stored_result() {
     let s = setup(true, None, 1);
-    let workbook = cached_workbook(&s);
-    s.state.borrow_mut().gate_cached = true;
+    let workbook = workbook_with_a_stored_result(&s);
+    s.state.borrow_mut().gate_reads = true;
     let (handle, result) = s.start(&workbook, workbook_run());
     assert_eq!(s.state.borrow().statements.len(), 1);
     handle.cancel();
@@ -1662,10 +1662,10 @@ fn cancels_a_run_that_serves_a_cached_result() {
 }
 
 #[test]
-fn fails_a_run_whose_scripts_change_while_it_serves_cached_results() {
+fn fails_a_run_whose_scripts_change_while_it_reads_stored_results() {
     let s = setup(true, None, 1);
-    let workbook = cached_workbook(&s);
-    s.state.borrow_mut().gate_cached = true;
+    let workbook = workbook_with_a_stored_result(&s);
+    s.state.borrow_mut().gate_reads = true;
     let (_handle, result) = s.start(&workbook, workbook_run());
     assert_eq!(s.texts(), vec!["select 1 as a"]);
     // The user types in bar while the run waits for the cached result of foo

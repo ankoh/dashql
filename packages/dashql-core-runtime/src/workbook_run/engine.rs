@@ -14,8 +14,8 @@ use futures_util::future::join_all;
 use futures_util::stream::{FuturesUnordered, StreamExt};
 
 use super::plan::{
-    affected_scripts, describe_plan_errors, edges, file_of, materialization_path, nodes, planned_statements,
-    required_scripts, run_name, script_follows, skipped_nodes, visualization_is_valid, PlannedStatement,
+    affected_scripts, describe_plan_errors, edges, file_of, materialization_path, nodes, required_scripts, run_name,
+    script_follows, skipped_nodes, statement_origins, visualization_is_valid, StatementOrigin,
 };
 use super::result_key::{ResultKey, ResultKeys};
 use super::{
@@ -111,7 +111,7 @@ impl Schedule {
 struct Plan {
     graph: ExecutionGraphT,
     /// Where every statement comes from, one per node
-    statements: Vec<PlannedStatement>,
+    origins: Vec<StatementOrigin>,
     /// The visualization of every node that produces output
     visualizations: Vec<Option<ScriptVisualization>>,
     /// The scripts with a visualization that doesn't decode
@@ -136,8 +136,8 @@ impl Plan {
                 _ => None,
             })
             .collect();
-        let statements = planned_statements(&graph, files, target);
-        Self { graph, statements, visualizations, undecodable }
+        let origins = statement_origins(&graph, files, target);
+        Self { graph, origins, visualizations, undecodable }
     }
 
     /// The node of the result of a script, none for a script without one, e.g. one that another script inlines
@@ -414,7 +414,7 @@ impl<H: RunHost> Run<H> {
                         state.completed_scripts += 1
                     }
                     // A run of some scripts also reuses the results of scripts that it doesn't count
-                    ScriptEvent::Cached { .. } => state.completed_scripts += waited as usize,
+                    ScriptEvent::Reused { .. } => state.completed_scripts += waited as usize,
                     ScriptEvent::Skipped { needs_connection: true, .. } => {
                         state.skipped_files.push(file.clone());
                         state.skipped_scripts = state.skipped_files.len();
@@ -600,13 +600,8 @@ impl<H: RunHost> Run<H> {
         // A plan of every script plans what it can, a script that can't be planned leaves the others alone
         let tolerant = targets.is_none();
         let mount_prefix = self.host.mount_prefix().unwrap_or_default();
-        let request = RunPlanRequest {
-            targets,
-            materialized: provided,
-            mount_prefix: &mount_prefix,
-            materialization_files: files,
-            tolerant,
-        };
+        let request =
+            RunPlanRequest { targets, reused: provided, mount_prefix: &mount_prefix, result_files: files, tolerant };
         let graph = self.workbook.try_borrow().map_err(|_| busy())?.plan_run(&request);
         if !graph.valid && !tolerant {
             return Err(RunFailure::plan(describe_plan_errors(&graph, &self.files)));
@@ -687,7 +682,7 @@ impl<H: RunHost> Run<H> {
                             ],
                         );
                     }
-                    self.report(script, ScriptEvent::Cached { key: key.key.clone(), query_id });
+                    self.report(script, ScriptEvent::Reused { key: key.key.clone(), query_id });
                     self.cooperate().await?;
                     reused.insert(script, file.name.clone());
                     keys.set(script, key, Some(file.covered_name().to_string()));
@@ -695,7 +690,7 @@ impl<H: RunHost> Run<H> {
                 }
             }
             // The script runs, its result becomes a new file under its own key
-            let name = self.host.mount_file_name(Some((self.file(script).as_str(), own_key.key.as_str())));
+            let name = self.host.new_file_name(Some((self.file(script).as_str(), own_key.key.as_str())));
             new_files.insert(script, name.clone());
             keys.set(script, own_key, Some(name));
         }
@@ -707,9 +702,9 @@ impl<H: RunHost> Run<H> {
     async fn find_stored_result(&self, script: u32) -> Option<StoredFile> {
         let file = self.file(script);
         self.emit(|state| state.step = Some(RunStep::Checking { file: file.clone() }));
-        let retained = self.host.result_retain(&file).await.ok().flatten()?;
-        self.pins.borrow_mut().push(retained.id);
-        Some(retained.file)
+        let pinned = self.host.pin_result(&file).await.ok().flatten()?;
+        self.pins.borrow_mut().push(pinned.pin);
+        Some(pinned.file)
     }
 
     /// Run the workbook and report how it ended
@@ -941,7 +936,7 @@ impl<H: RunHost> Run<H> {
             for materialization in materializations {
                 files.entry(materialization.script).or_insert_with(|| {
                     results.new_files.get(&materialization.script).cloned().unwrap_or_else(|| {
-                        let name = self.host.mount_file_name(None);
+                        let name = self.host.new_file_name(None);
                         self.transient.borrow_mut().push(name.clone());
                         name
                     })
@@ -1116,7 +1111,7 @@ impl<H: RunHost> Run<H> {
 
     /// Pin a file below the mount prefix until the run released its files
     async fn pin(&self, path: &str) -> Result<(), RunFailure> {
-        let pin = self.host.mount_pin(path).await.map_err(|error| RunFailure::from_host(&error))?;
+        let pin = self.host.pin_file(path).await.map_err(|error| RunFailure::from_host(&error))?;
         self.pins.borrow_mut().push(pin);
         Ok(())
     }
@@ -1125,11 +1120,11 @@ impl<H: RunHost> Run<H> {
     async fn release_files(&self) {
         let pins = std::mem::take(&mut *self.pins.borrow_mut());
         for pin in pins {
-            self.host.result_release(pin).await;
+            self.host.release_pin(pin).await;
         }
         let transient = std::mem::take(&mut *self.transient.borrow_mut());
         for name in transient {
-            self.host.mount_remove(&name).await;
+            self.host.remove_file(&name).await;
         }
     }
 
@@ -1179,11 +1174,11 @@ impl<H: RunHost> Run<H> {
         file: &StoredFile,
     ) -> Result<Option<QueryId>, RunFailure> {
         let Some(node) = nodes(&plan.graph).get(result_node) else { return Ok(None) };
-        let Some(mut statement) = plan.statements.get(result_node).cloned() else { return Ok(None) };
-        statement.cached = true;
+        let Some(mut origin) = plan.origins.get(result_node).cloned() else { return Ok(None) };
+        origin.reads_stored_result = true;
         let Some(script_key) = self.keys.get(script as usize).copied() else { return Ok(None) };
         let mut details = vec![detail("workbookId", self.workbook_id.clone()), detail("key", file.key.clone())];
-        details.extend(statement.log_fields());
+        details.extend(origin.log_fields());
         let trace = self.statement_trace(script)?;
         details.extend(trace.log_fields());
         let request = StatementRequest {
@@ -1193,7 +1188,7 @@ impl<H: RunHost> Run<H> {
             analyze_results: true,
             publish_results: true,
             result: Some(ResultRequest::Read { workbook_id: self.workbook_id.clone(), file: file.clone() }),
-            planned: statement,
+            origin,
             trace,
         };
         self.launched.set(true);
@@ -1418,7 +1413,7 @@ impl<H: RunHost> Run<H> {
         if !self.script_runs(script) {
             self.report(script, ScriptEvent::Started);
         }
-        let Some(planned) = plan.plan.statements.get(index).cloned() else {
+        let Some(origin) = plan.plan.origins.get(index).cloned() else {
             return Err(RunFailure::error(format!("The plan has no statement {index}")));
         };
         let Some(script_key) = self.keys.get(script as usize).copied() else {
@@ -1442,7 +1437,7 @@ impl<H: RunHost> Run<H> {
             analyze_results: output,
             publish_results: output || materialization.is_some(),
             result,
-            planned: planned.clone(),
+            origin: origin.clone(),
             trace,
         };
         let analyzes = request.analyze_results;
@@ -1453,7 +1448,7 @@ impl<H: RunHost> Run<H> {
             detail("query", query_id.to_string()),
             detail("connectionId", connection_id),
         ];
-        details.extend(planned.log_fields());
+        details.extend(origin.log_fields());
         details.push(detail("storesResult", stores.to_string()));
         details.extend(trace.log_fields());
         self.log(LogLevel::Info, "Running a planned statement", details);
@@ -1526,7 +1521,7 @@ impl<H: RunHost> Run<H> {
             )));
         }
         self.pin(path).await?;
-        let rows = self.host.mount_write(path, *query_id).await.map_err(|error| RunFailure::from_host(&error))?;
+        let rows = self.host.write_file(path, *query_id).await.map_err(|error| RunFailure::from_host(&error))?;
         let mut details = vec![
             detail("workbookId", self.workbook_id.clone()),
             detail("query", query_id.to_string()),
@@ -1595,8 +1590,8 @@ impl<H: RunHost> Run<H> {
                 {
                     details.push(detail("connectionId", connection.clone()));
                 }
-                if let Some(statement) = plan.plan.statements.get(index) {
-                    details.extend(statement.log_fields());
+                if let Some(origin) = plan.plan.origins.get(index) {
+                    details.extend(origin.log_fields());
                 }
                 details.push(detail("error", failure.message.clone()));
                 details.extend(trace.log_fields());
@@ -1651,7 +1646,7 @@ impl<H: RunHost> Run<H> {
             })
             .collect();
         let inlined: Vec<String> = plan
-            .statements
+            .origins
             .iter()
             .filter(|s| !s.inlined.is_empty())
             .map(|s| format!("{} {} inlines {}", s.node, s.script, s.inlined.join(" ")))
@@ -1673,7 +1668,7 @@ impl<H: RunHost> Run<H> {
 }
 
 /// Do the scripts of a plan keep what their result keys derive from in a later plan? Every script that the first plan
-/// planned keeps its text, and one that both plan keeps its signature, whether it can be cached and the scripts it
+/// planned keeps its text, and one that both plan keeps its signature, whether its result can be reused and the scripts it
 /// references.
 fn same_keyed_scripts(first: &ExecutionGraphT, next: &ExecutionGraphT) -> bool {
     let (first, next) = (first.scripts.as_deref().unwrap_or_default(), next.scripts.as_deref().unwrap_or_default());

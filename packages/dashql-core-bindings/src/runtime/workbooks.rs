@@ -382,7 +382,7 @@ impl Workbooks {
 
     /// A run changed a workbook: the effects are written and its scripts changed, with what the workbook derives if the
     /// run analyzed scripts
-    pub fn settle_run(&self, workbook_id: &str, effects: Vec<WorkbookEffect>, analyzed: bool) {
+    pub fn publish_run_changes(&self, workbook_id: &str, effects: Vec<WorkbookEffect>, analyzed: bool) {
         let Some(workbook) = self.get(workbook_id) else { return };
         let outcome = WorkbookOutcome { changed: true, effects, editor_update: None, created: None };
         self.settle(workbook_id, &workbook, outcome, Changed::Scripts { derives: analyzed });

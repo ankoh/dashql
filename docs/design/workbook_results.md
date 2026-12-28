@@ -179,10 +179,10 @@ results renders without its connections, also after the keys changed. The card m
 names the key of the script and the key of the file. The scripts downstream of it cover its file like any reused file
 and scan it. A refresh uses no stored result. A script of such a connection without a stored result, or one that isn't
 cacheable, is skipped with every statement that follows it. A script runs completely or not at all. A script that runs
-only on request (`@manual`, `script_references.md`) is held back with the scripts that follow it in the plan, they count
+only on request (`@manual`, `script_references.md`) is left out with the scripts that follow it in the plan, they count
 as completed. The run counts the skipped scripts that need a connection (`WorkbookRunState.skippedScripts`,
 `skippedFiles`), the status shows `3/5 completed · 2 need a connection`, its tooltip names the scripts, and the cards of
-the connections that are not connected pulse once a run of the open page settles (`wip/workbook_connections.md`). A
+the connections that are not connected pulse once a run of the open page ended (`wip/workbook_connections.md`). A
 skipped script keeps showing its stored result. The log of a run that skipped scripts names each one with the reason,
 the key it looked for and the key of the stored file.
 
@@ -232,7 +232,7 @@ query on the remote backends. An imported workbook shows its imported results th
 - A script that doesn't run and shows no result yet reads its stored result whatever its key, also one that isn't
   cacheable or that follows a script that doesn't run. A script without a stored result shows nothing.
 - A run that fails or is stopped, e.g. by an error of a script, Stop or an embedded Hyper that drops, shows the stored
-  results of the scripts that it didn't finish once its statements settled (`read_unfinished` of
+  results of the scripts that it didn't finish once its statements ended (`read_unfinished` of
   `workbook_run/engine.rs`): a script that failed shows its error, one that ran to its end its new result, every other
   script without a result reads its stored file. The reads after a Stop run to their end. A workbook is shown once,
   the next show doesn't run it again.
@@ -246,7 +246,7 @@ The run holds the workbook (`active` of the run slice) and the connections of th
 on, and reports its state like Execute All (`state` of the run slice). The scripts that it doesn't run count as
 completed, they are no skips that need a connection: the status names none and the connections don't pulse. The bar
 shows its progress and its Stop, and the status logs its end like the end of every run of the workbook. A workbook
-waits while a run holds it, or while its embedded Hyper is connecting, runs a query or is held by a run of another
+waits while a run uses it, or while its embedded Hyper is connecting, runs a query or is used by a run of another
 workbook, and starts once that run ended or the connection changed.
 
 A script whose result was read stays as it is when the workbook is shown again. The view of a script carries its stored
@@ -295,7 +295,7 @@ results of the workbook (`script_references.md`). The planner takes the file nam
   when the run ended. A materialized result that is no result of a script is a transient file.
 - A refresh runs every producer anew and writes its result the same way.
 
-The run pins every file it writes or reads until it settled, then it removes its transient files. The runtime keeps
+The run pins every file it writes or reads until it ended, then it removes its transient files. The runtime keeps
 the pins of a run by their ids and releases them through `results.release` (`workbook_run/engine.rs`), the platform
 only maps an id to the release of its pin (`query/result_pins.ts`) and releases the pins that are left when the runtime
 is destroyed. Transient files that a closed window left behind are nobody's pins any more, the next listing in any
@@ -308,7 +308,7 @@ to the archive, e.g. to hand a slow dashboard with its data to someone without a
 is a table of its own, `workbook_result_<id>.parquet`, and a row of `workbook_results` names its script, the key and
 the generation of its file and its table (`script_name`, `cache_key`, `generation`, `table_name`, see
 `workbook_tables.md`). The export takes the file of
-every script, also an outdated one: it is what the card shows. It retains the files until the archive holds them. A
+every script, also an outdated one: it is what the card shows. It pins the files until the archive holds them. A
 file that is gone once it is pinned, or that can't be read, is no stored result: the archive leaves it out and the log
 names it. `withStoredResult` resolves with null for such a file.
 

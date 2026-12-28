@@ -58,7 +58,7 @@ pub fn run_connection_label(params: &ConnectionParams) -> String {
 /// What happened to a script that a run reports
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReportedScriptOutcome {
-    /// It ran or the cache served its result
+    /// It ran or the run reused its stored result
     Ok,
     /// A statement of it failed
     Failed,
@@ -95,7 +95,7 @@ pub struct RunEnd {
 pub struct RunReportEnd {
     /// The error of the run itself, e.g. a script that can't be planned; a failed script reports its own
     pub run_error: Option<String>,
-    /// The scripts that the run reports and that didn't settle, with the reason
+    /// The scripts that the run reports and that have no outcome, with the reason
     pub not_run: Vec<(String, String)>,
     pub ok: u32,
     pub failed: u32,

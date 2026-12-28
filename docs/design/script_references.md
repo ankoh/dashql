@@ -121,12 +121,12 @@ core runtime): they analyze every script, publish the declarations into the cata
 script, or the target with what it needs. The plan checks the scripts and gives the result keys. A script whose stored
 result has its reusable key doesn't run unless it follows a script that runs: a script whose nodes follow a node of a
 script that runs, by an edge of the plan, runs too, whether its result is stored or not. Otherwise its stored result is
-reused and the run plans the other scripts again with the reused scripts as `materialized`: a plan of the workbook
+reused and the run plans the other scripts again without them (`RunPlanRequest.reused`): a plan of the workbook
 leaves them out, a plan of targets drops the reused targets. A script that inlines a reused script still runs its query,
 a script that scans it reads the stored file. The stored result of a script whose connection can't run counts as reused
 whatever its key (`workbook_results.md`, Reuse): a script on the embedded Hyper that references a Trino script scans its
 stored file while Trino is out of reach. A refresh (`refresh` of `runWorkbook` and `runScript`) reuses no stored results
-and runs every script of the plan. The run (`run_graph`) starts a node once its predecessors are done, at most
+and runs every script of the plan. The run (`run_statements`) starts a node once its predecessors are done, at most
 `RunHost::max_concurrent_queries` nodes of a connection run at once (four for a Hyper server and the Salesforce
 connections, one otherwise), and nodes of different connections run side by side. The files of a run are the stored
 results of the workbook (`results` of the platform, `workbook_results.md`), the mount prefix of the plan is the mount of
@@ -134,9 +134,9 @@ the results of the workbook, `/mnt/external/results/<workbook>`. The host names 
 (`materialization_file` of the planner request): a result that a run materializes is the new file of its script,
 `<script>.<key>.<gen>.parquet`, a transient file without a key. The terminal node of a materialized script runs on its
 own connection, the host loads its result into the compute Hyper and writes it with `COPY ... TO '<prefix>/<file>'`
-before the nodes that scan it start (`mount_pin`, `mount_write` of the run host). A scan reads the byte ranges it needs
+before the nodes that scan it start (`pin_file`, `write_file` of the run host). A scan reads the byte ranges it needs
 from disk, nothing of a file is held in memory. The run pins every file it writes or reads, so other windows leave them
-alone, and keeps the pins itself. Once it settled, a failed run after its running statements ended, it releases them;
+alone, and keeps the pins itself. Once it ended, a failed run after its running statements ended, it releases them;
 the files of scripts stay with the workbook, the transient files are removed (`results.remove`). The terminal query of a
 script that runs stores its result as the new file of the script.
 
@@ -173,7 +173,7 @@ downstream of it. When the key is reusable, i.e. the script and the scripts it r
 materialized script whose stored result has its key is reused instead of running (`materialized` of
 the plan): the plan scans the file of the script. The stored result of the script is reused when nothing it follows
 runs. Every other materialized script runs and writes its result as the new file of the script, named when the run
-planned, as a transient file without a key (`mount_file_name` of the run host). A refresh of a script reuses no stored results: the script and
+planned, as a transient file without a key (`new_file_name` of the run host). A refresh of a script reuses no stored results: the script and
 every script of its plan run, their results replace the stored ones.
 
 ## The Shell

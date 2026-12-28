@@ -82,7 +82,7 @@ pub struct WorkbookRunState {
     pub active_statement_index: Option<u32>,
     pub active_statement_count: Option<u32>,
     pub error: Option<String>,
-    /// The scripts that the run left out: their connection can't run or could not be set up, they have no cached
+    /// The scripts that the run left out: their connection can't run or could not be set up, they have no stored
     /// result or follow a script that runs on such a connection
     pub skipped_scripts: usize,
     pub skipped_files: Vec<String>,
@@ -241,7 +241,7 @@ impl WorkbookRunFailure {
 pub enum WorkbookScriptRunEvent {
     /// It runs once the scripts that it follows in the plan are done, by their files
     Planned { follows: Vec<String> },
-    /// The cache served its result instead of its connection
+    /// The run reuses its stored result
     Cached { key: String, query_id: u64 },
     /// It doesn't run: its connection can't run or could not be set up, or it follows a script that doesn't run
     Skipped { reason: String },
@@ -263,7 +263,7 @@ impl WorkbookScriptRunEvent {
     pub fn of(event: &ScriptEvent) -> (Self, wasm_bindgen::JsValue) {
         let view = match event {
             ScriptEvent::Planned { follows } => WorkbookScriptRunEvent::Planned { follows: follows.clone() },
-            ScriptEvent::Cached { key, query_id } => {
+            ScriptEvent::Reused { key, query_id } => {
                 WorkbookScriptRunEvent::Cached { key: key.clone(), query_id: *query_id }
             }
             ScriptEvent::Skipped { reason, .. } => WorkbookScriptRunEvent::Skipped { reason: reason.clone() },
@@ -392,7 +392,7 @@ pub struct ReportedNotRun {
 pub struct RunReportEnd {
     /// The error of the run itself, e.g. a script that can't be planned; a failed script reports its own
     pub run_error: Option<String>,
-    /// The scripts that the run reports and that didn't settle, with the reason
+    /// The scripts that the run reports and that have no outcome, with the reason
     pub not_run: Vec<ReportedNotRun>,
     pub ok: u32,
     pub failed: u32,

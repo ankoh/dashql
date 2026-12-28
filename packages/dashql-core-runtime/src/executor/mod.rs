@@ -230,7 +230,7 @@ pub enum QueryEvent {
     /// The query was cancelled
     Cancelled { failure: QueryFailure, metrics: Option<QueryExecutionMetrics> },
     /// The result is the stored result of its script, read from its file or written to it
-    CacheRecorded { served_from_cache: bool },
+    StoredResult { read_from_file: bool },
     /// The statement may have changed relations of the connection
     TouchRelations,
     /// The result arrived, `elapsed_ms` after the query was sent
@@ -392,7 +392,7 @@ impl<H: ExecutorHost> QueryExecutor<H> {
         &self.host
     }
 
-    /// Run a query of a run, a run whose token was cancelled before ends as cancelled. The future settles once the
+    /// Run a query of a run, a run whose token was cancelled before ends as cancelled. The future ends once the
     /// query ended, the analysis of its result and a write of its stored result may still run and hold the run.
     pub fn execute(&self, request: QueryRequest, run: Rc<H::Run>) -> impl Future<Output = QueryOutcome> + 'static {
         let task = QueryTask { host: self.host.clone(), state: self.state.clone(), run, request };
@@ -424,7 +424,7 @@ struct ResultSummary {
     /// Does the query have a result table?
     has_table: bool,
     /// Was it read from the file of its stored result?
-    served_from_cache: bool,
+    read_from_file: bool,
 }
 
 impl<H: ExecutorHost> QueryTask<H> {
@@ -475,14 +475,14 @@ impl<H: ExecutorHost> QueryTask<H> {
                 return QueryOutcome::Rejected(failure);
             }
         };
-        if !summary.served_from_cache {
+        if !summary.read_from_file {
             self.touch_relations();
         }
         // The query is done once its result is there, the analysis follows it
         if summary.has_table && self.request.analyze_results {
             self.analyze();
         }
-        if !summary.served_from_cache && self.request.publish_results {
+        if !summary.read_from_file && self.request.publish_results {
             self.store_result(summary.has_table);
         }
         self.report(QueryEvent::Succeeded);
@@ -523,7 +523,7 @@ impl<H: ExecutorHost> QueryTask<H> {
         self.report(QueryEvent::Timing { elapsed_ms: self.host.now() - started_at });
         let Some(end) = end else {
             self.log(LogLevel::Warn, "Query returned no results", self.query_details());
-            return Ok(ResultSummary { has_table: false, served_from_cache: false });
+            return Ok(ResultSummary { has_table: false, read_from_file: false });
         };
         let mut stream_metrics = end.metrics;
         let table = if self.request.publish_results {
@@ -549,10 +549,10 @@ impl<H: ExecutorHost> QueryTask<H> {
         details.push(("dataBytesReceived".to_string(), stream_metrics.total_data_bytes_received.to_string()));
         self.log(LogLevel::Info, "Executed query", details);
         let Some(table) = table else {
-            return Ok(ResultSummary { has_table: false, served_from_cache: false });
+            return Ok(ResultSummary { has_table: false, read_from_file: false });
         };
         self.report(QueryEvent::ReceivedAllBatches { rows: table.rows, metrics: stream_metrics });
-        Ok(ResultSummary { has_table: true, served_from_cache: false })
+        Ok(ResultSummary { has_table: true, read_from_file: false })
     }
 
     /// Read the file of a stored result, none for a query that runs. A query whose file is gone or
@@ -584,8 +584,8 @@ impl<H: ExecutorHost> QueryTask<H> {
         self.log(LogLevel::Info, "Read a stored result", details);
         let metrics = QueryExecutionMetrics::default();
         self.report(QueryEvent::ReceivedAllBatches { rows: table.rows, metrics });
-        self.report(QueryEvent::CacheRecorded { served_from_cache: true });
-        Ok(Some(ResultSummary { has_table: true, served_from_cache: true }))
+        self.report(QueryEvent::StoredResult { read_from_file: true });
+        Ok(Some(ResultSummary { has_table: true, read_from_file: true }))
     }
 
     /// Analyze the result on the compute database after the query, the query doesn't wait for it. The analysis starts
@@ -638,7 +638,7 @@ impl<H: ExecutorHost> QueryTask<H> {
             };
             if let Some(write) = write {
                 match write.await {
-                    Ok(()) => host.report(&run, QueryEvent::CacheRecorded { served_from_cache: false }),
+                    Ok(()) => host.report(&run, QueryEvent::StoredResult { read_from_file: false }),
                     Err(error) => log(LogLevel::Warn, "Failed to store the result of a script", &error),
                 }
             }

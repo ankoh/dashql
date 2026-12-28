@@ -398,7 +398,7 @@ impl RunTelemetry {
                 bump(&self.counts.not_run);
                 return;
             }
-            ScriptEvent::Cached { .. } => {
+            ScriptEvent::Reused { .. } => {
                 bump(&self.counts.cached);
                 attributes.insert("cached".into(), true.into());
                 (TelemetryOutcome::Ok, None)
@@ -438,7 +438,7 @@ impl RunTelemetry {
     }
 
     /// The runtime shuts down and stopped the run: the scripts that started and the run end as cancelled now, so that
-    /// the flush of the shutdown writes their events. The run settles later, when the platform calls fail.
+    /// the flush of the shutdown writes their events. The run ends later, when the platform calls fail.
     pub fn stop(&self) {
         let started: Vec<(String, Option<&'static str>)> =
             self.scripts.borrow().iter().map(|(file, (_, connector))| (file.clone(), *connector)).collect();

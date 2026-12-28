@@ -234,7 +234,7 @@ pub struct QueryExecutionState {
     /// The result table, a finished query keeps it only while it is the latest result of a query of the user
     pub result_table: Option<QueryResultTable>,
     /// Was the result read from the stored result of its script instead of the backend?
-    pub served_from_cache: bool,
+    pub read_from_file: bool,
     /// The revision of the execution, it changes with every change
     pub revision: u64,
 }
@@ -262,7 +262,7 @@ impl QueryExecutionState {
             error: None,
             latest_progress_update: None,
             result_table: None,
-            served_from_cache: false,
+            read_from_file: false,
             revision: 0,
         }
     }
@@ -506,14 +506,14 @@ impl QueryExecutionHistory {
     }
 
     /// The result of an active or a finished query is the stored result of its script: it was written to its file, which
-    /// ends after the query, or read from it (`served_from_cache`)
-    pub fn stored_result(&mut self, query_id: QueryId, served_from_cache: bool) -> QueryExecutionOutcome {
+    /// ends after the query, or read from it (`read_from_file`)
+    pub fn stored_result(&mut self, query_id: QueryId, read_from_file: bool) -> QueryExecutionOutcome {
         let query = match self.queries_active.get_mut(&query_id) {
             Some(query) => Some(query),
             None => self.queries_finished.get_mut(&query_id),
         };
         let Some(query) = query else { return QueryExecutionOutcome::default() };
-        query.served_from_cache = served_from_cache;
+        query.read_from_file = read_from_file;
         query.revision = next_revision();
         self.revision = next_revision();
         QueryExecutionOutcome { changed: true, ..Default::default() }

@@ -14,7 +14,7 @@ use crate::runtime::results;
 
 /// A statement that is ready to run
 #[derive(Default)]
-pub(crate) struct PlannedStatement {
+pub(crate) struct ShellStatement {
     /// The text to run, none for a statement that reads nothing of the workbook and runs as written
     pub(crate) text: Option<String>,
     /// The pins of the stored results that the text scans, released once it ran
@@ -29,8 +29,8 @@ impl Runs {
         workbook_id: String,
         connection_id: String,
         text: String,
-    ) -> Result<PlannedStatement, HostError> {
-        let mut planned = PlannedStatement::default();
+    ) -> Result<ShellStatement, HostError> {
+        let mut planned = ShellStatement::default();
         match self.plan_statement_files(&workbook_id, &connection_id, &text, &mut planned.pins).await {
             Ok(text) => {
                 planned.text = text;
@@ -59,7 +59,7 @@ impl Runs {
         // The scripts may have changed since their last analysis
         let analyzed = workbook.try_borrow_mut().map_err(|_| busy(()))?.analyze_outdated_scripts();
         if analyzed {
-            self.workbooks.settle_run(workbook_id, Vec::new(), true);
+            self.workbooks.publish_run_changes(workbook_id, Vec::new(), true);
         }
         let prefix = results_mount_path(workbook_id);
         let plan = |files: &[(u32, String)]| {
@@ -76,11 +76,11 @@ impl Runs {
             };
             let mut files = Vec::with_capacity(scripts.len());
             for (index, script) in scripts {
-                let retained = match self.platform.has_results() {
-                    true => results::retain(&self.platform, workbook_id, &script).await?,
+                let stored = match self.platform.has_results() {
+                    true => results::pin_result(&self.platform, workbook_id, &script).await?,
                     false => None,
                 };
-                let Some((pin, result)) = retained else {
+                let Some((pin, result)) = stored else {
                     return Err(HostError::new(format!(
                         "{script} runs on another connection and has no stored result yet, run it first"
                     )));

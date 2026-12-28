@@ -168,12 +168,12 @@ fn records_the_stored_results_of_active_and_finished_queries() {
     let revision = history.active(1).unwrap().revision;
     assert!(history.stored_result(1, false).changed);
     let active = history.active(1).unwrap();
-    assert!(!active.served_from_cache && active.revision > revision);
+    assert!(!active.read_from_file && active.revision > revision);
 
     // The write of a result ends after its query
     finish(&mut history, 1);
     history.stored_result(1, true);
-    assert!(history.finished(1).unwrap().served_from_cache);
+    assert!(history.finished(1).unwrap().read_from_file);
 }
 
 #[test]

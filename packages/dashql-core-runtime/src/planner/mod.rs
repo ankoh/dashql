@@ -153,7 +153,7 @@ pub enum PlanScope<'a> {
     Tolerant,
 }
 
-/// A plan request
+/// A plan request. A session of the planner is a workbook: its scripts in feed order with their connections.
 #[derive(Clone, Copy)]
 pub struct SessionPlanRequest<'a> {
     /// The connections
