@@ -34,7 +34,7 @@ const dependencies = {
 } as unknown as ScriptEditorDependencies;
 
 describe('ScriptEditor', () => {
-    const runtime = fakeRuntime({ dispatch: () => ({ ok: true, changed: false, error: null, id: null, settled: Promise.resolve() }) });
+    const runtime = fakeRuntime({ dispatch: () => ({ ok: true, changed: false, error: null, id: null }) });
     let container: HTMLDivElement;
     let root: Root;
 

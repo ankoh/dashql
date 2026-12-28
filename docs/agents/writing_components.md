@@ -57,7 +57,7 @@ a model.
 | Layer | Where | Knows |
 |---|---|---|
 | Components | `@akohn/dashql-react/components/...`, or the app, e.g. `workbook/feed/script_card.tsx` | A model, plain props, `useHost()`, slots. No import of the runtime |
-| Models | `@akohn/dashql-react/models/...` (`packages/dashql-react/src/models/`) | The views, the actions of a target, the commands of the facade, `settled` |
+| Models | `@akohn/dashql-react/models/...` (`packages/dashql-react/src/models/`) | The views, the actions of a target, the commands of the facade |
 | Runtime | `@akohn/dashql/runtime`, the core module | Everything else |
 
 A model is an interface with a hook that implements it over the runtime:
@@ -72,7 +72,7 @@ Each has a fake in `@akohn/dashql-react/testing/fake_models`, `mockTableComputat
 gives a fake computation its view. What a component derives from a model is a function of the component, e.g. the rows
 of a result (`resultRowCount` and `useResultRowCounts` of `components/query_result/query_result_toolbar`) or the rows
 that a card reads (`useResultRows` of `components/visualization/result_rows`). An operation that changes state resolves
-once the store shows the change (`settled` of the dispatch), and the component renders with a new model right after. A
+once the store shows the change, and the component renders with a new model right after. A
 model is the state of one render: the object a handler holds doesn't change after an `await`, the next render brings the
 new one. The operations of a script model keep their identity while the script keeps its key, so a memoized part of a
 component that takes them and the parts of the model it shows doesn't render with every keystroke, e.g. the result of

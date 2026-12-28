@@ -1,6 +1,5 @@
 import * as React from 'react';
 
-import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { embeddedConnection } from '../../connections/embedded_connection.js';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 
@@ -14,12 +13,11 @@ export type ConnectionDetach = (connectionId: string) => Promise<void>;
 export function useDetachConnection(): ConnectionDetach {
     const runtime = useRuntime();
     return React.useCallback(async (connectionId: string) => {
-        const connections = runtime.store.all('connection') as ReadonlyMap<string, ConnectionState>;
+        const connections = runtime.store.all('connection');
         const others = [...connections.values()].filter(other => other.connectionId !== connectionId);
         const embedded = embeddedConnection(others, (connection, id) => runtime.createConnection(connection, id));
-        for (const workbookId of runtime.connection(connectionId)?.workbooks ?? []) {
+        for (const workbookId of runtime.store.get('connection', connectionId)?.workbooks ?? []) {
             runtime.dispatch({ workbook: workbookId }, { kind: 'detachConnection', value: { from: connectionId, into: embedded.connectionId } });
         }
-        runtime.flush();
     }, [runtime]);
 }

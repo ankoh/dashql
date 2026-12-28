@@ -42,7 +42,7 @@ export function useInvalidWorkbooks(): InvalidWorkbooks {
 export function useCreateWorkbook(): (connectionId: string, name: string, ephemeral: boolean) => WorkbookScripts {
     const runtime = useRuntime();
     return React.useCallback((connectionId: string, name: string, ephemeral: boolean) => {
-        const connectorType = runtime.connection(connectionId)?.connectorType as ConnectorType | undefined;
+        const connectorType = runtime.store.get('connection', connectionId)?.connectorType as ConnectorType | undefined;
         const originalFileName = connectorType == null ? undefined : CONNECTOR_INFOS[connectorType]?.names.fileShort;
         return runtime.createWorkbook(connectionId, name, ephemeral, originalFileName);
     }, [runtime]);

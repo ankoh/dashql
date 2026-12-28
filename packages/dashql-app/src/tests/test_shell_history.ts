@@ -22,7 +22,7 @@ export function testShellHistory(dql: core.DashQL, connectionId: string = 'shell
         connectionId,
         queries: () => {
             runtime.flush();
-            const connection = runtime.connection(connectionId);
+            const connection = runtime.store.get('connection', connectionId);
             return [...connection?.queriesFinishedOrdered ?? [], ...connection?.queriesActiveOrdered ?? []]
                 .map(queryId => runtime.store.get('query', queryId))
                 .filter((query): query is QueryExecutionState => query != null);

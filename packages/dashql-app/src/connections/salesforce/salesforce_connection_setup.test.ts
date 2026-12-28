@@ -83,7 +83,7 @@ for (const connector of [ConnectorType.SALESFORCE_DATA_CLOUD, ConnectorType.DBCO
             ? [{ path: `hyper.cloud:${databaseName ?? 'default'}`, alias: 'lakehouse' }]
             : []);
         expect(outcome).toMatchObject({ status: 'failed' });
-        const state = runtime.connection('salesforce')!;
+        const state = runtime.store.get('connection', 'salesforce')!;
         expect(state.connectionHealth).toBe(ConnectionHealth.FAILED);
         // The connection holds no channel of the platform
         expect(state.details.channel).toBeNull();
@@ -102,7 +102,7 @@ describe('the setup of Salesforce', () => {
     it('fails without the redirect page of the config', async () => {
         const runtime = create(ConnectorType.SALESFORCE_DATA_CLOUD);
         expect(await runtime.setupConnection('salesforce')).toMatchObject({ status: 'failed', message: expect.stringMatching(/oauth redirect/i) });
-        expect(runtime.connection('salesforce')!.connectionHealth).toBe(ConnectionHealth.FAILED);
+        expect(runtime.store.get('connection', 'salesforce')!.connectionHealth).toBe(ConnectionHealth.FAILED);
         runtime.destroy();
     });
 
@@ -111,7 +111,7 @@ describe('the setup of Salesforce', () => {
         const setup = runtime.setupConnection('salesforce', { oauthRedirect: 'https://dashql.app/oauth.html' });
         runtime.module.cancelSetup('salesforce');
         expect(await setup).toMatchObject({ status: 'cancelled' });
-        expect(runtime.connection('salesforce')!.connectionHealth).not.toBe(ConnectionHealth.ONLINE);
+        expect(runtime.store.get('connection', 'salesforce')!.connectionHealth).not.toBe(ConnectionHealth.ONLINE);
         runtime.destroy();
     });
 });
@@ -153,7 +153,7 @@ describe('the mock of Salesforce of the config', () => {
         expect(outcome).toMatchObject({ status: 'succeeded' });
         expect(offline.fetch).not.toHaveBeenCalled();
         expect(flow.authorizeWithRedirectPage).not.toHaveBeenCalled();
-        const state = runtime.connection('salesforce')!;
+        const state = runtime.store.get('connection', 'salesforce')!;
         expect(state.connectionHealth).toBe(ConnectionHealth.ONLINE);
 
         // The view summarizes the tokens, the runtime hands them out on request
@@ -170,12 +170,12 @@ describe('the mock of Salesforce of the config', () => {
 
         // The catalog loader fetches the metadata of the mock
         runtime.module.runCatalogLoader(true);
-        await vi.waitFor(() => expect(runtime.connection('salesforce')!.catalogUpdates.tasksFinished.length).toBeGreaterThan(0));
-        expect(runtime.connection('salesforce')!.catalogUpdates.tasksFinished.every(task => task.error == null)).toBe(true);
+        await vi.waitFor(() => expect(runtime.store.get('connection', 'salesforce')!.catalogUpdates.tasksFinished.length).toBeGreaterThan(0));
+        expect(runtime.store.get('connection', 'salesforce')!.catalogUpdates.tasksFinished.every(task => task.error == null)).toBe(true);
 
         // A reset forgets the tokens and the OAuth flow, the view and the secrets show none
         runtime.dispatch({ connection: 'salesforce' }, { kind: 'resetConnection' });
-        const reset = runtime.connection('salesforce')!;
+        const reset = runtime.store.get('connection', 'salesforce')!;
         expect(reset.details.connector.kind === 'salesforce' ? reset.details.connector.oauthState : 'other').toBeNull();
         expect(runtime.module.revealConnectionSecrets('salesforce')).toMatchObject({ coreAccessToken: null, dataCloudAccessToken: null });
         runtime.destroy();
@@ -200,8 +200,8 @@ describe('the mock of Salesforce of the config', () => {
         expect(offline.fetch).not.toHaveBeenCalled();
 
         runtime.module.runCatalogLoader(true);
-        await vi.waitFor(() => expect(runtime.connection('dbcom')!.catalogUpdates.tasksFinished.length).toBeGreaterThan(0));
-        expect(JSON.stringify(runtime.connection('dbcom')!.catalogUpdates.tasksFinished.flatMap(task => task.error ?? []))).toBe('[]');
+        await vi.waitFor(() => expect(runtime.store.get('connection', 'dbcom')!.catalogUpdates.tasksFinished.length).toBeGreaterThan(0));
+        expect(JSON.stringify(runtime.store.get('connection', 'dbcom')!.catalogUpdates.tasksFinished.flatMap(task => task.error ?? []))).toBe('[]');
         // The entity of the metadata is a table of the attached database
         expect(runtime.catalogRelationsFile('dbcom')).toContain('Account__dlm');
         runtime.destroy();

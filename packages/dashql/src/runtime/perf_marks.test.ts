@@ -51,9 +51,12 @@ describe('the perf marks', () => {
         const workbook = rt.createWorkbook(connection.connectionId, 'Marks', false);
         rt.flush();
         perfMarks.setEnabled(true);
+        // The dispatch flushes the store, the flush that it scheduled has nothing left to do: the planner derives once
         const created = rt.dispatch({ workbook: workbook.workbookId }, { kind: 'createScript', value: { text: 'select 1', base: 'a' } });
-        rt.flush();
+        await Promise.resolve();
         const recorded = names();
+        expect(recorded.filter(name => name === 'store:flush')).toHaveLength(1);
+        expect(recorded.filter(name => name === 'planner:derive')).toHaveLength(1);
         expect(recorded).toEqual(expect.arrayContaining([
             'runtime:dispatch', 'store:flush', 'store:takeChanges', 'store:views',
             'planner:derive', 'planner:plan', 'planner:references', 'planner:dataflow', 'planner:inputs',

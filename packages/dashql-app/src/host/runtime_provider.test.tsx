@@ -55,7 +55,7 @@ describe('the runtime of the app', () => {
             await new Promise(resolve => setTimeout(resolve, 10));
             expect(runtimes.size).toBe(1);
             expect(current!.destroyed).toBe(false);
-            expect(current!.connection('none')).toBeNull();
+            expect(current!.store.get('connection', 'none')).toBeNull();
         } finally {
             act(() => root.unmount());
             container.remove();

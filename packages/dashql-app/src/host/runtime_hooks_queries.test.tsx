@@ -89,7 +89,7 @@ function Capture(props: { database: (runtime: Runtime) => Promise<void>; capture
     const createDatabase = React.useEffectEvent(props.database);
     React.useEffect(() => {
         void (async () => {
-            if (runtime.connection(CONNECTION_ID) == null) await createDatabase(runtime);
+            if (runtime.store.get('connection', CONNECTION_ID) == null) await createDatabase(runtime);
             setCreated(true);
         })();
     }, [runtime]);

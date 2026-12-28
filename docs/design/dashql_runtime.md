@@ -241,7 +241,7 @@ A parent lists the ids of its children, not their revisions: a keystroke changes
    paint before it works without a break; a refreshed token of a connection; and the releases of handles. Everything else is urgent: actions, setups, workbooks, the runs (a
    new phase, e.g. the start and the end of a run, their holds and waiting inputs), the storage.
 2. The store flushes at the end of the task when urgent, before the next frame otherwise (`RuntimeStore.changed` over
-   the `UpdateScheduler`). `flush()` flushes at once, e.g. for the commands of an agent and the tests.
+   the `UpdateScheduler`). `flush()` flushes at once, e.g. after a dispatch.
 3. `takeChanges()` returns the marked slices, `{ kind, id, revision }` with a null revision for a slice that is gone,
    and the effects on handles (`runtime/changes.rs` of the bindings). A marked slice moves: a script, a query, a
    computation, a run and the storage with the revision of their object, which tells the objects of a mark that
@@ -263,13 +263,17 @@ failed is logged as an error and the store keeps the views that it has, it is no
 same holds for a projection that throws and a kind whose views can't be read: the store logs the error and keeps the
 previous views until the slices change again.
 
-Actions apply at once, views follow with the flush: a read right after a dispatch sees the last flush, a read after its
-`settled` sees the action. The commands of the facade that wait for the state of the module flush the store once they
-settled (`settled` of `runtime.ts`): `analyzeTable`, `saveConnection`, `retrySave`, `replaceConnections`,
+A dispatch flushes the store before it returns if the action changed something, so a read after it sees the action, and
+the flush that the action scheduled is skipped. The planner derives once per action, as it does once per pause of the
+typing: the events of an editor (`applyEditorEvent`) are no actions, they wait for the scheduled flush, and so does what
+showing a script analyzes (`showScript` changes nothing by itself). A dispatch of a subscriber of the store, within a
+flush, doesn't flush again: its views follow at the end of the task. No component dispatches while it renders, the flush
+would update others meanwhile. The commands of the facade that wait for the module flush the store once they are done
+(`settled` of `runtime.ts`): `analyzeTable`, `saveConnection`, `retrySave`, `replaceConnections`,
 `setupConnection`, `settleCatalog`, `restore`, `restoreWorkbook`, `deleteInvalidWorkbook`, `removeWorkbook`,
 `attachFiles`, `renameAttachment`, `detachFile`, `refreshAttachments`, `runWorkbook`, `runScript`, `commitImport`,
 `duplicateWorkbook` and `relocateWorkbook`.
-`createConnection`, `createWorkbook` and `deleteWorkbook` flush right after their action. The others, e.g. `execute`,
+`closeSession` flushes as well. The others, e.g. `execute`,
 `cancel`, `authenticateSalesforce`, the exports and `readImport`, leave the views to the next flush.
 
 ### The store and its projections
@@ -309,7 +313,7 @@ A new view kind:
 ### Dispatch
 
 ```ts
-runtime.dispatch<T extends Target>(target: T, action: ActionOf<T>): Settled
+runtime.dispatch<T extends Target>(target: T, action: ActionOf<T>): DispatchOutcome
 ```
 
 - **Targets**: `{ workbook: id }`, `{ connection: id }`, `{ computation: tableId }` or `'app'`
@@ -320,11 +324,9 @@ runtime.dispatch<T extends Target>(target: T, action: ActionOf<T>): Settled
   with the union of its target, so an action of another target is a type error in TypeScript and a malformed action in
   the module. They are synchronous changes of state, e.g. `createScript`, `setScriptText`, `showScript`, `setDraft`,
   `resetConnection`, `orderBy`. The queries run with `execute`, never by actions.
-- **The outcome** is `{ ok, changed, error, id, settled }` (`Settled` of `runtime.ts`, over `DispatchOutcome`): `id`
-  names what the action created (a workbook, a connection, the key of a script). A failed action leaves the state as it
-  was; the runtime logs every refused action as a warning. `settled` resolves once the store took the changes of the
-  action (`RuntimeStore.afterFlush`), so a read after it sees them unless a task held the slice; it resolves at once
-  when the action changed nothing, and for a destroyed runtime.
+- **The outcome** is `{ ok, changed, error, id }` (`DispatchOutcome`): `id` names what the action created (a workbook, a
+  connection, the key of a script). A failed action leaves the state as it was; the runtime logs every refused action
+  as a warning. An action that changed something flushes the store before `dispatch` returns, so the next read sees it.
 - **Never throws.** A malformed target or action and a refused action are a failed outcome, and so is a dispatch after
   `destroy`.
 
@@ -361,7 +363,7 @@ is a typed method with its contract rather than a generated table, the app reads
 | `previewResult` | The first rows of an analyzed result as Arrow IPC, read from its data frame, e.g. for the table of the shell; waits for the import of an analysis that runs, not for its summaries, and reads again when its computation changed while it ran |
 | `readResultRows` | A window of the rows that the grid of an analyzed result shows, filtered, searched and ordered by the core, with the count of the rows that show (`docs/wip/result_windows.md`); reads like `previewResult` |
 | `execute`, `cancel`, `watchProfile` | Run a query on a connection, cancel it, show its profile; `queryCommands` of the options stand in for them |
-| `createConnection`, `connection`, `catalog`, `channel`, `saveConnection`, `retrySave`, `replaceConnections`, `connectionUsage` | Connections and their saves; `replaceConnections` moves the workbooks of connections to another one, writes their files and names the replaced connections that are dead (`ConnectionReplacement` of the registry), the app deletes those; `connectionUsage` counts the workbooks that use a connection and those that keep it, and says whether the user may delete it (`ConnectionRegistry::usage`): ephemeral workbooks and previews don't count, every workbook keeps the embedded Hyper |
+| `createConnection`, `catalog`, `channel`, `saveConnection`, `retrySave`, `replaceConnections`, `connectionUsage` | Connections and their saves; `replaceConnections` moves the workbooks of connections to another one, writes their files and names the replaced connections that are dead (`ConnectionReplacement` of the registry), the app deletes those; `connectionUsage` counts the workbooks that use a connection and those that keep it, and says whether the user may delete it (`ConnectionRegistry::usage`): ephemeral workbooks and previews don't count, every workbook keeps the embedded Hyper |
 | `setupConnection`, `cancelSetup`, `authenticateSalesforce`, `refreshCatalog` | Setups, the login of the shell and refreshes of catalogs |
 | `openSession`, `closeSession`, `settleCatalog` | The session of the shell on a connection, see [Catalogs and sessions](#catalogs-and-sessions) |
 | `createWorkbook`, `deleteWorkbook`, `removeWorkbook`, `applyEditorEvent`, `attachTableParameters` | Workbooks and editors; `deleteWorkbook` drops a workbook with its run and the computations of the results of its queries, `removeWorkbook` deletes its files first and keeps it when that fails |

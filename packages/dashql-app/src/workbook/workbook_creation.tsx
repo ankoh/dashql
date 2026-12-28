@@ -35,7 +35,7 @@ export function useEphemeralWorkbook(): (database: ConnectionState) => WorkbookS
         const existing = [...runtime.store.all('workbook').values()].find(workbook => workbook.ephemeral);
         if (existing == null) return allocate(database.connectionId, EPHEMERAL_WORKBOOK_NAME, true);
         const current = existing.nextScriptConnectionId ?? null;
-        const currentLinked = current == null ? false : runtime.connection(current)?.hyperLink ?? false;
+        const currentLinked = current == null ? false : runtime.store.get('connection', current)?.hyperLink ?? false;
         if (current !== database.connectionId && (getHyperLinkTabState().current === database.connectionId || currentLinked)) {
             runtime.dispatch({ workbook: existing.workbookId }, { kind: 'setPendingConnection', value: { connectionId: database.connectionId } });
         }
@@ -48,7 +48,7 @@ export function useEnsureEphemeralWorkbook(): () => WorkbookScripts | null {
     const runtime = useRuntime();
     const ephemeralWorkbook = useEphemeralWorkbook();
     return React.useCallback(() => {
-        const connections = runtime.store.all('connection') as ReadonlyMap<string, ConnectionState>;
+        const connections = runtime.store.all('connection');
         const embedded = findEmbeddedConnection(connections.values());
         if (embedded == null) return null;
         const allocate = runtime.createConnection.bind(runtime);

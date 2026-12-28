@@ -98,7 +98,7 @@ describe('durable connection drafts', () => {
             // Nothing of the workbook waits, is held or failed
             expect(await writer.flushWorkbook(TEST_WORKBOOK_ID)).toBe(true);
             appRuntime.flush();
-            expect(appRuntime.connection(TEST_CONNECTION_ID)?.connectionHealth).toBe(ConnectionHealth.NOT_STARTED);
+            expect(appRuntime.store.get('connection', TEST_CONNECTION_ID)?.connectionHealth).toBe(ConnectionHealth.NOT_STARTED);
         } finally {
             act(() => root.unmount());
         }
@@ -115,7 +115,7 @@ describe('durable connection drafts', () => {
         let draft: ConnectionParams | undefined;
         function Harness() {
             appRuntime = useRuntime();
-            draft = (useConnection(TEST_CONNECTION_ID) as ConnectionState | null)?.paramsDraft ?? undefined;
+            draft = useConnection(TEST_CONNECTION_ID)?.paramsDraft ?? undefined;
             dispatch = action => appRuntime.dispatch({ connection: TEST_CONNECTION_ID }, action);
             [form, edit] = useConnectionDraftForm(TEST_CONNECTION_ID,
                 params => buildHyperConnectionPageState(params && 'hyper' in params ? params.hyper as Parameters<typeof buildHyperConnectionPageState>[0] : undefined),

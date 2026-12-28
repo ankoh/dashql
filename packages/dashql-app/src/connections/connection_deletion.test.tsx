@@ -90,14 +90,14 @@ for (const [name, newConnection] of CASES) describe(`deleting a connection in it
         vi.spyOn(window, 'confirm').mockReturnValue(false);
         act(() => button()!.click());
         expect(onClose).not.toHaveBeenCalled();
-        expect(runtime.connection('source')).not.toBeNull();
+        expect(runtime.store.get('connection', 'source')).not.toBeNull();
     });
 
     it('closes the settings, detaches the workbooks and deletes the connection', async () => {
         vi.spyOn(window, 'confirm').mockReturnValue(true);
         act(() => button()!.click());
         expect(onClose).toHaveBeenCalledOnce();
-        await vi.waitFor(() => expect(runtime.connection('source')).toBeNull());
+        await vi.waitFor(() => expect(runtime.store.get('connection', 'source')).toBeNull());
         const pending = (runtime.store.get('workbook', WORKBOOK_ID) as WorkbookScripts | null)?.pendingConnectionId;
         expect(pending).toBe('embedded');
         // The last connection to the embedded Hyper stays

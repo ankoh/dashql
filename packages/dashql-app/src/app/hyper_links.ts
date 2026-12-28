@@ -58,13 +58,13 @@ export function useHyperLinks(opened: boolean): void {
         let connection: ConnectionState | null = null;
         switch (link.binding.kind) {
             case 'existing':
-                connection = runtime.connection(link.binding.connectionId);
+                connection = runtime.store.get('connection', link.binding.connectionId);
                 break;
             case 'askToReuse': {
-                const reused = runtime.connection(link.binding.connectionId);
+                const reused = runtime.store.get('connection', link.binding.connectionId);
                 if (reused != null && confirmReuse(reused, link.endpoint)) {
                     await saveConnection(reused.connectionId, link.binding.params as ConnectionParams);
-                    connection = runtime.connection(reused.connectionId);
+                    connection = runtime.store.get('connection', reused.connectionId);
                 } else {
                     connection = create(link.binding.create as ConnectionParams);
                 }

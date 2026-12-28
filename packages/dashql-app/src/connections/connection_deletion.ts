@@ -1,6 +1,5 @@
 import * as React from 'react';
 
-import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { useRuntime } from '@akohn/dashql-react/hooks';
 import { useLogger } from '../host/logger_provider.js';
 import { useConnectionLabeler } from '../workbook/connections/connection_labels.js';
@@ -18,7 +17,7 @@ export type DeleteConnection = (connectionId: string) => Promise<void>;
 export function useDeleteConnection(): DeleteConnection {
     const runtime = useRuntime();
     return React.useCallback(async (connectionId: string) => {
-        const connection = runtime.store.get('connection', connectionId) as ConnectionState | null;
+        const connection = runtime.store.get('connection', connectionId);
         if (connection == null) return;
         await Promise.all(connection.queriesActiveOrdered.map(queryId => runtime.cancel(queryId)));
         runtime.dispatch({ connection: connectionId }, { kind: 'deleteConnection' });
@@ -36,13 +35,13 @@ export function useConfirmedConnectionDeletion(): (connectionId: string) => bool
     const detachConnection = useDetachConnection();
     const deleteConnection = useDeleteConnection();
     return React.useCallback((connectionId: string) => {
-        const connection = runtime.connection(connectionId);
+        const connection = runtime.store.get('connection', connectionId);
         if (connection == null || !runtime.connectionUsage(connectionId).deletable) return false;
         if (!window.confirm(`Delete the connection "${labelOf(connection).text}"?`)) return false;
         detachConnection(connectionId)
             .then(() => deleteConnection(connectionId))
             .then(() => {
-                if (runtime.connection(connectionId) != null) logger.warn('the deleted connection is still in use', { connectionId }, LOG_CTX);
+                if (runtime.store.get('connection', connectionId) != null) logger.warn('the deleted connection is still in use', { connectionId }, LOG_CTX);
             })
             .catch(error => {
                 logger.warn('failed to delete the connection', { connectionId, error: String(error) }, LOG_CTX);

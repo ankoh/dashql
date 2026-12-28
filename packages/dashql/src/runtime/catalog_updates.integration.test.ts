@@ -41,7 +41,7 @@ describe('the catalog of a connection follows statements', () => {
 
     /// Wait until the catalog loader answered every relation that statements touched
     const settled = () => vi.waitFor(() => {
-        const updates = runtime.connection('connection')!.catalogUpdates;
+        const updates = runtime.store.get('connection', 'connection')!.catalogUpdates;
         expect([updates.touchedRelations, updates.tasksRunning]).toEqual([[], []]);
     });
     /// Run a statement with the query executor of the runtime: it tells the connection about the relations that the
@@ -87,7 +87,7 @@ describe('the catalog of a connection follows statements', () => {
 `);
         runtime = createRuntime({ logger: new TestLogger(), scheduler: TASK_UPDATE_SCHEDULER, core: dql, storage });
         await runtime.restore();
-        const state = runtime.connection('connection')!;
+        const state = runtime.store.get('connection', 'connection')!;
         expect(state.connectorType).toBe(ConnectorType.HYPER);
         // The metadata queries run on the session of the statements of the test, it sees their temporary tables
         const embedded = new EmbeddedDatabaseChannel(connection);

@@ -216,7 +216,7 @@ export const AgentProvider: React.FC<React.PropsWithChildren<{ bridge?: DashQLAg
     // The connections that the agent may use on a workbook, what the user ticked or the defaults of the workbook
     const [choices, setChoices] = React.useState<AgentConnectionChoices>(readTabChoices);
     const allowedBy = React.useCallback((choices: AgentConnectionChoices, workbook: WorkbookScripts, connectionId: string) =>
-        isAgentConnectionAllowed(connectionId, choices, workbook.connectionIds, runtime.connection(connectionId)?.embedded === true), [runtime]);
+        isAgentConnectionAllowed(connectionId, choices, workbook.connectionIds, runtime.store.get('connection', connectionId)?.embedded === true), [runtime]);
     const isConnectionAllowed = React.useCallback(
         (workbook: WorkbookScripts, connectionId: string) => allowedBy(choices, workbook, connectionId),
         [allowedBy, choices],

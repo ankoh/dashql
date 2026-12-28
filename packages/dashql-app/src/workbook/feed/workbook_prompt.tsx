@@ -145,7 +145,7 @@ export function useComposerCore(workbookId: string, connectionId: string | null)
             instance,
             catalog,
             tableParameters: { attach: session => runtime.attachTableParameters(workbookId, session) },
-            connectorType: runtime.connection(connectionId)?.connectorType as ConnectorType | undefined ?? null,
+            connectorType: runtime.store.get('connection', connectionId)?.connectorType as ConnectorType | undefined ?? null,
         };
     }, [runtime, instance, workbookId, connectionId, catalog]);
 }

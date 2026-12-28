@@ -116,7 +116,7 @@ describe('Workbook connections', () => {
     };
 
     /// The workbooks that use a connection
-    const workbooksOf = (restored: RestoredApp, connectionId: string): string[] => restored.runtime.connection(connectionId)?.workbooks ?? [];
+    const workbooksOf = (restored: RestoredApp, connectionId: string): string[] => restored.runtime.store.get('connection', connectionId)?.workbooks ?? [];
 
     describe('restoring', () => {
         it('analyzes every script in the catalog of its own connection', async () => {
@@ -155,7 +155,7 @@ describe('Workbook connections', () => {
             const restored = await restore(backend);
 
             expect(scriptOf(restored, 'remote.sql').connectionId).toBe(TRINO_ID);
-            expect(restored.runtime.connection(TRINO_ID)?.connectorType).toBe(ConnectorType.TRINO);
+            expect(restored.runtime.store.get('connection', TRINO_ID)?.connectorType).toBe(ConnectorType.TRINO);
             expect(backend.connections!.map(entry => entry.id).sort()).toEqual([HYPER_ID, TRINO_ID].sort());
         });
 
@@ -167,7 +167,7 @@ describe('Workbook connections', () => {
             expect(workbookOf(restored).connectionIds).toEqual([HYPER_ID]);
             expect(backend.workbooks.get(WORKBOOK_ID)!.connections.map(connection => connection.connectionId)).toEqual([HYPER_ID]);
             // The connection itself stays a connection of the app
-            expect(restored.runtime.connection(TRINO_ID)).not.toBeNull();
+            expect(restored.runtime.store.get('connection', TRINO_ID)).not.toBeNull();
         });
     });
 
@@ -345,7 +345,7 @@ describe('Workbook connections', () => {
             expect(scriptOf(restored, 'define.sql', importedId).connectionId).toBe(HYPER_ID);
             const remote = scriptOf(restored, 'remote.sql', importedId).connectionId;
             expect(remote).not.toBe(TRINO_ID);
-            expect(restored.runtime.connection(remote)?.connectorType).toBe(ConnectorType.TRINO);
+            expect(restored.runtime.store.get('connection', remote)?.connectorType).toBe(ConnectorType.TRINO);
             expect(restored.runtime.catalog(remote)).not.toBe(restored.runtime.catalog(TRINO_ID));
         });
 

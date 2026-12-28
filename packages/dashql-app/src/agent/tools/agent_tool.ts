@@ -1,7 +1,7 @@
 // What the tools of the agent share: the call, the page that answers it, and how a call names scripts and connections
 import * as core from '@akohn/dashql';
 
-import { ConnectionHealth, connectorInfoOf, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import { ConnectionHealth, connectorInfoOf } from '@akohn/dashql/platform/connections/connection_state';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import type { ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { WorkbookResultFiles } from '@akohn/dashql/platform/workbook/workbook_result_files';
@@ -121,7 +121,7 @@ export function scriptOf(runtime: Runtime, workbook: WorkbookScripts, name: stri
 export function allowedConnections(host: AgentToolHost, workbook: WorkbookScripts): AgentConnection[] {
     const { runtime } = host;
     return agentConnections(
-        runtime.store.all('connection') as ReadonlyMap<string, ConnectionState>,
+        runtime.store.all('connection'),
         runtime.store.get('connectionList', 'root'),
         connectionId => host.isConnectionAllowed(workbook, connectionId),
     ).allowed;
@@ -129,7 +129,7 @@ export function allowedConnections(host: AgentToolHost, workbook: WorkbookScript
 
 /// A connection in a line: its name, id, connector and whether it is set up
 export function connectionLine(host: AgentToolHost, connection: AgentConnection): string {
-    const state = host.runtime.connection(connection.connectionId);
+    const state = host.runtime.store.get('connection', connection.connectionId);
     const notes = [
         connection.embedded === true ? 'the embedded Hyper' : (state == null ? null : connectorInfoOf(state).names.displayShort),
         state?.connectionHealth === ConnectionHealth.ONLINE ? 'online' : 'not set up, the user has to connect it',
@@ -141,7 +141,7 @@ export function connectionLine(host: AgentToolHost, connection: AgentConnection)
 export async function scriptDiagnostics(runtime: Runtime, workbookId: string, scriptKey: number): Promise<{ script: ScriptData; text: string; diagnostics: AgentDiagnostic[] }> {
     const current = runtime.store.get('script', scriptKey);
     if (current?.analysisOutdated === true) {
-        await runtime.dispatch({ workbook: workbookId }, { kind: 'analyzeOutdatedScript', value: { scriptKey } }).settled;
+        runtime.dispatch({ workbook: workbookId }, { kind: 'analyzeOutdatedScript', value: { scriptKey } });
     }
     const script = runtime.store.get('script', scriptKey);
     if (script == null) fail('the script is gone');

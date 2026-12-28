@@ -32,7 +32,7 @@ export async function addTestConnection(runtime: Runtime, spec: TestConnectionSp
 
 /// Bring a connection of a test to a health with a setup of the runtime, returns its view
 export async function setTestConnectionHealth(runtime: Runtime, connectionId: string, health: ConnectionHealth, error?: string, channel?: object): Promise<ConnectionState | null> {
-    const current = runtime.connection(connectionId);
+    const current = runtime.store.get('connection', connectionId);
     if (current == null || current.connectionHealth === health) return current;
     switch (health) {
         case ConnectionHealth.ONLINE:

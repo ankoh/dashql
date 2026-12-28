@@ -19,7 +19,7 @@ export interface EmbeddedSession {
 /// takes it over (`openSession` of the runtime). Resolves once its catalog settled.
 export async function connectEmbeddedSession(runtime: Runtime, connectionId: string): Promise<EmbeddedSession> {
     const lease = runtime.openSession(connectionId);
-    if (runtime.connection(connectionId) == null) runtime.createConnection(newDefaultHyperWasmConnection(), connectionId);
+    if (runtime.store.get('connection', connectionId) == null) runtime.createConnection(newDefaultHyperWasmConnection(), connectionId);
     const close = () => runtime.closeSession(connectionId, lease);
     try {
         const outcome = await runtime.setupConnection(connectionId);

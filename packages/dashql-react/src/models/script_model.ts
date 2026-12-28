@@ -91,10 +91,10 @@ export function useScriptModel(workbookId: string, scriptKey: number | null | un
     const operations = React.useMemo((): ScriptOperations | null => key == null ? null : {
         run: async options => await runScript(workbookId, key, options),
         cancel: async () => await runtime.cancelScript(workbookId, key),
-        setText: text => runtime.dispatch({ workbook: workbookId }, { kind: 'setScriptText', value: { scriptKey: key, text, withDiff: true } }).settled,
-        acceptDiff: () => runtime.dispatch({ workbook: workbookId }, { kind: 'acceptPendingDiff', value: { scriptKey: key } }).settled,
-        rejectDiff: () => runtime.dispatch({ workbook: workbookId }, { kind: 'rejectPendingDiff', value: { scriptKey: key } }).settled,
-        setVisSpec: spec => runtime.dispatch({ workbook: workbookId }, { kind: 'setScriptVisSpec', value: { scriptKey: key, spec } }).settled,
+        setText: async text => { runtime.dispatch({ workbook: workbookId }, { kind: 'setScriptText', value: { scriptKey: key, text, withDiff: true } }); },
+        acceptDiff: async () => { runtime.dispatch({ workbook: workbookId }, { kind: 'acceptPendingDiff', value: { scriptKey: key } }); },
+        rejectDiff: async () => { runtime.dispatch({ workbook: workbookId }, { kind: 'rejectPendingDiff', value: { scriptKey: key } }); },
+        setVisSpec: async spec => { runtime.dispatch({ workbook: workbookId }, { kind: 'setScriptVisSpec', value: { scriptKey: key, spec } }); },
     }, [runtime, runScript, workbookId, key]);
     return React.useMemo(
         () => script == null || operations == null ? null : { workbookId, script, query, runActive, waiting, outdated, ...operations },

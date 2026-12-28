@@ -233,7 +233,7 @@ describe('WorkbookImportProvider', () => {
                 expect(api.workbooks.has(WORKBOOK_ID)).toBe(true);
                 expect(api.connections.has(HYPER_ID)).toBe(true);
             });
-            expect(api.runtime.connection(HYPER_ID)?.workbooks).toContain(WORKBOOK_ID);
+            expect(api.runtime.store.get('connection', HYPER_ID)?.workbooks).toContain(WORKBOOK_ID);
         });
 
         it('uses the embedded database of the app instead of bringing a second one', async () => {

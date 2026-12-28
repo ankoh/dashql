@@ -289,7 +289,7 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         expect(remove.disabled).toBe(false);
         await act(async () => remove.click());
         // The workbook lets go of the connection before it is deleted
-        await vi.waitFor(() => expect(app.runtime.connection('hyper-server') ?? null).toBeNull());
+        await vi.waitFor(() => expect(app.runtime.store.get('connection', 'hyper-server') ?? null).toBeNull());
         expect(workbooks().get(CURRENT_WORKBOOK)!.pendingConnectionId).not.toBe('hyper-server');
     });
 
@@ -303,6 +303,6 @@ describe('WorkbookWorkbenchSidebar workbook creation', () => {
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
         act(() => menuItem('hyper-server', 'delete')!.click());
         expect(confirm).not.toHaveBeenCalled();
-        expect(app.runtime.connection('hyper-server') ?? null).not.toBeNull();
+        expect(app.runtime.store.get('connection', 'hyper-server') ?? null).not.toBeNull();
     });
 });

@@ -1,7 +1,7 @@
 import * as React from 'react';
 import type * as arrow from 'apache-arrow';
 import type * as connection from '@akohn/dashql-jsonschema/connection.js';
-import { act } from '@akohn/dashql-react/testing/react_act';
+import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as core from '@akohn/dashql';
@@ -363,7 +363,7 @@ describe('HyperConnectorSettings', () => {
             expect(setup).not.toHaveBeenCalled();
             // Editing the endpoint clears the error
             await type('gRPC Endpoint', 'https://hyper:7484');
-            expect(validation('gRPC Endpoint')).toBeNull();
+            await waitForRender(() => expect(validation('gRPC Endpoint')).toBeNull());
         });
 
         it('requires both client key and certificate paths', async () => {
@@ -373,7 +373,7 @@ describe('HyperConnectorSettings', () => {
             expect(validation('mTLS Client Key')).toContain('certificate');
             expect(setup).not.toHaveBeenCalled();
             await type('mTLS Client Certificate', '/k.pem');
-            expect(validation('mTLS Client Key')).toBeNull();
+            await waitForRender(() => expect(validation('mTLS Client Key')).toBeNull());
             await click(testId('connection-setup'));
             await vi.waitFor(() => expect(setup).toHaveBeenCalledOnce());
             expect(setupParams().tls).toEqual({ clientKeyPath: '/k.key', clientCertPath: '/k.pem', caCertsPath: '' });

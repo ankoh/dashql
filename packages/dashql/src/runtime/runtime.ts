@@ -97,8 +97,6 @@ export interface RuntimeOptions {
 /// Creates the `.dashql` archives of a platform over the handle table of the runtime
 export type RuntimeArchivesFactory = (handles: HandleTable) => core.RuntimeArchives;
 
-/// The outcome of a dispatch right away, and `settled`, which resolves once the store took its changes
-export type Settled = core.DispatchOutcome & { settled: Promise<void> };
 
 /// The source of an import: a `.dashql` archive, a workbook folder, or the files of a workbook folder that the user
 /// picked
@@ -308,14 +306,15 @@ export class Runtime {
         }
     }
 
-    /// Apply an action to a slice, one of the actions of its target (`ActionOf`). It applies at once and the outcome
-    /// says so, the views follow with the next flush: `settled` resolves once the store took the changes, so a read
-    /// after it sees them unless a task held the slice. The runtime logs a refused action. Never throws: the runtime
-    /// refuses an action that it can't read, and a destroyed runtime refuses every action.
-    dispatch<T extends core.Target>(target: T, action: core.ActionOf<T>): Settled {
-        if (this.stopping) return { ok: false, changed: false, error: destroyedError().message, id: null, settled: Promise.resolve() };
+    /// Apply an action to a slice, one of the actions of its target (`ActionOf`). It applies at once and
+    /// the store shows what it changed, unless a subscriber of the store dispatches it: its views follow at the end of
+    /// the task. The runtime logs a refused action. Never throws: the runtime refuses an action that it can't read, and
+    /// a destroyed runtime refuses every action.
+    dispatch<T extends core.Target>(target: T, action: core.ActionOf<T>): core.DispatchOutcome {
+        if (this.stopping) return { ok: false, changed: false, error: destroyedError().message, id: null };
         const outcome = core.perfMarks.measure('runtime:dispatch', () => this.module.dispatch(target, action), action.kind);
-        return { ...outcome, settled: this.store.afterFlush() };
+        if (outcome.changed) this.store.flush();
+        return outcome;
     }
 
     /// Cancel what runs for a script of a workbook: the run that holds the workbook, also one of a single script, the
@@ -382,18 +381,9 @@ export class Runtime {
     createConnection(connection: NewConnection, connectionId?: string): ConnectionState {
         const outcome = this.dispatch('app', createConnectionAction(connection, connectionId));
         if (!outcome.ok || typeof outcome.id !== 'string') throw new Error(outcome.error ?? 'the connection was not created');
-        // The list shows the connection right away
-        this.store.flush();
-        const created = this.connection(outcome.id);
+        const created = this.store.get('connection', outcome.id);
         if (created == null) throw new Error(`the connection ${outcome.id} was not created`);
         return created;
-    }
-
-    /// A connection as the runtime holds it now, not as the store saw it at the last flush, e.g. for a service that
-    /// reads it right after an action
-    connection(connectionId: string): ConnectionState | null {
-        if (this.freed) return null;
-        return (this.module.views('connection', [connectionId])[0] ?? null) as ConnectionState | null;
     }
 
     /// A new id from the counter of the queries, e.g. the first query that a view of a history shows. Throws once the
@@ -514,7 +504,9 @@ export class Runtime {
 
     /// Close a session of the host: the latest lease of the connection resets it, an earlier one changes nothing
     closeSession(connectionId: string, lease: number): void {
-        if (!this.stopping) this.module.closeSession(connectionId, lease);
+        if (this.stopping) return;
+        this.module.closeSession(connectionId, lease);
+        this.store.flush();
     }
 
     /// Resolve once the catalog of a connection settled: no update runs and every relation that statements touched is
@@ -580,7 +572,6 @@ export class Runtime {
             value: { connectionId, name: name ?? undefined, ephemeral, originalFileName, workbookId },
         });
         if (!outcome.ok || typeof outcome.id !== 'string') throw new Error(outcome.error ?? 'the workbook was not created');
-        this.store.flush();
         const created = this.store.get('workbook', outcome.id);
         if (created == null) throw new Error(`the workbook ${outcome.id} was not created`);
         return created;
@@ -590,7 +581,6 @@ export class Runtime {
     /// results of its queries go. Its files stay.
     deleteWorkbook(workbookId: string): void {
         this.dispatch('app', { kind: 'deleteWorkbook', value: { workbookId } });
-        this.store.flush();
     }
 
     /// Apply an event of the editor of a script and return the update for the editor, the projection of the script
@@ -800,8 +790,8 @@ export class Runtime {
         await this.settled(this.live().relocateWorkbook(workbookId, dir));
     }
 
-    /// Was the runtime destroyed, or is it being destroyed? The commands refuse then, and the views stay empty once the
-    /// module is freed.
+    /// Was the runtime destroyed, or is it being destroyed? The commands refuse then, the store keeps its last
+    /// views.
     get destroyed(): boolean {
         return this.stopping;
     }

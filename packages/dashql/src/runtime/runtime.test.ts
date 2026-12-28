@@ -68,7 +68,7 @@ describe('the runtime', () => {
         }
     });
 
-    it('dispatches an action of the target and settles once the store shows it, refuses an action of another target', async () => {
+    it('dispatches an action of the target, the store shows it right after, refuses an action of another target', async () => {
         const runtime = createRuntime(testPlatform(new WorkbookTestBackend()));
         try {
             await runtime.restore();
@@ -78,17 +78,15 @@ describe('the runtime', () => {
 
             const renamed = runtime.dispatch(target, { kind: 'renameWorkbook', value: { name: 'Revenue' } });
             expect(renamed).toMatchObject({ ok: true, changed: true });
-            await renamed.settled;
             expect(runtime.store.get('workbook', workbook.workbookId)?.name).toBe('Revenue');
 
             // An action of a connection is no action of a workbook
             const refused = runtime.dispatch(target, { kind: 'discardDraft' } as unknown as dashql.WorkbookAction);
             expect(refused).toMatchObject({ ok: false, error: expect.stringContaining('malformed') });
-            await refused.settled;
 
             // A script that runs nothing has nothing to cancel
             const created = runtime.dispatch(target, { kind: 'createScript', value: { base: 'query', text: 'select 1' } });
-            await created.settled;
+            expect(created).toMatchObject({ ok: true, changed: true });
             const scriptKey = runtime.store.get('workbook', workbook.workbookId)!.scriptKeys[0];
             await runtime.cancelScript(workbook.workbookId, scriptKey);
         } finally {
@@ -96,7 +94,6 @@ describe('the runtime', () => {
         }
         const destroyed = runtime.dispatch('app', { kind: 'deleteWorkbook', value: { workbookId: 'w' } });
         expect(destroyed.ok).toBe(false);
-        await destroyed.settled;
     });
 
     it('aborts the requests and the OAuth flows of the platform and refuses commands once destroyed', async () => {
@@ -111,7 +108,7 @@ describe('the runtime', () => {
         const runtime = createRuntime(platform);
         // The runtime has its module from the start, a dispatch applies at once
         const connection = runtime.createConnection(newDefaultHyperWasmConnection({ active: false }));
-        expect(runtime.connection(connection.connectionId)?.connectionId).toBe(connection.connectionId);
+        expect(runtime.store.get('connection', connection.connectionId)?.connectionId).toBe(connection.connectionId);
         // A request of the runtime that hangs, e.g. the health check of a Trino setup
         const trino = { endpoint: 'http://127.0.0.1:1', catalogName: 'hive' } as TrinoConnectionParams;
         const setup = runtime.createConnection({ connectorType: ConnectorType.TRINO, setupParams: trino, params: { trino } });
@@ -122,7 +119,6 @@ describe('the runtime', () => {
         await outcome;
         expect(runtime.destroyed).toBe(true);
         expect(runtime.dispatch('app', { kind: 'deleteWorkbook', value: { workbookId: 'x' } })).toMatchObject({ ok: false });
-        expect(runtime.connection(connection.connectionId)).toBeNull();
         // A second destroy waits for the first
         await runtime.destroy();
     });

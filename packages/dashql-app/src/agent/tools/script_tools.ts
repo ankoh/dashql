@@ -54,7 +54,6 @@ export const scriptEditTool: AgentToolHandler = {
                 value: { base, text, ...(connectionId != null ? { connectionId } : {}) },
             });
             if (!outcome.ok || typeof outcome.id !== 'number') fail(outcome.error ?? 'DashQL could not create the script');
-            runtime.flush();
             scriptKey = outcome.id;
             created = true;
         } else {
@@ -65,7 +64,6 @@ export const scriptEditTool: AgentToolHandler = {
                 const moved = runtime.dispatch({ workbook: call.workbookId }, { kind: 'setScriptConnection', value: { fileName: ref.fileName, connectionId } });
                 if (!moved.ok) fail(moved.error ?? `DashQL could not move the script to ${connectionId}`);
             }
-            runtime.flush();
         }
         // The workbook names a new script uniquely, its name may differ from the one of the agent
         const name = Object.entries(runtime.store.get('workbook', call.workbookId)?.scriptRefs ?? {}).find(([, r]) => r.scriptId === scriptKey)?.[0] ?? ref?.fileName ?? base;
@@ -103,7 +101,6 @@ export const scriptMoveTool: AgentToolHandler = {
         }
         const outcome = runtime.dispatch({ workbook: call.workbookId }, { kind: 'reorderScripts', value: { order } });
         if (!outcome.ok) fail(outcome.error ?? 'DashQL could not move the script');
-        runtime.flush();
         const moved = runtime.store.get('workbook', call.workbookId)?.scriptOrder ?? order;
         reply.out(`${moved.map(scriptDisplayName).join(', ')}\n`);
         return EXIT_OK;
@@ -131,7 +128,7 @@ export const scriptFormatTool: AgentToolHandler = {
         const { runtime } = host;
         const workbook = workbookOf(runtime, call.workbookId);
         const script = scriptOf(runtime, workbook, stringArg(call.args, 'script'));
-        const connectorType = runtime.connection(script.connectionId)?.connectorType as ConnectorType | undefined;
+        const connectorType = runtime.store.get('connection', script.connectionId)?.connectorType as ConnectorType | undefined;
         const config = createScriptFormatConfig(core.buffers.formatting.FormattingMode.PRETTY, false, undefined, undefined, formattingDialectForConnector(connectorType));
         const text = script.scriptSession.getText();
         const formatted = formatSqlText(runtime.core, text, config);
@@ -143,7 +140,6 @@ export const scriptFormatTool: AgentToolHandler = {
         }
         const outcome = runtime.dispatch({ workbook: call.workbookId }, { kind: 'setScriptText', value: { scriptKey: script.scriptKey, text: formatted } });
         if (!outcome.ok) fail(outcome.error ?? 'DashQL could not change the script');
-        runtime.flush();
         host.onEdited(call.workbookId, script.fileName);
         host.onFollow(call.workbookId, script.scriptKey, 'script');
         reply.out(`Formatted ${name}, read it again before you edit it\n`);

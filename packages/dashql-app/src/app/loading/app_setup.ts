@@ -15,7 +15,6 @@ import { useAppConfig } from '../../config/app_config.js';
 import { useDeleteWorkbook } from '../../workbook/workbook_lifecycle.js';
 import { useEmbeddedDatabaseSetup } from '../../host/embedded_database_provider.js';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { useAppSettingsReady } from '../../config/app_settings_sync.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
@@ -168,7 +167,7 @@ export function useAppSetup(initialImport: React.RefObject<Promise<boolean> | nu
             // Workbooks fall back to the embedded Hyper and the user can't attach one, the app always holds it.
             // The restored state lacks it when no workbook uses it, e.g. when every workbook runs on the Hyper of a link.
             const allocateConnection = runtime.createConnection.bind(runtime);
-            const connections = new Map(runtime.store.all('connection') as ReadonlyMap<string, ConnectionState>);
+            const connections = new Map(runtime.store.all('connection'));
             const embedded = embeddedConnection(connections.values(), allocateConnection);
             connections.set(embedded.connectionId, embedded);
 

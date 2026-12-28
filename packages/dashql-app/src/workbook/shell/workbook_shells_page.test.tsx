@@ -137,7 +137,7 @@ describe('WorkbookShellsPage', () => {
             runtime.dispatch({ connection: 'attached' }, { kind: 'deleteConnection' });
             runtime.flush();
         });
-        expect(runtime.connection('attached') ?? null).toBeNull();
+        expect(runtime.store.get('connection', 'attached') ?? null).toBeNull();
         connectionId = 'main';
         render();
         expect(shells()).toEqual([{ connectionId: 'main', active: true }]);

@@ -147,7 +147,7 @@ describe('WorkbookViewsPage', () => {
     /// The workbook of the test, the view of the runtime
     const scripts = (): WorkbookScripts => captured.runtime.store.get('workbook', WORKBOOK)!;
     /// A connection of the test, the view of the runtime
-    const connection = (connectionId: string): ConnectionState => captured.runtime.connection(connectionId)!;
+    const connection = (connectionId: string): ConnectionState => captured.runtime.store.get('connection', connectionId)!;
     const mode = () => captured.viewMode.mode;
     /// The view mode is part of the URL, the router navigates in a transition
     const expectMode = (expected: WorkbookViewMode) => waitForRender(() => expect(mode()).toBe(expected));
@@ -283,7 +283,7 @@ describe('WorkbookViewsPage', () => {
             // The frame loads the fonts of the copied styles on first use and lays out with others meanwhile
             await Promise.all(Array.from(frameDocument.fonts, face => face.load()));
             const page = () => (
-                <Page workbookScripts={frameCaptured.runtime.store.get('workbook', WORKBOOK)!} connection={frameCaptured.runtime.connection('main')} />
+                <Page workbookScripts={frameCaptured.runtime.store.get('workbook', WORKBOOK)!} connection={frameCaptured.runtime.store.get('connection', 'main')} />
             );
             for (const busy of [false, true]) {
                 if (busy) {

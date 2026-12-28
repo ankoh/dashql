@@ -55,7 +55,7 @@ describe('workbook creation', () => {
             });
             expect(workbooks.get(firstId)?.name).toBe('Untitled');
             expect(workbooks.get(secondId)?.name).toBe('Untitled 2');
-            expect(runtime.connection(TEST_CONNECTION_ID)?.workbooks).toEqual([workbookId, firstId, secondId]);
+            expect(runtime.store.get('connection', TEST_CONNECTION_ID)?.workbooks).toEqual([workbookId, firstId, secondId]);
             await writer.flush();
             const workbook = backend.workbooks.get(workbookId)!;
             expect(workbook.connections).toEqual([{ connectionId: TEST_CONNECTION_ID, params }]);

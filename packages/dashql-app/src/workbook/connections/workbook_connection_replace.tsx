@@ -19,7 +19,6 @@ export function useReplaceConnections(): ConnectionsReplace {
         for (const connectionId of dead) {
             await deleteConnection(connectionId);
         }
-        runtime.flush();
         return dead.filter(connectionId => runtime.store.get('connection', connectionId) == null);
     }, [deleteConnection, runtime]);
 }

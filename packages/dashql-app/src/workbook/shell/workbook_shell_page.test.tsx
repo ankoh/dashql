@@ -82,7 +82,7 @@ function createConnection(connectionId: string, options: {
         },
         async create(into: Runtime) {
             runtime = into;
-            if (into.connection(connectionId) != null) return;
+            if (into.store.get('connection', connectionId) != null) return;
             await addTestConnection(into, {
                 connectionId,
                 params: { hyper: options.setupParams ?? { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as never,

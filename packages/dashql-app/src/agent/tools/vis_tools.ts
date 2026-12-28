@@ -106,7 +106,6 @@ export const visEditTool: AgentToolHandler = {
 
         const outcome = runtime.dispatch({ workbook: call.workbookId }, { kind: 'setScriptText', value: { scriptKey, text } });
         if (!outcome.ok) fail(outcome.error ?? 'DashQL could not change the script');
-        runtime.flush();
         host.onEdited(call.workbookId, fileName);
         host.onFollow(call.workbookId, scriptKey, 'script');
         const analyzed = await scriptDiagnostics(runtime, call.workbookId, scriptKey);

@@ -106,7 +106,7 @@ async function storeTestWorkbook(
     const connectionIds = [...new Set(scripts.map(([, , connectionId]) => connectionId))];
     if (connectionIds.length === 0 && options.pendingConnectionId != null) connectionIds.push(options.pendingConnectionId);
     const connections = connectionIds.map(connectionId => {
-        const connection = runtime.connection(connectionId);
+        const connection = runtime.store.get('connection', connectionId);
         if (connection == null) throw new Error(`the runtime has no connection ${connectionId}`);
         return { connectionId, params: connection.params as WorkbookData['connections'][number]['params'] };
     });
@@ -160,7 +160,6 @@ export async function createTestRuntime(options: TestRuntimeOptions = {}): Promi
         telemetry: options.telemetry ?? null,
     };
     const runtime = createRuntime(platform);
-    const read = runtime.connection.bind(runtime);
     return Object.assign(runtime, {
         logger,
         clock,
@@ -168,7 +167,8 @@ export async function createTestRuntime(options: TestRuntimeOptions = {}): Promi
             return createTestConnection(runtime, connection);
         },
         connection(connectionId: string) {
-            const connection = read(connectionId);
+            runtime.flush();
+            const connection = runtime.store.get('connection', connectionId);
             if (connection == null) throw new Error(`the runtime has no connection ${connectionId}`);
             return connection;
         },

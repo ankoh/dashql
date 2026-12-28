@@ -231,14 +231,14 @@ export const ShellPage: React.FC<ShellPageProps> = (props: ShellPageProps) => {
                     return await change();
                 } finally {
                     // pg_proc has only the names of the functions, their manifests describe them
-                    const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.connection(nextSession.connectionId));
+                    const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.store.get('connection', nextSession.connectionId));
                     const functions = channel?.extensions().flatMap(extension => extension.declarations) ?? [];
                     runtime.dispatch({ connection: nextSession.connectionId }, { kind: 'functionsTouched', value: { functions } });
                     await runtime.settleCatalog(nextSession.connectionId);
                 }
             };
             const shellChannel = () => {
-                const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.connection(nextSession.connectionId));
+                const channel = runtime.channel<EmbeddedDatabaseChannel>(runtime.store.get('connection', nextSession.connectionId));
                 if (channel == null) throw new Error('The shell is not connected to the embedded Hyper');
                 return channel;
             };

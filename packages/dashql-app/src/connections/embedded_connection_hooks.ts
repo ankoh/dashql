@@ -9,7 +9,7 @@ import { getHyperLinkTabState } from './hyper/hyper_link.js';
 export function useNewWorkbookConnection(): () => ConnectionState {
     const runtime = useRuntime();
     return React.useCallback(() => {
-        const connections = runtime.store.all('connection') as ReadonlyMap<string, ConnectionState>;
+        const connections = runtime.store.all('connection');
         return newWorkbookConnection(connections, (connection, id) => runtime.createConnection(connection, id), getHyperLinkTabState().current);
     }, [runtime]);
 }

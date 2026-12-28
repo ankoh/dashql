@@ -57,7 +57,7 @@ function ScriptResultActionMenu({ query, workbookId, owner }: ScriptResultProps)
             false,
             undefined,
             getKeywordCase(config?.settings),
-            formattingDialectForConnector(runtime.connection(script.connectionId)?.connectorType as ConnectorType | undefined),
+            formattingDialectForConnector(runtime.store.get('connection', script.connectionId)?.connectorType as ConnectorType | undefined),
         );
         const columnNames = resultTable.schema.fields.map(field => field.name);
         try {

@@ -28,7 +28,8 @@ export function createScriptAction(script: NewScript): WorkbookAction {
     };
 }
 
-/// Read a script as the runtime holds it now, e.g. the file name of a renamed script: the store takes the changes first
+/// Read a script as the runtime holds it now, e.g. a text that the user just typed: the store takes the
+/// changes first
 export function useLiveScriptReader(): (scriptKey: number) => ScriptData | null {
     const runtime = useRuntime();
     return React.useCallback((scriptKey: number) => {

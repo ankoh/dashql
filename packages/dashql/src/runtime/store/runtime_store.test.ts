@@ -48,30 +48,40 @@ describe('RuntimeStore', () => {
         expect(store.ids('workbookDerived')).toEqual(['w1', 'w2']);
     });
 
-    it('resolves afterFlush once the scheduled flush took the changes, at once without one', async () => {
+    it('skips a scheduled flush that another one overtook', () => {
         const source = new FakeSource();
-        let scheduled: (() => void) | null = null;
-        const scheduler: UpdateScheduler = { afterTask: flush => { scheduled = flush; }, beforeFrame: () => 0, cancelFrame: () => { } };
+        const scheduled: (() => void)[] = [];
+        const scheduler: UpdateScheduler = { afterTask: flush => { scheduled.push(flush); }, beforeFrame: () => 0, cancelFrame: () => { } };
         const store = new RuntimeStore(new HandleTable(), scheduler);
         store.attach(source);
-        // Nothing is scheduled: nothing to wait for
-        await store.afterFlush();
-
-        source.set('workbook', 'w1', 1, { name: 'first' });
+        const take = vi.spyOn(source, 'takeChanges');
         store.changed(true);
-        let resolved = false;
-        const waited = store.afterFlush().then(() => { resolved = true; });
-        await Promise.resolve();
-        expect(resolved).toBe(false);
-        scheduled!();
-        await waited;
-        expect(store.get('workbook', 'w1')).toEqual({ name: 'first' });
+        store.flush();
+        scheduled[0]();
+        expect(take).toHaveBeenCalledTimes(1);
+    });
 
-        // A disposed store lets its waiters go
-        store.changed(true);
-        const pending = store.afterFlush();
-        store.dispose();
-        await pending;
+    it('leaves the changes of a subscriber to the flush that they schedule', () => {
+        const source = new FakeSource();
+        const scheduled: (() => void)[] = [];
+        const scheduler: UpdateScheduler = { afterTask: flush => { scheduled.push(flush); }, beforeFrame: () => 0, cancelFrame: () => { } };
+        const store = new RuntimeStore(new HandleTable(), scheduler);
+        store.attach(source);
+        // The subscriber changes the workbook again and flushes, as a dispatch does
+        const heard: unknown[] = [];
+        store.subscribe('workbook', 'w', () => {
+            heard.push(store.get('workbook', 'w'));
+            if (heard.length > 1) return;
+            source.set('workbook', 'w', 2, { name: 'second' });
+            store.changed(true);
+            store.flush();
+            expect(store.get('workbook', 'w')).toEqual({ name: 'first' });
+        });
+        source.set('workbook', 'w', 1, { name: 'first' });
+        store.flush();
+        expect(heard).toEqual([{ name: 'first' }]);
+        scheduled[0]();
+        expect(heard).toEqual([{ name: 'first' }, { name: 'second' }]);
     });
 
     it('keeps the view of a slice whose projection throws until the slice changes again', () => {

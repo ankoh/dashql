@@ -219,7 +219,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<{ dependen
     /// Cancel the queries of a workbook before a replacement. The runtime holds the writes while it imports.
     const stopWorkbookWork = React.useCallback(async (workbookId: string) => {
         const databases = (runtime.store.get('workbook', workbookId)?.connectionIds ?? [])
-            .map(connectionId => runtime.store.get('connection', connectionId) as ConnectionState | null)
+            .map(connectionId => runtime.store.get('connection', connectionId))
             .filter((database): database is ConnectionState => database != null);
         const readQuery = (queryId: number) => runtime.store.get('query', queryId);
         // Connections may be shared, only the queries of the workbook are cancelled

@@ -204,7 +204,7 @@ export function useOutdatedScripts(workbookId: string | null | undefined): reado
 
 /// The view of a connection, it renders again when the connection changes: when it is set up, saved or refreshed and
 /// when a query starts or finishes, not with the progress of a query
-export const useConnection = (connectionId: string | null | undefined): ConnectionState | null => useView('connection', connectionId) as ConnectionState | null;
+export const useConnection = (connectionId: string | null | undefined): ConnectionState | null => useView('connection', connectionId);
 /// The catalog of a connection, null while the runtime holds no such connection. The component renders again when the
 /// connection changes and gets a new catalog when the connection got a new one (`catalogId`). A held catalog stays
 /// readable after its connection went.
@@ -220,7 +220,7 @@ export function useCatalog(connectionId: string | null | undefined): core.DashQL
 /// workbooks and their ordinals, and the ids by connector
 export const useConnectionList = (): core.ConnectionListView | null => useView('connectionList', 'root');
 /// The connections by id, in the order they were registered. The component renders again when a connection changes.
-export const useConnections = (): ReadonlyMap<string, ConnectionState> => useAll('connection') as ReadonlyMap<string, ConnectionState>;
+export const useConnections = (): ReadonlyMap<string, ConnectionState> => useAll('connection');
 
 /// The views of some connections, e.g. the `connectionIds` of a workbook, null while one of them is unknown or without
 /// ids. The list keeps its identity while these connections are unchanged, consumers depend on it in effects: a query

@@ -101,12 +101,12 @@ describe('a session on a connection to the embedded Hyper', () => {
     it('closes the session and sets the connection up again', async () => {
         await run('create table shell_kept (a int)');
         session.close();
-        expect(runtime.connection('shell')!.details.channel ?? null).toBeNull();
+        expect(runtime.store.get('connection', 'shell')!.details.channel ?? null).toBeNull();
         // A replaced session that closes late leaves the connection to its successor
         const replaced = session;
         session = await connectEmbeddedSession(runtime, 'shell');
         replaced.close();
-        expect(runtime.connection('shell')!.details.channel).toEqual(expect.any(Number));
+        expect(runtime.store.get('connection', 'shell')!.details.channel).toEqual(expect.any(Number));
         expect([...runtime.store.all('connection').keys()]).toEqual(['shell']);
         // The connection comes online without a description, the catalog loader describes it in full
         await vi.waitFor(() => expect(tables()).toContain('shell_kept(a)'));

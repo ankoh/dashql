@@ -53,7 +53,7 @@ function useScriptReader(): (scriptKey: number) => ScriptData | null {
 /// Read a connection of the last flush without subscribing to it
 function useConnectionReader(): (connectionId: string) => ConnectionState | null {
     const runtime = useRuntime();
-    return React.useCallback((connectionId: string) => runtime.store.get('connection', connectionId) as ConnectionState | null, [runtime]);
+    return React.useCallback((connectionId: string) => runtime.store.get('connection', connectionId), [runtime]);
 }
 
 /// Refresh the catalog of a connection, `force` refreshes the whole catalog.

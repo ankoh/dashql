@@ -188,7 +188,8 @@ async function hyperProbe(setup: TestSetup): Promise<HttpFetchResult> {
 /// with the reason if it doesn't within a thousand tasks.
 async function waitForHealth(runtime: Runtime, connectionId: string, holds: (health: ConnectionHealth | undefined) => boolean, reason: () => string): Promise<void> {
     for (let i = 0; i < 1000; ++i) {
-        if (holds(runtime.connection(connectionId)?.connectionHealth)) return;
+        runtime.flush();
+        if (holds(runtime.store.get('connection', connectionId)?.connectionHealth)) return;
         await new Promise(resolve => setTimeout(resolve, 0));
     }
     throw new Error(`the connection ${connectionId} of the test waited in vain: ${reason()}`);
@@ -198,7 +199,7 @@ async function waitForHealth(runtime: Runtime, connectionId: string, holds: (hea
 /// ends with the health. A connecting setup runs until the runtime cancels it. Returns the connection as the runtime
 /// holds it after the setup, or once it is connecting.
 export async function setupTestConnection(runtime: Runtime, connectionId: string, options: { channel?: object; health?: ConnectionHealth; error?: string } = {}): Promise<ConnectionState> {
-    const current = runtime.connection(connectionId);
+    const current = runtime.store.get('connection', connectionId);
     if (current == null) throw new Error(`the runtime has no connection ${connectionId}`);
     const connector = connectorInfoOfParams(current.params).connectorType;
     if (connector === ConnectorType.SALESFORCE_DATA_CLOUD || connector === ConnectorType.DBCOM) {
@@ -223,7 +224,7 @@ export async function setupTestConnection(runtime: Runtime, connectionId: string
         await done;
     }
     runtime.flush();
-    return runtime.connection(connectionId)!;
+    return runtime.store.get('connection', connectionId)!;
 }
 
 /// End the setup of a connection of a test that is connecting: its probe on the channel of a Hyper ends with the
@@ -238,7 +239,7 @@ export async function finishTestSetup(runtime: Runtime, connectionId: string, he
     finish();
     await waitForHealth(runtime, connectionId, current => current !== ConnectionHealth.CONNECTING, () => 'still connecting');
     runtime.flush();
-    return runtime.connection(connectionId)!;
+    return runtime.store.get('connection', connectionId)!;
 }
 
 /// A connection of a test in a runtime, set up with its channel if the options have one

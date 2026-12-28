@@ -31,9 +31,7 @@ export function useApplyWorkbookInput(workbookId: string, modifyWorkbookScripts:
         const outcome = modifyWorkbookScripts({ kind: 'setWorkbookInput', value: { name, literal, scriptKeys: inputConsumerScripts(input) } });
         // E.g. a script can't hold the value, the runtime logs why
         if (!outcome.ok) return;
-        // The run reads the scripts with their new tags
-        runtime.flush();
         executionRef.current.start({ inputs: [name] });
-    }, [modifyWorkbookScripts, runtime]);
+    }, [modifyWorkbookScripts]);
     return { apply, literalOf, busyInputs };
 }

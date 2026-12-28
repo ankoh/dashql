@@ -16,7 +16,6 @@ export function fakeRuntime(members: Partial<Runtime> = {}, views: FakeViews = (
     const fake = {
         store: { get: views, all: () => all, subscribe: () => unsubscribe, subscribeKind: () => unsubscribe },
         computeDatabase: { ready: false, subscribe: () => unsubscribe },
-        connection: () => null,
         table: () => undefined,
         ...members,
     };

@@ -92,7 +92,7 @@ export function useSaveBeforeConnect(connectionId: string | null): () => Promise
     const runtime = useRuntime();
     return React.useCallback(async () => {
         if (connectionId == null) return true;
-        const connection = runtime.connection(connectionId);
+        const connection = runtime.store.get('connection', connectionId);
         if (connection?.paramsDraft == null) return true;
         const result = await runtime.saveConnection(connectionId);
         return result.manifest.status === 'written';

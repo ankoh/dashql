@@ -1,5 +1,5 @@
 // The tool that runs scripts of the workbook
-import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { RunEvent } from '@akohn/dashql/platform/workbook/run_events';
 import type { WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';
@@ -21,7 +21,7 @@ function unusableConnections(host: AgentToolHost, workbook: WorkbookScripts): Ma
     for (const [connectionId, connection] of host.runtime.store.all('connection')) {
         if (!host.isConnectionAllowed(workbook, connectionId)) {
             unusable.set(connectionId, 'DashQL does not let you use this connection, the user can allow it in the prompt');
-        } else if ((connection as ConnectionState).connectionHealth !== ConnectionHealth.ONLINE) {
+        } else if (connection.connectionHealth !== ConnectionHealth.ONLINE) {
             unusable.set(connectionId, 'the connection is not set up in DashQL, the user has to connect it');
         }
     }

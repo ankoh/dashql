@@ -60,7 +60,7 @@ function fixture(workbookId: string, deferStream = false) {
         connectionId: `${workbookId}-database`,
         online: true,
         async create(runtime: Runtime) {
-            if (runtime.connection(this.connectionId) != null) return;
+            if (runtime.store.get('connection', this.connectionId) != null) return;
             const state = await createTestConnection(runtime, {
                 connectionId: this.connectionId,
                 params: { hyper: {} } as ConnectionParams,

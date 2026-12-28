@@ -77,7 +77,7 @@ async function setup(http: HttpClient, params = OAUTH_PARAMS, cancelled = false)
     const done = runtime.setupConnection('trino');
     if (cancelled) runtime.module.cancelSetup('trino');
     const outcome = await done;
-    return { outcome, runtime, connection: runtime.connection('trino')! };
+    return { outcome, runtime, connection: runtime.store.get('connection', 'trino')! };
 }
 
 describe('Trino OAuth setup', () => {

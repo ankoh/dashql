@@ -218,7 +218,7 @@ export function DriveProvider(props: React.PropsWithChildren): React.ReactElemen
             const saved = target != null
                 ? await backend.updateFile(target.id, archive, signal)
                 : await backend.createFile(`${workbook.name ?? 'workbook'}.${DASHQL_ARCHIVE_FILENAME_EXT}`, archive, signal);
-            await runtime.dispatch({ workbook: workbookId }, { kind: 'setDriveLink', value: { link: driveLinkOf(backend, saved) } });
+            runtime.dispatch({ workbook: workbookId }, { kind: 'setDriveLink', value: { link: driveLinkOf(backend, saved) } });
             logger.info('Saved a workbook to a drive', { workbookId, drive: backend.id, bytes: archive.size.toString() }, LOG_CTX);
             if (target != null) return;
             const choice = await dialog.ask({

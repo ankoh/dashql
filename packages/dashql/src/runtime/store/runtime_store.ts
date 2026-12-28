@@ -2,6 +2,7 @@ import type * as core from '../../core/index.js';
 import * as perfMarks from '../../core/perf_marks.js';
 
 import type { HandleTable } from './handles.js';
+import type { ConnectionState } from '../../platform/connections/connection_state.js';
 import type { QueryExecutionState } from '../../platform/query/query_execution_state.js';
 import type { ScriptData, WorkbookDerived, WorkbookScripts } from '../../platform/workbook/workbook_scripts.js';
 import { RevisionCache, share } from './projection.js';
@@ -24,8 +25,10 @@ export interface ViewProjection<K extends core.ViewKind, P> {
     release?(id: core.ViewId<K>, prev: P): void;
 }
 
-/// The kinds that the store keeps as projections
+/// The kinds that the app reads in another type than the one of their view: the projections, and a connection, whose
+/// params are typed
 export interface ProjectedViews {
+    connection: ConnectionState;
     query: QueryExecutionState;
     script: ScriptData;
     workbook: WorkbookScripts;
@@ -66,8 +69,8 @@ export class RuntimeStore {
     /// The scheduled flush
     private scheduled: { type: 'task' } | { type: 'frame'; handle: unknown } | null = null;
     private disposed = false;
-    /// Those who wait for the next flush (`afterFlush`)
-    private waiting: (() => void)[] = [];
+    /// Does a flush run? A flush of a subscriber then waits for the scheduled one.
+    private flushing = false;
 
     constructor(
         private readonly handles: HandleTable,
@@ -92,30 +95,26 @@ export class RuntimeStore {
             }
             if (this.scheduled == null) {
                 this.scheduled = { type: 'task' };
-                this.scheduler.afterTask(this.flush);
+                this.scheduler.afterTask(() => {
+                    if (this.scheduled?.type === 'task') this.flush();
+                });
             }
         } else if (this.scheduled == null) {
             this.scheduled = { type: 'frame', handle: this.scheduler.beforeFrame(this.flush) };
         }
     };
 
-    /// Resolves once the store took the changes that are scheduled now, e.g. those of an action: after the next flush,
-    /// at once when no flush is scheduled. The views of the store then show the changes.
-    afterFlush(): Promise<void> {
-        if (this.scheduled == null || this.disposed) return Promise.resolve();
-        return new Promise(resolve => this.waiting.push(resolve));
-    }
-
-    /// Take the changes of the runtime now, e.g. after a command or in Node
+    /// Take the changes of the runtime now, e.g. after an action. Within a flush, e.g. from a subscriber, the changes
+    /// follow with the flush that they scheduled.
     flush = (): void => {
-        const waiting = this.waiting;
-        this.waiting = [];
+        if (this.flushing) return;
+        this.flushing = true;
         const started = perfMarks.start();
         try {
             this.take();
         } finally {
             perfMarks.end('store:flush', started);
-            for (const resolve of waiting) resolve();
+            this.flushing = false;
         }
     };
 
@@ -245,9 +244,6 @@ export class RuntimeStore {
         this.scheduled = null;
         this.disposed = true;
         this.source = null;
-        const waiting = this.waiting;
-        this.waiting = [];
-        for (const resolve of waiting) resolve();
     }
 }
 

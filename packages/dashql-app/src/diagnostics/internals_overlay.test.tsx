@@ -38,7 +38,7 @@ async function connectionWithQueries(runtime: Runtime): Promise<void> {
     // The queries of the test are in the history, next to the probe of the setup
     await vi.waitFor(() => {
         runtime.flush();
-        const connection = runtime.connection(connectionId);
+        const connection = runtime.store.get('connection', connectionId);
         const texts = [...connection?.queriesFinishedOrdered ?? [], ...connection?.queriesActiveOrdered ?? []]
             .map(queryId => runtime.store.get('query', queryId)?.queryText);
         expect(texts).toEqual(expect.arrayContaining(['select 1', 'select 2', 'select 3']));
