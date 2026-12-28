@@ -26,7 +26,7 @@ compiler-snapshots:
       statements:
         - script: report.sql
           statement: 1/1
-          sql: |
+          sql: |-
             select id from orders
             where amount > 10 * 2.5 + (-2) and region = 'EU' and open = true and note is not distinct from null
               and day >= date '2024-01-01' and ts >= timestamp '2024-01-01 10:00' and tstz < timestamptz '2024-01-01 10:00 UTC' and ts > now() - interval '3' day
@@ -52,7 +52,7 @@ compiler-snapshots:
       statements:
         - script: people.sql
           statement: 1/1
-          sql: |
+          sql: |-
             select id from people
             where name in ('O''Brien', '/* not a comment */ -- nor this', 'a; drop table people', 'Zürich ☕', 'C:\temp\', '')
           result: true
@@ -68,11 +68,7 @@ compiler-snapshots:
           select 10-:n as a, 1 - :x as b, :n as c;
     expected:
       statements:
-        - script: negative.sql
-          statement: 1/1
-          sql: |
-            select 10-(-2) as a, 1 - (-0.5) as b, (-2) as c
-          result: true
+        - {script: negative.sql, statement: 1/1, sql: 'select 10-(-2) as a, 1 - (-0.5) as b, (-2) as c', result: true}
 
   - name: CastsAndLists
     catalog: |
@@ -92,7 +88,7 @@ compiler-snapshots:
       statements:
         - script: casts.sql
           statement: 1/1
-          sql: |
+          sql: |-
             select id from orders
             where amount > '10'::int and day >= cast('2024-01-01' as date) and id = any('{1,2,3}'::int[]) and tags && '{"a b","c"}'::text[]
           result: true
@@ -110,12 +106,10 @@ compiler-snapshots:
       statements:
         - script: repeated.sql
           statement: 1/2
-          sql: |
-            create temp table big as select id from orders where amount >= 100
+          sql: create temp table big as select id from orders where amount >= 100
         - script: repeated.sql
           statement: 2/2
-          sql: |
-            select 100 as threshold, count(*) from orders where amount >= 100 or id = 100
+          sql: select 100 as threshold, count(*) from orders where amount >= 100 or id = 100
           result: true
 
   - name: ValueOfTheWorkbook
@@ -135,21 +129,9 @@ compiler-snapshots:
           select id from orders where amount > :min;
     expected:
       statements:
-        - script: a.sql
-          statement: 1/1
-          sql: |
-            select id from orders where amount > 10
-          result: true
-        - script: b.sql
-          statement: 1/1
-          sql: |
-            select id from orders where amount > 10
-          result: true
-        - script: c.sql
-          statement: 1/1
-          sql: |
-            select id from orders where amount > 30
-          result: true
+        - {script: a.sql, statement: 1/1, sql: 'select id from orders where amount > 10', result: true}
+        - {script: b.sql, statement: 1/1, sql: 'select id from orders where amount > 10', result: true}
+        - {script: c.sql, statement: 1/1, sql: 'select id from orders where amount > 30', result: true}
 
   - name: MissingValue
     catalog: |
@@ -166,12 +148,7 @@ compiler-snapshots:
         input: |
           select count(*) from orders;
     expected:
-      statements:
-        - script: fine.sql
-          statement: 1/1
-          sql: |
-            select count(*) from orders
-          result: true
+      statements: [{script: fine.sql, statement: 1/1, sql: 'select count(*) from orders', result: true}]
       events:
         - {script: unset.sql, event: 'failed: input :min has no value'}
         - {script: untagged.sql, event: 'failed: input :max has no value'}
@@ -206,10 +183,4 @@ compiler-snapshots:
         input: |
           /* @param :"min value" = 5 */
           select :"min value" as v;
-    expected:
-      statements:
-        - script: quoted.sql
-          statement: 1/1
-          sql: |
-            select 5 as v
-          result: true
+    expected: {statements: [{script: quoted.sql, statement: 1/1, sql: 'select 5 as v', result: true}]}

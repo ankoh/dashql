@@ -239,15 +239,6 @@ fn apply_inputs(workbook: &mut Workbook, inputs: &[FixtureInput]) -> Result<(Vec
     Ok((encoded, changed))
 }
 
-/// The SQL of a statement with a line break at the end, without one if a line ends with whitespace
-fn sql_node(text: &str) -> Yaml {
-    if text.is_empty() || text.lines().any(|line| line.ends_with([' ', '\t'])) || text.ends_with('\n') {
-        string(text)
-    } else {
-        string(format!("{text}\n"))
-    }
-}
-
 /// Run a case, its connections record what they receive
 pub fn complete(case: &mut Yaml) -> Result<(), String> {
     let fixture = Fixture::from_yaml(case);
@@ -304,7 +295,7 @@ pub fn complete(case: &mut Yaml) -> Result<(), String> {
             if several {
                 m.text("connection", &request.connection_id);
             }
-            m.insert("sql", sql_node(&request.text));
+            m.text("sql", &request.text);
             if origin.result {
                 m.boolean("result", true);
                 let workbook = workbook.borrow();

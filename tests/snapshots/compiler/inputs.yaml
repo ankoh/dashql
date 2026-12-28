@@ -30,7 +30,7 @@ compiler-snapshots:
       statements:
         - script: report.sql
           statement: 1/1
-          sql: |
+          sql: |-
             select id from orders
             where amount > 10::int and region = 'it''s' and day >= date '2024-01-01'::date and ts > now() - interval '7' day
               and tstz >= timestamptz '2024-01-01 10:00 UTC'::timestamptz and open = true::boolean
@@ -55,8 +55,7 @@ compiler-snapshots:
       statements:
         - script: untyped.sql
           statement: 1/1
-          sql: |
-            select 10 as a, 'EU' as b, '''; drop table t; --' as c, false as d
+          sql: select 10 as a, 'EU' as b, '''; drop table t; --' as c, false as d
           result: true
 
   - name: ValuesThatTheTypeDoesNotRead
@@ -79,8 +78,7 @@ compiler-snapshots:
       statements:
         - script: typed.sql
           statement: 1/1
-          sql: |
-            select id from orders where amount > 5::int and ts > now() - interval '2' hour
+          sql: select id from orders where amount > 5::int and ts > now() - interval '2' hour
           result: true
 
   - name: ValuesThatACommentDoesNotHold
@@ -128,22 +126,14 @@ compiler-snapshots:
     expected:
       inputs: [{name: min, value: '50', literal: '50'}]
       statements:
-        - script: big.sql
-          statement: 1/1
-          sql: |
-            select id, amount from orders where amount > 50
-          result: true
+        - {script: big.sql, statement: 1/1, sql: 'select id, amount from orders where amount > 50', result: true}
         - script: count_big.sql
           statement: 1/1
-          sql: |
+          sql: |-
             with big as (
             select id, amount from orders where amount > 50
             )
             select count(*) from big
           result: true
           inlines: [big.sql]
-        - script: also_min.sql
-          statement: 1/1
-          sql: |
-            select 50 as threshold
-          result: true
+        - {script: also_min.sql, statement: 1/1, sql: 'select 50 as threshold', result: true}

@@ -15,7 +15,7 @@ compiler-snapshots:
       statements:
         - script: report.sql
           statement: 1/1
-          sql: |
+          sql: |-
             SELECT  id,
                     amount   -- the amount in cents
               FROM orders
@@ -32,19 +32,9 @@ compiler-snapshots:
           select * from items;
     expected:
       statements:
-        - script: setup.sql
-          statement: 1/3
-          sql: |
-            create temp table items (id int, name text)
-        - script: setup.sql
-          statement: 2/3
-          sql: |
-            insert into items values (1, 'a'), (2, 'b')
-        - script: setup.sql
-          statement: 3/3
-          sql: |
-            select * from items
-          result: true
+        - {script: setup.sql, statement: 1/3, sql: 'create temp table items (id int, name text)'}
+        - {script: setup.sql, statement: 2/3, sql: "insert into items values (1, 'a'), (2, 'b')"}
+        - {script: setup.sql, statement: 3/3, sql: 'select * from items', result: true}
 
   - name: CommentsAroundStatements
     scripts:
@@ -57,19 +47,9 @@ compiler-snapshots:
           /** the third query */ select 3 as c
     expected:
       statements:
-        - script: commented.sql
-          statement: 1/3
-          sql: |
-            select 1 as a
-        - script: commented.sql
-          statement: 2/3
-          sql: |
-            select 2 as b
-        - script: commented.sql
-          statement: 3/3
-          sql: |
-            select 3 as c
-          result: true
+        - {script: commented.sql, statement: 1/3, sql: 'select 1 as a'}
+        - {script: commented.sql, statement: 2/3, sql: 'select 2 as b'}
+        - {script: commented.sql, statement: 3/3, sql: 'select 3 as c', result: true}
 
   - name: ScriptsInFeedOrder
     scripts:
@@ -84,19 +64,9 @@ compiler-snapshots:
           select x from t;
     expected:
       statements:
-        - script: create.sql
-          statement: 1/1
-          sql: |
-            create table t (x int)
-        - script: fill.sql
-          statement: 1/1
-          sql: |
-            insert into t values (1)
-        - script: read.sql
-          statement: 1/1
-          sql: |
-            select x from t
-          result: true
+        - {script: create.sql, statement: 1/1, sql: 'create table t (x int)'}
+        - {script: fill.sql, statement: 1/1, sql: 'insert into t values (1)'}
+        - {script: read.sql, statement: 1/1, sql: 'select x from t', result: true}
 
   - name: PositionalParameters
     catalog: |
@@ -109,8 +79,7 @@ compiler-snapshots:
       statements:
         - script: positional.sql
           statement: 1/1
-          sql: |
-            select id from orders where amount > $1 and id <> ?
+          sql: select id from orders where amount > $1 and id <> ?
           result: true
 
   - name: ScriptThatDoesNotParse
@@ -123,7 +92,7 @@ compiler-snapshots:
       statements:
         - script: broken.sql
           statement: 1/1
-          sql: |
+          sql: |-
             select 1;
             selec 2 from;
           result: true
@@ -139,8 +108,7 @@ compiler-snapshots:
       statements:
         - script: obfuscated.sql
           statement: 1/1
-          sql: |
-            select id from orders where region = 'C5FA' and id > 64720
+          sql: select id from orders where region = 'C5FA' and id > 64720
           result: true
 
   - name: EmptyScript

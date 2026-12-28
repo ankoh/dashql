@@ -38,34 +38,21 @@ compiler-snapshots:
       statements:
         - script: chart.sql
           statement: 1/1
-          sql: |
-            select region, amount from sales
+          sql: select region, amount from sales
           result: true
           visualization: vegalite
-        - script: binned.sql
-          statement: 1/1
-          sql: |
-            select amount from sales
-          result: true
-          visualization: vegalite
+        - {script: binned.sql, statement: 1/1, sql: 'select amount from sales', result: true, visualization: vegalite}
         - script: card.sql
           statement: 1/1
-          sql: |
-            select day, sum(amount) as total from sales group by day order by day
+          sql: select day, sum(amount) as total from sales group by day order by day
           result: true
           visualization: kpi
         - script: notes.sql
           statement: 1/1
-          sql: |
-            select region, amount from sales limit 3
+          sql: select region, amount from sales limit 3
           result: true
           visualization: markdown
-        - script: grid.sql
-          statement: 1/1
-          sql: |
-            select * from sales
-          result: true
-          visualization: table
+        - {script: grid.sql, statement: 1/1, sql: 'select * from sales', result: true, visualization: table}
 
   - name: BoardAndFlow
     scripts:
@@ -78,13 +65,7 @@ compiler-snapshots:
            */
           select 1 as a;
     expected:
-      statements:
-        - script: placed.sql
-          statement: 1/1
-          sql: |
-            select 1 as a
-          result: true
-          visualization: table
+      statements: [{script: placed.sql, statement: 1/1, sql: 'select 1 as a', result: true, visualization: table}]
 
   - name: VisualizationWithInputs
     catalog: |
@@ -101,8 +82,7 @@ compiler-snapshots:
       statements:
         - script: chart_eu.sql
           statement: 1/1
-          sql: |
-            select region, amount from sales where region = 'EU'
+          sql: select region, amount from sales where region = 'EU'
           result: true
           visualization: vegalite
 
@@ -115,15 +95,8 @@ compiler-snapshots:
           select 2 as b;
     expected:
       statements:
-        - script: two.sql
-          statement: 1/2
-          sql: |
-            select 1 as a
-        - script: two.sql
-          statement: 2/2
-          sql: |
-            select 2 as b
-          result: true
+        - {script: two.sql, statement: 1/2, sql: 'select 1 as a'}
+        - {script: two.sql, statement: 2/2, sql: 'select 2 as b', result: true}
 
   - name: InvalidRenderer
     scripts:
@@ -132,12 +105,7 @@ compiler-snapshots:
           /* @vis vegalite {"mark": */
           select 1 as a;
     expected:
-      statements:
-        - script: broken_chart.sql
-          statement: 1/1
-          sql: |
-            select 1 as a
-          result: true
+      statements: [{script: broken_chart.sql, statement: 1/1, sql: 'select 1 as a', result: true}]
       diagnostics:
         - script: broken_chart.sql
           severity: WARNING

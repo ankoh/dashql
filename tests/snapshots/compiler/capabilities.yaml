@@ -25,26 +25,10 @@ compiler-snapshots:
           select * from :foo;
     expected:
       statements:
-        - script: foo.sql
-          statement: 1/1
-          sql: |
-            select 1 as a
-          result: true
-        - script: positional.sql
-          statement: 1/1
-          sql: |
-            select $1, ?
-          result: true
-        - script: chart.sql
-          statement: 1/1
-          sql: |
-            select 1
-          result: true
-        - script: on_request.sql
-          statement: 1/1
-          sql: |
-            select 2 as b
-          result: true
+        - {script: foo.sql, statement: 1/1, sql: 'select 1 as a', result: true}
+        - {script: positional.sql, statement: 1/1, sql: 'select $1, ?', result: true}
+        - {script: chart.sql, statement: 1/1, sql: 'select 1', result: true}
+        - {script: on_request.sql, statement: 1/1, sql: 'select 2 as b', result: true}
       events:
         - {script: scalar.sql, event: 'failed: input :min has no value'}
         - {script: table.sql, event: 'failed: analyzer: the table parameter :foo is not available here'}
@@ -69,12 +53,7 @@ compiler-snapshots:
         input: |
           select 2 as b;
     expected:
-      statements:
-        - script: foo.sql
-          statement: 1/1
-          sql: |
-            select 1 as a
-          result: true
+      statements: [{script: foo.sql, statement: 1/1, sql: 'select 1 as a', result: true}]
       events:
         - {script: table.sql, event: 'failed: analyzer: the table parameter :foo is not available here'}
         - {script: later.sql, event: 'blocked by table.sql: analyzer: the table parameter :foo is not available here'}
@@ -96,16 +75,8 @@ compiler-snapshots:
           select * from :foo;
     expected:
       statements:
-        - script: foo.sql
-          statement: 1/1
-          sql: |
-            select 1 as a
-          result: true
-        - script: scalar.sql
-          statement: 1/1
-          sql: |
-            select 3
-          result: true
+        - {script: foo.sql, statement: 1/1, sql: 'select 1 as a', result: true}
+        - {script: scalar.sql, statement: 1/1, sql: 'select 3', result: true}
       events: [{script: table.sql, event: 'failed: analyzer: the table parameter :foo is not available here'}]
       failure: 'analyzer: the table parameter :foo is not available here'
       diagnostics: [{script: table.sql, severity: ERROR, message: 'the table parameter :foo is not available here'}]
@@ -123,12 +94,7 @@ compiler-snapshots:
            */
           select :min as a;
     expected:
-      statements:
-        - script: placed.sql
-          statement: 1/1
-          sql: |
-            select 3 as a
-          result: true
+      statements: [{script: placed.sql, statement: 1/1, sql: 'select 3 as a', result: true}]
       diagnostics:
         - {script: placed.sql, severity: WARNING, message: '@vis is not available here, the tag is ignored'}
         - {script: placed.sql, severity: WARNING, message: '@board is not available here, the tag is ignored'}
@@ -144,12 +110,7 @@ compiler-snapshots:
         input: |
           select 1 as a;
     expected:
-      statements:
-        - script: always.sql
-          statement: 1/1
-          sql: |
-            select 1 as a
-          result: true
+      statements: [{script: always.sql, statement: 1/1, sql: 'select 1 as a', result: true}]
       events: [{script: on_request.sql, event: 'skipped: runs only on request'}]
 
   - name: CapabilitiesPerConnection
@@ -166,13 +127,7 @@ compiler-snapshots:
           /* @param :min = 3 */
           select :min as a;
     expected:
-      statements:
-        - script: on_dashql.sql
-          statement: 1/1
-          connection: dashql
-          sql: |
-            select 3 as a
-          result: true
+      statements: [{script: on_dashql.sql, statement: 1/1, connection: dashql, sql: 'select 3 as a', result: true}]
       events: [{script: on_console.sql, event: 'failed: analyzer: the parameter :min is not available here'}]
       failure: 'analyzer: the parameter :min is not available here'
       diagnostics:

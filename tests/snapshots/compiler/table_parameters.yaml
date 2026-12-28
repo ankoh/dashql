@@ -13,14 +13,10 @@ compiler-snapshots:
           select sum(amount) as total from :eu;
     expected:
       statements:
-        - script: eu.sql
-          statement: 1/1
-          sql: |
-            select id, amount from orders where region = 'EU'
-          result: true
+        - {script: eu.sql, statement: 1/1, sql: "select id, amount from orders where region = 'EU'", result: true}
         - script: total.sql
           statement: 1/1
-          sql: |
+          sql: |-
             with eu as (
             select id, amount from orders where region = 'EU'
             )
@@ -42,14 +38,10 @@ compiler-snapshots:
           select a.id, b.id from :big a join :big b on a.amount = b.amount where a.id > :min;
     expected:
       statements:
-        - script: big.sql
-          statement: 1/1
-          sql: |
-            select id, amount from orders where amount > 100
-          result: true
+        - {script: big.sql, statement: 1/1, sql: 'select id, amount from orders where amount > 100', result: true}
         - script: pairs.sql
           statement: 1/1
-          sql: |
+          sql: |-
             with big as (
             select id, amount from orders where amount > 100
             )
@@ -78,14 +70,13 @@ compiler-snapshots:
         - script: remote_orders.sql
           statement: 1/1
           connection: trino
-          sql: |
-            select id, amount from orders
+          sql: select id, amount from orders
           result: true
           materializes: /mnt/external/dashql-run-test/t1.parquet
         - script: local_total.sql
           statement: 1/1
           connection: hyper
-          sql: |
+          sql: |-
             with remote_orders as (select * exclude (__dashql_row) from (select * from external('/mnt/external/dashql-run-test/t1.parquet', format => 'parquet') natural left join (select null::bigint as __dashql_row where false) as "__dashql_no_rows") as "__dashql_rows")
             select sum(amount) as total from remote_orders
           result: true
@@ -102,13 +93,7 @@ compiler-snapshots:
         input: |
           select count(*) from :local_numbers;
     expected:
-      statements:
-        - script: local_numbers.sql
-          statement: 1/1
-          connection: hyper
-          sql: |
-            select 1 as n
-          result: true
+      statements: [{script: local_numbers.sql, statement: 1/1, connection: hyper, sql: 'select 1 as n', result: true}]
       events:
         - script: remote_count.sql
           event: 'failed: remote_count.sql runs on the connection trino and cannot read local_numbers.sql of the connection hyper'
