@@ -20,9 +20,9 @@ use super::plan::{
 use super::result_key::{result_keys, ResultKey};
 use super::{
     RetainedFile, RunFailure, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep, ScriptEvent,
-    ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult, StatementTrace,
+    ScriptFailure, StatementRequest, StatementTrace,
 };
-use crate::executor::{QueryId, StoredFile};
+use crate::executor::{FailureKind, QueryFailure, QueryId, ResultRequest, StoredFile};
 use crate::host::{HostError, LocalFuture, LogLevel};
 use crate::perf_marks;
 use crate::planner::has_manual_tag;
@@ -1301,20 +1301,19 @@ impl<H: RunHost> Run<H> {
             text: node.sql.clone().unwrap_or_default(),
             analyze_results: true,
             publish_results: true,
-            result: StatementResult::Read { script: self.file(script), file: file.clone() },
+            result: Some(ResultRequest::Read { workbook_id: self.workbook_id.clone(), file: file.clone() }),
             planned: statement,
             trace,
         };
         self.launched.set(true);
-        let handle = self.host.execute(request).map_err(RunFailure::from_statement)?;
-        let query_id = handle.query_id;
+        let (query_id, done) = self.host.execute(request);
         details.insert(1, detail("query", query_id.to_string()));
         self.log(LogLevel::Info, "Reusing the stored result of a script", details);
         self.control.running.borrow_mut().insert(query_id);
         // The status names the script while its file is read, a large result takes a while
         let file_name = self.file(script);
         self.emit(|state| state.step = Some(RunStep::Reading { file: file_name }));
-        let served = handle.done.await;
+        let served = done.await;
         self.control.running.borrow_mut().remove(&query_id);
         let has_result = match served {
             Ok(has_result) => {
@@ -1323,11 +1322,11 @@ impl<H: RunHost> Run<H> {
                 }
                 has_result
             }
-            Err(failure) if !failure.cache_miss => {
+            Err(failure) if failure.kind != FailureKind::StoredFileGone => {
                 // The script shows the error of the query
                 self.finished.borrow_mut().insert(script);
                 self.change(|workbook| workbook.register_query(script_key, query_id as u32))?;
-                return Err(RunFailure::from_statement(failure));
+                return Err(RunFailure::from_statement(query_id, failure));
             }
             Err(_) => {
                 let runs = self.host.can_run(self.connection_of(script));
@@ -1559,7 +1558,7 @@ impl<H: RunHost> Run<H> {
         context: &PlanContext,
         schedule: &mut Schedule,
         index: usize,
-    ) -> Result<(RunningStatement, LocalFuture<Result<bool, StatementFailure>>), RunFailure> {
+    ) -> Result<(RunningStatement, LocalFuture<Result<bool, QueryFailure>>), RunFailure> {
         self.validate(&context.graph, false)?;
         let Some(node) = nodes(&context.graph).get(index) else {
             return Err(RunFailure::error(format!("The plan has no statement {index}")));
@@ -1598,14 +1597,10 @@ impl<H: RunHost> Run<H> {
         // to. The run named the files of the scripts with keys when it derived the keys.
         let result_file = context.names.get(&script).filter(|_| node.script_result).cloned();
         // The result of a script becomes its stored result, a materialized result is the file of the script already
-        let key = context.keys.get(script as usize).and_then(Option::as_ref);
-        let result = match (key, &result_file) {
-            (Some(key), Some(name)) if !context.materialized.contains(&script) => {
-                StatementResult::Store { script: self.file(script), key: key.key.clone(), name: name.clone() }
-            }
-            _ => StatementResult::None,
-        };
-        let stores = matches!(result, StatementResult::Store { .. });
+        let result = result_file.clone().filter(|_| !context.materialized.contains(&script)).map(|name| {
+            ResultRequest::Store { workbook_id: self.workbook_id.clone(), script: self.file(script), name }
+        });
+        let stores = result.is_some();
         let request = StatementRequest {
             connection_id: connection_id.clone(),
             script_key,
@@ -1618,7 +1613,7 @@ impl<H: RunHost> Run<H> {
         };
         let analyzes = request.analyze_results;
         self.launched.set(true);
-        let StatementHandle { query_id, done } = self.host.execute(request).map_err(RunFailure::from_statement)?;
+        let (query_id, done) = self.host.execute(request);
         let mut details = vec![
             detail("workbookId", self.workbook_id.clone()),
             detail("query", query_id.to_string()),
@@ -1659,7 +1654,7 @@ impl<H: RunHost> Run<H> {
     async fn finish_statement(
         &self,
         statement: RunningStatement,
-        done: LocalFuture<Result<bool, StatementFailure>>,
+        done: LocalFuture<Result<bool, QueryFailure>>,
     ) -> (RunningStatement, Result<bool, RunFailure>) {
         let result = match done.await {
             Ok(has_result) => {
@@ -1672,7 +1667,7 @@ impl<H: RunHost> Run<H> {
                     None => Ok(has_result),
                 }
             }
-            Err(failure) => Err(RunFailure::from_statement(failure)),
+            Err(failure) => Err(RunFailure::from_statement(statement.query_id, failure)),
         };
         (statement, result)
     }

@@ -222,12 +222,6 @@ pub struct WorkbookRunFailure {
     pub host_value: bool,
 }
 
-/// What a run knows of the failure of a statement, the value of a `StatementFailure`
-pub(crate) struct StatementError {
-    pub query_id: u64,
-    pub failure: dashql_core_runtime::executor::QueryFailure,
-}
-
 impl WorkbookRunFailure {
     /// The view of a failure and what the platform failed with, undefined without
     pub fn of(failure: &RunFailure) -> (Self, wasm_bindgen::JsValue) {
@@ -236,27 +230,16 @@ impl WorkbookRunFailure {
             RunFailureKind::Cancelled => WorkbookRunFailureKind::Cancelled,
             RunFailureKind::Error => WorkbookRunFailureKind::Error,
         };
-        let mut view = WorkbookRunFailure {
+        let query = failure.statement.as_ref().map(|(_, query)| query);
+        let value = crate::host::host_value(query.map_or(failure.value.as_ref(), |query| query.value.as_ref()));
+        let view = WorkbookRunFailure {
             kind,
             message: failure.message.clone(),
-            details: BTreeMap::new(),
-            target: None,
-            query_id: None,
-            host_value: false,
+            details: query.map(|query| query.details.iter().cloned().collect()).unwrap_or_default(),
+            target: query.map(|query| query.target.clone()),
+            query_id: failure.statement.as_ref().map(|(query_id, _)| *query_id),
+            host_value: !value.is_undefined(),
         };
-        let value = match failure.value.as_ref() {
-            Some(value) => match value.downcast_ref::<StatementError>() {
-                Some(statement) => {
-                    view.details = statement.failure.details.iter().cloned().collect();
-                    view.target = Some(statement.failure.target.clone());
-                    view.query_id = Some(statement.query_id);
-                    crate::host::host_value(statement.failure.value.as_ref())
-                }
-                None => crate::host::host_value(Some(value)),
-            },
-            None => wasm_bindgen::JsValue::UNDEFINED,
-        };
-        view.host_value = !value.is_undefined();
         (view, value)
     }
 }

@@ -15,14 +15,13 @@ use crate::ryml::Node;
 use dashql_buffers::editor::EditorOffsetUnit;
 use dashql_core::script::Script;
 use dashql_core::sql_literal::SqlLiteral;
-use dashql_core_runtime::executor::QueryId;
-use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
+use dashql_core_runtime::executor::{QueryFailure, QueryId};
+use dashql_core_runtime::host::{Host, HostError, LocalFuture, LocalTask, LogLevel};
 use dashql_core_runtime::planner::session_inputs::{collect_session_inputs, InputTypeSource};
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{new_catalog, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::{
-    start_run, PlanRun, RetainedFile, RunHost, RunOptions, RunState, ScriptEvent, StatementFailure, StatementHandle,
-    StatementRequest, StatementTrace,
+    start_run, PlanRun, RetainedFile, RunHost, RunOptions, RunState, ScriptEvent, StatementRequest, StatementTrace,
 };
 use std::cell::{Cell, RefCell};
 use std::future::Future;
@@ -109,12 +108,12 @@ impl RunHost for RecordingHost {
     fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError> {
         Ok(StatementTrace { trace_id: trace_id.unwrap_or(1), span_id: 1 })
     }
-    fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure> {
+    fn execute(&self, request: StatementRequest) -> (QueryId, LocalFuture<Result<bool, QueryFailure>>) {
         let query_id = self.next_query.get() + 1;
         self.next_query.set(query_id);
         let has_result = request.publish_results;
         self.statements.borrow_mut().push(request);
-        Ok(StatementHandle { query_id, done: Box::pin(std::future::ready(Ok(has_result))) })
+        (query_id, Box::pin(std::future::ready(Ok(has_result))))
     }
     fn cancel(&self, _query_id: QueryId) {}
     fn can_run(&self, _connection_id: &str) -> bool {

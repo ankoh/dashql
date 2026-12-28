@@ -21,7 +21,7 @@ pub mod result_key;
 
 use std::future::Future;
 
-use crate::executor::{HostValue, QueryId, StoredFile};
+use crate::executor::{HostValue, QueryFailure, QueryId, ResultRequest, StoredFile};
 use crate::host::{Host, HostError, LocalFuture};
 use crate::workbook::{ScriptKey, WorkbookEffect};
 pub use engine::{start_run, RunHandle};
@@ -30,18 +30,6 @@ pub use result_key::ResultKey;
 
 /// The target of the log messages of the runs
 pub const LOG_TARGET: &str = "workbook_execution";
-
-/// How a statement uses the stored result of its script
-#[derive(Clone, Debug, PartialEq)]
-pub enum StatementResult {
-    /// It doesn't
-    None,
-    /// The statement runs and its result becomes the file of its script, named after the key. The run names the file
-    /// when it plans, the keys of the scripts downstream of the script cover the name.
-    Store { script: String, key: String, name: String },
-    /// The statement reads a file of the results of the workbook or fails with a miss, it never runs
-    Read { script: String, file: StoredFile },
-}
 
 /// Where the log messages of a statement belong: the statements of a script share the trace of the script in the run, so
 /// the card of the script shows the messages of all of them, each statement has a span of its own
@@ -71,47 +59,12 @@ pub struct StatementRequest {
     pub analyze_results: bool,
     /// Collect the result, a statement whose output nothing reads drains it
     pub publish_results: bool,
-    /// The stored result of the script
-    pub result: StatementResult,
+    /// What the statement does with the stored result of its script, none for a statement that isn't its last output
+    pub result: Option<ResultRequest>,
     /// Where the statement comes from
     pub planned: PlannedStatement,
     /// The trace of its log messages
     pub trace: StatementTrace,
-}
-
-/// The failure of a statement or of a call of the host
-#[derive(Clone)]
-pub struct StatementFailure {
-    /// The message
-    pub message: String,
-    /// A statement that only reads a stored result found no file
-    pub cache_miss: bool,
-    /// What the host failed with, it goes back unchanged
-    pub value: Option<HostValue>,
-}
-
-impl StatementFailure {
-    pub fn new(message: impl Into<String>) -> Self {
-        Self { message: message.into(), cache_miss: false, value: None }
-    }
-}
-
-impl std::fmt::Debug for StatementFailure {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("StatementFailure")
-            .field("message", &self.message)
-            .field("cache_miss", &self.cache_miss)
-            .finish()
-    }
-}
-
-/// A statement that runs
-pub struct StatementHandle {
-    /// The query of the statement
-    pub query_id: QueryId,
-    /// Completes when the statement ended, once its result is there: does it have a result? The analysis of the
-    /// result runs on after it, a cancel of the query stops it.
-    pub done: LocalFuture<Result<bool, StatementFailure>>,
 }
 
 /// The stored result of a script that a run keeps until it ends
@@ -127,10 +80,11 @@ pub struct RetainedFile {
 pub trait RunHost: Host {
     /// A new span of a trace of the log, of a new trace without one
     fn new_trace(&self, trace_id: Option<u64>) -> Result<StatementTrace, HostError>;
-    /// Run a statement on its connection
-    fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure>;
-    /// Cancel a statement, its `done` completes once it is cancelled. A statement that ended stops the analysis of its
-    /// result.
+    /// Run a statement on its connection. Returns the query of the statement and a future that completes once its result
+    /// is there: does it have a result? The analysis of the result runs on after it.
+    fn execute(&self, request: StatementRequest) -> (QueryId, LocalFuture<Result<bool, QueryFailure>>);
+    /// Cancel a query, the future of a statement that runs completes once it is cancelled. The analysis of the result
+    /// of a statement that ended stops.
     fn cancel(&self, query_id: QueryId);
 
     /// Can the statements of a connection run? The scripts of one that can't use their stored results whatever their
@@ -277,7 +231,9 @@ pub enum RunFailureKind {
 pub struct RunFailure {
     pub kind: RunFailureKind,
     pub message: String,
-    /// What the host failed with, it goes back unchanged
+    /// The statement that failed, by its query, none for another failure
+    pub statement: Option<(QueryId, QueryFailure)>,
+    /// What a call of the host failed with, it goes back unchanged
     pub value: Option<HostValue>,
 }
 
@@ -288,20 +244,23 @@ impl std::fmt::Debug for RunFailure {
 }
 
 impl RunFailure {
+    fn new(kind: RunFailureKind, message: impl Into<String>) -> Self {
+        Self { kind, message: message.into(), statement: None, value: None }
+    }
     pub fn error(message: impl Into<String>) -> Self {
-        Self { kind: RunFailureKind::Error, message: message.into(), value: None }
+        Self::new(RunFailureKind::Error, message)
     }
     pub fn plan(message: impl Into<String>) -> Self {
-        Self { kind: RunFailureKind::Plan, message: message.into(), value: None }
+        Self::new(RunFailureKind::Plan, message)
     }
     pub fn cancelled() -> Self {
-        Self { kind: RunFailureKind::Cancelled, message: "The run was cancelled".to_string(), value: None }
+        Self::new(RunFailureKind::Cancelled, "The run was cancelled")
     }
     pub fn from_host(error: &HostError) -> Self {
-        Self { kind: RunFailureKind::Error, message: error.message().to_string(), value: error.value().cloned() }
+        Self { value: error.value().cloned(), ..Self::error(error.message()) }
     }
-    pub fn from_statement(failure: StatementFailure) -> Self {
-        Self { kind: RunFailureKind::Error, message: failure.message, value: failure.value }
+    pub fn from_statement(query_id: QueryId, failure: QueryFailure) -> Self {
+        Self { statement: Some((query_id, failure.clone())), ..Self::error(failure.message) }
     }
 }
 

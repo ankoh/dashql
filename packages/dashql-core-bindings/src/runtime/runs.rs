@@ -27,14 +27,14 @@ use std::rc::{Rc, Weak};
 
 use dashql_core_runtime::connections::label::is_hyper_wasm_connection;
 use dashql_core_runtime::connections::{ConnectionHealth, ConnectionState};
-use dashql_core_runtime::executor::{FailureKind, QueryId, ResultRequest, StoredFile};
+use dashql_core_runtime::executor::{QueryFailure, QueryId, StoredFile};
 use dashql_core_runtime::host::{Host, HostError, LocalFuture, LogLevel, OnHost};
 use dashql_core_runtime::query::{QueryError, QueryExecutionAction, QueryExecutionState, QueryMetadata, QueryType};
 use dashql_core_runtime::workbook::{next_revision, RunPlanRequest, Workbook, WorkbookEffect};
 use dashql_core_runtime::workbook_run::result_key::stored_result_keys;
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, ResultKey, RetainedFile, RunFailureKind, RunHandle, RunHost, RunOptions, RunState, ScriptEvent,
-    StatementFailure, StatementHandle, StatementRequest, StatementResult, StatementTrace, LOG_TARGET,
+    StatementRequest, StatementTrace, LOG_TARGET,
 };
 use dashql_core_storage::workbook_format::results::results_mount_path;
 use js_sys::{Array, Function, Promise, Reflect};
@@ -45,15 +45,15 @@ use wasm_bindgen_futures::JsFuture;
 use super::changes::{Read, Slice};
 use super::connections::Connections;
 use super::persistence::attachments_value;
-use super::queries::Statement;
+use super::queries::{QueryDescription, QueryOptions};
 use super::results;
 use super::telemetry::{RunTelemetry, Telemetry};
 use super::workbooks::{Changed, Workbooks};
 use crate::host::{host_error, JsPlatform};
 use dashql_core_runtime::telemetry::telemetry_connector_name;
 use view::{
-    RunOutcome, RunScriptOptions, RunWorkbookOptions, StatementError, WorkbookRunKind, WorkbookRunState,
-    WorkbookRunStep, WorkbookRunView, WorkbookScriptRunEvent,
+    RunOutcome, RunScriptOptions, RunWorkbookOptions, WorkbookRunKind, WorkbookRunState, WorkbookRunStep,
+    WorkbookRunView, WorkbookScriptRunEvent,
 };
 
 #[wasm_bindgen(typescript_custom_section)]
@@ -1113,7 +1113,7 @@ impl RunHost for RuntimeRunHost {
         Ok(StatementTrace { trace_id, span_id })
     }
 
-    fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure> {
+    fn execute(&self, request: StatementRequest) -> (QueryId, LocalFuture<Result<bool, QueryFailure>>) {
         let planned = &request.planned;
         let mut metadata = QueryMetadata::new(QueryType::UserProvided);
         metadata.title = Some(planned.title());
@@ -1122,40 +1122,18 @@ impl RunHost for RuntimeRunHost {
         metadata.workbook_id = Some(self.workbook_id.clone());
         metadata.result_owner = Some(result_owner(&self.workbook_id, request.script_key));
         metadata.plan_node = Some(planned.node);
-        let workbook_id = self.workbook_id.clone();
-        let result = match request.result {
-            StatementResult::None => None,
-            StatementResult::Store { script, key, name } => {
-                Some(ResultRequest { workbook_id, script, key, name, read: None })
-            }
-            StatementResult::Read { script, file } => Some(ResultRequest {
-                workbook_id,
-                script,
-                key: file.key.clone(),
-                name: file.name.clone(),
-                read: Some(file),
-            }),
-        };
-        let statement = Statement {
+        let query = QueryDescription {
             connection_id: request.connection_id,
             text: request.text,
             metadata,
-            analyze_results: request.analyze_results,
-            publish_results: request.publish_results,
-            result,
-            trace: request.trace,
+            options: QueryOptions {
+                analyze_results: Some(request.analyze_results),
+                publish_results: Some(request.publish_results),
+                read_timeout_ms: None,
+            },
+            result: request.result,
         };
-        let (query_id, done) = self.connections.run_statement(statement);
-        Ok(StatementHandle {
-            query_id,
-            done: Box::pin(async move {
-                done.await.map_err(|failure| StatementFailure {
-                    message: failure.message.clone(),
-                    cache_miss: failure.kind == FailureKind::CacheMiss,
-                    value: Some(Rc::new(StatementError { query_id, failure })),
-                })
-            }),
-        })
+        self.connections.run_statement(query, request.trace)
     }
 
     fn cancel(&self, query_id: QueryId) {

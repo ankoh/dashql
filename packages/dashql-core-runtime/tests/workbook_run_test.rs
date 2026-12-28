@@ -8,9 +8,9 @@ use std::rc::Rc;
 
 use dashql_buffers::editor::EditorOffsetUnit;
 use dashql_buffers::formatting::FormattingDialect;
-use dashql_core_runtime::executor::{QueryId, StoredFile};
+use dashql_core_runtime::executor::{FailureKind, QueryFailure, QueryId, ResultRequest, StoredFile};
 use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
-use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
+use dashql_core_runtime::host::{Host, HostError, LocalFuture, LocalTask, LogLevel};
 use dashql_core_runtime::settings::RuntimeSettings;
 use dashql_core_runtime::workbook::{
     new_catalog, RunPlanRequest, ScriptConnection, ScriptConnectionProfile, Workbook, WorkbookEffect, WorkbookOutcome,
@@ -18,19 +18,24 @@ use dashql_core_runtime::workbook::{
 use dashql_core_runtime::workbook_run::result_key::{stored_result_keys, ResultKey, UNMATCHED_RESULT_KEY};
 use dashql_core_runtime::workbook_run::{
     start_run, PlanRun, RetainedFile, RunFailureKind, RunHost, RunOptions, RunPhase, RunResult, RunState, RunStep,
-    ScriptEvent, ScriptFailure, StatementFailure, StatementHandle, StatementRequest, StatementResult, StatementTrace,
+    ScriptEvent, ScriptFailure, StatementRequest, StatementTrace,
 };
 
 use dashql_snapshots::executor::Executor;
 
 // The host
 
+/// The failure of a statement
+fn failed(message: impl Into<String>) -> QueryFailure {
+    QueryFailure::new(FailureKind::Error, message)
+}
+
 /// A statement that the run handed to the host
 struct Statement {
     query_id: QueryId,
     request: StatementRequest,
     /// Ends the statement in a gated test
-    done: Option<Sender<Result<bool, StatementFailure>>>,
+    done: Option<Sender<Result<bool, QueryFailure>>>,
 }
 
 #[derive(Default)]
@@ -131,7 +136,7 @@ impl RunHost for FakeHost {
         Ok(StatementTrace { trace_id: trace_id.unwrap_or(state.traces), span_id: state.traces })
     }
 
-    fn execute(&self, request: StatementRequest) -> Result<StatementHandle, StatementFailure> {
+    fn execute(&self, request: StatementRequest) -> (QueryId, LocalFuture<Result<bool, QueryFailure>>) {
         let query_id = self.next_query.get() + 1;
         self.next_query.set(query_id);
         let mut state = self.state.borrow_mut();
@@ -140,25 +145,22 @@ impl RunHost for FakeHost {
             on_execute();
         }
         let fails = state.failing.iter().any(|text| request.text.contains(text.as_str()));
-        let cached = matches!(&request.result, StatementResult::Read { .. });
+        let cached = matches!(&request.result, Some(ResultRequest::Read { .. }));
         let miss = cached && (state.missing || !state.stored.values().any(|key| *key == key_of(&request)));
         if (self.auto && !(cached && state.gate_cached)) || (cached && !state.gate_cached) {
             let end = if fails {
-                Err(StatementFailure::new(format!("{} failed", request.text)))
+                Err(failed(format!("{} failed", request.text)))
             } else if miss {
-                Err(StatementFailure { message: "miss".into(), cache_miss: true, value: None })
+                Err(QueryFailure::new(FailureKind::StoredFileGone, "gone"))
             } else {
                 Ok(request.publish_results)
             };
             state.statements.push(Statement { query_id, request, done: None });
-            return Ok(StatementHandle { query_id, done: Box::pin(std::future::ready(end)) });
+            return (query_id, Box::pin(std::future::ready(end)));
         }
         let (sender, receiver) = oneshot();
         state.statements.push(Statement { query_id, request, done: Some(sender) });
-        Ok(StatementHandle {
-            query_id,
-            done: Box::pin(async move { receiver.await.unwrap_or_else(|| Err(StatementFailure::new("dropped"))) }),
-        })
+        (query_id, Box::pin(async move { receiver.await.unwrap_or_else(|| Err(failed("dropped"))) }))
     }
 
     fn cancel(&self, query_id: QueryId) {
@@ -169,7 +171,7 @@ impl RunHost for FakeHost {
         }
         let sender = state.statements.iter_mut().find(|s| s.query_id == query_id).and_then(|s| s.done.take());
         if let Some(sender) = sender {
-            sender.send(Err(StatementFailure::new("Query was cancelled")));
+            sender.send(Err(failed("Query was cancelled")));
         }
     }
 
@@ -232,10 +234,10 @@ impl RunHost for FakeHost {
         self.mounts.clone()
     }
     fn mount_file_name(&self, result: Option<(&str, &str)>) -> String {
-        let Some((script, _key)) = result else { return "transient.parquet".to_string() };
+        let Some((script, key)) = result else { return "transient.parquet".to_string() };
         let mut state = self.state.borrow_mut();
         state.generations += 1;
-        format!("{script}.{}.parquet", state.generations)
+        format!("{script}.{key}.{}.parquet", state.generations)
     }
     fn mount_pin(&self, path: &str) -> impl Future<Output = Result<u64, HostError>> + 'static {
         let pin = self.next_file();
@@ -295,10 +297,20 @@ impl RunHost for FakeHost {
 /// The key of the stored result of a statement
 fn key_of(request: &StatementRequest) -> String {
     match &request.result {
-        StatementResult::Store { key, .. } => key.clone(),
-        StatementResult::Read { file, .. } => file.key.clone(),
-        StatementResult::None => String::new(),
+        Some(ResultRequest::Store { name, .. }) => key_of_name(name),
+        Some(ResultRequest::Read { file, .. }) => file.key.clone(),
+        None => String::new(),
     }
+}
+
+/// The key in the name of a file that a run stores, see `mount_file_name`
+fn key_of_name(name: &str) -> String {
+    name.rsplit('.').nth(2).unwrap_or_default().to_string()
+}
+
+/// Does a statement read a stored result?
+fn reads_file(statement: &Statement) -> bool {
+    matches!(statement.request.result, Some(ResultRequest::Read { .. }))
 }
 
 // The setup
@@ -403,7 +415,7 @@ impl Setup {
     }
 
     /// End a statement of a gated test
-    fn end(&self, text: &str, end: Result<bool, StatementFailure>) {
+    fn end(&self, text: &str, end: Result<bool, QueryFailure>) {
         let sender = self
             .state
             .borrow_mut()
@@ -502,7 +514,7 @@ fn a_failed_statement_fails_its_script_and_the_others_run_on() {
     let (_handle, result) = s.start(&workbook, workbook_run());
     // The statements of the two connections run at once
     assert_eq!(s.texts(), vec!["select 1", "select 2"]);
-    s.end("select 1", Err(StatementFailure::new("boom")));
+    s.end("select 1", Err(failed("boom")));
     // The other script is no follower of the failed one, it runs on
     assert!(result.borrow().is_none(), "the run waits for select 2");
     let cancel = format!("cancel {}", s.query_of("select 2"));
@@ -589,11 +601,7 @@ fn a_run_of_a_script_scans_the_stored_result_of_a_script_of_another_connection()
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // foo doesn't run on its connection, it shows its stored file and bar scans the file
     let runs_foo =
-        |s: &Setup| {
-            s.state.borrow().statements.iter().any(|st| {
-                st.request.text == "select 1 as a" && !matches!(st.request.result, StatementResult::Read { .. })
-            })
-        };
+        |s: &Setup| s.state.borrow().statements.iter().any(|st| st.request.text == "select 1 as a" && !reads_file(st));
     assert!(!runs_foo(&s), "{:?}", s.texts());
     assert!(s.texts().iter().any(|text| text.contains("/mnt/cache/foo.sql.imported.1.parquet")), "{:?}", s.texts());
     // A refresh runs foo
@@ -614,14 +622,7 @@ fn a_run_reads_no_stored_result_that_its_script_shows_already() {
         state.stored.insert("foo.sql".into(), "imported".into());
         state.names.insert("foo.sql".into(), "foo.sql.imported.1.parquet".into());
     }
-    let reads = |s: &Setup| {
-        s.state
-            .borrow()
-            .statements
-            .iter()
-            .filter(|st| matches!(st.request.result, StatementResult::Read { .. }))
-            .count()
-    };
+    let reads = |s: &Setup| s.state.borrow().statements.iter().filter(|st| reads_file(st)).count();
     // The first run reads the file of foo to show it
     assert!(s.run(&workbook, workbook_run()).failure.is_none());
     assert_eq!(reads(&s), 1);
@@ -666,7 +667,7 @@ fn a_run_shows_the_stored_result_again_after_a_failure_took_its_place() {
     // The next run shows the result of the file again without reading it
     s.state.borrow_mut().statements.clear();
     assert!(s.run(&workbook, workbook_run()).failure.is_none());
-    assert!(!s.state.borrow().statements.iter().any(|st| matches!(st.request.result, StatementResult::Read { .. })));
+    assert!(!s.state.borrow().statements.iter().any(reads_file));
     assert_eq!(latest(), Some(shown));
 }
 
@@ -769,7 +770,7 @@ fn a_failed_run_leaves_the_analyses_of_its_results_alone() {
     let s = setup(false, None, 1);
     let (_handle, result) = s.start(&workbook, workbook_run());
     s.end("select 1", Ok(true));
-    s.end("select 2", Err(StatementFailure::new("select 2 failed")));
+    s.end("select 2", Err(failed("select 2 failed")));
     let result = result.borrow_mut().take().expect("the run ended");
     assert_eq!(result.failure.map(|f| f.kind), Some(RunFailureKind::Error));
     let first = format!("cancel {}", s.query_of("select 1"));
@@ -791,7 +792,7 @@ fn serves_the_cached_results_of_scripts_and_runs_the_others() {
         .statements
         .iter()
         .map(|s| match &s.request.result {
-            StatementResult::Store { script, .. } => script.clone(),
+            Some(ResultRequest::Store { script, .. }) => script.clone(),
             _ => String::new(),
         })
         .collect();
@@ -824,10 +825,8 @@ fn serves_the_cached_results_of_scripts_and_runs_the_others() {
         ]
     );
     let statements = &s.state.borrow().statements;
-    assert!(
-        matches!(statements[0].request.result, StatementResult::Read { .. }) && statements[0].request.planned.cached
-    );
-    assert!(matches!(statements[1].request.result, StatementResult::Store { .. }));
+    assert!(reads_file(&statements[0]) && statements[0].request.planned.cached);
+    assert!(matches!(statements[1].request.result, Some(ResultRequest::Store { .. })));
     assert_eq!(s.events("foo.sql").last().map(String::as_str), Some("cached"));
 }
 
@@ -838,7 +837,7 @@ fn stores(s: &Setup) -> Vec<(String, String, String)> {
         .statements
         .iter()
         .filter_map(|statement| match &statement.request.result {
-            StatementResult::Store { script, key, name } => Some((script.clone(), key.clone(), name.clone())),
+            Some(ResultRequest::Store { script, name, .. }) => Some((script.clone(), key_of_name(name), name.clone())),
             _ => None,
         })
         .collect()
@@ -891,7 +890,7 @@ fn runs_a_script_whose_stored_result_has_another_key() {
     assert!(result.failure.is_none(), "{:?}", result.failure);
     let statements = &s.state.borrow().statements;
     assert_eq!(statements.len(), 1);
-    assert!(matches!(&statements[0].request.result, StatementResult::Store { key, .. } if key.len() == 64));
+    assert!(!reads_file(&statements[0]) && key_of(&statements[0].request).len() == 64);
     // The file of the other key was released at once
     assert!(s.calls().iter().any(|call| call.starts_with("release ")), "{:?}", s.calls());
 }
@@ -919,17 +918,13 @@ fn a_shown_workbook_reads_the_stored_results_of_every_key_of_the_connections_tha
     assert!(result.failure.is_none(), "{:?}", result.failure);
     let statements = &s.state.borrow().statements;
     assert_eq!(statements.len(), 3);
-    assert!(statements.iter().all(|s| matches!(s.request.result, StatementResult::Read { .. })));
+    assert!(statements.iter().all(reads_file));
     // The scripts whose stored keys are reusable reuse them, the others show them all the same
     assert_eq!(s.events("foo.sql"), vec!["cached"]);
     assert_eq!(s.events("bar.sql"), vec!["cached"]);
     let shown: Vec<bool> = ["foo.sql", "bar.sql", "baz.sql", "broken.sql"]
         .iter()
-        .map(|file| {
-            statements
-                .iter()
-                .any(|s| matches!(&s.request.result, StatementResult::Read { script, .. } if script == file))
-        })
+        .map(|file| statements.iter().any(|s| reads_file(s) && s.request.planned.script == *file))
         .collect();
     assert_eq!(shown, vec![true, true, false, true]);
     // The scripts that don't run are done, they need no connection
@@ -973,8 +968,7 @@ fn a_shown_workbook_runs_no_script_that_runs_only_on_request() {
     // The manual script shows its stored result, the other one runs
     assert_eq!(s.events("manual.sql"), vec!["skipped"]);
     let statements = &s.state.borrow().statements;
-    let reads: Vec<bool> =
-        statements.iter().map(|s| matches!(s.request.result, StatementResult::Read { .. })).collect();
+    let reads: Vec<bool> = statements.iter().map(reads_file).collect();
     assert_eq!(reads, vec![true, false], "{:?}", s.texts());
     assert!(statements[1].request.text.contains("select 2"));
 }
@@ -1005,10 +999,8 @@ fn reads(s: &Setup) -> Vec<String> {
         .borrow()
         .statements
         .iter()
-        .filter_map(|statement| match &statement.request.result {
-            StatementResult::Read { script, .. } => Some(script.clone()),
-            _ => None,
-        })
+        .filter(|statement| reads_file(statement))
+        .map(|statement| statement.request.planned.script.clone())
         .collect()
 }
 
@@ -1027,7 +1019,7 @@ fn a_shown_workbook_whose_run_fails_shows_the_stored_results_of_the_scripts_it_d
     }
     let (_handle, result) = s.start(&workbook, RunOptions { local: true, ..workbook_run() });
     s.end("select 1", Ok(true));
-    s.end("select 2 as x", Err(StatementFailure::new("boom")));
+    s.end("select 2 as x", Err(failed("boom")));
     let result = result.borrow_mut().take().expect("the run ended");
     assert_eq!(result.failure.map(|failure| failure.message), Some("boom".to_string()));
     // a shows its new result and b its error, c follows b, never ran and shows its stored result
@@ -1090,7 +1082,7 @@ fn execute_all_that_fails_reads_no_stored_results() {
         s.state.borrow_mut().stored.insert(script.into(), "earlier".into());
     }
     let (_handle, result) = s.start(&workbook, workbook_run());
-    s.end("select 1", Err(StatementFailure::new("boom")));
+    s.end("select 1", Err(failed("boom")));
     s.end("select 2", Ok(true));
     assert!(result.borrow_mut().take().expect("the run ended").failure.is_some());
     assert!(reads(&s).is_empty());
@@ -1271,7 +1263,7 @@ fn releases_the_pins_of_a_failed_run_once_its_statements_settled() {
     let calls = s.calls();
     let pin = calls.iter().find(|call| call.starts_with("pin ") && call.contains("/mnt/cache/foo.sql")).expect("a pin");
     let (pin_id, _) = pin_of(pin);
-    s.end("select 2", Err(StatementFailure::new("boom")));
+    s.end("select 2", Err(failed("boom")));
     // The run waits for the statement of foo before it releases the files, bar runs on once the file is written
     assert!(result.borrow().is_none());
     open.send(());
@@ -1629,7 +1621,7 @@ fn a_run_waits_for_a_statement_that_it_started_but_could_not_show() {
     let (_handle, result) = s.start(&workbook, workbook_run());
     assert!(s.calls().contains(&format!("cancel {}", s.query_of("select 1"))), "{:?}", s.calls());
     assert!(result.borrow().is_none(), "the run waits for its statement");
-    s.end("select 1", Err(StatementFailure::new("Query was cancelled")));
+    s.end("select 1", Err(failed("Query was cancelled")));
     assert!(result.borrow_mut().take().expect("the run ended").failure.is_some());
     assert_eq!(s.last_state().phase, RunPhase::Failed);
 }
@@ -1659,9 +1651,9 @@ fn runs_a_script_whose_cached_result_is_gone() {
     assert!(result.failure.is_none(), "{:?}", result.failure);
     // The stored result was asked for, then the script ran with the one after it
     let statements = &s.state.borrow().statements;
-    assert!(matches!(statements[0].request.result, StatementResult::Read { .. }));
+    assert!(reads_file(&statements[0]));
     assert_eq!(statements.len(), 3);
-    assert!(statements.iter().skip(1).all(|s| matches!(s.request.result, StatementResult::Store { .. })));
+    assert!(statements.iter().skip(1).all(|s| matches!(s.request.result, Some(ResultRequest::Store { .. }))));
     assert_eq!(s.events("foo.sql").last().map(String::as_str), Some("done"));
 }
 

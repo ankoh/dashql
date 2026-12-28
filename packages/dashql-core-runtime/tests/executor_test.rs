@@ -438,15 +438,12 @@ impl ExecutorHost for FakeHost {
     fn result_write(
         &self,
         _run: &Rc<FakeRun>,
-        result: &ResultRequest,
-    ) -> impl Future<Output = Result<String, HostError>> + 'static {
+        _workbook_id: &str,
+        name: &str,
+    ) -> impl Future<Output = Result<(), HostError>> + 'static {
         let mut state = self.state.borrow_mut();
-        state.cache_calls.push(format!("write:{}:{}", result.script, result.key));
-        let outcome = if state.cache_write_fails {
-            Err(HostError::new("quota exceeded"))
-        } else {
-            Ok(format!("{}.{}.parquet", result.script, result.key))
-        };
+        state.cache_calls.push(format!("write:{name}"));
+        let outcome = if state.cache_write_fails { Err(HostError::new("quota exceeded")) } else { Ok(()) };
         std::future::ready(outcome)
     }
 
@@ -1384,13 +1381,13 @@ fn a_query_succeeds_before_the_analysis_of_its_result() {
     let executor = QueryExecutor::new(host.clone());
     let mut query = request(1, QueryTarget::Host);
     query.analyze_results = true;
-    query.result = stored("k");
+    query.result = stored("a.k.parquet");
     let outcome = run(&host, &executor, query);
     // The analysis started before the query succeeded and still runs, the result is stored
     assert_eq!(resolved(&outcome), Some(true));
     assert_eq!(host.events(), ["sending", "running", "batch:1", "all:1", "succeeded", "cache:false"]);
     assert_eq!(*host.analyses.borrow(), ["start"]);
-    assert_eq!(host.state.borrow().cache_calls, ["write:a.sql:k"]);
+    assert_eq!(host.state.borrow().cache_calls, ["write:a.k.parquet"]);
 }
 
 #[test]
@@ -1405,13 +1402,13 @@ fn a_failed_analysis_leaves_the_query_and_its_result_alone() {
     let executor = QueryExecutor::new(host.clone());
     let mut query = request(1, QueryTarget::Host);
     query.analyze_results = true;
-    query.result = stored("k");
+    query.result = stored("a.k.parquet");
     let outcome = run(&host, &executor, query);
     host.advance(0);
     assert_eq!(resolved(&outcome), Some(true));
     assert_eq!(host.events(), ["sending", "running", "batch:1", "all:1", "succeeded", "cache:false"]);
     assert_eq!(*host.analyses.borrow(), ["start", "end:failed"]);
-    assert_eq!(host.state.borrow().cache_calls, ["write:a.sql:k"]);
+    assert_eq!(host.state.borrow().cache_calls, ["write:a.k.parquet"]);
 }
 
 #[test]
@@ -1449,22 +1446,15 @@ fn a_query_without_a_result_is_not_analyzed() {
 
 // The stored results of the scripts
 
-/// A query that stores its result as the result of `a.sql` under a key
-fn stored(key: &str) -> Option<ResultRequest> {
-    let name = format!("a.{key}.parquet");
-    Some(ResultRequest { workbook_id: "w".into(), script: "a.sql".into(), key: key.into(), name, read: None })
+/// A query that stores its result as a file of `a.sql`
+fn stored(name: &str) -> Option<ResultRequest> {
+    Some(ResultRequest::Store { workbook_id: "w".into(), script: "a.sql".into(), name: name.into() })
 }
 
 /// A query that reads a file of the results of `w`
 fn reads(name: &str) -> Option<ResultRequest> {
     let file = StoredFile { name: name.into(), key: "k".into(), written_at: 1234.0, origin: None };
-    Some(ResultRequest {
-        workbook_id: "w".into(),
-        script: "a.sql".into(),
-        key: "k".into(),
-        name: name.into(),
-        read: Some(file),
-    })
+    Some(ResultRequest::Read { workbook_id: "w".into(), file })
 }
 
 #[test]
@@ -1492,10 +1482,10 @@ fn a_query_stores_its_result_as_the_file_of_its_script() {
     }
     let executor = QueryExecutor::new(host.clone());
     let mut query = request(1, QueryTarget::Host);
-    query.result = stored("k");
+    query.result = stored("a.k.parquet");
     assert_eq!(resolved(&run(&host, &executor, query)), Some(true));
     host.advance(0);
-    assert_eq!(host.state.borrow().cache_calls, ["write:a.sql:k"]);
+    assert_eq!(host.state.borrow().cache_calls, ["write:a.k.parquet"]);
     assert_eq!(host.events().last().map(String::as_str), Some("cache:false"));
     let flushed = Rc::new(Cell::new(false));
     let flag = flushed.clone();
@@ -1514,7 +1504,7 @@ fn a_query_without_a_result_removes_the_files_of_its_script() {
     host.state.borrow_mut().channel_stream = false;
     let executor = QueryExecutor::new(host.clone());
     let mut query = request(1, QueryTarget::Host);
-    query.result = stored("k");
+    query.result = stored("a.k.parquet");
     assert_eq!(resolved(&run(&host, &executor, query)), Some(false));
     host.advance(0);
     assert_eq!(host.state.borrow().cache_calls, ["clear:a.sql"]);
@@ -1531,7 +1521,7 @@ fn a_failed_write_only_logs() {
     }
     let executor = QueryExecutor::new(host.clone());
     let mut query = request(1, QueryTarget::Host);
-    query.result = stored("k");
+    query.result = stored("a.k.parquet");
     assert_eq!(resolved(&run(&host, &executor, query)), Some(true));
     host.advance(0);
     assert!(host.log_messages().contains(&"Failed to store the result of a script".to_string()));
@@ -1539,7 +1529,7 @@ fn a_failed_write_only_logs() {
 }
 
 #[test]
-fn a_read_of_a_file_that_is_gone_or_broken_fails_with_a_miss() {
+fn a_read_of_a_file_that_is_gone_or_broken_fails() {
     for broken in [false, true] {
         let host = FakeHost::new();
         host.state.borrow_mut().cache_read_fails = broken;
@@ -1548,7 +1538,7 @@ fn a_read_of_a_file_that_is_gone_or_broken_fails_with_a_miss() {
         query.result = reads("a.parquet");
         query.touches_relations = true;
         let QueryOutcome::Rejected(failure) = run(&host, &executor, query) else { panic!("expected a rejection") };
-        assert_eq!(failure.kind, FailureKind::CacheMiss);
+        assert_eq!(failure.kind, FailureKind::StoredFileGone);
         // Nothing ran, nothing touched the relations
         assert!(host.state.borrow().channel_calls.is_empty());
         assert_eq!(host.events().len(), 1);

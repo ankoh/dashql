@@ -133,7 +133,6 @@ pub enum QueryRunOutcome {
 pub enum QueryRunFailureKind {
     Error,
     Cancelled,
-    CacheMiss,
 }
 
 /// The failure of a query, `hostValue` tells whether `value` of the outcome is what the host failed with
@@ -152,9 +151,9 @@ impl From<&QueryFailure> for QueryRunFailure {
     fn from(failure: &QueryFailure) -> Self {
         QueryRunFailure {
             kind: match failure.kind {
-                FailureKind::Error => QueryRunFailureKind::Error,
                 FailureKind::Cancelled => QueryRunFailureKind::Cancelled,
-                FailureKind::CacheMiss => QueryRunFailureKind::CacheMiss,
+                // Only the statements of runs read stored results, a run handles their files that are gone
+                FailureKind::Error | FailureKind::StoredFileGone => QueryRunFailureKind::Error,
             },
             message: failure.message.clone(),
             details: failure.details.iter().cloned().collect(),
@@ -173,12 +172,12 @@ pub enum QueryCallerEvent {
 
 /// A query that the runtime describes before the executor runs it: its connection, the text and the metadata of the
 /// history, the options of the caller and, for a statement of a run, the stored result of its script
-struct QueryDescription {
-    connection_id: String,
-    text: String,
-    metadata: QueryMetadata,
-    options: QueryOptions,
-    result: Option<ResultRequest>,
+pub(crate) struct QueryDescription {
+    pub connection_id: String,
+    pub text: String,
+    pub metadata: QueryMetadata,
+    pub options: QueryOptions,
+    pub result: Option<ResultRequest>,
 }
 
 /// A query of a channel of the host as the platform needs it to run the query on the channel
@@ -691,26 +690,25 @@ impl ExecutorHost for QueryHost {
     fn result_write(
         &self,
         run: &Rc<QueryRun>,
-        result: &ResultRequest,
-    ) -> impl Future<Output = Result<String, HostError>> + 'static {
-        // The write holds the run, its table is there. The platform takes the table when it is called. A run names the
-        // file when it plans, the keys downstream of the script cover the name.
+        workbook_id: &str,
+        name: &str,
+    ) -> impl Future<Output = Result<(), HostError>> + 'static {
+        // The write holds the run, its table is there. The platform takes the table when it is called.
         let platform = self.platform.clone();
-        let result = result.clone();
-        let name = result.name.clone();
+        let (workbook_id, name) = (workbook_id.to_string(), name.to_string());
         let write = match run.result() {
-            Some(table) => Ok((table, platform.results_pin(&result.workbook_id, &name))),
+            Some(table) => Ok((table, platform.results_pin(&workbook_id, &name))),
             None => Err(HostError::new("The query has no result")),
         };
         async move {
             let (table, pin) = write?;
             let pin = pin.await?;
-            let written = platform.results_write(&result.workbook_id, &name, table).await;
+            let written = platform.results_write(&workbook_id, &name, table).await;
             platform.results_release(pin).await;
             written?;
             // The older files of the script stay until the run ended, the newest file is the result of the script.
             // Removing them now would make the compute database forget them while the queries of the run use it.
-            Ok(name)
+            Ok(())
         }
     }
 
@@ -1071,35 +1069,21 @@ impl Connections {
         (query_id, Box::pin(async move { receiver.await.unwrap_or_else(|| Err(QueryFailure::cancelled())) }))
     }
 
-    /// Run a statement of a run of a workbook on its connection. It is a query of the history of the connection with the
-    /// options of the statement: its stored result and whether it publishes and analyzes its result. Returns its id and
-    /// a future of its end, once its result is there: whether it has a result, or its failure. The analysis of the
-    /// result runs on after it.
+    /// Run a statement of a run of a workbook, see `RunHost::execute`. It is a query of the history of its connection.
     pub(crate) fn run_statement(
         self: &Rc<Self>,
-        statement: Statement,
+        query: QueryDescription,
+        trace: StatementTrace,
     ) -> (QueryId, LocalFuture<Result<bool, QueryFailure>>) {
-        let connection_id = statement.connection_id.as_str();
+        let connection_id = query.connection_id.as_str();
         let query_id = self.registry.borrow_mut().next_query_id();
-        let description = QueryDescription {
-            connection_id: connection_id.to_string(),
-            text: statement.text.clone(),
-            metadata: statement.metadata.clone(),
-            options: QueryOptions {
-                analyze_results: Some(statement.analyze_results),
-                publish_results: Some(statement.publish_results),
-                read_timeout_ms: None,
-            },
-            result: statement.result,
-        };
         // The log messages of the query show with the ones of the other statements of its script
-        let trace_id = statement.trace.trace_id;
-        let mut log_details = statement.trace.log_fields();
-        if let Some(workbook_id) = &statement.metadata.workbook_id {
+        let mut log_details = trace.log_fields();
+        if let Some(workbook_id) = &query.metadata.workbook_id {
             log_details.push(("workbookId".to_string(), workbook_id.clone()));
         }
-        let state =
-            QueryExecutionState::new(query_id, trace_id, statement.text.clone(), statement.metadata, self.now() as i64);
+        let (text, metadata) = (query.text.clone(), query.metadata.clone());
+        let state = QueryExecutionState::new(query_id, trace.trace_id, text, metadata, self.now() as i64);
         if let Err(error) =
             self.apply_query(connection_id, QueryExecutionAction::ExecuteQuery { state: Box::new(state) }, true)
         {
@@ -1110,12 +1094,12 @@ impl Connections {
             return (query_id, Box::pin(std::future::ready(Err(failure))));
         }
         let run =
-            self.adopt_run(QueryRun::new(query_id, connection_id, &statement.text, log_details, false, &self.platform));
+            self.adopt_run(QueryRun::new(query_id, connection_id, &query.text, log_details, false, &self.platform));
         // The statement runs in a task of its own to its end, a run that stops waiting cancels it
         let (sender, done) = oneshot();
         let connections = self.clone();
         self.platform.spawn(Box::pin(async move {
-            let outcome = connections.run(&run, description, JsValue::UNDEFINED).await;
+            let outcome = connections.run(&run, query, JsValue::UNDEFINED).await;
             drop(run);
             sender.send(match outcome {
                 QueryOutcome::Resolved { has_result } => Ok(has_result),
@@ -1154,19 +1138,6 @@ impl Connections {
             run.controls.watch_profile(delta);
         }
     }
-}
-
-/// A statement of a run of a workbook
-pub(crate) struct Statement {
-    pub connection_id: String,
-    pub text: String,
-    pub metadata: QueryMetadata,
-    pub analyze_results: bool,
-    pub publish_results: bool,
-    /// The stored result of the script of the statement
-    pub result: Option<ResultRequest>,
-    /// The trace of the log messages of the statement
-    pub trace: StatementTrace,
 }
 
 /// The result of a query that the runtime runs itself: its result table as an Arrow IPC stream, or its failure

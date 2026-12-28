@@ -161,7 +161,7 @@ a script executes a plan of the script like a run of the workbook executes the p
 (`packages/dashql-core-runtime/src/workbook_run/`): it derives the result keys from the plan and, for a script whose
 key is reusable and stored and that follows no script that runs, runs only the terminal query of the script with the
 result option `only`: the executor reads the file and never runs the query on the backend, since the query holds only
-after the statements before it. If the file is gone meanwhile, the executor fails with a miss and the script runs.
+after the statements before it. If the file is gone meanwhile, the read fails and the script runs.
 A refresh (`refresh` of `runScript`) reuses no result, and a script whose connection runs reuses no imported result
 (`origin` of `StoredFile`, Exported and Published Results). Shell queries store no results and never reuse one instead of
 running: the workbook shell and the standalone shell run their statements with `execute` of the runtime, so do internal

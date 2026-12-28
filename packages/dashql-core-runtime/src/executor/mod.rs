@@ -79,20 +79,14 @@ impl StoredFile {
     }
 }
 
-/// The stored result of the script of a query: the query reads a file of the results of the workbook, or it runs and
-/// its result becomes the file of the script
+/// What a query does with the stored result of its script
 #[derive(Debug, Clone, PartialEq)]
-pub struct ResultRequest {
-    /// The workbook
-    pub workbook_id: String,
-    /// The file name of the script
-    pub script: String,
-    /// The result key of the script, the file of a result that the query stores is named after it
-    pub key: String,
-    /// The name of the file of the result that the query stores, the run names it when it plans
-    pub name: String,
-    /// Read this file instead of running the query, a query whose file is gone fails with a miss
-    pub read: Option<StoredFile>,
+pub enum ResultRequest {
+    /// The query runs and its result becomes the file `name` of a script. A query without a result removes the files of
+    /// the script.
+    Store { workbook_id: String, script: String, name: String },
+    /// The query reads a file instead of running, it fails if the file is gone (`FailureKind::StoredFileGone`)
+    Read { workbook_id: String, file: StoredFile },
 }
 
 /// Where a query runs
@@ -133,8 +127,8 @@ pub enum FailureKind {
     Error,
     /// The query was cancelled
     Cancelled,
-    /// A query that only reads the stored result of its script found no file
-    CacheMiss,
+    /// The file of a query that reads a stored result is gone or doesn't read
+    StoredFileGone,
 }
 
 /// The error of a failed or cancelled query
@@ -306,13 +300,13 @@ pub trait ExecutorHost: HttpHost {
         workbook_id: &str,
         name: &str,
     ) -> impl Future<Output = Result<Option<HostTable>, HostError>> + 'static;
-    /// Write the result of a run as the new file of its script, `name` of the request. Resolves with the name of the
-    /// file.
+    /// Write the result of a run as a file of the results of a workbook
     fn result_write(
         &self,
         run: &Rc<Self::Run>,
-        result: &ResultRequest,
-    ) -> impl Future<Output = Result<String, HostError>> + 'static;
+        workbook_id: &str,
+        name: &str,
+    ) -> impl Future<Output = Result<(), HostError>> + 'static;
     /// Remove the files of a script whose query ended without a result, they describe an earlier text
     fn result_clear(&self, workbook_id: &str, script: &str) -> impl Future<Output = Result<(), HostError>> + 'static;
 
@@ -505,7 +499,7 @@ impl<H: ExecutorHost> QueryTask<H> {
 
     /// Does the query read the file of a stored result instead of running?
     fn reads_file(&self) -> bool {
-        self.request.result.as_ref().is_some_and(|result| result.read.is_some())
+        matches!(self.request.result, Some(ResultRequest::Read { .. }))
     }
 
     /// Read the stored result or run the query
@@ -561,29 +555,25 @@ impl<H: ExecutorHost> QueryTask<H> {
         Ok(ResultSummary { has_table: true, served_from_cache: false })
     }
 
-    /// Read the file of a stored result, none for a query that runs. A file that is gone or fails to read is a miss, the
-    /// query fails with it and never runs.
+    /// Read the file of a stored result, none for a query that runs. A query whose file is gone or
+    /// fails to read fails and never runs.
     async fn read_stored(&self) -> Result<Option<ResultSummary>, QueryFailure> {
-        let Some((result, file)) =
-            self.request.result.as_ref().and_then(|result| Some((result, result.read.as_ref()?)))
-        else {
-            return Ok(None);
-        };
+        let Some(ResultRequest::Read { workbook_id, file }) = &self.request.result else { return Ok(None) };
         let mut details = self.query_details();
         details.push(("file".to_string(), file.name.clone()));
         // The read runs to its end, the run owns the table that it read
-        let table = self.host.result_read(&self.run, &result.workbook_id, &file.name).await;
+        let table = self.host.result_read(&self.run, workbook_id, &file.name).await;
         if self.token().is_cancelled() {
             return Err(QueryFailure::cancelled());
         }
         let table = match table {
             Ok(Some(table)) => table,
-            Ok(None) => return Err(QueryFailure::new(FailureKind::CacheMiss, "The stored result is gone")),
+            Ok(None) => return Err(QueryFailure::new(FailureKind::StoredFileGone, "The stored result is gone")),
             Err(error) => {
                 details.push(("error".to_string(), error.message().to_string()));
                 self.log(LogLevel::Warn, "Failed to read a stored result", details);
                 return Err(QueryFailure::new(
-                    FailureKind::CacheMiss,
+                    FailureKind::StoredFileGone,
                     format!("The stored result can't be read: {}", error.message()),
                 ));
             }
@@ -630,17 +620,17 @@ impl<H: ExecutorHost> QueryTask<H> {
     /// without a result removes the files of its script. A failure only logs. The write holds the run, so the key and
     /// the warning reach the history of the query after the query ended.
     fn store_result(&self, has_table: bool) {
-        let Some(result) = self.request.result.clone() else { return };
+        let Some(ResultRequest::Store { workbook_id, script, name }) = self.request.result.clone() else { return };
         let host = self.host.clone();
         let run = self.run.clone();
-        let write = has_table.then(|| self.host.result_write(&self.run, &result));
-        let clear = (!has_table).then(|| self.host.result_clear(&result.workbook_id, &result.script));
+        let write = has_table.then(|| self.host.result_write(&self.run, &workbook_id, &name));
+        let clear = (!has_table).then(|| self.host.result_clear(&workbook_id, &script));
         let writing = ResultWrite::start(&self.state);
         self.host.spawn(Box::pin(async move {
             let log = |level: LogLevel, message: &str, error: &HostError| {
                 let details = vec![
                     ("query".to_string(), run.query_id().to_string()),
-                    ("script".to_string(), result.script.clone()),
+                    ("script".to_string(), script.clone()),
                     ("error".to_string(), error.message().to_string()),
                 ];
                 let message = message.to_string();
@@ -648,7 +638,7 @@ impl<H: ExecutorHost> QueryTask<H> {
             };
             if let Some(write) = write {
                 match write.await {
-                    Ok(_) => host.report(&run, QueryEvent::CacheRecorded { served_from_cache: false }),
+                    Ok(()) => host.report(&run, QueryEvent::CacheRecorded { served_from_cache: false }),
                     Err(error) => log(LogLevel::Warn, "Failed to store the result of a script", &error),
                 }
             }
