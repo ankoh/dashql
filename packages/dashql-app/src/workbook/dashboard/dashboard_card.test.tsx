@@ -11,8 +11,7 @@ import { DashboardCard, type DashboardCardDependencies, type DashboardCardProps 
 import { markdownTemplate } from './dashboard_source.js';
 import { NEW_CHART_SPEC } from '../chart_builder/chart_spec_paths.js';
 import { queryModelOf, resultTableOf, WithResultTables } from '../../tests/result_tables.js';
-import { RenderScheduleContext } from '@akohn/dashql-react/components/deferred';
-import { IMMEDIATE_SCHEDULE, type RenderSchedule } from '@akohn/dashql-react/dom/calm_frames';
+import { RENDER_QUEUE } from '@akohn/dashql-react/dom/calm_frames';
 import { fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
 import type { QueryModel } from '@akohn/dashql-react/models/query_model';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
@@ -80,33 +79,26 @@ describe('DashboardCard', () => {
         container.remove();
     });
 
-    it('shows the skeleton of a result until a calm frame renders it', () => {
-        // The schedule runs its tasks when the test says so
-        const tasks: (() => void)[] = [];
-        const schedule: RenderSchedule = { ...IMMEDIATE_SCHEDULE, schedule: task => { tasks.push(task); return () => {}; }, hold: vi.fn() };
-        const result = { schema: { fields: [{ name: 'region' }] } };
-        const model = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
-        act(() => root.render(
-            <RenderScheduleContext.Provider value={schedule}>
-                {card({ query: model })}
-            </RenderScheduleContext.Provider>,
-        ));
-        expect(container.querySelector('[data-testid="skeleton"]')).not.toBeNull();
-        expect(container.querySelector('[data-testid="visualization"]')).toBeNull();
-        expect(tasks).toHaveLength(1);
-        act(() => tasks.shift()!());
+    it('shows the skeleton of a result until a calm frame renders it', async () => {
+        let release: () => void = () => {};
+        RENDER_QUEUE.hold(new Promise<void>(resolve => { release = resolve; }));
+        try {
+            const result = { schema: { fields: [{ name: 'region' }] } };
+            const model = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
+            act(() => root.render(card({ query: model })));
+            expect(container.querySelector('[data-testid="skeleton"]')).not.toBeNull();
+            expect(container.querySelector('[data-testid="visualization"]')).toBeNull();
+        } finally {
+            release();
+        }
+        await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
         expect(container.querySelector('[data-testid="skeleton"]')).toBeNull();
-        expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull();
     });
 
     it('shows a skeleton instead of its older result while it waits for the run of the workbook', async () => {
         const result = { schema: { fields: [{ name: 'region' }] } };
         const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
-        const render = (waiting: boolean) => act(() => root.render(
-            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
-                {card({ query, model: { waiting, runActive: waiting } })}
-            </RenderScheduleContext.Provider>,
-        ));
+        const render = (waiting: boolean) => act(() => root.render(card({ query, model: { waiting, runActive: waiting } })));
         render(true);
         expect(container.querySelector('[data-testid="skeleton"]')).not.toBeNull();
         expect(container.querySelector('[data-testid="visualization"]')).toBeNull();
@@ -122,11 +114,7 @@ describe('DashboardCard', () => {
         const result = { schema: { fields: [{ name: 'region' }] } };
         const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
         const outdated = { connectionName: 'Hyper', offline: false, upstream: null, inputs: [{ name: 'min_month', literal: '6' }] };
-        const render = (model: Partial<ScriptModel>) => act(() => root.render(
-            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
-                {card({ query, model })}
-            </RenderScheduleContext.Provider>,
-        ));
+        const render = (model: Partial<ScriptModel>) => act(() => root.render(card({ query, model })));
         render({ outdated: null });
         await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
         const shown = container.querySelector('[data-testid="visualization"]');
@@ -142,11 +130,7 @@ describe('DashboardCard', () => {
         const result = { schema: { fields: [{ name: 'region' }] } };
         const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
         const outdated = { connectionName: 'Hyper', offline: true, upstream: null, inputs: [{ name: 'min_month', literal: '6' }] };
-        const render = (model: Partial<ScriptModel>, cardScript = script) => act(() => root.render(
-            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
-                {card({ query, model, script: cardScript })}
-            </RenderScheduleContext.Provider>,
-        ));
+        const render = (model: Partial<ScriptModel>, cardScript = script) => act(() => root.render(card({ query, model, script: cardScript })));
         render({ outdated });
         await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());
         // One row along the bottom of the result tells it, the header shows nothing more
@@ -172,11 +156,7 @@ describe('DashboardCard', () => {
         const result = { schema: { fields: [{ name: 'region' }] } };
         const query = queryModelOf({ queryId: 7, status: QueryExecutionStatus.SUCCEEDED, resultTable: resultTableOf(result as never) } as never);
         const run = vi.fn();
-        const render = (outdated: ScriptModel['outdated']) => act(() => root.render(
-            <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
-                {card({ query, model: { outdated, run } })}
-            </RenderScheduleContext.Provider>,
-        ));
+        const render = (outdated: ScriptModel['outdated']) => act(() => root.render(card({ query, model: { outdated, run } })));
         // The script upstream reads the input on its offline connection: no run, its values
         render({ connectionName: 'Hyper #2', offline: true, upstream: 'orders.sql', inputs: [{ name: 'min_month', literal: '6' }] });
         await waitForRender(() => expect(container.querySelector('[data-testid="visualization"]')).not.toBeNull());

@@ -1,38 +1,38 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CalmFrameSchedule, IMMEDIATE_SCHEDULE, suspendWhileWidthChanges, transitionsEnd } from './calm_frames.js';
+import { RenderQueue, suspendWhileWidthChanges, transitionsEnd } from './calm_frames.js';
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 
-describe('CalmFrameSchedule', () => {
+describe('RenderQueue', () => {
     it('runs one task per idle period in the order of the calls', async () => {
-        const schedule = new CalmFrameSchedule();
+        const queue = new RenderQueue();
         const ran: string[] = [];
-        schedule.schedule(() => ran.push('a'));
-        schedule.schedule(() => ran.push('b'));
-        schedule.schedule(() => ran.push('c'));
+        queue.schedule(() => ran.push('a'));
+        queue.schedule(() => ran.push('b'));
+        queue.schedule(() => ran.push('c'));
         // Not in the task of the calls
         expect(ran).toEqual([]);
         await vi.waitFor(() => expect(ran).toEqual(['a', 'b', 'c']));
     });
 
     it('drops a task before it runs', async () => {
-        const schedule = new CalmFrameSchedule();
+        const queue = new RenderQueue();
         const ran: string[] = [];
-        const drop = schedule.schedule(() => ran.push('dropped'));
-        schedule.schedule(() => ran.push('kept'));
+        const drop = queue.schedule(() => ran.push('dropped'));
+        queue.schedule(() => ran.push('kept'));
         drop();
         await vi.waitFor(() => expect(ran).toEqual(['kept']));
     });
 
     it('holds the tasks until the promises of the holds settle', async () => {
-        const schedule = new CalmFrameSchedule();
+        const queue = new RenderQueue();
         const ran: string[] = [];
         let resolve: () => void = () => {};
         let reject: () => void = () => {};
-        schedule.hold(new Promise<void>(r => { resolve = r; }));
-        schedule.hold(new Promise<void>((_, r) => { reject = r; }));
-        schedule.schedule(() => ran.push('a'));
+        queue.hold(new Promise<void>(r => { resolve = r; }));
+        queue.hold(new Promise<void>((_, r) => { reject = r; }));
+        queue.schedule(() => ran.push('a'));
         resolve();
         await sleep(60);
         expect(ran).toEqual([]);
@@ -42,17 +42,17 @@ describe('CalmFrameSchedule', () => {
     });
 
     it('holds the tasks while suspended and tells its listeners', async () => {
-        const schedule = new CalmFrameSchedule();
+        const queue = new RenderQueue();
         const ran: string[] = [];
         const changes: boolean[] = [];
-        schedule.subscribe(() => changes.push(schedule.suspended()));
-        const resumeOuter = schedule.suspend();
-        const resumeInner = schedule.suspend();
-        schedule.schedule(() => ran.push('a'));
+        queue.subscribe(() => changes.push(queue.suspended()));
+        const resumeOuter = queue.suspend();
+        const resumeInner = queue.suspend();
+        queue.schedule(() => ran.push('a'));
         resumeInner();
         await sleep(60);
         expect(ran).toEqual([]);
-        expect(schedule.suspended()).toBe(true);
+        expect(queue.suspended()).toBe(true);
         resumeOuter();
         // A second call of a resume does nothing
         resumeOuter();
@@ -61,49 +61,49 @@ describe('CalmFrameSchedule', () => {
     });
 
     it('runs a function scheduled twice twice', async () => {
-        const schedule = new CalmFrameSchedule();
+        const queue = new RenderQueue();
         const task = vi.fn();
-        schedule.schedule(task);
-        schedule.schedule(task);
+        queue.schedule(task);
+        queue.schedule(task);
         await vi.waitFor(() => expect(task).toHaveBeenCalledTimes(2));
     });
 });
 
 describe('suspendWhileWidthChanges', () => {
     it('suspends while the width changes and resumes once it stays the same', async () => {
-        const schedule = new CalmFrameSchedule();
+        const queue = new RenderQueue();
         const view = Object.assign(new EventTarget(), { innerWidth: 1000 });
-        const stop = suspendWhileWidthChanges(schedule, view);
+        const stop = suspendWhileWidthChanges(queue, view);
         try {
             // A change of the height only, e.g. of the keyboard of a phone, keeps the renders going
             view.dispatchEvent(new Event('resize'));
-            expect(schedule.suspended()).toBe(false);
+            expect(queue.suspended()).toBe(false);
             view.innerWidth = 900;
             view.dispatchEvent(new Event('resize'));
-            expect(schedule.suspended()).toBe(true);
+            expect(queue.suspended()).toBe(true);
             await sleep(120);
             // Another step of the drag waits again
             view.innerWidth = 800;
             view.dispatchEvent(new Event('resize'));
             await sleep(120);
-            expect(schedule.suspended()).toBe(true);
-            await vi.waitFor(() => expect(schedule.suspended()).toBe(false));
+            expect(queue.suspended()).toBe(true);
+            await vi.waitFor(() => expect(queue.suspended()).toBe(false));
         } finally {
             stop();
         }
     });
 
     it('resumes when it stops listening', () => {
-        const schedule = new CalmFrameSchedule();
+        const queue = new RenderQueue();
         const view = Object.assign(new EventTarget(), { innerWidth: 1000 });
-        const stop = suspendWhileWidthChanges(schedule, view);
+        const stop = suspendWhileWidthChanges(queue, view);
         view.innerWidth = 900;
         view.dispatchEvent(new Event('resize'));
         stop();
-        expect(schedule.suspended()).toBe(false);
+        expect(queue.suspended()).toBe(false);
         view.innerWidth = 800;
         view.dispatchEvent(new Event('resize'));
-        expect(schedule.suspended()).toBe(false);
+        expect(queue.suspended()).toBe(false);
     });
 });
 
@@ -145,13 +145,5 @@ describe('transitionsEnd', () => {
 
     it('settles right away without an element', async () => {
         await transitionsEnd(null);
-    });
-});
-
-describe('IMMEDIATE_SCHEDULE', () => {
-    it('runs a task right away', () => {
-        const task = vi.fn();
-        IMMEDIATE_SCHEDULE.schedule(task);
-        expect(task).toHaveBeenCalledOnce();
     });
 });

@@ -1,20 +1,3 @@
-/// The heavy renders of a view, e.g. the charts and tables of the cards of a dashboard, wait for calm frames: one per
-/// idle period of the browser, after the transition of a view. A view shows skeletons until then and stays smooth while
-/// it appears, see `Deferred` of `components/deferred`.
-export interface RenderSchedule {
-    /// Run the task in a calm frame, in the order of the calls. Returns the function that drops the task.
-    schedule(task: () => void): () => void;
-    /// Hold the tasks until the promise settles, e.g. until the transitions of a view switch end (`transitionsEnd`)
-    hold(until: Promise<unknown>): void;
-    /// Suspend the heavy renders until the returned function resumes them, e.g. while a panel is dragged. Rendered
-    /// content shows its skeleton again and stays mounted, it comes back in calm frames.
-    suspend: () => () => void;
-    /// Whether the renders are suspended
-    suspended: () => boolean;
-    /// Call the listener when the renders are suspended or resumed, returns the function that unsubscribes it
-    subscribe: (listener: () => void) => () => void;
-}
-
 /// A task waits at most this long for an idle period, a busy page still makes progress
 const IDLE_TIMEOUT_MS = 1000;
 
@@ -44,9 +27,11 @@ export function transitionsEnd(element: Element | null): Promise<void> {
     return Promise.allSettled(running.map(animation => animation.finished)).then(() => {});
 }
 
-/// Runs one task per idle period. A task usually sets the state of a component, React renders it before the browser
-/// is idle again, so the next task waits for that render to be done.
-export class CalmFrameSchedule implements RenderSchedule {
+/// The heavy renders of a view, e.g. the charts and tables of the cards of a dashboard, wait for calm frames: one per
+/// idle period of the browser, after the transition of a view. A view shows skeletons until then and stays smooth while
+/// it appears, see `Deferred` of `components/deferred`. A task usually sets the state of a component, React renders it
+/// before the browser is idle again, so the next task waits for that render to be done.
+export class RenderQueue {
     private readonly tasks = new Set<() => void>();
     private holds = 0;
     private suspensions = 0;
@@ -54,6 +39,7 @@ export class CalmFrameSchedule implements RenderSchedule {
     /// Stops the wait for the next task, null while nothing waits
     private stopWaiting: (() => void) | null = null;
 
+    /// Run the task in a calm frame, in the order of the calls. Returns the function that drops the task.
     schedule(task: () => void): () => void {
         // A function scheduled twice runs twice, the set keeps the tasks apart by a wrapper
         const entry = () => task();
@@ -62,6 +48,7 @@ export class CalmFrameSchedule implements RenderSchedule {
         return () => { this.tasks.delete(entry); };
     }
 
+    /// Hold the tasks until the promise settles, e.g. until the transitions of a view switch end (`transitionsEnd`)
     hold(until: Promise<unknown>): void {
         this.holds += 1;
         this.stopWaiting?.();
@@ -74,6 +61,9 @@ export class CalmFrameSchedule implements RenderSchedule {
     }
 
     // Arrow functions, React reads them unbound in useSyncExternalStore
+
+    /// Suspend the heavy renders until the returned function resumes them, e.g. while a panel is dragged. Rendered
+    /// content shows its skeleton again and stays mounted, it comes back in calm frames.
     suspend = (): () => void => {
         let resumed = false;
         this.suspensions += 1;
@@ -92,8 +82,10 @@ export class CalmFrameSchedule implements RenderSchedule {
         };
     };
 
+    /// Whether the renders are suspended
     suspended = (): boolean => this.suspensions > 0;
 
+    /// Call the listener when the renders are suspended or resumed, returns the function that unsubscribes it
     subscribe = (listener: () => void): () => void => {
         this.listeners.add(listener);
         return () => { this.listeners.delete(listener); };
@@ -125,10 +117,10 @@ interface Viewport extends EventTarget {
     readonly innerWidth: number;
 }
 
-/// Suspends the renders of the schedule while the width of the window changes, e.g. while a window is dragged wider,
+/// Suspends the renders of the queue while the width of the window changes, e.g. while a window is dragged wider,
 /// and resumes them once it stays the same for a moment. Only the width counts: on a phone the keyboard and the bar of
 /// the browser change the height, the cards keep their layout. Returns the function that stops listening.
-export function suspendWhileWidthChanges(schedule: RenderSchedule, view: Viewport = window): () => void {
+export function suspendWhileWidthChanges(queue: RenderQueue, view: Viewport = window): () => void {
     let width = view.innerWidth;
     let resume: (() => void) | null = null;
     let timeout: ReturnType<typeof setTimeout> | null = null;
@@ -141,7 +133,7 @@ export function suspendWhileWidthChanges(schedule: RenderSchedule, view: Viewpor
     const onResize = () => {
         if (view.innerWidth === width) return;
         width = view.innerWidth;
-        resume ??= schedule.suspend();
+        resume ??= queue.suspend();
         if (timeout != null) clearTimeout(timeout);
         timeout = setTimeout(settle, WIDTH_QUIET_MS);
     };
@@ -152,17 +144,5 @@ export function suspendWhileWidthChanges(schedule: RenderSchedule, view: Viewpor
     };
 }
 
-/// Runs every task right away, e.g. in tests that look at the rendered content
-export const IMMEDIATE_SCHEDULE: RenderSchedule = {
-    schedule: task => {
-        task();
-        return () => {};
-    },
-    hold: () => {},
-    suspend: () => () => {},
-    suspended: () => false,
-    subscribe: () => () => {},
-};
-
-/// The schedule of the app
-export const CALM_FRAMES: RenderSchedule = new CalmFrameSchedule();
+/// The heavy renders of the page
+export const RENDER_QUEUE = new RenderQueue();

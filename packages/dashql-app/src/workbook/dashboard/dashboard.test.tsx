@@ -18,8 +18,6 @@ import { DASHBOARD_COLLAPSED_WIDTH, DASHBOARD_GRID_GAP, DASHBOARD_ROW_HEIGHT } f
 import { markdownTemplate } from './dashboard_source.js';
 import { WorkbookOverviewProvider } from '../views/workbook_overview.js';
 import { queryModelOf, resultTableOf, WithResultTables } from '../../tests/result_tables.js';
-import { RenderScheduleContext } from '@akohn/dashql-react/components/deferred';
-import { IMMEDIATE_SCHEDULE } from '@akohn/dashql-react/dom/calm_frames';
 import { fakeScriptModel } from '@akohn/dashql-react/testing/fake_models';
 import type { ScriptModel } from '@akohn/dashql-react/models/script_model';
 
@@ -165,17 +163,14 @@ describe('Dashboard', () => {
             <LoggerProvider>
                 <StorageProvider backend={backend}>
                     <TestRuntime {...executor}>
-                        {/* The cards render their results right away, not in calm frames */}
-                        <RenderScheduleContext.Provider value={IMMEDIATE_SCHEDULE}>
-                            <WorkbookOverviewProvider><WithResultTables><Dashboard
-                                workbookScripts={workbookScripts}
-                                modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
-                                scriptConnections={extra.scriptConnections ?? online}
-                                shownScript={extra.shownScript}
-                                onShown={extra.onShown}
-                                dependencies={dependencies}
-                            /></WithResultTables></WorkbookOverviewProvider>
-                        </RenderScheduleContext.Provider>
+                        <WorkbookOverviewProvider><WithResultTables><Dashboard
+                            workbookScripts={workbookScripts}
+                            modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
+                            scriptConnections={extra.scriptConnections ?? online}
+                            shownScript={extra.shownScript}
+                            onShown={extra.onShown}
+                            dependencies={dependencies}
+                        /></WithResultTables></WorkbookOverviewProvider>
                     </TestRuntime>
                 </StorageProvider>
             </LoggerProvider>,
@@ -309,7 +304,7 @@ describe('Dashboard', () => {
         expect(actions()[1]).toEqual({ kind: 'deleteScript', value: { fileName: '2_sales.sql' } });
     });
 
-    it('switches the renderers and opens the overlays of the cards', () => {
+    it('switches the renderers and opens the overlays of the cards', async () => {
         render(workbook(SETUP, SALES, TREND));
 
         // A chart starts as a bar chart and opens the chart builder, its edits are staged
@@ -350,6 +345,8 @@ describe('Dashboard', () => {
         act(() => cardButton(3, 'dashboard-card-chart-builder').click());
         expect(testId('editor-overlay')).toBeNull();
         expect(testId('chart-overlay')!.getAttribute('data-script')).toBe('3_trend.sql');
+        // The table renders in a calm frame
+        await waitForRender(() => expect(cardButton(2, 'card-table')).not.toBeNull());
         act(() => cardButton(2, 'card-table').click());
         expect(testId('table-overlay')!.getAttribute('data-script')).toBe('2_sales.sql');
         act(() => testId('overlay-close')!.click());

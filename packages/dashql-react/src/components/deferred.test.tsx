@@ -1,132 +1,102 @@
 import * as React from 'react';
-import { act } from '../testing/react_act.js';
+import { act, waitForRender } from '../testing/react_act.js';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { Deferred, RenderScheduleContext } from './deferred.js';
+import { Deferred } from './deferred.js';
 import { Skeleton } from './skeleton.js';
-import type { RenderSchedule } from '../dom/calm_frames.js';
+import { RENDER_QUEUE } from '../dom/calm_frames.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
 
 describe('Deferred', () => {
     let container: HTMLDivElement;
     let root: Root;
-    /// The schedule runs its tasks when the test says so
-    let tasks: (() => void)[];
-    let dropped: number;
-    let schedule: RenderSchedule;
-    let suspended: boolean;
-    let listeners: Set<() => void>;
+    /// Lets the queue run, a test holds it until it says so
+    let release: () => void;
 
     beforeEach(() => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
-        tasks = [];
-        dropped = 0;
-        suspended = false;
-        listeners = new Set();
-        const setSuspended = (value: boolean) => {
-            suspended = value;
-            for (const listener of listeners) listener();
-        };
-        schedule = {
-            schedule: task => {
-                tasks.push(task);
-                return () => { dropped += 1; };
-            },
-            hold: vi.fn(),
-            suspend: () => {
-                setSuspended(true);
-                return () => setSuspended(false);
-            },
-            suspended: () => suspended,
-            subscribe: listener => {
-                listeners.add(listener);
-                return () => { listeners.delete(listener); };
-            },
-        };
+        RENDER_QUEUE.hold(new Promise<void>(resolve => { release = resolve; }));
     });
 
     afterEach(() => {
+        release();
         act(() => root.unmount());
         container.remove();
     });
 
-    function render(content: React.ReactNode) {
-        act(() => root.render(
-            <RenderScheduleContext.Provider value={schedule}>
-                <Deferred fallback={<Skeleton />}>{content}</Deferred>
-            </RenderScheduleContext.Provider>,
-        ));
-    }
+    const render = (content: React.ReactNode) => act(() => root.render(<Deferred fallback={<Skeleton />}>{content}</Deferred>));
     const skeleton = () => container.querySelector('[data-testid="skeleton"]');
 
-    it('shows the fallback until a calm frame and the content from then on', () => {
+    it('shows the fallback until a calm frame and the content from then on', async () => {
         render(<span data-testid="content">first</span>);
         expect(skeleton()).not.toBeNull();
         expect(container.querySelector('[data-testid="content"]')).toBeNull();
-        expect(tasks).toHaveLength(1);
 
-        act(() => tasks.shift()!());
-        expect(skeleton()).toBeNull();
+        release();
+        await waitForRender(() => expect(skeleton()).toBeNull());
         expect(container.textContent).toBe('first');
         // New content renders right away, it waits only once
         render(<span data-testid="content">second</span>);
+        expect(skeleton()).toBeNull();
         expect(container.textContent).toBe('second');
-        expect(tasks).toHaveLength(0);
     });
 
     it('drops its task when it unmounts before a calm frame', () => {
-        render(<span>content</span>);
-        expect(tasks).toHaveLength(1);
-        act(() => root.render(<></>));
-        expect(dropped).toBe(1);
+        const drop = vi.fn();
+        const schedule = vi.spyOn(RENDER_QUEUE, 'schedule').mockReturnValue(drop);
+        try {
+            render(<span>content</span>);
+            expect(schedule).toHaveBeenCalledOnce();
+            expect(drop).not.toHaveBeenCalled();
+            act(() => root.render(<></>));
+            expect(drop).toHaveBeenCalledOnce();
+        } finally {
+            schedule.mockRestore();
+        }
     });
 
-    it('shows the fallback over its mounted content while suspended and the content again in a calm frame', () => {
+    it('shows the fallback over its mounted content while suspended and the content again in a calm frame', async () => {
         const mounts = vi.fn();
         function Content() {
             React.useEffect(() => mounts(), []);
             return <span data-testid="content">chart</span>;
         }
+        release();
         render(<Content />);
-        act(() => tasks.shift()!());
-        expect(skeleton()).toBeNull();
+        await waitForRender(() => expect(skeleton()).toBeNull());
         expect(mounts).toHaveBeenCalledOnce();
 
+        const schedule = vi.spyOn(RENDER_QUEUE, 'schedule');
         let resume: () => void = () => {};
-        act(() => { resume = schedule.suspend(); });
+        act(() => { resume = RENDER_QUEUE.suspend(); });
         expect(skeleton()).not.toBeNull();
         // The content stays mounted below the fallback, a suspension doesn't schedule it again
         expect(container.querySelector('[data-testid="content"]')).not.toBeNull();
-        expect(tasks).toHaveLength(0);
+        expect(schedule).not.toHaveBeenCalled();
 
         act(() => resume());
         expect(skeleton()).not.toBeNull();
-        expect(tasks).toHaveLength(1);
-        act(() => tasks.shift()!());
-        expect(skeleton()).toBeNull();
+        expect(schedule).toHaveBeenCalledOnce();
+        schedule.mockRestore();
+        await waitForRender(() => expect(skeleton()).toBeNull());
         expect(container.textContent).toBe('chart');
         expect(mounts).toHaveBeenCalledOnce();
     });
 
-    it('renders immediate content right away and shows the fallback only while suspended', () => {
-        act(() => root.render(
-            <RenderScheduleContext.Provider value={schedule}>
-                <Deferred immediate fallback={<Skeleton />}><span>chart</span></Deferred>
-            </RenderScheduleContext.Provider>,
-        ));
+    it('renders immediate content right away and shows the fallback only while suspended', async () => {
+        act(() => root.render(<Deferred immediate fallback={<Skeleton />}><span>chart</span></Deferred>));
         expect(skeleton()).toBeNull();
         expect(container.textContent).toBe('chart');
-        expect(tasks).toHaveLength(0);
 
         let resume: () => void = () => {};
-        act(() => { resume = schedule.suspend(); });
+        act(() => { resume = RENDER_QUEUE.suspend(); });
         expect(skeleton()).not.toBeNull();
+        release();
         act(() => resume());
-        act(() => tasks.shift()!());
-        expect(skeleton()).toBeNull();
+        await waitForRender(() => expect(skeleton()).toBeNull());
     });
 });

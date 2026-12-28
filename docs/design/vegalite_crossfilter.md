@@ -265,7 +265,7 @@ labels can alternate between two plot widths with two different sets of ticks. W
 Vega-Lite fits a size of `container` on `container:resize`, the resize observer of the
 container, and on `window:resize` for Vega before 6.4. `createEmbedOptions` drops the
 updates on `window:resize` from the compiled spec (`withoutWindowResize`): every step of a
-resize of the window ran every chart, also the hidden ones of a suspended render schedule
+resize of the window ran every chart, also the hidden ones of a suspended render queue
 (265 ms per step for a dashboard of six charts on the dev server, 33 ms without). The
 observer sees every change of the size of a chart.
 

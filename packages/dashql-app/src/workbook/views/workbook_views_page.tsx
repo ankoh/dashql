@@ -41,9 +41,8 @@ import type { RenameDraftReferences } from '../attachment_rename.js';
 import { useAppConfig } from '../../config/app_config.js';
 import { useFileDropHandler } from '../../app/file_drop_handler.js';
 import { ATTACHMENT_EXTENSION } from '@akohn/dashql/platform/storage/storage_backend';
-import { useRenderSchedule } from '@akohn/dashql-react/components/deferred';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
-import { suspendWhileWidthChanges, transitionsEnd } from '@akohn/dashql-react/dom/calm_frames';
+import { RENDER_QUEUE, suspendWhileWidthChanges, transitionsEnd } from '@akohn/dashql-react/dom/calm_frames';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 
 /// The width of the workbench sidebar in pixels, the handle next to it resizes it
@@ -149,17 +148,16 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     // (workbook_composer.module.css, workbook_prompt.module.css), the next view shows skeletons until then. A slow
     // frame delays the end of a transition, the hold follows it. The layout effect runs before the effects of the new
     // view schedule the renders.
-    const renderSchedule = useRenderSchedule();
     const contentRef = React.useRef<HTMLDivElement>(null);
     const shownView = React.useRef(activeView);
     React.useLayoutEffect(() => {
         if (shownView.current === activeView) return;
         shownView.current = activeView;
-        renderSchedule.hold(transitionsEnd(contentRef.current));
-    }, [activeView, renderSchedule]);
+        RENDER_QUEUE.hold(transitionsEnd(contentRef.current));
+    }, [activeView]);
     // A change of the width of the window shows the skeletons as a drag of the sidebar does, the cards lay out once
     // after it
-    React.useEffect(() => suspendWhileWidthChanges(renderSchedule), [renderSchedule]);
+    React.useEffect(() => suspendWhileWidthChanges(RENDER_QUEUE), []);
     const overviewActive = overview != null;
     // The active view shows unless an overview takes its place
     const viewShown = pageShown && !overviewActive;
@@ -294,7 +292,7 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                 maxSize={SIDEBAR_MAX_WIDTH}
                 onResize={setSidebarWidth}
                 // The charts and tables of the cards show their skeletons while the sidebar is dragged
-                onDragStart={renderSchedule.suspend}
+                onDragStart={RENDER_QUEUE.suspend}
                 label="Resize workbench and workbook"
             />
             <main className={styles.body_container} id="workbook-body">
