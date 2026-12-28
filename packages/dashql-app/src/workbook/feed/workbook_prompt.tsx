@@ -43,7 +43,7 @@ export enum WorkbookPromptPlacement {
     Hidden,
 }
 
-/// What the prompt asks of the feed of the workbook
+/// The scripts that the prompt has the page show
 export interface WorkbookPromptFeed {
     /// Follow the agent to a script it edits or runs, while the feed follows the agent
     follow: (scriptKey: number, target: AgentFollowTarget) => void;
@@ -77,7 +77,7 @@ export interface WorkbookPromptProps {
     size: WorkbookPromptSize;
     /// A click on the bar of Wobble or its caret shows the prompt in another size
     onSizeChange?: (size: WorkbookPromptSize) => void;
-    /// The feed of the workbook that follows the agent and shows the appended scripts
+    /// The page shows the scripts of the agent in the feed, and the appended scripts
     feed: WorkbookPromptFeed;
     /// Receives what the feed asks of the prompt
     handleRef?: React.Ref<WorkbookPromptHandle>;

@@ -16,9 +16,9 @@ import { WorkbookDataCard, type WorkbookDataCardProps } from './workbook_data_ca
 import { LoggerProvider } from '../../host/logger_provider.js';
 import { HostProvider, type DownloadFile } from '@akohn/dashql-react/host';
 import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
-import { WorkbookFeed, type WorkbookFeedDependencies } from './workbook_feed.js';
+import { WorkbookFeed, type WorkbookFeedDependencies, type WorkbookFeedProps } from './workbook_feed.js';
 import { FEED_GAP, REVEAL_MARGIN, feedTopSpace } from './workbook_feed_layout.js';
-import type { WorkbookPromptFeed } from './workbook_prompt.js';
+import type { ShownScript } from '../shown_script.js';
 import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookDerived, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { EditorView } from '@codemirror/view';
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
@@ -206,8 +206,8 @@ describe('Workbook feed', () => {
         /// The scripts of the workbook that the feed shows, and the workbook that the runtime holds after an action
         scripts: {} as ScriptDataMap,
         next: null as (WorkbookScripts & { scripts: ScriptDataMap }) | null,
-        /// What the prompt asks of the feed
-        handle: React.createRef<WorkbookPromptFeed>(),
+        /// Show a script in the feed like the page does
+        show: null as ((shown: ShownScript) => void) | null,
         rowProps: null as RowProps | null,
         /// The heights of the text and the results of the scripts that the rows lay out
         rowLayouts: new Map<number, { text: number; result: number }>(),
@@ -284,12 +284,21 @@ describe('Workbook feed', () => {
     });
     afterEach(() => { act(() => root.unmount()); container.remove(); });
 
+    /// The feed on a page that holds the script to show
+    function FeedOnPage(props: Omit<WorkbookFeedProps, 'active' | 'shownScript' | 'onShowScript' | 'onShown'>) {
+        const [shownScript, setShownScript] = React.useState<ShownScript | null>(null);
+        feedState.show = setShownScript;
+        const showScript = React.useCallback((scriptKey: number) => setShownScript({ scriptKey, align: 'script' }), []);
+        const scriptShown = React.useCallback(() => setShownScript(null), []);
+        return <WorkbookFeed {...props} active={true} shownScript={shownScript} onShowScript={showScript} onShown={scriptShown} />;
+    }
+
     function render(workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }, modifyWorkbookScripts: ModifyWorkbookScripts, conn: ConnectionState | null = onlineConn, scriptConnections?: Map<string, ConnectionState>) {
         feedState.scripts = workbookScripts.scripts;
         act(() => root.render(<FakeRuntime runtime={runtime}><LoggerProvider>
             <WorkbookConnectionAttentionContext.Provider value={attention}>
-                <WorkbookOverviewProvider><WorkbookFeed workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
-                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} active={true} handleRef={feedState.handle} dependencies={feedDependencies} /></WorkbookOverviewProvider>
+                <WorkbookOverviewProvider><FeedOnPage workbookScripts={workbookScripts} modifyWorkbookScripts={modifyWorkbookScripts}
+                    conn={conn} scriptConnections={scriptConnections ?? connectionsOf(conn)} dependencies={feedDependencies} /></WorkbookOverviewProvider>
             </WorkbookConnectionAttentionContext.Provider>
         </LoggerProvider></FakeRuntime>));
     }
@@ -336,21 +345,7 @@ describe('Workbook feed', () => {
         expect(container.querySelector<HTMLElement>('[data-testid="feed-list"]')?.hidden).toBe(false);
     });
 
-    it('shows a script that the user picks in the log of the agent', async () => {
-        const scrollTo = vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(() => { });
-        const clientHeight = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
-        try {
-            render(workbook(['1_alpha.sql', '2_beta.sql', '3_gamma.sql']), vi.fn());
-            scrollTo.mockClear();
-            await act(async () => feedState.handle.current!.show(3));
-            expect(scrollTo).toHaveBeenCalledOnce();
-        } finally {
-            scrollTo.mockRestore();
-            clientHeight.mockRestore();
-        }
-    });
-
-    it('follows the agent to the scripts it edits and runs until the user takes over the feed', async () => {
+    it('shows the scripts that the page asks for until the user takes over the feed', async () => {
         // A short viewport that keeps the scripts apart, scrolling moves it
         const clientHeight = vi.spyOn(Element.prototype, 'clientHeight', 'get').mockReturnValue(100);
         const scrollTo = vi.spyOn(Element.prototype, 'scrollTo').mockImplementation(function (this: Element, options?: ScrollToOptions | number) {
@@ -360,33 +355,32 @@ describe('Workbook feed', () => {
         try {
             render(workbook(['1_alpha.sql', '2_beta.sql', '3_gamma.sql']), vi.fn());
             scrollTo.mockClear();
-            // The agent works on a question
-            act(() => feedState.handle.current!.followAgent());
 
-            // An edit below the viewport scrolls to the script, a script in view stays where it is
-            await act(async () => feedState.handle.current!.follow(3, 'script'));
+            // A script below the viewport scrolls into it, a script in view stays where it is
+            await act(async () => feedState.show!({ scriptKey: 3, align: 'script' }));
             expect(scrollTo).toHaveBeenCalledOnce();
-            const scrolled = (scrollTo.mock.calls[0][0] as ScrollToOptions).top!;
-            expect(scrolled).toBeGreaterThan(0);
-            await act(async () => feedState.handle.current!.follow(3, 'script'));
+            expect((scrollTo.mock.calls[0][0] as ScrollToOptions).top!).toBeGreaterThan(0);
+            await act(async () => feedState.show!({ scriptKey: 3, align: 'script' }));
             expect(scrollTo).toHaveBeenCalledOnce();
 
-            // A run of another script while the agent still works scrolls back to it.
-            // The first script scrolls to the top of the feed, with the add button above it.
-            await act(async () => feedState.handle.current!.follow(1, 'result'));
+            // The first script scrolls to the top of the feed, with the add button above it
+            await act(async () => feedState.show!({ scriptKey: 1, align: 'result' }));
             expect(scrollTo).toHaveBeenCalledTimes(2);
-            expect(scrolled).toBeGreaterThan(0);
             expect((scrollTo.mock.calls[1][0] as ScrollToOptions).top!).toBe(0);
 
-            // Once the user scrolls the feed, the agent's edits stay where they are
-            act(() => container.querySelector('[data-testid="feed-list"]')!.dispatchEvent(new WheelEvent('wheel', { bubbles: true })));
-            await act(async () => feedState.handle.current!.follow(3, 'script'));
-            expect(scrollTo).toHaveBeenCalledTimes(2);
+            // The shown script stays in view while the cards above it grow
+            await act(async () => feedState.show!({ scriptKey: 2, align: 'script' }));
+            reportHeights([400, 80, 80]);
+            const cardTop = feedTopSpace(feedState.rowProps!.topInset) + 400 + FEED_GAP;
+            // With its margins the card is taller than the viewport, the feed shows its start
+            expect((scrollTo.mock.lastCall![0] as ScrollToOptions).top!).toBe(cardTop - REVEAL_MARGIN);
 
-            // The next question in the terminal follows the agent again
-            act(() => feedState.handle.current!.followAgent());
-            await act(async () => feedState.handle.current!.follow(3, 'script'));
-            expect(scrollTo).toHaveBeenCalledTimes(3);
+            // Once the user scrolls the feed, a script that grows doesn't move it
+            act(() => container.querySelector('[data-testid="feed-list"]')!.dispatchEvent(new WheelEvent('wheel', { bubbles: true })));
+            scrollTo.mockClear();
+            reportHeights([400, 500, 80]);
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            expect(scrollTo).not.toHaveBeenCalled();
         } finally {
             scrollTo.mockRestore();
             clientHeight.mockRestore();
@@ -504,16 +498,15 @@ describe('Workbook feed', () => {
         const lastTop = () => (scrollTo.mock.lastCall?.[0] as ScrollToOptions | undefined)?.top;
         try {
             render(workbook(['1_alpha.sql', '2_beta.sql']), vi.fn());
-            act(() => feedState.handle.current!.followAgent());
             reportHeights([400, 400]);
 
             // An edit shows the text of a script taller than the viewport, below the head of the feed, the first script and
             // the gap
             const headTop = () => feedTopSpace(feedState.rowProps!.topInset);
-            await act(async () => feedState.handle.current!.follow(2, 'script'));
+            await act(async () => feedState.show!({ scriptKey: 2, align: 'script' }));
             await vi.waitFor(() => expect(lastTop()).toBe(headTop() + 400 + FEED_GAP - REVEAL_MARGIN));
             // A run shows its results
-            await act(async () => feedState.handle.current!.follow(2, 'result'));
+            await act(async () => feedState.show!({ scriptKey: 2, align: 'result' }));
             await vi.waitFor(() => expect(lastTop()).toBe(headTop() + 400 + FEED_GAP + 250 - REVEAL_MARGIN));
         } finally {
             scrollTo.mockRestore();
@@ -532,9 +525,13 @@ describe('Workbook feed', () => {
             render(workbook(['1_alpha.sql', '2_beta.sql', '3_gamma.sql']), vi.fn());
             expect(scrollTo).not.toHaveBeenCalled();
 
-            act(() => feedState.handle.current!.appended(4));
+            act(() => feedState.show!({ scriptKey: 4, align: 'end' }));
             render(workbook(['1_alpha.sql', '2_beta.sql', '3_gamma.sql', '4_delta.sql']), vi.fn());
             expect(scrollTo).toHaveBeenCalled();
+            // It scrolls once, also when the card grows
+            scrollTo.mockClear();
+            reportHeights([200, 200, 200, 300]);
+            expect(scrollTo).not.toHaveBeenCalled();
         } finally {
             scrollTo.mockRestore();
             clientHeight.mockRestore();

@@ -6,6 +6,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ScriptDataMap, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
+import type { ShownScript } from '../shown_script.js';
 import { DataflowCanvas, type DataflowCanvasDependencies, RESIZE_KEY_STEP } from './dataflow_canvas.js';
 import { analyzedTestWorkbook, withTestScript, type TestWorkbook } from './dataflow_test_workbook.js';
 import { loadDataflowModule } from './dataflow_module.js';
@@ -377,10 +378,11 @@ describe('DataflowCanvas', () => {
         render();
         // A script far away from the boxes that the canvas fitted
         show(withTestScript(test, 'far.sql', '/** @flow x=4000 y=3000 */\nselect a from t'));
-        const request = { scriptKey: key('far.sql') };
+        const shownScript: ShownScript = { scriptKey: key('far.sql'), align: 'end' };
+        const onShown = vi.fn();
         const bottomInset = () => 150;
         act(() => root.render(
-            <RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} revealRequest={request} bottomInset={bottomInset} dependencies={dependencies} /></RuntimeContextProvider>,
+            <RuntimeContextProvider value={test.runtime}><DataflowCanvas workbookScripts={workbook} modifyWorkbookScripts={modify} scriptConnections={NO_CONNECTIONS} shownScript={shownScript} onShown={onShown} bottomInset={bottomInset} dependencies={dependencies} /></RuntimeContextProvider>,
         ));
         const frame = () => container.querySelector<SVGRectElement>(`rect[data-dataflow-card="${key('far.sql')}"]`)!;
         expect(frame().getAttribute('data-selected')).toBe('false');
@@ -392,6 +394,7 @@ describe('DataflowCanvas', () => {
             expect(rect.top).toBeGreaterThanOrEqual(viewport.top);
             expect(rect.bottom).toBeLessThanOrEqual(viewport.bottom - 150 + 1);
         });
+        expect(onShown).toHaveBeenCalled();
     });
 
     it('drops a box at the last position of a fast drag', () => {

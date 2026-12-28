@@ -12,7 +12,8 @@ import { QueryExecutionStatus } from '@akohn/dashql/platform/query/query_executi
 import { waitForRender } from '@akohn/dashql-react/testing/react_act';
 import type { ModifyWorkbookScripts, ScriptData, ScriptDataMap, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { DashboardCardDependencies } from './dashboard_card.js';
-import { Dashboard, type DashboardDependencies, type DashboardRevealRequest } from './dashboard.js';
+import { Dashboard, type DashboardDependencies } from './dashboard.js';
+import type { ShownScript } from '../shown_script.js';
 import { DASHBOARD_COLLAPSED_WIDTH, DASHBOARD_GRID_GAP, DASHBOARD_ROW_HEIGHT } from './dashboard_layout.js';
 import { markdownTemplate } from './dashboard_source.js';
 import { WorkbookOverviewProvider } from '../views/workbook_overview.js';
@@ -158,7 +159,7 @@ describe('Dashboard', () => {
     const backend = new WorkbookTestBackend();
     const online = new Map([['db', { connectionHealth: ConnectionHealth.ONLINE } as ConnectionState]]);
 
-    function render(workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }, extra: { scriptConnections?: ReadonlyMap<string, ConnectionState>; revealRequest?: DashboardRevealRequest } = {}) {
+    function render(workbookScripts: WorkbookScripts & { scripts: ScriptDataMap }, extra: { scriptConnections?: ReadonlyMap<string, ConnectionState>; shownScript?: ShownScript | null; onShown?: () => void } = {}) {
         shownScripts = workbookScripts.scripts;
         act(() => root.render(
             <LoggerProvider>
@@ -170,7 +171,8 @@ describe('Dashboard', () => {
                                 workbookScripts={workbookScripts}
                                 modifyWorkbookScripts={modify as unknown as ModifyWorkbookScripts}
                                 scriptConnections={extra.scriptConnections ?? online}
-                                revealRequest={extra.revealRequest}
+                                shownScript={extra.shownScript}
+                                onShown={extra.onShown}
                                 dependencies={dependencies}
                             /></WithResultTables></WorkbookOverviewProvider>
                         </RenderScheduleContext.Provider>
@@ -212,7 +214,7 @@ describe('Dashboard', () => {
         };
     };
 
-    it('scrolls a requested card into view once, clear of the prompt over the bottom', () => {
+    it('scrolls the card of the shown script into view, clear of the prompt over the bottom', () => {
         const reducedMotion = globalThis.matchMedia;
         // The board scrolls right away, without the smooth scroll
         globalThis.matchMedia = ((query: string) => ({ matches: query.includes('prefers-reduced-motion') })) as typeof globalThis.matchMedia;
@@ -222,17 +224,22 @@ describe('Dashboard', () => {
             render(workbook(SETUP, SALES, far));
             const scroll = container.querySelector<HTMLElement>('[data-testid="dashboard-scroll"]')!;
             expect(scroll.scrollTop).toBe(0);
-            const request = { scriptKey: 4 };
-            render(workbook(SETUP, SALES, far), { revealRequest: request });
+            // The board waits for the card
+            const shownScript: ShownScript = { scriptKey: 4, align: 'end' };
+            const onShown = vi.fn();
+            render(workbook(SETUP, SALES), { shownScript, onShown });
+            expect(onShown).not.toHaveBeenCalled();
+            render(workbook(SETUP, SALES, far), { shownScript, onShown });
+            expect(onShown).toHaveBeenCalled();
             expect(scroll.scrollTop).toBeGreaterThan(0);
             const scrollRect = scroll.getBoundingClientRect();
             const cardRect = card(4).getBoundingClientRect();
             expect(cardRect.bottom).toBeLessThanOrEqual(scrollRect.bottom - 120 + 1);
             expect(cardRect.top).toBeGreaterThanOrEqual(scrollRect.top);
 
-            // The same request doesn't scroll again, e.g. after the user scrolled away
+            // A shown script doesn't scroll again, e.g. after the user scrolled away
             scroll.scrollTop = 0;
-            render(workbook(SETUP, SALES, far, TREND), { revealRequest: request });
+            render(workbook(SETUP, SALES, far, TREND), { shownScript: null, onShown });
             expect(scroll.scrollTop).toBe(0);
         } finally {
             globalThis.matchMedia = reducedMotion;

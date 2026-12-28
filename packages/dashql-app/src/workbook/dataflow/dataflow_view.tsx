@@ -3,7 +3,8 @@ import * as styles from './dataflow_view.module.css';
 
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import type { ModifyWorkbookScripts, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { DataflowCanvas, type DataflowRevealRequest } from './dataflow_canvas.js';
+import { DataflowCanvas } from './dataflow_canvas.js';
+import type { ShownScript } from '../shown_script.js';
 import { ScriptEditorDialog } from '../scripts/script_editor_dialog.js';
 import { useScriptSelection } from '../scripts/script_selection.js';
 
@@ -19,7 +20,9 @@ export interface DataflowViewProps {
     /// The connections of the workbook, those of its scripts and the pending one
     scriptConnections: ReadonlyMap<string, ConnectionState>;
     /// A script to show, e.g. one that the prompt created
-    revealRequest?: DataflowRevealRequest | null;
+    shownScript?: ShownScript | null;
+    /// The canvas moved to the shown script
+    onShown?: () => void;
     /// The height that the prompt covers at the bottom of the canvas
     bottomInset?: () => number;
     // The heavy parts are slots with the real ones as defaults. A test shows stand-ins: they need the layout of the
@@ -59,7 +62,8 @@ function WorkbookDataflowView(props: DataflowViewProps): React.ReactElement {
                     modifyWorkbookScripts,
                     scriptConnections,
                     onInspect: inspect,
-                    revealRequest: props.revealRequest,
+                    shownScript: props.shownScript,
+                    onShown: props.onShown,
                     bottomInset: props.bottomInset,
                 })}
             </div>

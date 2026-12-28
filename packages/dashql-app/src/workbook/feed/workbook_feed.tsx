@@ -55,8 +55,9 @@ import {
 } from '../scripts/script_connection_picker.js';
 import { useConnectionLabeler } from '../connections/connection_labels.js';
 import type { AgentFollowTarget } from '../../agent/agent_session.js';
+import type { ShownScript } from '../shown_script.js';
 import type { ReportWorkbookEvent } from '../status/workbook_events.js';
-import type { WorkbookPromptFeed, WorkbookPromptHandle } from './workbook_prompt.js';
+import type { WorkbookPromptHandle } from './workbook_prompt.js';
 import { ScriptEditorDialog } from '../scripts/script_editor_dialog.js';
 
 export interface WorkbookFeedProps {
@@ -72,8 +73,14 @@ export interface WorkbookFeedProps {
     /// another view, e.g. a connection overview, is open so it keeps its scroll position and measured row heights;
     /// while inactive its global key handlers must stand down so Escape/Enter belong to the overlay.
     active: boolean;
-    /// A script to scroll into view, e.g. one opened from the sidebar. A new request object reveals again.
-    revealRequest?: WorkbookFeedRevealRequest | null;
+    /// The script that the feed scrolls to once it has it, e.g. one opened from the sidebar. The script stays in view
+    /// while its card grows, until `onShown`; an appended script (`end`) shows once.
+    shownScript?: ShownScript | null;
+    /// Show a script of the feed, e.g. one that the user created
+    onShowScript?: (scriptKey: number) => void;
+    /// The feed shows no script any longer: it scrolled to an appended script, or the user scrolls, clicks or types in
+    /// the feed, the user does not want to be yanked around
+    onShown?: () => void;
     /// Receives the function that attaches files to the workbook, for the files dropped on the page or picked in its
     /// menu. Null while the workbook takes no attachments.
     attachRef?: React.RefObject<((files: File[]) => void) | null>;
@@ -85,8 +92,6 @@ export interface WorkbookFeedProps {
     bottomInset?: number;
     /// The prompt of the workbook, the feed mentions its scripts and attachments in its question
     promptRef?: React.RefObject<WorkbookPromptHandle | null>;
-    /// Receives what the prompt asks of the feed: follow the agent, show a script, scroll to an appended script
-    handleRef?: React.Ref<WorkbookPromptFeed>;
     /// The parts of the feed that the prompt lines up with
     onInsets?: (insets: WorkbookFeedInsets) => void;
     dependencies?: WorkbookFeedDependencies;
@@ -106,12 +111,6 @@ export interface WorkbookFeedInsets {
     scrollbarInset: number;
     /// The width of the scrollbar of the list
     scrollbarGutter: number;
-}
-
-/// A script that the feed scrolls into view once its workbook shows
-export interface WorkbookFeedRevealRequest {
-    workbookId: string;
-    fileName: string;
 }
 
 export interface WorkbookFeedDependencies {
@@ -398,12 +397,8 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         requestAnimationFrame(() => view.focus());
     }, []);
 
-    // The prompt appends its draft as a new script, the feed scrolls to the end once the script is in it
-    const pendingScrollToEndRef = React.useRef(false);
-
     // Scroll a script into view.
     // A script with results that does not fit shows its results, once its row is mounted and the results are measured.
-    // A created script has no entry until the next render.
     const revealScript = React.useCallback((scriptKey: number, target: AgentFollowTarget) => {
         const index = entries.findIndex(entry => entry.scriptId === scriptKey);
         const element = feedListRef.current?.element;
@@ -427,50 +422,24 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         if (Math.abs(shift) >= 1) element.scrollTo({ top: element.scrollTop - shift });
     }, [entries, feedListRef, getEntrySpan, bottomInset]);
 
-    // The feed follows the agent of a session to the scripts it edits and runs for a question, also while the agent
-    // still works. The followed script stays in view as it is measured and its results arrive.
-    // Following stops once the user scrolls, clicks or types in the feed, the user does not want to be yanked around.
-    const followAgentRef = React.useRef(false);
-    const followedRef = React.useRef<{ scriptKey: number; target: AgentFollowTarget } | null>(null);
-    const stopFollowingAgent = React.useCallback(() => {
-        followAgentRef.current = false;
-        followedRef.current = null;
-    }, []);
-    const [followRequest, setFollowRequest] = React.useState(0);
-    const followAgentScript = React.useCallback((scriptKey: number, target: AgentFollowTarget) => {
-        if (!followAgentRef.current) return;
-        followedRef.current = { scriptKey, target };
-        setFollowRequest(n => n + 1);
-    }, []);
-    // A script that the user goes to stays in view like a followed one, the feed follows the agent no longer
-    const keepInView = React.useCallback((scriptKey: number) => {
-        followAgentRef.current = false;
-        followedRef.current = { scriptKey, target: 'script' };
-        setFollowRequest(n => n + 1);
-    }, []);
+    // The shown script stays in view as it is measured and its results arrive. A script of another workbook and a created
+    // script have no entry until the feed renders them.
+    const { shownScript = null, onShowScript, onShown } = props;
     React.useEffect(() => {
-        const followed = followedRef.current;
-        if (followed == null) return;
-        revealScript(followed.scriptKey, followed.target);
+        if (shownScript == null) return;
+        const { scriptKey, align } = shownScript;
+        const index = entries.findIndex(entry => entry.scriptId === scriptKey);
+        if (index < 0) return;
+        if (align === 'end') {
+            feedListRef.current?.scrollToRow({ index, align: 'end' });
+            onShown?.();
+            return;
+        }
+        revealScript(scriptKey, align);
         // A row that the scroll mounts can show its results in the next frame
-        const frame = requestAnimationFrame(() => {
-            if (followedRef.current === followed) revealScript(followed.scriptKey, followed.target);
-        });
+        const frame = requestAnimationFrame(() => revealScript(scriptKey, align));
         return () => cancelAnimationFrame(frame);
-    }, [revealScript, followRequest, feedLayout.rowHeightsVersion]);
-
-    // A requested script stays in view like a followed one, until the user scrolls, clicks or types in the feed.
-    // The request waits until the feed shows the workbook of the script.
-    const revealedRef = React.useRef<WorkbookFeedRevealRequest | null>(null);
-    const revealRequest = props.revealRequest ?? null;
-    React.useEffect(() => {
-        if (revealRequest == null || revealRequest === revealedRef.current || !props.active) return;
-        if (revealRequest.workbookId !== props.workbookScripts.workbookId) return;
-        const scriptKey = props.workbookScripts.scriptRefs[revealRequest.fileName]?.scriptId;
-        if (scriptKey == null) return;
-        revealedRef.current = revealRequest;
-        keepInView(scriptKey);
-    }, [keepInView, revealRequest, props.active, props.workbookScripts.workbookId, props.workbookScripts.scriptRefs]);
+    }, [entries, feedListRef, revealScript, shownScript, onShown, feedLayout.rowHeightsVersion]);
 
     // A click on a scalar parameter in a script opens its input at the parameter, a click on a table parameter brings
     // the card of the script it references into view
@@ -488,8 +457,8 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         const target = fileName == null ? null : latest.current.workbookScripts.scriptRefs[fileName]?.scriptId;
         if (fileName == null || target == null || target === scriptKey) return;
         handleFocus(fileName);
-        keepInView(target);
-    }, [handleFocus, keepInView, store, workbookId]);
+        onShowScript?.(target);
+    }, [handleFocus, onShowScript, store, workbookId]);
 
     const handleCreate = React.useCallback((index: number) => {
         const prev = latest.current.workbookScripts;
@@ -498,36 +467,10 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
         if (!outcome.ok || typeof outcome.id !== 'number') return;
         const scriptKey = outcome.id;
         selection.select(prev.workbookId, scriptKey);
-        // The created script stays in view like a followed one, until the user scrolls, clicks or types in the feed
-        keepInView(scriptKey);
+        onShowScript?.(scriptKey);
         // The row of the script mounts with the next render, its editor takes the focus then
         pendingCreatedScriptKeyRef.current = scriptKey;
-    }, [modifyWorkbookScripts, selection, keepInView]);
-
-    // The agent of a session in the terminal answers questions in the scripts of the workbook, the prompt follows the
-    // session and the feed shows the scripts of the agent
-    const handleShowAgentScript = React.useCallback((scriptKey: number) => {
-        const scriptData = store.get('script', scriptKey);
-        if (scriptData == null) return;
-        handleFocus(scriptData.fileName);
-        revealScript(scriptKey, 'script');
-    }, [handleFocus, revealScript, store]);
-    React.useImperativeHandle(props.handleRef, () => ({
-        follow: followAgentScript,
-        show: handleShowAgentScript,
-        // Every new question of the session follows the agent again
-        followAgent: () => { followAgentRef.current = true; },
-        // The appended script takes over the feed
-        appended: () => {
-            stopFollowingAgent();
-            pendingScrollToEndRef.current = true;
-        },
-    }), [followAgentScript, handleShowAgentScript, stopFollowingAgent]);
-    React.useEffect(() => {
-        if (!pendingScrollToEndRef.current || entries.length === 0) return;
-        pendingScrollToEndRef.current = false;
-        feedListRef.current?.scrollToRow({ index: entries.length - 1, align: 'end' });
-    }, [entries.length, feedListRef]);
+    }, [modifyWorkbookScripts, selection, onShowScript]);
 
     // The rows mount their editors once the list has a width. The list takes a width only after the size observer of
     // a container that was hidden reports, and a wrapped editor that measures at no width estimates the height of its
@@ -597,7 +540,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
             {landing && <div className={`${styles.feed_head} ${styles.feed_top_strip}`} ref={landingHeadRef}>{feedHead(false)}</div>}
             {/* Hidden rather than unmounted on the landing view, the size observer binds to the element once */}
             <div className={styles.feed_list_container} ref={feedLayout.listContainerRef} hidden={landing} data-testid="feed-list"
-                onWheel={stopFollowingAgent} onTouchMove={stopFollowingAgent} onPointerDown={stopFollowingAgent} onKeyDown={stopFollowingAgent}>
+                onWheel={onShown} onTouchMove={onShown} onPointerDown={onShown} onKeyDown={onShown}>
                 <DndContext
                     sensors={dndSensors}
                     collisionDetection={closestCenter}

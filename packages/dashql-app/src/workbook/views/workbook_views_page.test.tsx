@@ -26,6 +26,7 @@ import { TestRuntime } from '../../tests/test_runtime.js';
 import { addTestConnection, pendingTestChannel } from '../../tests/test_connections.js';
 import { WorkbookPromptPlacement } from '../feed/workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
+import { scriptSelectionOf } from '../scripts/script_selection.js';
 import { useWorkbookOverview, WorkbookOverviewProvider, type WorkbookOverview } from './workbook_overview.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -537,15 +538,7 @@ describe('WorkbookViewsPage', () => {
         // The feed keeps the height of the docked prompt free below its last script
         act(() => slots.prompt!.onHeight!(96));
         expect(slots.feed?.bottomInset).toBe(96);
-        // The feed gets what the prompt asks of it and the prompt of the feed
-        const feed = { follow: vi.fn(), show: vi.fn(), followAgent: vi.fn(), appended: vi.fn() };
-        (slots.feed!.handleRef as unknown as React.RefObject<typeof feed>).current = feed;
-        slots.prompt!.feed.follow(1, 'result');
-        slots.prompt!.feed.followAgent();
-        slots.prompt!.feed.appended(1);
-        expect(feed.follow).toHaveBeenCalledExactlyOnceWith(1, 'result');
-        expect(feed.followAgent).toHaveBeenCalledOnce();
-        expect(feed.appended).toHaveBeenCalledOnce();
+        // The feed gets the prompt
         expect(slots.feed!.promptRef).toBe(slots.prompt!.handleRef);
     });
 
@@ -567,6 +560,29 @@ describe('WorkbookViewsPage', () => {
         expect(slots.prompt?.size).toBe(WorkbookPromptSize.Expanded);
     });
 
+    it('has the feed follow the agent until the user takes over the feed', async () => {
+        await show(<Page workbookScripts={scripts()} connection={null} />);
+        // The feed follows once the agent works on a question
+        act(() => slots.prompt!.feed.follow(1, 'script'));
+        expect(slots.feed?.shownScript).toBeNull();
+        act(() => slots.prompt!.feed.followAgent());
+        act(() => slots.prompt!.feed.follow(1, 'script'));
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 1, align: 'script' });
+        act(() => slots.prompt!.feed.follow(2, 'result'));
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 2, align: 'result' });
+        // The user scrolls the feed, the edits of the agent stay where they are
+        act(() => slots.feed!.onShown!());
+        act(() => slots.prompt!.feed.follow(1, 'script'));
+        expect(slots.feed?.shownScript).toBeNull();
+        // The next question follows the agent again, until the user shows a script
+        act(() => slots.prompt!.feed.followAgent());
+        act(() => slots.prompt!.feed.follow(1, 'script'));
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 1, align: 'script' });
+        act(() => slots.feed!.onShowScript!(3));
+        act(() => slots.prompt!.feed.follow(1, 'script'));
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 3, align: 'script' });
+    });
+
     it('opens a script of another workbook in its feed', async () => {
         const other = '00000000-0000-4000-8000-000000000502';
         await show(<Page workbookScripts={scripts()} connection={null} />);
@@ -574,41 +590,49 @@ describe('WorkbookViewsPage', () => {
         // The workbench selects the workbook, then the page switches to its feed
         act(() => {
             void captured.navigate(workbookPath(other));
-            slots.workbench!.onOpenScript!(other, '01_alpha.sql');
+            slots.workbench!.onOpenScript!(other, 7);
         });
         await waitForRender(() => expect(captured.pathname).toBe(workbookPath(other)));
         await settle();
         expect([captured.pathname, mode()]).toEqual([workbookPath(other), WorkbookViewMode.Feed]);
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 7, align: 'script' });
     });
 
-    it('shows a script that the prompt appended in the dashboard and the dataflow', async () => {
-        const feed = { follow: vi.fn(), show: vi.fn(), followAgent: vi.fn(), appended: vi.fn() };
-        const showView = async (view: WorkbookViewMode) => {
-            await setMode(view);
-            (slots.feed!.handleRef as unknown as React.RefObject<typeof feed>).current = feed;
-        };
+    it('shows a script that the prompt appended in the view that shows', async () => {
         await show(<Page workbookScripts={scripts()} connection={null} />);
-        // The feed scrolls to an appended script itself
-        await showView(WorkbookViewMode.Feed);
         act(() => slots.prompt!.feed.appended(1));
-        expect(feed.appended).toHaveBeenLastCalledWith(1);
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 1, align: 'end' });
+        act(() => slots.feed!.onShown!());
+        expect(slots.feed?.shownScript).toBeNull();
 
-        await showView(WorkbookViewMode.Dashboard);
-        expect(slots.dashboard?.revealRequest).toBeNull();
+        // The dashboard shows the script, the hidden feed scrolls to its end as well
+        await setMode(WorkbookViewMode.Dashboard);
+        expect(slots.dashboard?.shownScript).toBeNull();
         act(() => slots.prompt!.feed.appended(2));
-        expect(slots.dashboard?.revealRequest).toMatchObject({ scriptKey: 2 });
-        // The hidden feed still scrolls to its end
-        expect(feed.appended).toHaveBeenLastCalledWith(2);
+        expect(slots.dashboard?.shownScript).toEqual({ scriptKey: 2, align: 'end' });
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 2, align: 'end' });
+        // The dashboard tells once it shows the script, the feed below it doesn't
+        expect(slots.feed?.onShown).toBeUndefined();
+        act(() => slots.dashboard!.onShown!());
+        expect(slots.dashboard?.shownScript).toBeNull();
 
-        // The dataflow keeps the prompt over its bottom free, a switch of the view drops the request
-        await showView(WorkbookViewMode.Dataflow);
-        expect(slots.dataflow?.revealRequest).toBeNull();
+        // The dataflow keeps the prompt over its bottom free
+        await setMode(WorkbookViewMode.Dataflow);
         act(() => slots.prompt!.onHeight!(180));
         expect(slots.dataflow?.bottomInset?.()).toBe(180);
         act(() => slots.prompt!.feed.appended(3));
-        expect(slots.dataflow?.revealRequest).toMatchObject({ scriptKey: 3 });
-        await showView(WorkbookViewMode.Dashboard);
-        expect(slots.dashboard?.revealRequest).toBeNull();
+        expect(slots.dataflow?.shownScript).toEqual({ scriptKey: 3, align: 'end' });
+        act(() => slots.dataflow!.onShown!());
+        // It doesn't follow the agent, only the feed does
+        act(() => slots.prompt!.feed.followAgent());
+        act(() => slots.prompt!.feed.follow(1, 'script'));
+        expect(slots.dataflow?.shownScript).toBeNull();
+        expect(slots.feed?.shownScript).toEqual({ scriptKey: 1, align: 'script' });
+
+        // The console shows no appended script, the feed below it tells
+        await setMode(WorkbookViewMode.Console);
+        act(() => slots.prompt!.feed.appended(4));
+        expect(slots.feed?.onShown).toBeDefined();
     });
 
     it('shows a script that the user picks in the log of the agent in the feed', async () => {
@@ -617,11 +641,11 @@ describe('WorkbookViewsPage', () => {
         // The prompt shrunk over the dashboard keeps the space of the docked prompt in the hidden feed
         act(() => slots.prompt!.onHeight!(40));
         expect(slots.feed?.bottomInset).toBe(0);
-        const showScript = vi.fn();
-        (slots.feed!.handleRef as unknown as React.RefObject<{ show: typeof showScript }>).current = { show: showScript };
-        act(() => slots.prompt!.feed.show(1));
+        const scriptKey = scripts().scriptKeys[0];
+        act(() => slots.prompt!.feed.show(scriptKey));
         await expectMode(WorkbookViewMode.Feed);
-        expect(showScript).toHaveBeenCalledExactlyOnceWith(1);
+        expect(slots.feed?.shownScript).toEqual({ scriptKey, align: 'script' });
+        expect(scriptSelectionOf(captured.runtime).store.current.get(WORKBOOK)).toBe(scriptKey);
     });
 
     it('steps through the views with the arrow keys and the arrows beside the switch', async () => {

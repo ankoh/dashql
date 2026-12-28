@@ -41,7 +41,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
     let app: SidebarTestApp;
     const container = () => app.root.container;
 
-    function render(currentWorkbookId: string = ROOT_WORKBOOK, onOpenScript?: (workbookId: string, fileName: string) => void): void {
+    function render(currentWorkbookId: string = ROOT_WORKBOOK, onOpenScript?: (workbookId: string, scriptKey: number) => void): void {
         app.render(currentWorkbookId, { onOpenScript });
     }
 
@@ -171,11 +171,12 @@ describe('WorkbookWorkbenchSidebar folders', () => {
             .find(row => rowLabel(row) === 'revenue')!;
         act(() => revenue.querySelector<HTMLButtonElement>('button')!.click());
         // The script is selected
-        expect(scriptSelectionOf(app.runtime).store.current.get(CLIENT_WORKBOOK)).toBe(workbooks().get(CLIENT_WORKBOOK)!.scriptRefs['revenue.sql'].scriptId);
+        const revenueKey = workbooks().get(CLIENT_WORKBOOK)!.scriptRefs['revenue.sql'].scriptId;
+        expect(scriptSelectionOf(app.runtime).store.current.get(CLIENT_WORKBOOK)).toBe(revenueKey);
         // The workbook opens again, at the location of a new navigation
         await waitForRender(() => expect(app.location.key).not.toBe(opened));
         expect(app.location.pathname).toBe(workbookPath(CLIENT_WORKBOOK));
-        expect(onOpenScript).toHaveBeenCalledWith(CLIENT_WORKBOOK, 'revenue.sql');
+        expect(onOpenScript).toHaveBeenCalledWith(CLIENT_WORKBOOK, revenueKey);
 
         // Further clicks on the name of the open workbook hide and show its scripts again, without a rename
         await app.settle();

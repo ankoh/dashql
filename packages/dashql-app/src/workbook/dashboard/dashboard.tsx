@@ -34,6 +34,7 @@ import * as styles from './dashboard.module.css';
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { DashboardArrange, type DashboardArrangeChange } from './dashboard_arrange.js';
+import type { ShownScript } from '../shown_script.js';
 import { revealShift } from '../../utils/reveal.js';
 
 const GRID_GAP = DASHBOARD_GRID_GAP;
@@ -87,17 +88,14 @@ interface Props {
     /// The connections of the workbook, those of its scripts and the pending one. A card refreshes while its
     /// connection is online.
     scriptConnections: ReadonlyMap<string, ConnectionState>;
-    /// A script to show, e.g. one that the prompt created: the board scrolls its card into view, once
-    revealRequest?: DashboardRevealRequest | null;
+    /// A script to show, e.g. one that the prompt created: the board scrolls its card into view
+    shownScript?: ShownScript | null;
+    /// The board scrolled to the shown script
+    onShown?: () => void;
     dependencies?: DashboardDependencies;
 }
 
-/// A script that the board shows, a new request shows it again
-export interface DashboardRevealRequest {
-    scriptKey: number;
-}
-
-/// The space above the cards that a revealed card keeps
+/// The space above the cards that a shown card keeps
 const REVEAL_TOP_INSET = 16;
 
 /// Every script of the workbook is a card, in the order of the workbook
@@ -284,16 +282,15 @@ export function Dashboard(props: Props): React.ReactElement {
     // stages the edits of the spec like in the feed
     const overlayModel = dependencies.useScriptModel(workbookId, overlay?.scriptKey ?? null);
 
-    // A requested card shows once the layout placed it, clear of the prompt over the bottom of the board, which the
-    // bottom padding of the scrolled cards keeps free
-    const revealedRef = React.useRef<DashboardRevealRequest | null>(null);
-    const revealRequest = props.revealRequest ?? null;
+    // The card of the shown script shows once the layout placed it, clear of the prompt over the bottom of the board,
+    // which the bottom padding of the scrolled cards keeps free
+    const { shownScript = null, onShown } = props;
     React.useLayoutEffect(() => {
         const scroll = scrollRef.current;
-        if (revealRequest == null || revealRequest === revealedRef.current || scroll == null) return;
-        const card = scroll.querySelector<HTMLElement>(`[data-dashboard-card="${revealRequest.scriptKey}"]`);
+        if (shownScript == null || scroll == null) return;
+        const card = scroll.querySelector<HTMLElement>(`[data-dashboard-card="${shownScript.scriptKey}"]`);
         if (card == null) return;
-        revealedRef.current = revealRequest;
+        onShown?.();
         const scrollRect = scroll.getBoundingClientRect();
         const cardRect = card.getBoundingClientRect();
         const insetBottom = Number.parseFloat(getComputedStyle(scroll).paddingBottom) || 0;
@@ -302,7 +299,7 @@ export function Dashboard(props: Props): React.ReactElement {
         if (shift === 0) return;
         const reducedMotion = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
         scroll.scrollTo({ top: scroll.scrollTop - shift, behavior: reducedMotion ? 'auto' : 'smooth' });
-    }, [revealRequest, layout]);
+    }, [shownScript, onShown, layout]);
 
     const placementById = new Map(layout.map(item => [item.id, item]));
     const scriptOrder = new Map(scripts.map((script, index) => [script.scriptKey, index]));

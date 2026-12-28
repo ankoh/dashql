@@ -50,7 +50,7 @@ import { WorkbookStorageOverlay } from '../persistence/workbook_storage_overlay.
 import { useStorageReader, useWorkbookTree } from '../../storage/storage_provider.js';
 import { browserWorkbookFolder } from '../persistence/browser_workbook_folder.js';
 import { useWorkbookImport } from '../persistence/workbook_import_provider.js';
-import { EPHEMERAL_WORKBOOK_NAME, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
+import { EPHEMERAL_WORKBOOK_NAME, type ScriptKey, type WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { useScriptSelection } from '../scripts/script_selection.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { useDeleteWorkbook, useInvalidWorkbooks } from '../workbook_lifecycle.js';
@@ -153,7 +153,7 @@ interface Props {
     /// Close the overview of a connection
     onCloseOverview?: () => void;
     /// Show a script of a workbook that was opened from the sidebar
-    onOpenScript?: (workbookId: string, fileName: string) => void;
+    onOpenScript?: (workbookId: string, scriptKey: ScriptKey) => void;
 }
 
 const DriveIcon = SymbolIcon('drive_16');
@@ -758,7 +758,8 @@ export const WorkbookWorkbenchSidebar = React.memo(function WorkbookWorkbenchSid
     const openScript = React.useCallback((item: WorkbookItem, fileName: string) => {
         navigate({ type: SELECT_WORKBOOK, value: item.workbookId });
         onCloseOverview?.();
-        onOpenScript?.(item.workbookId, fileName);
+        const script = item.scripts.scriptRefs[fileName];
+        if (script != null) onOpenScript?.(item.workbookId, script.scriptId);
         closeAfterSelection?.();
     }, [navigate, closeAfterSelection, onCloseOverview, onOpenScript]);
     const workbookListRef = React.useRef<HTMLUListElement>(null);

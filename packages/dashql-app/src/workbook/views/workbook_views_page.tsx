@@ -15,20 +15,20 @@ import { WorkbookWorkbenchSidebar } from '../navigation/workbook_workbench_sideb
 import { WorkbenchToggle } from '../navigation/workbench_toggle.js';
 import { WorkbookBarSeparator } from '../workbook_bar_separator.js';
 import { useWorkbenchHidden } from '../navigation/workbench_hidden.js';
-import { WorkbookFeed, type AttachingFiles, type WorkbookFeedInsets, type WorkbookFeedRevealRequest } from '../feed/workbook_feed.js';
+import { WorkbookFeed, type AttachingFiles, type WorkbookFeedInsets } from '../feed/workbook_feed.js';
 import { WorkbookPrompt, WorkbookPromptPlacement, type WorkbookPromptFeed, type WorkbookPromptHandle } from '../feed/workbook_prompt.js';
 import { WorkbookPromptSize } from '../status/workbook_status_bar.js';
 import type { ReportWorkbookEvent, WorkbookEvent } from '../status/workbook_events.js';
-import type { AgentFollowTarget } from '../../agent/agent_session.js';
 import { Dashboard } from '../dashboard/dashboard.js';
 import { DataflowView } from '../dataflow/dataflow_view.js';
 import { WorkbookConsole } from '../console/workbook_console.js';
+import type { ShownScript } from '../shown_script.js';
 import { WorkbookViewMode, defaultViewOfViewMode, showsWorkbookView, useWorkbookViewMode, viewModeOfDefaultView } from '../workbook_view_mode.js';
 import { PanelResizeHandle } from '@akohn/dashql-react/components/panel_resize_handle';
 import { useWorkbookExecution, useWorkbookShown } from '@akohn/dashql-react/hooks';
 import { useWorkbookOverview } from './workbook_overview.js';
 import { WorkbookExecutionControls, useSkippedRunAttention, type WorkbookExecutionTarget } from './workbook_execution_controls.js';
-import { useSelectedScriptKey } from '../scripts/script_selection.js';
+import { useScriptSelection, useSelectedScriptKey } from '../scripts/script_selection.js';
 import { WorkbookActions, type WorkbookAttach } from './workbook_actions.js';
 import { WorkbookViewSwitch } from './workbook_view_switch.js';
 import { WorkbookTabBar, type WorkbookTabBarRun } from './workbook_tab_bar.js';
@@ -217,39 +217,48 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
     const setDefaultView = React.useCallback((view: WorkbookViewMode) => {
         modifyWorkbookScripts({ kind: 'setDefaultView', value: { view: defaultViewOfViewMode(view) } });
     }, [modifyWorkbookScripts]);
+    // The script that the page scrolls to. The feed follows the agent to the scripts it edits and runs for a question,
+    // until the user takes over the feed.
+    const [shownScript, setShownScript] = React.useState<ShownScript | null>(null);
+    const followsAgent = React.useRef(false);
+    const scriptShown = React.useCallback(() => {
+        followsAgent.current = false;
+        setShownScript(null);
+    }, []);
+    const showInFeed = React.useCallback((scriptKey: number) => {
+        followsAgent.current = false;
+        setShownScript({ scriptKey, align: 'script' });
+    }, []);
     // A script opened from the sidebar shows in the feed
-    const [revealRequest, setRevealRequest] = React.useState<WorkbookFeedRevealRequest | null>(null);
-    const openScript = React.useCallback((workbookId: string, fileName: string) => {
+    const openScript = React.useCallback((workbookId: string, scriptKey: number) => {
         closeOverview();
         if (mode !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed, workbookId);
-        setRevealRequest({ workbookId, fileName });
-    }, [mode, setMode, closeOverview]);
-    // The prompt and the feed ask each other through handles: the feed mentions its scripts in the question of the
-    // prompt, the prompt has the feed follow the agent and show the scripts it appends
+        showInFeed(scriptKey);
+    }, [mode, setMode, closeOverview, showInFeed]);
+    // The feed mentions its scripts in the question of the prompt
     const promptRef = React.useRef<WorkbookPromptHandle | null>(null);
-    // The script that another view than the feed shows, until the view switches or an overview covers it
-    const [viewReveal, setViewReveal] = React.useState<{ view: WorkbookViewMode; scriptKey: number } | null>(null);
-    if (viewReveal != null && (viewReveal.view !== activeView || !viewShown)) setViewReveal(null);
-    const dashboardReveal = viewReveal?.view === WorkbookViewMode.Dashboard ? viewReveal : null;
-    const dataflowReveal = viewReveal?.view === WorkbookViewMode.Dataflow ? viewReveal : null;
-    const feedRef = React.useRef<WorkbookPromptFeed | null>(null);
-    const modeRef = React.useRef(mode);
-    modeRef.current = mode;
+    const selection = useScriptSelection();
     const promptFeed = React.useMemo<WorkbookPromptFeed>(() => ({
-        follow: (scriptKey: number, target: AgentFollowTarget) => feedRef.current?.follow(scriptKey, target),
+        follow: (scriptKey, target) => {
+            if (followsAgent.current) setShownScript({ scriptKey, align: target });
+        },
         // A script that the user picks in the log of the agent shows in the feed
-        show: (scriptKey: number) => {
+        show: scriptKey => {
             closeOverview();
-            if (modeRef.current !== WorkbookViewMode.Feed) setMode(WorkbookViewMode.Feed);
-            feedRef.current?.show(scriptKey);
+            setMode(WorkbookViewMode.Feed);
+            selection.select(workbookId, scriptKey);
+            setShownScript({ scriptKey, align: 'script' });
         },
-        followAgent: () => feedRef.current?.followAgent(),
-        // The feed scrolls to the end also while it is hidden, the other views show the new script
-        appended: (scriptKey: number) => {
-            feedRef.current?.appended(scriptKey);
-            if (modeRef.current !== WorkbookViewMode.Feed) setViewReveal({ view: modeRef.current, scriptKey });
+        followAgent: () => { followsAgent.current = true; },
+        appended: scriptKey => {
+            followsAgent.current = false;
+            setShownScript({ scriptKey, align: 'end' });
         },
-    }), [setMode, closeOverview]);
+    }), [setMode, closeOverview, selection, workbookId]);
+    // The dashboard and the dataflow show a new script, they don't follow the agent. The feed below them scrolls to its
+    // end with them, they tell once they show the script.
+    const newScript = shownScript?.align === 'end' ? shownScript : null;
+    const showsNewScript = viewShown && (activeView === WorkbookViewMode.Dashboard || activeView === WorkbookViewMode.Dataflow);
     // A failed script of the run of the workbook shows in the feed
     const scriptRefs = props.workbookScripts.scriptRefs;
     const showScriptOfFile = React.useCallback((fileName: string) => {
@@ -306,13 +315,14 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             modifyWorkbookScripts: props.modifyWorkbookScripts,
                             draftRenameRef,
                             active: feedActive,
-                            revealRequest,
+                            shownScript,
+                            onShowScript: showInFeed,
+                            onShown: showsNewScript ? undefined : scriptShown,
                             attachRef,
                             onAttaching: setAttaching,
                             onEvent: props.onEvent,
                             bottomInset: feedBottomInset,
                             promptRef,
-                            handleRef: feedRef,
                             onInsets: setFeedInsets,
                             conn: props.connection,
                             scriptConnections,
@@ -339,7 +349,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             workbookScripts: props.workbookScripts,
                             modifyWorkbookScripts: props.modifyWorkbookScripts,
                             scriptConnections,
-                            revealRequest: dashboardReveal,
+                            shownScript: newScript,
+                            onShown: scriptShown,
                         })
                     )}
                     {viewShown && activeView === WorkbookViewMode.Dataflow && (
@@ -347,7 +358,8 @@ export const WorkbookViewsPage = React.memo(function WorkbookViewsPage(props: Pr
                             workbookScripts: props.workbookScripts,
                             modifyWorkbookScripts: props.modifyWorkbookScripts,
                             scriptConnections,
-                            revealRequest: dataflowReveal,
+                            shownScript: newScript,
+                            onShown: scriptShown,
                             bottomInset: readOverlayInset,
                         })
                     )}
