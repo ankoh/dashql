@@ -70,7 +70,6 @@ pub(super) fn reduce(state: &mut ConnectionState, action: TrinoAction, effects: 
     (state.status, state.health) = action.status();
     match action {
         TrinoAction::OAuthStarted { params } => {
-            // The schema resolution error stays
             *setup_params = Some(params);
             *channel_error = None;
             *health_check_error = None;
@@ -96,7 +95,6 @@ pub(super) fn reduce(state: &mut ConnectionState, action: TrinoAction, effects: 
             *setup_params = Some(params);
             *channel_error = None;
             *health_check_error = None;
-            trino.schema_resolution_error = None;
             replace_channel(channel, None, effects);
         }
         TrinoAction::ChannelReady(shared) => {

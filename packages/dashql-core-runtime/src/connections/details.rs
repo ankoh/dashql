@@ -65,8 +65,6 @@ pub struct SalesforceOAuthState {
 /// The details of a Trino connection
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct TrinoDetails {
-    /// The error of resolving the schemas
-    pub schema_resolution_error: Option<DetailedError>,
     /// The OAuth flow
     pub oauth_state: Option<TrinoOAuthState>,
 }
@@ -230,13 +228,6 @@ impl ConnectionDetails {
         }
     }
 
-    pub(crate) fn trino_mut(&mut self) -> Option<&mut TrinoDetails> {
-        match &mut self.connector {
-            ConnectorDetails::Trino(details) => Some(details),
-            _ => None,
-        }
-    }
-
     pub(crate) fn salesforce_mut(&mut self) -> Option<&mut SalesforceDetails> {
         match &mut self.connector {
             ConnectorDetails::SalesforceDataCloud(details) | ConnectorDetails::Dbcom(details) => Some(details),
@@ -262,9 +253,6 @@ impl ConnectionDetails {
     /// Clear the errors of the setup, false if there were none
     pub(crate) fn clear_errors(&mut self) -> bool {
         let mut cleared = self.channel_error.take().is_some() | self.health_check_error.take().is_some();
-        if let Some(trino) = self.trino_mut() {
-            cleared |= trino.schema_resolution_error.take().is_some();
-        }
         if let Some(salesforce) = self.salesforce_mut() {
             cleared |= salesforce.setup_error.take().is_some();
         }

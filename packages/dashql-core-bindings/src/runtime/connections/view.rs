@@ -290,7 +290,7 @@ impl ConnectionSecrets {
 #[tsify(missing_as_null, hashmap_as_object)]
 pub enum ConnectionConnectorDetails {
     Hyper,
-    Trino { schema_resolution_error: Option<ConnectionError>, oauth_state: Option<ConnectionTrinoOAuthState> },
+    Trino { oauth_state: Option<ConnectionTrinoOAuthState> },
     Salesforce { oauth_state: Option<ConnectionSalesforceOAuthState> },
 }
 
@@ -300,7 +300,6 @@ impl From<&ConnectionDetails> for ConnectionConnectorDetails {
         match &connection.connector {
             ConnectorDetails::Hyper => Self::Hyper,
             ConnectorDetails::Trino(trino) => Self::Trino {
-                schema_resolution_error: error(&trino.schema_resolution_error),
                 oauth_state: trino.oauth_state.as_ref().map(|state| ConnectionTrinoOAuthState {
                     pkce_generated: state.pkce_generated,
                     access_token: token_summary(&tokens.access_token),
