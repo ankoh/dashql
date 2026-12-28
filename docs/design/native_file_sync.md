@@ -102,6 +102,11 @@ the files, a file that changes in between has a newer stamp and is checked again
 the workbook file it writes. Every write of a file is atomic and synced: the bridge writes a temporary file next to it,
 syncs it and renames it over the file, a reader never sees a part of it.
 
+An import that replaces a workbook with a native folder forgets the stamps of its former files once the folder is
+registered (`register_native` of `runtime/imports.rs`), and writes only the workbook file that it has read. The workbook
+stays blocked until the app reloads. When the import fails after the registration, every file of the folder counts as
+changed outside the app: the runtime still holds the replaced version, its next write asks instead of overwriting.
+
 Once the folder is acknowledged, a write of a script or of the workbook file passes the stamp it expects to
 `NativeWorkbookFolder` (`saveScript`, `deleteScript`, `renameScript`, `saveWorkbook`), which takes the stamp of
 the target file before touching it: one `fileStamp` call. A rename checks its source and its destination, so it neither

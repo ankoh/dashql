@@ -346,7 +346,10 @@ export class AppStorage implements core.RuntimeStorage {
         });
         this.nativeFolders.set(workbookId, native);
         if (replaced?.type === StorageBackendType.OPFS) {
-            await this.files.deleteWorkbookFiles(workbookId, { keepResults: true });
+            // The workbook is the folder from here on, old files that can't be deleted don't undo that
+            await this.files.deleteWorkbookFiles(workbookId, { keepResults: true }).catch((error: unknown) => {
+                this.logger.warn('failed to delete the old files of a native workbook', { workbookId, error: String(error) }, LOG_CTX);
+            });
         }
     }
 

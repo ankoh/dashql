@@ -320,6 +320,24 @@ describe('AppStorage with native workbook folders', () => {
         expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '02_native.sql', sql: 'SELECT 2' }]);
     });
 
+    it('registers a native folder also when the files of the old workbook can not be deleted', async () => {
+        const dir = '/tmp/selected';
+        const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, dql);
+        await native.initialize();
+        await native.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
+        await native.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 2');
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
+        const removeEntry = vi.spyOn(OPFSDirectoryMock.prototype, 'removeEntry').mockRejectedValue(new Error('locked'));
+        try {
+            await backend.registerNativeWorkbook(dir, TEST_WORKBOOK_ID);
+        } finally {
+            removeEntry.mockRestore();
+        }
+        expect(backend.getWorkbookLocation(TEST_WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: dir });
+        expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '01_query.sql', sql: 'SELECT 2' }]);
+    });
+
     it('registers a native folder of an older version, the restore migrates it through the folder of the workbook', async () => {
         const dir = '/tmp/session';
         const { workbookId, ...workbook } = testWorkbook();

@@ -24,7 +24,7 @@ use dashql_core_runtime::host::{Host, HostError, LogLevel};
 use dashql_core_runtime::natural::natural_compare;
 use dashql_core_runtime::workbook_run::result_key::UNMATCHED_RESULT_KEY;
 use dashql_core_runtime::workbook_run::ResultKey;
-use dashql_core_storage::storage::{Blocked, WriteError, WriteTask};
+use dashql_core_storage::storage::{Blocked, FolderListing, WriteError, WriteTask};
 use dashql_core_storage::workbook_format::bundle::{
     assemble_workbook_bundle, catalog_seed_files, check_workbook_bundle, describe_workbook_bundle_difference,
     filter_invalid_workbook_catalogs, prepare_workbook_bundle_write, read_workbook_bundle, read_workbook_bundle_head,
@@ -884,13 +884,11 @@ impl Imports {
         let conflict = self.find_workbook(&bundle.workbook.workbook_id).await?;
         match &pending.native_path {
             Some(dir) => {
+                let refs_changed = connection_refs_changed(&original, &bundle.workbook);
                 outcome.workbook_id = match (conflict, answers.conflict) {
                     (None, _) => {
                         let workbook_id = bundle.workbook.workbook_id.clone();
-                        writer.register_native(&bundle, dir, &workbook_id).await?;
-                        if connection_refs_changed(&original, &bundle.workbook) {
-                            writer.write_connection_refs(&workbook_id, &bundle.workbook).await?;
-                        }
+                        writer.register_native(&bundle, dir, &workbook_id, refs_changed).await?;
                         outcome.results = self.import_results(&workbook_id, &results, &steps, None).await;
                         workbook_id
                     }
@@ -902,16 +900,8 @@ impl Imports {
                         workbook_id
                     }
                     (Some(conflict), Some(ImportConflictChoice::Replace)) => {
-                        let storage = &writer.storage;
-                        let refs_changed = connection_refs_changed(&original, &bundle.workbook);
-                        let replace = async {
-                            writer.replace_with_native(&bundle, dir, &conflict).await?;
-                            if refs_changed {
-                                writer.write_connection_refs(&conflict.workbook_id, &bundle.workbook).await?;
-                            }
-                            Ok(())
-                        };
-                        blocked_replacement(storage, &conflict.workbook_id, replace).await?;
+                        let replace = writer.replace_with_native(&bundle, dir, &conflict, refs_changed);
+                        blocked_replacement(&writer.storage, &conflict.workbook_id, replace).await?;
                         outcome.results = self.import_results(&conflict.workbook_id, &results, &steps, None).await;
                         conflict.workbook_id
                     }
@@ -1479,18 +1469,39 @@ impl Writer<'_> {
     }
 
     /// Register a native folder in place: the catalogs of the folder seed the connections that are new to the app, the
-    /// platform adds the folder to the workbook tree and the runtime migrates it when it reads it
+    /// platform adds the folder to the workbook tree and the runtime migrates it when it reads it.
+    ///
+    /// The runtime may still hold a workbook that the folder replaces. It has read nothing of the folder: the stamps of
+    /// its former files go, and when the import fails after the registration, every file counts as changed outside the
+    /// app. The writes of the replaced version then ask the user instead of overwriting the files of the folder.
     async fn register_native(
         &self,
         bundle: &WorkbookBundle<HostFile>,
         dir: &str,
         workbook_id: &str,
+        refs_changed: bool,
     ) -> Result<(), HostError> {
         if let Err(error) = validate_workbook_data(&bundle.workbook) {
             return Err(HostError::new(format!("Workbook in {dir} is invalid: {}", error.describe())));
         }
         self.seed_catalogs(bundle).await;
         self.storage("registerNativeWorkbook", &[text(dir), text(workbook_id)]).await?;
+        self.storage.stamps().forget(workbook_id);
+        let updated = self.update_registered_folder(bundle, workbook_id, refs_changed).await;
+        if updated.is_err() {
+            self.storage.stamps().acknowledge(workbook_id, &FolderListing::default());
+        }
+        updated
+    }
+
+    /// Bring the workbook file of a native folder that was just registered in line with its files and with the
+    /// connections that the import resolved
+    async fn update_registered_folder(
+        &self,
+        bundle: &WorkbookBundle<HostFile>,
+        workbook_id: &str,
+        refs_changed: bool,
+    ) -> Result<(), HostError> {
         // The same workbook may have been deleted before
         self.storage.revive_workbook(workbook_id);
         // The file lists of the workbook file follow the files of the folder, the workbook file is written only when
@@ -1513,6 +1524,9 @@ impl Writer<'_> {
             self.patch(task).await?;
             self.patch(WriteTask::RefreshWorkbookAttachments { workbook_id: workbook_id.to_string() }).await?;
         }
+        if refs_changed {
+            self.write_connection_refs(workbook_id, &bundle.workbook).await?;
+        }
         Ok(())
     }
 
@@ -1523,6 +1537,7 @@ impl Writer<'_> {
         bundle: &WorkbookBundle<HostFile>,
         dir: &str,
         conflict: &ImportConflict,
+        refs_changed: bool,
     ) -> Result<(), HostError> {
         let target = conflict.workbook_id.as_str();
         if bundle.workbook.workbook_id.to_lowercase() != target.to_lowercase() {
@@ -1533,11 +1548,14 @@ impl Writer<'_> {
         }
         let storage_type = conflict.entry.0.get("storageType").and_then(Value::as_str);
         if storage_type == Some("native") && conflict.entry.0.get("nativePath").and_then(Value::as_str) == Some(dir) {
-            return Ok(());
+            return match refs_changed {
+                true => self.write_connection_refs(target, &bundle.workbook).await,
+                false => Ok(()),
+            };
         }
         // The storage deletes the files of an old workbook of the origin private file system once the folder is
         // registered under its id
-        self.register_native(bundle, dir, target).await
+        self.register_native(bundle, dir, target, refs_changed).await
     }
 
     /// Write the resolved connection references into a registered workbook: its script list with the copies of the
