@@ -10,7 +10,7 @@
 
 pub(crate) mod view;
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::{BTreeSet, HashMap};
 use std::rc::{Rc, Weak};
 
@@ -31,6 +31,7 @@ use super::changes::{Read, Slice};
 use super::connections::Connections;
 use super::persistence::{CreatedWorkbook, Persistence};
 use super::results;
+use super::runs::Runs;
 use crate::host::JsPlatform;
 use crate::runtime::storage::restore_view::RestoredInvalidWorkbook;
 use crate::views::JsonValue;
@@ -151,10 +152,8 @@ pub(crate) struct Workbooks {
     pub invalid: RefCell<Vec<RestoredInvalidWorkbook>>,
     /// Changes with the list of the invalid workbooks
     pub invalid_revision: Cell<u64>,
-    /// Hears that what the stored results of a workbook depend on may have changed, the runs look them up again
-    pub changed_listener: RefCell<Option<Rc<dyn Fn(&str)>>>,
-    /// Hears that a workbook was deleted or replaced, the runs forget its run
-    pub removed_listener: RefCell<Option<Rc<dyn Fn(&str)>>>,
+    /// The runs of the workbooks, they hold the workbooks, which know them weakly. `Runs::new` sets them.
+    pub runs: OnceCell<Weak<Runs>>,
     /// The scripts that the editors show, their outdated analyses run on their own
     pub visible: VisibleScripts<JsPlatform>,
     /// The workbooks whose derived view follows the typing once it paused
@@ -177,26 +176,17 @@ impl Workbooks {
             script_index: RefCell::new(HashMap::new()),
             invalid: RefCell::new(Vec::new()),
             invalid_revision: Cell::new(0),
-            changed_listener: RefCell::new(None),
-            removed_listener: RefCell::new(None),
+            runs: OnceCell::new(),
         });
         let scripts: std::rc::Weak<dyn ScriptAnalyses> = Rc::downgrade(&(workbooks.clone() as Rc<dyn ScriptAnalyses>));
         workbooks.visible.set_scripts(scripts);
-        // A new catalog of a connection outdates the analyses of the scripts on it
-        let weak = Rc::downgrade(&workbooks);
-        *connections.catalog_listener.borrow_mut() = Some(Rc::new(move |connection_id: &str| {
-            if let Some(workbooks) = weak.upgrade() {
-                workbooks.catalog_did_update(connection_id);
-            }
-        }));
-        // A new profile of a connection compiles the visualizations of the scripts on it again
-        let weak = Rc::downgrade(&workbooks);
-        *connections.profile_listener.borrow_mut() = Some(Rc::new(move |connection_id: &str| {
-            if let Some(workbooks) = weak.upgrade() {
-                workbooks.connection_profile_changed(connection_id);
-            }
-        }));
+        let _ = connections.workbooks.set(Rc::downgrade(&workbooks));
         workbooks
+    }
+
+    /// The runs of the workbooks, none once the runtime is destroyed
+    fn runs(&self) -> Option<Rc<Runs>> {
+        self.runs.get()?.upgrade()
     }
 
     /// The offset unit of the editors of the workbooks
@@ -437,9 +427,8 @@ impl Workbooks {
             // The stored results follow what the workbook derives, their keys come from its plan. The files that a query
             // or a run wrote look the workbook up on their own.
             if changed.derives() {
-                let listener = self.changed_listener.borrow().clone();
-                if let Some(listener) = listener {
-                    listener(workbook_id);
+                if let Some(runs) = self.runs() {
+                    runs.check_stored_results(&[workbook_id.to_string()]);
                 }
             }
             // The outdated scripts that the editors show analyze again
@@ -700,9 +689,8 @@ impl Workbooks {
     /// persistence, e.g. the files of its attachments in memory
     fn removed(&self, workbook_id: &str) {
         self.persistence.forget_workbook(workbook_id);
-        let listener = self.removed_listener.borrow().clone();
-        if let Some(listener) = listener {
-            listener(workbook_id);
+        if let Some(runs) = self.runs() {
+            runs.forget(workbook_id);
         }
     }
 

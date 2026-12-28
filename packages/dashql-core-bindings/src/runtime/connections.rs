@@ -11,7 +11,7 @@
 
 pub(crate) mod view;
 
-use std::cell::{Cell, RefCell};
+use std::cell::{Cell, OnceCell, RefCell};
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
@@ -41,7 +41,9 @@ use super::catalog::{CatalogLoader, LoaderHost};
 use super::changes::{Read, Slice};
 use super::compute_tracking::ComputeTracker;
 use super::queries::{QueryHost, QueryRun};
+use super::runs::Runs;
 use super::setups::RunningSetup;
+use super::workbooks::Workbooks;
 use crate::host::JsPlatform;
 use crate::runtime::storage::view::StorageWriteOutcome;
 use crate::runtime::storage::JsStorage;
@@ -98,15 +100,10 @@ pub(crate) struct Connections {
     pub follow_requested: Cell<bool>,
     /// The identities of the catalogs of the connections, see `catalog_id`
     pub catalog_ids: RefCell<Vec<(String, u64, Weak<RefCell<dashql_core::catalog::Catalog>>)>>,
-    /// Hears the announcements of a new catalog of a connection, the workbooks analyze the scripts on it again
-    pub catalog_listener: RefCell<Option<Rc<dyn Fn(&str)>>>,
-    /// Hears the changes of the registry at the end of their task, the runs follow the connections
-    pub follow_listener: RefCell<Option<Rc<dyn Fn()>>>,
-    /// Hears a change of what the scripts read of a connection (`ScriptConnectionProfile`), the workbooks on it follow
-    pub profile_listener: RefCell<Option<Rc<dyn Fn(&str)>>>,
-    /// Hears a change of what the stored results of the scripts on a connection depend on, with the workbooks that use
-    /// it: the connection changed, or a query of it recorded or deleted its stored result
-    pub results_listener: RefCell<Option<Rc<dyn Fn(&[String])>>>,
+    /// The workbooks and the runs of the runtime. Both hold the connections, which know them weakly; `Workbooks::new`
+    /// and `Runs::new` set them.
+    pub workbooks: OnceCell<Weak<Workbooks>>,
+    pub workbook_runs: OnceCell<Weak<Runs>>,
 }
 
 impl Connections {
@@ -127,10 +124,8 @@ impl Connections {
             loader: RefCell::new(None),
             follow_requested: Cell::new(false),
             catalog_ids: RefCell::new(Vec::new()),
-            catalog_listener: RefCell::new(None),
-            follow_listener: RefCell::new(None),
-            profile_listener: RefCell::new(None),
-            results_listener: RefCell::new(None),
+            workbooks: OnceCell::new(),
+            workbook_runs: OnceCell::new(),
         });
         let host = QueryHost::new(Rc::downgrade(&connections), platform.clone());
         let executor = QueryExecutor::new(Rc::new(host));
@@ -140,6 +135,16 @@ impl Connections {
         loader.start();
         *connections.loader.borrow_mut() = Some(loader);
         connections
+    }
+
+    /// The workbooks of the runtime, none once it is destroyed
+    pub fn workbooks(&self) -> Option<Rc<Workbooks>> {
+        self.workbooks.get()?.upgrade()
+    }
+
+    /// The runs of the workbooks, none once the runtime is destroyed
+    pub fn workbook_runs(&self) -> Option<Rc<Runs>> {
+        self.workbook_runs.get()?.upgrade()
     }
 
     /// The executor, none once the runtime is destroyed
@@ -341,13 +346,13 @@ impl Connections {
             let changed_profile = connection.as_ref().zip(profile).is_some_and(|(connection, profile)| {
                 connection.state.try_borrow().is_ok_and(|state| *state.script_connection().profile() != profile)
             });
-            let listener = self.profile_listener.borrow().clone();
-            if let (true, Some(listener)) = (changed_profile, listener) {
-                listener(connection_id);
+            // The scripts on the connection compile their visualizations with its profile
+            if let (true, Some(workbooks)) = (changed_profile, self.workbooks()) {
+                workbooks.connection_profile_changed(connection_id);
             }
-            let listener = self.results_listener.borrow().clone();
-            if let Some(listener) = listener {
-                listener(&workbooks);
+            // The keys of the stored results cover the params of the connection
+            if let Some(runs) = self.workbook_runs() {
+                runs.check_stored_results(&workbooks);
             }
         }
         if outcome.deleted {

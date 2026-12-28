@@ -495,8 +495,8 @@ The module runs on one thread and a panic kills it. The runtime crates follow th
 - **No borrow across an await or a call into JavaScript.** A service keeps its state behind a `RefCell`. A task reads
   it, awaits the host without holding a borrow, then applies the result. No borrow of the state is held while a call
   into JavaScript runs: a member of the platform (`JsPlatform`, which is also every `Host` method of the services, the
-  clock and the log included), a listener of the caller (`Function`) or a listener between the services
-  (`Rc<dyn Fn>`, which may reach the platform). What the host is told (writes, statistics, notifications, the log) is
+  clock and the log included), a listener of the caller (`Function`) or a call of another service, which may reach the
+  platform. What the host is told (writes, statistics, notifications, the log) is
   collected while the state is borrowed and passed on after the guard is dropped, a value that comes from the
   platform (the clock, a token) is read before the borrow. The platform may then call the runtime again from any of
   its members. A slice whose state a task holds reads as `'busy'` (`try_borrow`) instead of failing, a command on it

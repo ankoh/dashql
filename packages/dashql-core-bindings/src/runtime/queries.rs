@@ -502,9 +502,8 @@ impl Connections {
                 // The scripts of the workbooks on the connection show the stored results of their queries
                 if recorded.is_ok() {
                     let workbooks = self.registry.borrow().workbooks_of(connection_id).to_vec();
-                    let listener = self.results_listener.borrow().clone();
-                    if let Some(listener) = listener {
-                        listener(&workbooks);
+                    if let Some(runs) = self.workbook_runs() {
+                        runs.check_stored_results(&workbooks);
                     }
                 }
                 recorded

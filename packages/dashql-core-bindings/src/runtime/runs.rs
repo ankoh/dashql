@@ -169,35 +169,8 @@ impl Runs {
             stored: Default::default(),
             destroyed: Cell::new(false),
         });
-        // The runs follow the changes of the registry: dropped connections, workbooks that are gone, changes of inputs
-        // that wait for connections
-        let weak = Rc::downgrade(&runs);
-        *connections.follow_listener.borrow_mut() = Some(Rc::new(move || {
-            if let Some(runs) = weak.upgrade() {
-                runs.follow();
-            }
-        }));
-        // The stored results of the scripts follow the changes of the workbooks, e.g. their analyses
-        let weak = Rc::downgrade(&runs);
-        *runs.workbooks.changed_listener.borrow_mut() = Some(Rc::new(move |workbook_id: &str| {
-            if let Some(runs) = weak.upgrade() {
-                runs.check_stored_results(&[workbook_id.to_string()]);
-            }
-        }));
-        // And the changes of the connections of the workbooks: their params, the keys of the results of their queries
-        let weak = Rc::downgrade(&runs);
-        *connections.results_listener.borrow_mut() = Some(Rc::new(move |workbook_ids: &[String]| {
-            if let Some(runs) = weak.upgrade() {
-                runs.check_stored_results(workbook_ids);
-            }
-        }));
-        // A workbook that is deleted or replaced takes its run with it
-        let weak = Rc::downgrade(&runs);
-        *runs.workbooks.removed_listener.borrow_mut() = Some(Rc::new(move |workbook_id: &str| {
-            if let Some(runs) = weak.upgrade() {
-                runs.forget(workbook_id);
-            }
-        }));
+        let _ = connections.workbook_runs.set(Rc::downgrade(&runs));
+        let _ = runs.workbooks.runs.set(Rc::downgrade(&runs));
         runs
     }
 

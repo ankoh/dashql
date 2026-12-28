@@ -156,9 +156,9 @@ impl Connections {
 
     /// Let the catalog loader and the runs follow the connections of the registry in their order
     pub(crate) fn follow(&self) {
-        let listener = self.follow_listener.borrow().clone();
-        if let Some(listener) = listener {
-            listener();
+        // Dropped connections, workbooks that are gone, changes of inputs that wait for connections
+        if let Some(runs) = self.workbook_runs() {
+            runs.follow();
         }
         let Some(loader) = self.loader() else { return };
         let followed: Vec<(String, FollowedConnection)> = {
@@ -170,9 +170,9 @@ impl Connections {
 
     /// Announce a new catalog of a connection in its view
     pub(crate) fn announce_catalog(&self, connection_id: &str) {
-        let listener = self.catalog_listener.borrow().clone();
-        if let Some(listener) = listener {
-            listener(connection_id);
+        // The new catalog outdates the analyses of the scripts on the connection
+        if let Some(workbooks) = self.workbooks() {
+            workbooks.catalog_did_update(connection_id);
         }
         self.platform.changed(super::changes::Slice::Connection(connection_id), true);
     }
