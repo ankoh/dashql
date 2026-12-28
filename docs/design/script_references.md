@@ -162,12 +162,12 @@ statement. The files of the runs are the stored results of the workbook over the
 platform). Without them, a run mounts no results of other connections and stores nothing. A script connection knows whether it is the embedded
 Hyper (`ScriptConnection.local`).
 
-A script of another connection than the target, one that the target scans, stands in with its stored file whatever its
-key (`stands_in` of `workbook_run/engine.rs`): the run of `bar.sql` scans the stored result of `foo.sql` of Trino, also
+A run uses the stored file of a script of another connection than the target, one that the target scans, whatever its
+key (`uses_any_stored_result` of `workbook_run/engine.rs`): the run of `bar.sql` scans the stored result of `foo.sql` of Trino, also
 an imported one, instead of running the query of `foo.sql` again. Only a refresh runs it. Without a stored file the
 script runs.
 
-The result key of a script covers the keys of the scripts it references and the names of their files (`result_keys` in
+The result key of a script covers the keys of the scripts it references and the names of their files (`ResultKeys` in
 `workbook_run/result_key.rs` of the core runtime, see `workbook_results.md`): a new result of a script outdates the scripts
 downstream of it. When the key is reusable, i.e. the script and the scripts it references are cacheable, a
 materialized script whose stored result has its key is reused instead of running (`materialized` of
@@ -181,8 +181,8 @@ every script of its plan run, their results replace the stored ones.
 A statement of the shell of a workbook reads the scripts and the attachments of the workbook like a script does, e.g.
 `select * from :foo`. `Workbook::plan_statement` plans it on the connection of the shell as a script without a name after
 the scripts of the workbook, which stay as they are. The planner inlines the query of a script of the same connection and
-binds the inputs of the workbook. A statement runs no script: a script of another connection stands in with its stored
-result whatever its key, without one the statement fails and names the script to run first. `withPlannedStatement` of the
+binds the inputs of the workbook. A statement runs no script: the scripts of other connections are read from their stored
+results whatever their keys, without one the statement fails and names the script to run first. `withPlannedStatement` of the
 runtime pins these results until the statement ended (`runs/planned_statement.rs` of the bindings). A statement without
 table parameters runs as written. The prompt completes the names of the scripts and their columns like the composer. The
 standalone shell has no workbook and no script references.

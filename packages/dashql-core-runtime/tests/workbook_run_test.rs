@@ -605,6 +605,25 @@ fn a_run_of_a_script_scans_the_stored_result_of_a_script_of_another_connection()
 }
 
 #[test]
+fn a_run_of_a_script_runs_a_script_of_another_connection_under_its_own_key() {
+    let (local, remote) = (connection("local", true), connection("remote", false));
+    // foo follows the script that writes its table, so it runs although it has a stored result
+    let workbook = workbook(&[
+        ("setup.sql", "create table t as select 1 as a", &remote),
+        ("foo.sql", "select * from t", &remote),
+        ("bar.sql", "select * from :foo", &local),
+    ]);
+    let s = setup(true, Some("/mnt/cache"), 1);
+    s.state.borrow_mut().stored.insert("foo.sql".into(), "earlier".into());
+    let result = s.run(&workbook, run_of(RunKind::Script(2)));
+    assert!(result.failure.is_none(), "{:?}", result.failure);
+    // The new file of foo has its own key, not the one of the stored file
+    let written: Vec<String> = s.calls().into_iter().filter(|call| call.starts_with("write ")).collect();
+    assert_eq!(written.len(), 1, "{written:?}");
+    assert!(!written[0].contains("earlier"), "{written:?}");
+}
+
+#[test]
 fn a_run_reads_no_stored_result_that_its_script_shows_already() {
     let (local, remote) = (connection("local", true), connection("remote", false));
     let workbook = workbook(&[("foo.sql", "select 1 as a", &remote), ("bar.sql", "select count(*) from :foo", &local)]);
@@ -1092,16 +1111,12 @@ fn a_result_over_an_outdated_result_upstream_is_outdated_downstream_of_it() {
         workbook.borrow_mut().analyze_for_run().unwrap();
         workbook
     };
-    let s = setup(true, Some("/mnt/cache"), 1);
     let request = RunPlanRequest::default();
-    let lookup =
-        |workbook: &Rc<RefCell<Workbook>>, can_run: [bool; 3], files: Vec<Option<StoredFile>>| {
-            let graph = workbook.borrow().plan_run(&request);
-            let keys = block_on(&s, async move {
-                stored_result_keys(&graph, move |script| can_run[script as usize], &files).await
-            });
-            keys.into_iter().map(Option::unwrap).collect::<Vec<_>>()
-        };
+    let lookup = |workbook: &Rc<RefCell<Workbook>>, can_run: [bool; 3], files: Vec<Option<StoredFile>>| {
+        let graph = workbook.borrow().plan_run(&request);
+        let keys = stored_result_keys(&graph, |script| can_run[script as usize], &files);
+        keys.into_iter().map(Option::unwrap).collect::<Vec<_>>()
+    };
     // The files of a run of every script, a file is written once the keys of the files upstream are known
     let before = scripts("select 1 as a");
     let mut files: Vec<Option<StoredFile>> = vec![None; 3];
@@ -1121,11 +1136,6 @@ fn a_result_over_an_outdated_result_upstream_is_outdated_downstream_of_it() {
     assert_eq!(outdated_by(&lookup(&after, [false, true, false], files.clone())), vec![vec![0], vec![0], vec![0]]);
     // Once the connection is online every key is new, each script is outdated by itself
     assert_eq!(outdated_by(&lookup(&after, [true; 3], files.clone())), vec![vec![0], vec![1], vec![2]]);
-}
-
-/// Run a future on the executor of a test, its output
-fn block_on<T>(s: &Setup, future: impl Future<Output = T>) -> T {
-    dashql_snapshots::executor::block_on(&s.executor, future)
 }
 
 #[test]
@@ -1156,11 +1166,7 @@ fn the_lookup_keys_the_scripts_downstream_of_a_connection_that_can_not_run_like_
     // The lookup over the listing of the folder
     let graph = workbook.borrow().plan_run(&RunPlanRequest::default());
     let files = vec![Some(orders.clone()), Some(top.clone())];
-    let lookup = |online: bool| {
-        let files = files.clone();
-        let graph = graph.clone();
-        block_on(&s, async move { stored_result_keys(&graph, |script| online || script != 0, &files).await })
-    };
+    let lookup = |online: bool| stored_result_keys(&graph, |script| online || script != 0, &files);
     let keys = lookup(false);
     let (orders_key, top_key_now) = (keys[0].clone().unwrap(), keys[1].clone().unwrap());
     // orders is outdated, the key of its file stands in for it only in the runs. top has its own key but is computed
@@ -1414,11 +1420,10 @@ fn imported_results_that_fit_their_scripts_are_current_downstream_too() {
     let remote = connection("remote", false);
     let workbook = workbook(&[("a.sql", "select 1 as a", &remote), ("b.sql", "select a + 1 from :a", &remote)]);
     workbook.borrow_mut().analyze_for_run().unwrap();
-    let s = setup(true, None, 1);
     let graph = workbook.borrow().plan_run(&RunPlanRequest::default());
     let lookup = |can_run: bool, files: Vec<Option<StoredFile>>| {
         let graph = graph.clone();
-        let keys = block_on(&s, async move { stored_result_keys(&graph, move |_| can_run, &files).await });
+        let keys = stored_result_keys(&graph, |_| can_run, &files);
         let keys: Vec<ResultKey> = keys.into_iter().map(Option::unwrap).collect();
         keys
     };

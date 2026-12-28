@@ -958,8 +958,8 @@ impl Runs {
     /// with and names their files after. A script without a key has none, e.g. one that can't be planned; the other
     /// scripts keep theirs. Plans every script and analyzes nothing. The keys downstream of a script cover its stored
     /// file: `files` names the file of every script in feed order, without them the results folder of the workbook is
-    /// listed. A script whose connection isn't online takes the key of its stored file like in a run
-    /// (`stored_result_keys`), `ResultKey::own` is its own key.
+    /// listed. A script whose connection isn't online uses its stored file whatever its key, like in a run
+    /// (`stored_result_keys`).
     pub fn result_keys(
         &self,
         workbook_id: &str,
@@ -990,7 +990,7 @@ impl Runs {
                 None => Vec::new(),
             };
             let can_run = |script: u32| runs.get(script as usize).copied().unwrap_or(true);
-            stored_result_keys(&graph, can_run, &files).await
+            stored_result_keys(&graph, can_run, &files)
         }))
     }
 }

@@ -18,7 +18,7 @@ pub const RESULTS_MOUNT_ROOT: &str = "/mnt/external/results";
 pub const TRANSIENT_SUFFIX: &str = ".transient.parquet";
 /// The extension of a result
 const PARQUET: &str = ".parquet";
-/// The suffix of an imported result, one that someone else computed: it shows and stands in for its script, a run
+/// The suffix of an imported result, one that someone else computed: it shows while its script doesn't run, a run
 /// never reuses it in place of a query
 pub const IMPORTED_SUFFIX: &str = ".imported.parquet";
 /// The extension of a script, which the name of a result leaves out

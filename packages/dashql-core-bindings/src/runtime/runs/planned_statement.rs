@@ -1,6 +1,6 @@
 //! A statement that is no script of a workbook but reads its scripts and attachments, e.g. of the shell of the workbook
 //! (docs/design/script_references.md, The Shell). It runs no script: the query of a script of its connection becomes
-//! part of the statement, a script of another connection stands in with its stored result.
+//! part of the statement, the scripts of other connections are read from their stored results.
 
 use std::rc::Rc;
 

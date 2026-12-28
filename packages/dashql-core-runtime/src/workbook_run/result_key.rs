@@ -8,9 +8,8 @@
 //! `RESULT_KEY_NAMESPACE` when anything that goes into a key changes, the scripts then run once more.
 
 use std::fmt::Display;
-use std::future::Future;
 
-use dashql_buffers::execution::ExecutionGraphT;
+use dashql_buffers::execution::{ExecutionGraphScriptT, ExecutionGraphT};
 use dashql_buffers::parser::{AttributeKey, Node, NodeType, StatementType};
 use dashql_core::touched_relations::explain_executes;
 use dashql_parser::parser::context::resolve_text_span;
@@ -22,24 +21,25 @@ use crate::executor::StoredFile;
 const RESULT_KEY_NAMESPACE: &str = "dashql-result-v5";
 
 /// The key of a stored result that matches no script, e.g. of an imported result whose archive names no key: the
-/// result shows and stands in for a script whose connection can't run, a run on its connection computes it anew
+/// result shows while the connection of its script can't run, a run on its connection computes it anew
 pub const UNMATCHED_RESULT_KEY: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 /// The result key of a script of a plan
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ResultKey {
-    /// The key, the file of the result of the script is named after it
+    /// The key of the result that the script has in the run: its own key, or the key of its stored file if the run uses
+    /// that file whatever its key. The keys of the scripts that reference the script cover it.
     pub key: String,
-    /// The key of the script as it is now, of its signature and the keys and files of the scripts it references. The key
-    /// differs for a script whose stored result stands in for it, it is the key of its stored file then.
+    /// The key of the script as it is now, of its signature and the keys and files of the scripts it references. A new
+    /// file of the script is named after it.
     pub own: String,
     /// May a run read the stored result of the script instead of running it, if the file has this key? The script and
     /// the scripts it references are cacheable.
     pub reusable: bool,
-    /// The scripts in feed order whose keys stood in for their own ones, the script itself and the ones upstream of it:
-    /// a key that `key_of` replaced, e.g. with the key of a stored file of an offline connection, covers a result that
-    /// doesn't fit its script as it is now, and so does every key that derives from it
-    pub stand_ins: Vec<u32>,
+    /// The scripts in feed order whose results don't fit them as they are now, the script itself and the ones that it
+    /// references directly or through others: the run uses a stored file of another key for them, so a result that is
+    /// computed over them is outdated too
+    pub outdated: Vec<u32>,
 }
 
 /// The key of a signature, the lowercase hex of the SHA-256 digest of the signature in the namespace of the keys
@@ -54,7 +54,7 @@ pub fn result_key(signature: &str) -> String {
 /// The signature of a script: the signature of its AST, then the values that it binds, `:min=10` per line, and the
 /// stamps of the attachments that it reads, `attachment sales.parquet=<stamp>` per line. None for a script that doesn't
 /// parse. The values are literals of the Hyper dialect whatever the connection, the keys of the scripts that it
-/// references follow in `result_keys`.
+/// references follow in `ResultKeys`.
 pub fn script_signature<N: Display, V: Display, F: Display, S: Display>(
     parsed: &ParsedScript,
     values: impl IntoIterator<Item = (N, V)>,
@@ -176,119 +176,121 @@ fn append_node(parsed: &ParsedScript, node: &Node, out: &mut Vec<u8>) {
     }
 }
 
-/// Set the key of a script
-fn set_key(keys: &mut [Option<Option<ResultKey>>], index: usize, key: Option<ResultKey>) {
-    if let Some(slot) = keys.get_mut(index) {
-        *slot = Some(key);
-    }
-}
-
 /// The result keys of the scripts of a plan. The key of a script covers its signature and, for every script it
-/// references, the key and the file of its result: a new result of a script is a new key of every script downstream
-/// of it. None for scripts that aren't planned or have no signature, for those that `key_of` gives none and for those
-/// that reference such a script. A plan that is invalid for one script keeps the keys of the others.
-///
-/// `key_of` takes the key of a script, e.g. the key of its stored file instead, or none. `file_of` settles the file of
-/// the result of a script once its key is known, before the keys of the scripts downstream of it: the stored file that
-/// it keeps or reuses, by the name that the keys cover (`StoredFile::covered_name`), or the new file that it writes,
-/// none without one. The scripts settle in the order of their references.
-pub async fn result_keys<F, Fut, S, SFut>(graph: &ExecutionGraphT, key_of: F, file_of: S) -> Vec<Option<ResultKey>>
-where
-    F: Fn(u32, String) -> Fut,
-    Fut: Future<Output = Option<String>>,
-    S: Fn(u32, ResultKey) -> SFut,
-    SFut: Future<Output = Option<String>>,
-{
-    let scripts = graph.scripts.as_deref().unwrap_or_default();
-    // A key is derived once the keys of the scripts it references are known, a cycle never gets one
-    let mut keys: Vec<Option<Option<ResultKey>>> = vec![None; scripts.len()];
-    let mut files: Vec<Option<String>> = vec![None; scripts.len()];
-    for _pass in 0..=scripts.len() {
-        let mut progressed = false;
-        for (index, script) in scripts.iter().enumerate() {
-            if keys.get(index).is_some_and(Option::is_some) {
-                continue;
-            }
-            if !script.planned || script.signature.is_none() {
-                set_key(&mut keys, index, None);
-                progressed = true;
-                continue;
-            }
-            let references: Vec<u32> = script.referenced_scripts.clone().unwrap_or_default();
-            let known: Option<Vec<Option<ResultKey>>> =
-                references.iter().map(|r| keys.get(*r as usize).cloned().unwrap_or(Some(None))).collect();
-            let Some(referenced) = known else { continue };
-            progressed = true;
-            if referenced.iter().any(Option::is_none) {
-                set_key(&mut keys, index, None);
-                continue;
-            }
-            let referenced: Vec<ResultKey> = referenced.into_iter().flatten().collect();
-            let mut lines = vec![script.signature.clone().unwrap_or_default()];
-            for (reference, key) in references.iter().zip(&referenced) {
-                match files.get(*reference as usize).cloned().flatten() {
-                    Some(file) => lines.push(format!("{} {file}", key.key)),
-                    None => lines.push(key.key.clone()),
-                }
-            }
-            let own = result_key(&lines.join("\n"));
-            let key = key_of(index as u32, own.clone()).await.map(|key| {
-                let mut stand_ins: Vec<u32> = referenced.iter().flat_map(|r| r.stand_ins.iter().copied()).collect();
-                if key != own {
-                    stand_ins.push(index as u32);
-                }
-                stand_ins.sort_unstable();
-                stand_ins.dedup();
-                let reusable = script.cacheable && referenced.iter().all(|r| r.reusable);
-                ResultKey { key, own, reusable, stand_ins }
-            });
-            if let Some(key) = &key {
-                let file = file_of(index as u32, key.clone()).await;
-                if let Some(slot) = files.get_mut(index) {
-                    *slot = file;
-                }
-            }
-            set_key(&mut keys, index, key);
-        }
-        if !progressed {
-            break;
-        }
-    }
-    keys.into_iter().map(Option::flatten).collect()
+/// references, the key and the file of its result: a new result of a script is a new key of every script that
+/// references it. So the keys are derived in the order of the references, each after the results of the scripts that it
+/// references are known: for every script of `order`, `derive` its key and `set` it with the file of its result.
+pub struct ResultKeys<'a> {
+    scripts: &'a [ExecutionGraphScriptT],
+    keys: Vec<Option<ResultKey>>,
+    /// The names of the files of the results, as the keys cover them (`StoredFile::covered_name`)
+    files: Vec<Option<String>>,
 }
 
-/// The keys of the scripts of a plan over their stored files, in feed order, as a run derives them: a script whose
-/// connection can't run takes the key of its stored file, the stored result is all that a run can show of it, whatever
-/// its key, and the keys of the scripts downstream of it cover that file. The lookup of the stored results tells with
+impl<'a> ResultKeys<'a> {
+    pub fn new(graph: &'a ExecutionGraphT) -> Self {
+        let scripts = graph.scripts.as_deref().unwrap_or_default();
+        Self { scripts, keys: vec![None; scripts.len()], files: vec![None; scripts.len()] }
+    }
+
+    /// The scripts of the plan, every script after the ones it references. The scripts that reference each other are
+    /// left out, they get no key.
+    pub fn order(&self) -> Vec<u32> {
+        let mut order: Vec<u32> = Vec::with_capacity(self.scripts.len());
+        let mut ordered = vec![false; self.scripts.len()];
+        loop {
+            let before = order.len();
+            for (index, script) in self.scripts.iter().enumerate() {
+                let is_ordered = |script: usize| ordered.get(script).copied().unwrap_or(true);
+                let ready = script.referenced_scripts.iter().flatten().all(|r| is_ordered(*r as usize));
+                if !is_ordered(index) && ready {
+                    order.push(index as u32);
+                    if let Some(ordered) = ordered.get_mut(index) {
+                        *ordered = true;
+                    }
+                }
+            }
+            if order.len() == before {
+                return order;
+            }
+        }
+    }
+
+    /// The key of a script. None for a script that isn't planned or has no signature and for one that references a
+    /// script without a key.
+    pub fn derive(&self, script: u32) -> Option<ResultKey> {
+        let planned = self.scripts.get(script as usize).filter(|script| script.planned)?;
+        let mut lines = vec![planned.signature.clone()?];
+        let mut reusable = planned.cacheable;
+        let mut outdated: Vec<u32> = Vec::new();
+        for reference in planned.referenced_scripts.iter().flatten() {
+            let key = self.keys.get(*reference as usize)?.as_ref()?;
+            lines.push(match self.files.get(*reference as usize).and_then(Option::as_ref) {
+                Some(file) => format!("{} {file}", key.key),
+                None => key.key.clone(),
+            });
+            reusable &= key.reusable;
+            outdated.extend(&key.outdated);
+        }
+        outdated.sort_unstable();
+        outdated.dedup();
+        let own = result_key(&lines.join("\n"));
+        Some(ResultKey { key: own.clone(), own, reusable, outdated })
+    }
+
+    /// Set the key of a script and the file of its result, none without one
+    pub fn set(&mut self, script: u32, key: ResultKey, file: Option<String>) {
+        if let Some(slot) = self.keys.get_mut(script as usize) {
+            *slot = Some(key);
+        }
+        if let Some(slot) = self.files.get_mut(script as usize) {
+            *slot = file;
+        }
+    }
+
+    /// The keys in feed order, none for the scripts without one
+    pub fn into_keys(self) -> Vec<Option<ResultKey>> {
+        self.keys
+    }
+}
+
+/// The keys of the scripts of a plan over their stored files, in feed order, as a run derives them: a run uses the
+/// stored result of a script whose connection can't run whatever its key. The lookup of the stored results tells with
 /// them whether a stored result fits its script as it is now (`ResultKey::outdated_by`). `can_run` tells by feed index
 /// whether the connection of a script can run.
-pub async fn stored_result_keys(
+pub fn stored_result_keys(
     graph: &ExecutionGraphT,
     can_run: impl Fn(u32) -> bool,
     files: &[Option<StoredFile>],
 ) -> Vec<Option<ResultKey>> {
-    let file = |script: u32| files.get(script as usize).and_then(Option::as_ref);
-    result_keys(
-        graph,
-        |script, key| {
-            let key = match file(script) {
-                Some(stored) if !can_run(script) => stored.key.clone(),
-                _ => key,
-            };
-            std::future::ready(Some(key))
-        },
-        |script, _key| std::future::ready(file(script).map(|file| file.covered_name().to_string())),
-    )
-    .await
+    let mut keys = ResultKeys::new(graph);
+    for script in keys.order() {
+        let Some(mut key) = keys.derive(script) else { continue };
+        let file = files.get(script as usize).and_then(Option::as_ref);
+        if let Some(file) = file.filter(|_| !can_run(script)) {
+            key.use_file(script, &file.key);
+        }
+        keys.set(script, key, file.map(|file| file.covered_name().to_string()));
+    }
+    keys.into_keys()
 }
 
 impl ResultKey {
+    /// The run uses the stored file of the script (`script`, its feed index), whatever the key of the file
+    pub fn use_file(&mut self, script: u32, file_key: &str) {
+        if self.own != file_key && !self.outdated.contains(&script) {
+            self.outdated.push(script);
+            self.outdated.sort_unstable();
+        }
+        self.key = file_key.to_string();
+    }
+
     /// Why a stored file of a script with this key doesn't show the script as it is now: the scripts in feed order
     /// whose results don't fit them, empty if it does. The script itself (`script`, its feed index) when the key of
-    /// the file isn't its own key, and the scripts upstream whose stored results stood in for them: a result computed
-    /// over an outdated result is outdated too, even with its own key.
+    /// the file isn't its own key, and the outdated scripts that it references: a result computed over an outdated
+    /// result is outdated too, even with its own key.
     pub fn outdated_by(&self, script: u32, file_key: &str) -> Vec<u32> {
-        let mut causes: Vec<u32> = self.stand_ins.iter().copied().filter(|cause| *cause != script).collect();
+        let mut causes: Vec<u32> = self.outdated.iter().copied().filter(|cause| *cause != script).collect();
         if self.own != file_key {
             causes.push(script);
             causes.sort_unstable();

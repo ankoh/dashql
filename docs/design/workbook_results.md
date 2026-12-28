@@ -27,8 +27,8 @@ workbooks/<workbook-id>/
   count, and the time of the generation is when the result was written. A path is never written twice: the compute
   database remembers the files that it opened below a mount and would read the old bytes of a reused path.
 - `.imported` marks a result that someone else computed, an import took it from an archive with its key and its
-  generation (Exported and Published Results below). It shows and stands in for its script like any stored result,
-  but a run never reuses it in place of a query.
+  generation (Exported and Published Results below). It shows like any stored result, and a run uses
+  it while the connection of the script can't run, but never in place of a query.
 - A transient file, `<uuid>.transient.parquet`, is a materialized result that a run scans but that is no result of a
   script, e.g. a script that runs on request. It is garbage once nobody pins it.
 
@@ -113,10 +113,11 @@ and where stays out of the files and the archives.
   appends the key of each referenced script and the name of its file, `<key> <file>` per line, or the key alone for a
   script without a file. The name of a file is new for every result, so a new result of `foo.sql` is a new key of
   `bar.sql`, which references it, and of every script downstream of `bar.sql`: a refresh of `foo.sql` outdates them,
-  and the next run computes them anew. A run settles the scripts in the order of their references (`result_keys`) and
-  names the file of a script before the keys of the scripts downstream of it: the stored file that it reuses, the new
-  file that it writes, named when the run plans, or, for a script that the run doesn't run, e.g. one that another
-  script inlines, its stored file. The lookup of the stored results takes the files of the listing.
+  and the next run computes them anew. A run goes through the scripts in the order of their references (`ResultKeys`)
+  and decides about the result of a script before it derives the keys of the scripts that reference it: the script
+  reuses its stored file, writes a new file that the run names now, or keeps its stored file if it has no statement of
+  its own, e.g. since another script inlines it (`decide_results` of `workbook_run/engine.rs`). The lookup of the stored
+  results derives the keys the same way, over the files of the listing (`stored_result_keys`).
 
 A workbook without stored results gives its scripts no keys; a result that a run materializes for another script is
 a transient file then.
@@ -133,8 +134,8 @@ results downstream that came with it fit as they did where they were computed.
 
 The key is a check, not an address: the file of a script is found by the script name, the key in its name tells
 whether the result still fits the script. Keys may change between versions of DashQL, change the namespace when anything
-that goes into a key changes: a result of another version is shown all the same, stands in for its script while the
-connection can't run, and runs again once the user runs it on its connection.
+that goes into a key changes: a result of another version is shown all the same, is used while the connection of
+its script can't run, and runs again once the user runs it on its connection.
 
 ## Reuse
 
@@ -155,8 +156,8 @@ to read and analyze. A failed query keeps no result and releases none, so a scri
 e.g. a refresh without its connection or a script that a failed script blocked, shows the result of the file again.
 The state of a run names the step that it takes before its statements run (`step`): the analysis, the plan, the lookup and the read of the stored result of a script, the setup of its connections and the mounts of the
 attachments and of the stored results. Execute All and the status bar of the workbook show it.
-A run of a script also lets a script of another connection that its target scans stand in with its stored file
-whatever its key (`script_references.md`, Running a Script). A run of
+A run of a script also uses the stored results of the scripts of other connections that its target scans, whatever
+their keys (`script_references.md`, Running a Script). A run of
 a script executes a plan of the script like a run of the workbook executes the plan of every script
 (`packages/dashql-core-runtime/src/workbook_run/`): it derives the result keys from the plan and, for a script whose
 key is reusable and stored and that follows no script that runs, runs only the terminal query of the script with the
@@ -171,8 +172,8 @@ another connection (`script_references.md`, The Shell).
 **Execute All** also runs while connections of the workbook aren't connected (`can_run` of the host of the run, the
 connections that are online when the run starts). A script whose connection can't run doesn't run, so it doesn't keep
 the scripts after it from reusing their results: the script can't change what they read during the run. A script of such
-a connection uses its stored result whatever its key: the key of the file is the key of the script for the run (`key_of`
-of `workbook_run/engine.rs`), e.g. for a Trino connection with OAuth that isn't logged in. An imported result, a result
+a connection uses its stored result whatever its key: the key of the file is the key of the script for the run
+(`uses_any_stored_result` of `workbook_run/engine.rs`), e.g. for a Trino connection with OAuth that isn't logged in. An imported result, a result
 of another version of the keys or of an earlier text of the script is better than none: a `.dashql` file with its
 results renders without its connections, also after the keys changed. The card marks such a result as outdated, the log
 names the key of the script and the key of the file. The scripts downstream of it cover its file like any reused file
@@ -336,7 +337,7 @@ and counted. Their keys are keys of earlier versions, which include the connecti
 
 - The results hold query data, the toggle says so. The credentials of the connections stay out of the file, the data
   doesn't.
-- An imported result is shown and stands in for its script while the connection can't run: an archive from someone
+- An imported result is shown and used while the connection of its script can't run: an archive from someone
   else can put results in front of a connection of the app until a run on the connection replaces them. Import files
   only from people you trust.
 - A `?zip=` link never carries results, an import of one drops them.
@@ -360,19 +361,19 @@ leaves the stored results as they were.
 ### Outdated Results
 
 A script that shows its stored file while the key of the file is not the key of the script as it is now shows an
-outdated result: a change of an input ran while its connection was offline, and the script stood in with its stored
-file (Reuse above), or the text changed and no run followed. The core decides it, `shows_outdated_result` of the
+outdated result: a change of an input ran while its connection was offline, and the run used the stored file of the
+script (Reuse above), or the text changed and no run followed. The core decides it, `shows_outdated_result` of the
 script, `resultOutdated` of its view: the stored result is not `current` and the script shows that file
 (`latest_result_file`). A run that writes a new file shows the new one, so a script shows no outdated result in the
 moment between the end of a run and the next lookup of the stored results.
 
-An outdated result makes the results downstream of it outdated too. The keys of a lookup follow a run: a script that
-stands in takes the key of its stored file, and the keys of the scripts downstream cover that file. Their results keep
+An outdated result makes the results downstream of it outdated too. The keys of a lookup follow a run: a script of a
+connection that can't run takes the key of its stored file, and the keys of the scripts downstream cover that file. Their results keep
 fitting their keys, a script downstream on an online connection even runs over the file and writes a result of that
 key, and reuse needs these keys. Whether a result shows the script as it is now is a question of its own:
 `outdated_by` of the stored result (`outdatedBy` of the view) names the scripts whose results don't fit them, in feed
-order, the script itself when the key of its file isn't its own and the scripts upstream that stood in with files of
-other keys (`ResultKey::outdated_by`, the keys carry their `stand_ins`). The result is `current` while it names none. For a chain
+order, the script itself when the key of its file isn't its own and the scripts upstream whose files have other keys
+than they have now (`ResultKey::outdated_by`, the keys carry these scripts, `outdated`). The result is `current` while it names none. For a chain
 `orders.sql` (offline) → `top.sql` (embedded Hyper) → `share.sql` (offline), a change of an input that `orders.sql` reads
 makes all three outdated by `orders.sql`.
 

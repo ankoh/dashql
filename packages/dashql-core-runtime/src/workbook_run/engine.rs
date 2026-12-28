@@ -17,10 +17,10 @@ use super::plan::{
     affected_scripts, describe_plan_errors, edges, file_of, materialization_path, nodes, planned_statements,
     required_scripts, run_name, script_follows, skipped_nodes, visualization_is_valid, PlannedStatement,
 };
-use super::result_key::{result_keys, ResultKey};
+use super::result_key::{ResultKey, ResultKeys};
 use super::{
-    RetainedFile, RunFailure, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep,
-    ScriptEvent, ScriptFailure, StatementRequest, StatementTrace,
+    RunFailure, RunFailureKind, RunHost, RunKind, RunOptions, RunPhase, RunResult, RunState, RunStep, ScriptEvent,
+    ScriptFailure, StatementRequest, StatementTrace,
 };
 use crate::executor::{FailureKind, QueryFailure, QueryId, ResultRequest, StoredFile};
 use crate::host::{HostError, LocalFuture, LogLevel};
@@ -143,8 +143,8 @@ struct PlanContext {
     visualizations: Vec<Option<ScriptVisualization>>,
     /// The result keys of the scripts
     keys: Vec<Option<ResultKey>>,
-    /// The names of the new files of the scripts that run, the keys downstream of them cover the names
-    names: BTreeMap<u32, String>,
+    /// The names of the new files of the scripts that run
+    new_files: BTreeMap<u32, String>,
     /// The scripts whose results the plan materializes, the files of the scripts already
     materialized: BTreeSet<u32>,
     /// The nodes that don't run
@@ -182,32 +182,14 @@ struct RunningStatement {
     materialization: Option<String>,
 }
 
-/// What a run settled about the results of its scripts while it derived their keys
-#[derive(Default)]
-struct Settled {
-    /// The scripts that may run, by feed index: not a script that reused its result, nor one of a connection that
-    /// can't run
-    runs: Vec<bool>,
-    /// The scripts that reused their stored results, with their files
-    cached: BTreeMap<u32, String>,
-    /// The names of the new files of the scripts that run
-    names: BTreeMap<u32, String>,
-    /// Why the run stopped while it reused a result, e.g. a cancel
-    failure: Option<RunFailure>,
-}
-
-/// The plan whose results a run settles
-struct Settling<'a> {
-    graph: &'a ExecutionGraphT,
-    statements: &'a [PlannedStatement],
-    visualizations: &'a [Option<ScriptVisualization>],
-    /// The scripts that every script follows
-    follows: &'a [BTreeSet<u32>],
-    /// May the scripts reuse their stored results?
-    reuse: bool,
-    /// The scripts that the run leaves out, they keep their stored files
-    held: &'a BTreeSet<u32>,
-    settled: &'a RefCell<Settled>,
+/// What a run does with the results of the scripts of its plan, decided before the scripts run
+struct ScriptResults {
+    /// The result keys of the scripts, by feed index
+    keys: Vec<Option<ResultKey>>,
+    /// The scripts whose stored results the run reuses, with their files
+    reused: BTreeMap<u32, String>,
+    /// The names of the new files of the scripts that run, the keys of the scripts that reference them cover the names
+    new_files: BTreeMap<u32, String>,
 }
 
 /// Why a run leaves a script out before it runs: the script keeps its stored file, the scripts that follow it don't run
@@ -373,12 +355,14 @@ impl<H: RunHost> Run<H> {
         }
     }
 
-    /// Does a script stand in with its stored result whatever its key? A script of a connection that can't run does,
-    /// and so does a script of another connection than the one of a run of one script.
-    fn stands_in(&self, script: u32) -> bool {
+    /// Does the run use the stored result of a script whatever its key? It does for a script of a connection that can't
+    /// run, and a run of one script does for the scripts of other connections than the one of that script. A refresh
+    /// reuses nothing.
+    fn uses_any_stored_result(&self, script: u32) -> bool {
         let connection = self.connection_of(script);
-        !self.host.can_run(connection)
-            || matches!(self.options.kind, RunKind::Script(target) if self.connection_of(target) != connection)
+        let other_connection =
+            matches!(self.options.kind, RunKind::Script(target) if self.connection_of(target) != connection);
+        !self.options.refresh && (other_connection || !self.host.can_run(connection))
     }
 
     /// The query of the result that a script shows if that result is the stored file of a name: it was read from the
@@ -573,184 +557,102 @@ impl<H: RunHost> Run<H> {
         (visualizations, invalid)
     }
 
-    /// The key of a script for the run, none without stored results. A script that stands in with its stored result
-    /// (`stands_in`) takes the key of its stored file, whatever key the script has now, the lookup of the stored
-    /// results derives the keys of the scripts of connections that can't run the same way (`stored_result_keys`). The
-    /// file stays retained until the run released its files. A refresh reuses nothing and keeps the key.
-    fn key_of(self: &Rc<Self>) -> impl Fn(u32, String) -> LocalFuture<Option<String>> {
-        let run = self.clone();
-        move |script, key| {
-            let run = run.clone();
-            Box::pin(async move {
-                if !run.host.has_results() {
-                    return None;
-                }
-                if run.options.refresh || !run.stands_in(script) {
-                    return Some(key);
-                }
-                let Some(retained) = run.retain_stored(script).await else {
-                    return Some(key);
-                };
-                run.kept.borrow_mut().push(retained.id);
-                if key != retained.file.key {
-                    run.log(
-                        LogLevel::Info,
-                        "A script that stands in with its stored result uses its file of another key",
-                        vec![
-                            detail("workbookId", run.workbook_id.clone()),
-                            detail("script", run.file(script)),
-                            detail("key", key.clone()),
-                            detail("storedKey", retained.file.key.clone()),
-                        ],
-                    );
-                }
-                Some(retained.file.key)
-            })
-        }
-    }
-
-    /// The result keys of the scripts of a plan that runs and what the run does with their results, in the order of
-    /// their references: a script whose key is reusable and matches its stored file reuses it unless it follows a
-    /// script that runs, every other script with a result node writes a new file under a name that the run gives it
-    /// now, and a script without one keeps its stored file, e.g. a script that another one inlines. The keys
-    /// downstream of a script cover its file.
-    async fn settle_results(
-        self: &Rc<Self>,
+    /// Decide what the run does with the results of the scripts, in the order of their references: the key of a script
+    /// covers the files of the scripts that it references.
+    ///
+    /// A script reuses the stored result of its key if it doesn't follow a script that runs. A script of a connection
+    /// that can't run doesn't run and neither does one that the run leaves out, they can't change what the scripts
+    /// after them read. Every other script with a result writes a new file, the run names it now. A script without a
+    /// result node, e.g. one that another script inlines, or one that the run leaves out keeps its stored file.
+    async fn decide_results(
+        &self,
         graph: &ExecutionGraphT,
         visualizations: &[Option<ScriptVisualization>],
-        held: &BTreeSet<u32>,
-    ) -> Result<(Vec<Option<ResultKey>>, Settled), RunFailure> {
-        let count = self.files.len();
+        left_out: &BTreeSet<u32>,
+    ) -> Result<ScriptResults, RunFailure> {
+        let mut reused: BTreeMap<u32, String> = BTreeMap::new();
+        let mut new_files: BTreeMap<u32, String> = BTreeMap::new();
+        if !self.host.has_results() {
+            return Ok(ScriptResults { keys: vec![None; self.files.len()], reused, new_files });
+        }
         let statements = planned_statements(graph, &self.files, self.target_file());
-        let follows = script_follows(graph, count);
-        // A script of a connection that can't run doesn't run, nor does a script that is held back, the scripts that
-        // follow it reuse their stored results: the script can't change what they read during the run
-        let settled = RefCell::new(Settled {
-            runs: self
-                .connections
-                .iter()
-                .enumerate()
-                .map(|(script, connection)| self.host.can_run(connection) && !held.contains(&(script as u32)))
-                .collect(),
-            ..Settled::default()
-        });
-        let plan = Settling {
-            graph,
-            statements: &statements,
-            visualizations,
-            follows: &follows,
-            reuse: !self.options.refresh && self.host.has_results(),
-            held,
-            settled: &settled,
-        };
-        let keys = result_keys(graph, self.key_of(), |script, key| self.settle_result(&plan, script, key)).await;
-        let mut settled = settled.into_inner();
-        match settled.failure.take() {
-            Some(failure) => Err(failure),
-            None => Ok((keys, settled)),
-        }
-    }
+        let follows = script_follows(graph, self.files.len());
+        let may_run = |script: u32| self.host.can_run(self.connection_of(script)) && !left_out.contains(&script);
+        let mut keys = ResultKeys::new(graph);
+        for script in keys.order() {
+            let Some(own_key) = keys.derive(script) else { continue };
+            let result_node = nodes(graph).iter().position(|node| node.script == script && node.script_result);
+            let result_node = result_node.filter(|_| !left_out.contains(&script));
+            let any_key = self.uses_any_stored_result(script);
+            let follows_running = follows
+                .get(script as usize)
+                .is_some_and(|earlier| earlier.iter().any(|e| may_run(*e) && !reused.contains_key(e)));
+            let may_reuse = !self.options.refresh && own_key.reusable && !follows_running;
 
-    /// Settle the result of a script of a plan that runs, the name of its file for the keys downstream of it
-    async fn settle_result(self: &Rc<Self>, plan: &Settling<'_>, script: u32, key: ResultKey) -> Option<String> {
-        if plan.settled.borrow().failure.is_some() {
-            return None;
-        }
-        let result_node = nodes(plan.graph).iter().position(|node| node.script == script && node.script_result);
-        let Some(result_node) = result_node.filter(|_| !plan.held.contains(&script)) else {
-            return self.keep_stored(script).await;
-        };
-        let blocked = plan.follows.get(script as usize).is_some_and(|earlier| {
-            let settled = plan.settled.borrow();
-            earlier.iter().any(|e| settled.runs.get(*e as usize) == Some(&true))
-        });
-        if plan.reuse && key.reusable && !blocked {
-            match self.reuse_stored(plan, script, result_node, &key).await {
-                Ok(Some(name)) => return Some(name),
-                Ok(None) => {}
-                Err(failure) => {
-                    plan.settled.borrow_mut().failure = Some(failure);
-                    return None;
+            let stored = if any_key || may_reuse || result_node.is_none() {
+                self.find_stored_result(script).await
+            } else {
+                None
+            };
+            self.check_cancelled()?;
+            let mut key = own_key.clone();
+            if let Some(file) = stored.as_ref().filter(|_| any_key) {
+                key.use_file(script, &file.key);
+            }
+            let Some(result_node) = result_node else {
+                keys.set(script, key, stored.map(|file| file.covered_name().to_string()));
+                continue;
+            };
+            // Someone else computed an imported result, a run that can compute it here does so
+            let file =
+                stored.filter(|file| may_reuse && file.key == key.key).filter(|file| any_key || file.origin.is_none());
+            if let Some(file) = file {
+                // A script that shows the result of the file already keeps it, a read would load the same rows again
+                let query_id = match self.shown_file_result(script, &file.name) {
+                    Some(query_id) => {
+                        self.show_query(script, query_id)?;
+                        Some(query_id)
+                    }
+                    None => {
+                        self.read_stored_result(graph, script, result_node, &file, &statements, visualizations).await?
+                    }
+                };
+                if let Some(query_id) = query_id {
+                    if key.key != own_key.key {
+                        self.log(
+                            LogLevel::Info,
+                            "A script uses its stored result of another key",
+                            vec![
+                                detail("workbookId", self.workbook_id.clone()),
+                                detail("script", self.file(script)),
+                                detail("key", own_key.key.clone()),
+                                detail("storedKey", file.key.clone()),
+                            ],
+                        );
+                    }
+                    self.script_event(&self.file(script), &ScriptEvent::Cached { key: key.key.clone(), query_id });
+                    self.cooperate().await?;
+                    reused.insert(script, file.name.clone());
+                    keys.set(script, key, Some(file.covered_name().to_string()));
+                    continue;
                 }
             }
+            // The script runs, its result becomes a new file under its own key
+            let name = self.host.mount_file_name(Some((self.file(script).as_str(), own_key.key.as_str())));
+            new_files.insert(script, name.clone());
+            keys.set(script, own_key, Some(name));
         }
-        // The script runs, its result becomes a new file
-        let name = self.host.mount_file_name(Some((self.file(script).as_str(), key.key.as_str())));
-        plan.settled.borrow_mut().names.insert(script, name.clone());
-        Some(name)
+        Ok(ScriptResults { keys: keys.into_keys(), reused, new_files })
     }
 
-    /// Reuse the stored result of a script if its file has the key, the name that the keys cover or none if the script
-    /// runs
-    async fn reuse_stored(
-        self: &Rc<Self>,
-        plan: &Settling<'_>,
-        script: u32,
-        result_node: usize,
-        key: &ResultKey,
-    ) -> Result<Option<String>, RunFailure> {
-        let host = self.host.clone();
-        let file = self.file(script);
-        let retained = self.retain_stored(script).await;
-        // A file of another key is no result of the script as it is now, the script runs. So does a script with an
-        // imported result unless it stands in: someone else computed it, a run here computes it anew.
-        let retained = match retained {
-            Some(retained)
-                if retained.file.key != key.key || (retained.file.origin.is_some() && !self.stands_in(script)) =>
-            {
-                host.result_release(retained.id).await;
-                None
-            }
-            retained => retained,
-        };
-        // A file that was retained is kept before a cancellation counts, the release of the run releases it
-        if let Some(retained) = &retained {
-            self.kept.borrow_mut().push(retained.id);
-        }
-        self.check_cancelled()?;
-        let Some(retained) = retained else { return Ok(None) };
-        // A script that shows the result of the file already keeps it, a read would load the same rows again
-        let shown = self.shown_file_result(script, &retained.file.name);
-        let served = match shown {
-            Some(query_id) => {
-                self.show_query(script, query_id)?;
-                Some(query_id)
-            }
-            None => {
-                self.serve_cached(plan.graph, script, result_node, &retained.file, plan.statements, plan.visualizations)
-                    .await?
-            }
-        };
-        let Some(served) = served else {
-            return Ok(None);
-        };
-        {
-            let mut settled = plan.settled.borrow_mut();
-            if let Some(run) = settled.runs.get_mut(script as usize) {
-                *run = false;
-            }
-            settled.cached.insert(script, retained.file.name.clone());
-        }
-        self.script_event(&file, &ScriptEvent::Cached { key: key.key.clone(), query_id: served });
-        self.cooperate().await?;
-        Ok(Some(retained.file.covered_name().to_string()))
-    }
-
-    /// Keep the stored file of a script until the run settled, the name that the keys cover or none without one
-    async fn keep_stored(self: &Rc<Self>, script: u32) -> Option<String> {
-        if !self.host.has_results() {
-            return None;
-        }
-        let retained = self.retain_stored(script).await?;
-        self.kept.borrow_mut().push(retained.id);
-        Some(retained.file.covered_name().to_string())
-    }
-
-    /// Retain the stored result of a script, the status names the script while the run looks it up
-    async fn retain_stored(&self, script: u32) -> Option<RetainedFile> {
+    /// Look up the stored result of a script, its file stays pinned until the run released its files. The status names
+    /// the script meanwhile.
+    async fn find_stored_result(&self, script: u32) -> Option<StoredFile> {
         let file = self.file(script);
         self.emit(|state| state.step = Some(RunStep::Checking { file: file.clone() }));
-        self.host.result_retain(&file).await.ok().flatten()
+        let retained = self.host.result_retain(&file).await.ok().flatten()?;
+        self.kept.borrow_mut().push(retained.id);
+        Some(retained.file)
     }
 
     /// Run the workbook and report how it ended
@@ -810,7 +712,7 @@ impl<H: RunHost> Run<H> {
 
     /// Run the plan, then release the files of the run. No statement runs any more once the plan ended or failed, so
     /// none writes a file past the release of its pin.
-    async fn run_plan(self: &Rc<Self>) -> Result<Vec<Option<QueryId>>, RunFailure> {
+    async fn run_plan(&self) -> Result<Vec<Option<QueryId>>, RunFailure> {
         let started = perf_marks::begin();
         let result = self.plan_and_run().await;
         if result.is_err() {
@@ -825,7 +727,7 @@ impl<H: RunHost> Run<H> {
     /// script that failed shows its error and one that ran to its end its result, every other script reads its stored
     /// result if it shows none yet. The reads after a Stop run to their end, a Stop during the reads after a failure
     /// stops them.
-    async fn read_unfinished(self: &Rc<Self>) {
+    async fn read_unfinished(&self) {
         let Some(graph) = self.shown.borrow_mut().take() else { return };
         let finished = self.finished.borrow().clone();
         let scripts: Vec<u32> = (0..self.files.len() as u32).filter(|script| !finished.contains(script)).collect();
@@ -865,7 +767,7 @@ impl<H: RunHost> Run<H> {
     /// A script whose stored result has its reusable key doesn't run if no script runs that it follows in the plan: its
     /// result is read from its file, a script that scans it reads the file. A refresh reuses no results. A script that
     /// runs replaces its stored result. Returns the queries of the outputs of the scripts.
-    async fn plan_and_run(self: &Rc<Self>) -> Result<Vec<Option<QueryId>>, RunFailure> {
+    async fn plan_and_run(&self) -> Result<Vec<Option<QueryId>>, RunFailure> {
         let host = self.host.clone();
         let count = self.files.len();
         // The runs of every script replace every result, the others only what they plan
@@ -995,18 +897,16 @@ impl<H: RunHost> Run<H> {
         }
         self.validate(&graph, true)?;
         self.check_cancelled()?;
-        // The keys of the scripts, the stored results that they reuse and the names of the files that they write
-        let settling = perf_marks::begin();
-        let settled = self.settle_results(&graph, &decoded.0, &held).await;
-        perf_marks::end("run:settleResults", || self.workbook_id.clone(), settling);
-        let (keys, settled) = settled?;
-        let Settled { cached: cached_files, names, .. } = settled;
+        let deciding = perf_marks::begin();
+        let results = self.decide_results(&graph, &decoded.0, &held).await;
+        perf_marks::end("run:decideResults", || self.workbook_id.clone(), deciding);
+        let ScriptResults { keys, reused, new_files } = results?;
 
         // Scripts without statements are done right away, so are the scripts that reused their results
         let counted: Vec<u32> = targets.clone().unwrap_or_else(|| (0..count as u32).collect());
         // A plan of targets leaves out the targets that reused their results
         if let Some(t) = targets.as_mut() {
-            t.retain(|target| !cached_files.contains_key(target));
+            t.retain(|target| !reused.contains_key(target));
             if t.is_empty() {
                 let done = counted.len();
                 self.emit(|state| state.completed_scripts += done);
@@ -1017,16 +917,15 @@ impl<H: RunHost> Run<H> {
         // file of its script, a transient file without a key.
         let mounts = host.mount_prefix().is_some();
         let materializations = graph.materializations.as_deref().unwrap_or_default();
-        if !cached_files.is_empty() || (mounts && !materializations.is_empty()) {
-            let mut files: Vec<(u32, String)> =
-                cached_files.iter().map(|(script, file)| (*script, file.clone())).collect();
+        if !reused.is_empty() || (mounts && !materializations.is_empty()) {
+            let mut files: Vec<(u32, String)> = reused.iter().map(|(script, file)| (*script, file.clone())).collect();
             if mounts {
                 for materialization in materializations {
                     if files.iter().any(|(script, _)| *script == materialization.script) {
                         continue;
                     }
                     // The file of a script with a key has its name already, the keys downstream cover it
-                    let name = match names.get(&materialization.script) {
+                    let name = match new_files.get(&materialization.script) {
                         Some(name) => name.clone(),
                         None => {
                             let name = host.mount_file_name(None);
@@ -1037,7 +936,7 @@ impl<H: RunHost> Run<H> {
                     files.push((materialization.script, name));
                 }
             }
-            let provided: Vec<u32> = cached_files.keys().copied().collect();
+            let provided: Vec<u32> = reused.keys().copied().collect();
             self.emit(|state| state.step = Some(RunStep::Planning));
             self.cooperate().await?;
             let replanned = self.plan(targets.as_deref(), &provided, &files, &mount_prefix)?;
@@ -1058,7 +957,7 @@ impl<H: RunHost> Run<H> {
             self.emit(|state| state.completed_scripts += done);
         }
         for index in &empty {
-            if !cached_files.contains_key(index) {
+            if !reused.contains_key(index) {
                 self.script_event(&self.file(*index), &ScriptEvent::Done { key: None, query_id: None });
             }
         }
@@ -1212,7 +1111,7 @@ impl<H: RunHost> Run<H> {
                 self.read_stored(&graph, &decoded, &skipped, true).await?;
             }
         }
-        let context = self.plan_context(graph, decoded.0, connection_ids, keys, names, materialized, skip);
+        let context = self.plan_context(graph, decoded.0, connection_ids, keys, new_files, materialized, skip);
         self.run_graph(&context).await
     }
 
@@ -1221,7 +1120,7 @@ impl<H: RunHost> Run<H> {
     /// visualization doesn't decode reads nothing. Like a reused result, a read is no output of the run. Reads that
     /// aren't `stoppable` go on after the run was cancelled.
     async fn read_stored(
-        self: &Rc<Self>,
+        &self,
         graph: &ExecutionGraphT,
         (visualizations, invalid): &DecodedVisualizations,
         scripts: &[u32],
@@ -1244,16 +1143,12 @@ impl<H: RunHost> Run<H> {
         self.validate(graph, true)?;
         let statements = planned_statements(graph, &self.files, self.target_file());
         for (script, node) in reads {
-            // The file stays pinned until the run released its files
-            let retained = self.retain_stored(script).await;
-            if let Some(retained) = &retained {
-                self.kept.borrow_mut().push(retained.id);
-            }
+            let stored = self.find_stored_result(script).await;
             if stoppable {
                 self.check_cancelled()?;
             }
-            let Some(retained) = retained else { continue };
-            self.serve_cached(graph, script, node, &retained.file, &statements, visualizations).await?;
+            let Some(file) = stored else { continue };
+            self.read_stored_result(graph, script, node, &file, &statements, visualizations).await?;
             if stoppable {
                 self.cooperate().await?;
             } else {
@@ -1271,9 +1166,9 @@ impl<H: RunHost> Run<H> {
             .is_ok_and(|workbook| workbook.script(*key).is_some_and(|script| script.latest_result_query_id().is_some()))
     }
 
-    /// Reuse the stored result of a script, the query of the result or none if the file is gone
-    async fn serve_cached(
-        self: &Rc<Self>,
+    /// Read the stored result of a script and show it on the script. The query of the result, none if the file is gone.
+    async fn read_stored_result(
+        &self,
         graph: &ExecutionGraphT,
         script: u32,
         result_node: usize,
@@ -1307,9 +1202,9 @@ impl<H: RunHost> Run<H> {
         // The status names the script while its file is read, a large result takes a while
         let file_name = self.file(script);
         self.emit(|state| state.step = Some(RunStep::Reading { file: file_name }));
-        let served = done.await;
+        let read = done.await;
         self.control.running.borrow_mut().remove(&query_id);
-        let has_result = match served {
+        let has_result = match read {
             Ok(has_result) => {
                 if has_result {
                     self.analyzes(query_id);
@@ -1358,7 +1253,7 @@ impl<H: RunHost> Run<H> {
         visualizations: Vec<Option<ScriptVisualization>>,
         connection_ids: Vec<String>,
         keys: Vec<Option<ResultKey>>,
-        names: BTreeMap<u32, String>,
+        new_files: BTreeMap<u32, String>,
         materialized: BTreeSet<u32>,
         skip: BTreeSet<u32>,
     ) -> PlanContext {
@@ -1393,7 +1288,7 @@ impl<H: RunHost> Run<H> {
             successors,
             visualizations,
             keys,
-            names,
+            new_files,
             materialized,
             skip,
         }
@@ -1589,7 +1484,7 @@ impl<H: RunHost> Run<H> {
         let trace = self.statement_trace(script)?;
         // The stored file that will hold the result of the script, also the one that its materialized result is written
         // to. The run named the files of the scripts with keys when it derived the keys.
-        let result_file = context.names.get(&script).filter(|_| node.script_result).cloned();
+        let result_file = context.new_files.get(&script).filter(|_| node.script_result).cloned();
         // The result of a script becomes its stored result, a materialized result is the file of the script already
         let result = result_file.clone().filter(|_| !context.materialized.contains(&script)).map(|name| {
             ResultRequest::Store { workbook_id: self.workbook_id.clone(), script: self.file(script), name }

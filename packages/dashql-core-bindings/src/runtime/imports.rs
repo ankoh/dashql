@@ -1078,7 +1078,7 @@ impl Imports {
 
     /// Add one imported result as the file of a script, an imported file under the key and the generation of the
     /// archive: the result is current while the key fits the script, the keys of the scripts downstream cover the name
-    /// of the file where it was computed. It shows and stands in for its script while the connection can't run, a run
+    /// of the file where it was computed. It shows, and runs use it while the connection of its script can't run, a run
     /// on the connection computes it anew. A result without a key takes one that matches no script.
     async fn import_result(
         &self,

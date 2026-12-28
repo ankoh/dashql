@@ -67,7 +67,7 @@ pub struct StoredFile {
     /// When the file was written, in milliseconds since the epoch
     pub written_at: f64,
     /// The name of the file where an imported result was computed, none for a result that a run here wrote. A run never
-    /// reuses an imported result in place of a query, it only stands in for a script that doesn't run.
+    /// reuses an imported result in place of a query, it uses one only for a script that doesn't run.
     pub origin: Option<String>,
 }
 
