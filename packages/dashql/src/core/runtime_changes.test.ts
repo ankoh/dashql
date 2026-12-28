@@ -329,7 +329,6 @@ describe('The changes of the runtime', () => {
         };
         platform.platform.channels = {
             ...platform.platform.channels,
-            describe: async () => ({ type: 'host' }),
             open: async () => true,
             next: () => new Promise(resolve => messages.push(resolve)),
         };

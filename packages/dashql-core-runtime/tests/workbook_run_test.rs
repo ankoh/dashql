@@ -344,7 +344,6 @@ fn workbook_run() -> RunOptions {
         refresh: false,
         local: false,
         reports_state: true,
-        analyze: true,
     }
 }
 
@@ -1343,7 +1342,6 @@ fn runs_a_script_with_the_queries_it_inlines() {
         refresh: true,
         local: false,
         reports_state: false,
-        analyze: true,
     };
     let result = s.run(&workbook, options);
     assert!(result.failure.is_none(), "{:?}", result.failure);

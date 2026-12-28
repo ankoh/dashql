@@ -18,7 +18,6 @@ export type {
     RuntimeHttpResponse,
     RuntimeChannels,
     RuntimeChannelMessage,
-    RuntimeChannelTarget,
     RuntimeChannelRequest,
     RuntimeChannelQuery,
     RuntimeOAuth,

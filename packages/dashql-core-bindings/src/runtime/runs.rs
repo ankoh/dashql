@@ -506,7 +506,6 @@ impl Runs {
             refresh: options.refresh.unwrap_or(false),
             local: false,
             reports_state: true,
-            analyze: options.analyze.unwrap_or(true),
         };
         let (handle, run) = start_run(Rc::new(host), scope.workbook.clone(), run_options);
         let connections = scope.connections.clone();
@@ -607,7 +606,6 @@ impl Runs {
             refresh: options.refresh.unwrap_or(false),
             local: false,
             reports_state: false,
-            analyze: true,
         };
         let (handle, run) = start_run(Rc::new(host), scope.workbook.clone(), run_options);
         self.update(workbook_id, |entry| {

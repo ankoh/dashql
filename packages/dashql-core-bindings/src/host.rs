@@ -363,6 +363,8 @@ export type RuntimeChannelMessage =
     | { type: 'end'; metrics: QueryStreamMetrics };
 /** A query on a channel of the host, what the host needs to run it there */
 export interface RuntimeChannelQuery {
+    /** The handle of the channel of its connection, null before its setup */
+    channel: number | null;
     text: string;
     /** The time to wait for the next batch, null for the default of the channel */
     readTimeoutMs: number | null;
@@ -371,22 +373,20 @@ export interface RuntimeChannelQuery {
     /** The name of the connector, e.g. for the error of a channel that is not set up */
     connector: string;
 }
-/** The channels of the host. The setups connect them, the queries of the host run on them by query: the host knows the channel of a query from the query it described. */
+/** The channels of the host. The setups connect them, the queries run on them by the id of the query. The connections own the channels that the runtime speaks itself (Trino, Hyper over HTTP, the Hyper of Salesforce), the host never hears of their queries. */
 export interface RuntimeChannels {
     /** Connect a channel of a setup, returns its handle. A channel that the runtime stops waiting for is closed once it is connected. */
     connect(setupId: string, request: RuntimeChannelRequest): Promise<number>;
     /** The token of the link to a Hyper that the page holds, null without */
     hyperLinkToken(connectionId: string): string | null;
-    /** Describe a query on a channel of the host (null before its setup) as `{ type: 'host' }`. The connections own the channels that the runtime speaks itself (Trino, Hyper over HTTP, the Hyper of Salesforce), the host never describes them. The host keeps the channel and the query until `forget`. */
-    describe(queryId: number, channel: number | null, query: RuntimeChannelQuery): Promise<RuntimeChannelTarget>;
-    /** The query ended */
-    forget(queryId: number): void;
-    /** Run a query on its channel, its batches go into the table that was opened for it. False if the channel returned no result. */
-    open(queryId: number, table: number): Promise<boolean>;
+    /** Run a query on its channel, its batches go into the table that was opened for it. False if the channel returned no result. The host keeps the query until `forget`. */
+    open(queryId: number, query: RuntimeChannelQuery, table: number): Promise<boolean>;
     /** The next message of the stream of a query */
     next(queryId: number): Promise<RuntimeChannelMessage>;
     /** Cancel the query of a channel: one that `open` still opens, the open then fails or returns a stream that the next cancel stops, or its stream at the backend */
     cancel(queryId: number): Promise<void>;
+    /** The query ended, also one that never opened a channel */
+    forget(queryId: number): void;
 }
 
 /** The stored results of the scripts of the workbooks: the Parquet files of `workbooks/<id>/results/`, mounted in the compute database at `/mnt/external/results/<id>` (docs/design/workbook_results.md). The platform lists, reads, writes, moves and removes the files; the runtime names them and decides which file is the result of a script. A pin is a shared lock of a file across the windows of the app, a move or removal leaves a pinned file alone. */
@@ -454,15 +454,6 @@ extern "C" {
     #[wasm_bindgen(typescript_type = "RuntimePlatform")]
     #[derive(Clone)]
     pub type JsRuntimePlatform;
-}
-
-/// Where a query of a channel of the host runs, as the platform describes it: the channel of the host. The connections
-/// own the channels that the module speaks itself (Trino, Hyper over HTTP, the Hyper of Salesforce), the platform never
-/// describes them.
-#[derive(Deserialize, Tsify)]
-#[serde(tag = "type", rename_all = "camelCase")]
-pub enum RuntimeChannelTarget {
-    Host,
 }
 
 /// A stored result that the platform read into a table of the handle table
@@ -1023,25 +1014,6 @@ impl JsPlatform {
         call(&channels, "hyperLinkToken", &[JsValue::from_str(connection_id)]).ok()?.as_string()
     }
 
-    /// Describe where a query runs on the channel of its connection, the target as JSON. The platform keeps the
-    /// channel of a query of the host until `forget_channel_query`.
-    pub fn channel_describe(
-        &self,
-        query_id: f64,
-        channel: Option<Handle>,
-        query: &JsValue,
-    ) -> impl Future<Output = Result<RuntimeChannelTarget, HostError>> + 'static {
-        let channel = channel.map(|channel| JsValue::from_f64(channel as f64)).unwrap_or(JsValue::NULL);
-        let call = self
-            .member("channels")
-            .and_then(|channels| call(&channels, "describe", &[JsValue::from_f64(query_id), channel, query.clone()]));
-        async move {
-            let described = settled(call).await?;
-            serde_wasm_bindgen::from_value(described)
-                .map_err(|error| HostError::new(format!("the platform described no channel: {error}")))
-        }
-    }
-
     /// A query ended, the platform lets go of its channel
     pub fn forget_channel_query(&self, query_id: f64) {
         if let Ok(channels) = self.member("channels") {
@@ -1210,9 +1182,11 @@ impl JsPlatform {
     pub fn channel_open(
         &self,
         query_id: f64,
+        query: &JsValue,
         table: Handle,
     ) -> impl Future<Output = Result<bool, HostError>> + 'static {
-        let call = self.channels("open", &[JsValue::from_f64(query_id), JsValue::from_f64(table as f64)]);
+        let call =
+            self.channels("open", &[JsValue::from_f64(query_id), query.clone(), JsValue::from_f64(table as f64)]);
         async move { settled(call).await.map(|value| value.is_truthy()) }
     }
 

@@ -228,9 +228,9 @@ that wants the composition would depend on that rather than copy it.
 
 - **Description in Rust.** `executeQuery` registers the query in the history of its connection and describes it
   (`queries.rs`): the target on the channel of the connection, the stored result of the script for a statement of a
-  run, whether the statement touches relations, and the options of the caller (`QueryOptions`: analyze, publish, throw
-  on error, the read timeout). The platform describes only a channel of the host by its handle (`channels.describe`),
-  the targets of the channels that the module speaks come from the connection.
+  run, whether the statement touches relations, and the options of the caller (`QueryOptions`: analyze, publish, the
+  read timeout). The target comes from the connection: a channel that the module speaks, or a channel of the host, which
+  the platform hears of only when the executor opens the query on it (`channels.open`).
 - **The result key** is the lowercase hex SHA-256 of the signature of the script, its inputs, its attachments and
   the results it references, never the connection (`workbook_run/result_key.rs`, SHA-256 of our own). It names the
   file of the stored result of the script and tells whether a run may reuse it. See
@@ -263,9 +263,8 @@ that wants the composition would depend on that rather than copy it.
 - **A query that the caller failed** (`executeQuery` with a failure) is recorded as failed with it and nothing of it
   runs: no description, no spec, no check of the compute database.
 - **The seam of a query** is typed: the ticket and the outcome of `executeQuery` (`QueryTicket`, `QueryRunOutcome`,
-  `QueryRunFailure`), the events of its caller (`QueryCallerEvent`), the channel that the platform describes
-  (`RuntimeChannelTarget`) and the table of a stored result (`RuntimeCachedTable`) are Rust types with generated
-  declarations.
+  `QueryRunFailure`), the events of its caller (`QueryCallerEvent`) and the table of a stored result
+  (`RuntimeCachedTable`) are Rust types with generated declarations.
 - **The connectors are async functions** over `HttpHost`: Trino (`TrinoQuery::run`, pages of up to 32 MB as Arrow
   batches, retries, the profile next to the pages and only while it shows, named time zones through
   `ExecutorHost::time_zones` since the crate has no time zone database), Hyper over HTTP (`HyperResultReader::next`,

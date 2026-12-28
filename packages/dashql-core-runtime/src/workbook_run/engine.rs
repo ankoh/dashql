@@ -1326,7 +1326,7 @@ impl<H: RunHost> Run<H> {
             connection_id: self.connection_of(script).to_string(),
             script_key,
             text: node.sql.clone().unwrap_or_default(),
-            analyze_results: self.options.analyze,
+            analyze_results: true,
             publish_results: true,
             result: StatementResult::Read { script: self.file(script), file: file.clone() },
             planned: statement,
@@ -1345,7 +1345,7 @@ impl<H: RunHost> Run<H> {
         self.control.active.borrow_mut().remove(&query_id);
         let has_result = match served {
             Ok(has_result) => {
-                if has_result && self.options.analyze {
+                if has_result {
                     self.analyzes(query_id);
                 }
                 has_result
@@ -1635,7 +1635,7 @@ impl<H: RunHost> Run<H> {
             connection_id: connection_id.clone(),
             script_key,
             text: node.sql.clone().unwrap_or_default(),
-            analyze_results: output && self.options.analyze,
+            analyze_results: output,
             publish_results: output || materialization.is_some(),
             result,
             planned: planned.clone(),

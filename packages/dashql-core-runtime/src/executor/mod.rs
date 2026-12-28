@@ -122,8 +122,6 @@ pub struct QueryRequest {
     pub result: Option<ResultRequest>,
     /// May the statement change the relations of the connection? The catalog loader then asks the connection.
     pub touches_relations: bool,
-    /// Reject with the error of a failed query instead of resolving without a result
-    pub throw_on_error: bool,
     /// The details of the log messages of the query, e.g. the workbook
     pub log_details: Vec<(String, String)>,
 }
@@ -250,9 +248,9 @@ pub enum QueryEvent {
 /// How a query ended for the caller
 #[derive(Debug)]
 pub enum QueryOutcome {
-    /// The query ended, with or without a result. A failure without `throw_on_error` resolves without one.
+    /// The query succeeded, with or without a result
     Resolved { has_result: bool },
-    /// The query failed and the caller gets the error
+    /// The query failed or was cancelled
     Rejected(QueryFailure),
 }
 
@@ -475,12 +473,12 @@ impl<H: ExecutorHost> QueryTask<H> {
                     let failure = failure.with_kind(FailureKind::Cancelled);
                     self.report(QueryEvent::Cancelled { failure: failure.clone(), metrics });
                     self.touch_relations();
-                    return self.fail(failure);
+                    return QueryOutcome::Rejected(failure);
                 }
                 // The host logs the failure with what it failed with, the failed run shows the error inline
                 self.report(QueryEvent::Failed { failure: failure.clone(), metrics });
                 self.touch_relations();
-                return self.fail(failure);
+                return QueryOutcome::Rejected(failure);
             }
         };
         if !summary.served_from_cache {
@@ -495,15 +493,6 @@ impl<H: ExecutorHost> QueryTask<H> {
         }
         self.report(QueryEvent::Succeeded);
         QueryOutcome::Resolved { has_result: summary.has_table }
-    }
-
-    /// The outcome of a failed query: its error, or no result
-    fn fail(&self, failure: QueryFailure) -> QueryOutcome {
-        if self.request.throw_on_error {
-            QueryOutcome::Rejected(failure)
-        } else {
-            QueryOutcome::Resolved { has_result: false }
-        }
     }
 
     /// The statement may have changed relations, the catalog loader asks the connection about them. Also after a

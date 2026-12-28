@@ -289,7 +289,6 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
         refresh: false,
         local: false,
         reports_state: false,
-        analyze: true,
     };
     let (_handle, run) = start_run(host.clone(), workbook.clone(), options);
     let result = Rc::new(RefCell::new(None));

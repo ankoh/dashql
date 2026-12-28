@@ -18,13 +18,9 @@ import type { EmbeddedComputeDatabase } from '../../platform/embedded_database.j
 type ComputeDatabase = () => Promise<EmbeddedComputeDatabase>;
 
 /// What the platform keeps of a query of a channel: the channel of its connection, its stream and its cancellation.
-/// The runtime describes the query first (`describe`), which creates the record, and forgets it when its run ends
-/// (`forget`), which deletes it.
+/// The record lives from the `open` of the query until the runtime forgets it when its run ends (`forget`).
 interface QueryRecord {
-    /// The query on the channel as the runtime described it, null until then
-    query: core.RuntimeChannelQuery | null;
-    /// The channel of the connection
-    channel: unknown;
+    query: core.RuntimeChannelQuery;
     /// Aborted by a cancel of the runtime, it stops a query that the channel still opens and the stream of the channel
     cancellation: AbortController;
     /// The stream of a channel of the host and its messages
@@ -36,28 +32,14 @@ interface QueryRecord {
     /// The batches that went into the table
     batches: number;
     /// The table that the batches of the stream go into
-    table: number | null;
+    table: number;
     /// When the channel opened the query, while the perf marks record
     started: number | null;
 }
 
-function newRecord(): QueryRecord {
-    return {
-        query: null,
-        channel: null,
-        cancellation: new AbortController(),
-        stream: null,
-        streamCancel: null,
-        items: null,
-        batches: 0,
-        table: null,
-        started: null,
-    };
-}
-
 /// The query of a span of the perf marks: its id and the start of its text
-function queryLabel(queryId: number, query: core.RuntimeChannelQuery | null): string {
-    const text = (query?.text ?? '').replace(/\s+/g, ' ').trim();
+function queryLabel(queryId: number, query: core.RuntimeChannelQuery): string {
+    const text = query.text.replace(/\s+/g, ' ').trim();
     return `#${queryId} ${text.length > 80 ? `${text.substring(0, 80)}…` : text}`;
 }
 
@@ -104,37 +86,29 @@ export class QueryChannels {
     }
 
     /// The channels of the platform by query
-    readonly channels: Pick<core.RuntimeChannels, 'describe' | 'forget' | 'open' | 'next' | 'cancel'> = {
-        describe: async (queryId, handle, query) => {
-            // The runtime describes only the channels of the host, the platform keeps the channel for the query
-            const record = newRecord();
-            this.records.set(queryId, record);
-            record.query = query;
-            record.channel = this.deps.handles.get(handle) ?? null;
-            return { type: 'host' };
-        },
-        forget: queryId => {
-            const record = this.records.get(queryId);
-            this.records.delete(queryId);
-            // A stream that was not read to the end stops
-            void record?.items?.return?.()?.catch(() => { });
-        },
-        open: async (queryId, table) => {
-            const record = this.recordOf(queryId);
-            const query = record.query;
-            if (query == null) throw new Error(`The query ${queryId} was not described`);
-            const channel = record.channel as HyperDatabaseChannel | null;
+    readonly channels: Pick<core.RuntimeChannels, 'open' | 'next' | 'cancel' | 'forget'> = {
+        open: async (queryId, query, table) => {
+            const channel = this.deps.handles.get<HyperDatabaseChannel>(query.channel);
             if (channel == null) throw new Error(`${query.connector} is not connected, connect it to run the query`);
-            record.started = perfMarks.start();
+            const record: QueryRecord = {
+                query,
+                cancellation: new AbortController(),
+                stream: null,
+                streamCancel: null,
+                items: null,
+                batches: 0,
+                table,
+                started: perfMarks.start(),
+            };
+            this.records.set(queryId, record);
             const stream = await perfMarks.measure(
                 'query:open',
                 () => channel.executeQuery(query.text, record.cancellation.signal, { readTimeoutMs: query.readTimeoutMs ?? undefined }),
                 () => queryLabel(queryId, query),
             );
             if (stream == null) return false;
-            record.stream = stream;
             // The stream is read from the first message on, a query that was cancelled meanwhile never reads it
-            record.table = table;
+            record.stream = stream;
             return true;
         },
         next: queryId => this.nextMessage(queryId, this.recordOf(queryId)),
@@ -147,6 +121,12 @@ export class QueryChannels {
                 record.streamCancel ??= Promise.resolve(record.stream.cancel?.());
                 await record.streamCancel;
             }
+        },
+        forget: queryId => {
+            const record = this.records.get(queryId);
+            this.records.delete(queryId);
+            // A stream that was not read to the end stops
+            void record?.items?.return?.()?.catch(() => { });
         },
     };
 
@@ -198,10 +178,7 @@ export class QueryChannels {
                 metadata: args.metadata,
                 traceId: trace.traceId,
                 spanId: trace.spanId,
-                options: {
-                    analyzeResults: args.analyzeResults,
-                    throwOnError: true,
-                },
+                options: { analyzeResults: args.analyzeResults },
             },
             undefined,
             event => {
@@ -258,8 +235,8 @@ export class QueryChannels {
     /// end of the stream. The runtime pulls a message when it handled the last one, the stream is read as fast.
     private async nextMessage(queryId: number, record: QueryRecord): Promise<core.RuntimeChannelMessage> {
         const stream = record.stream;
-        if (stream == null || record.table == null) throw new Error('The query has no stream');
-        const publish = record.query?.publishResults !== false;
+        if (stream == null) throw new Error('The query has no stream');
+        const publish = record.query.publishResults;
         const result = this.deps.tables.stream(record.table);
         record.items ??= stream.read(record.cancellation.signal)[Symbol.asyncIterator]();
         for (;;) {

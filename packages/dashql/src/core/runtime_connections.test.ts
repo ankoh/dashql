@@ -32,11 +32,9 @@ class TestPlatform {
     readonly logs: string[] = [];
     /// The channels that the setups connected
     readonly connected: dashql.RuntimeChannelRequest[] = [];
-    /// The queries that the runtime described on their channels, and the ones that ended
-    readonly described: string[] = [];
+    /// The queries that the runtime opened on the channels of the host, and the ones that ended
+    readonly opened: string[] = [];
     readonly forgotten: number[] = [];
-    /// Describes the channel of a query of the host, a Trino connection owns its channel
-    describe: () => Promise<dashql.RuntimeChannelTarget> = async () => ({ type: 'host' });
     /// The parts of the tables that stream, by handle
     readonly parts = new Map<number, Uint8Array[]>();
     resultBytes = 0;
@@ -86,12 +84,11 @@ class TestPlatform {
                 return this.register({ request, close: () => { } });
             },
             hyperLinkToken: () => null,
-            describe: async (_queryId, _channel, query) => {
-                this.described.push(query.text);
-                return await this.describe();
-            },
             forget: queryId => { this.forgotten.push(queryId); },
-            open: async () => false,
+            open: async (_queryId, query) => {
+                this.opened.push(query.text);
+                return false;
+            },
             next: () => Promise.reject(new Error('no channel')),
             cancel: async () => { },
         },
@@ -130,7 +127,7 @@ const TRINO_PARAMS = { trino: { endpoint: TRINO, defaultCatalog: 'tpch', auth: {
 async function setupTrino(runtime: dashql.Runtime, platform: TestPlatform, params: unknown = TRINO_PARAMS) {
     expect(await runtime.setupConnection('trino', { params: params as dashql.JsonParams })).toMatchObject({ status: 'succeeded' });
     platform.requests.length = 0;
-    platform.described.length = 0;
+    platform.opened.length = 0;
 }
 
 /// The rows of the result table of a query, from the parts of its Arrow IPC stream
@@ -213,10 +210,10 @@ describe('The connections of the runtime', () => {
         expect(await setup).toMatchObject({ status: 'succeeded' });
         const trino = viewOf(runtime, 'connection', 'trino')!;
         expect(trino).toMatchObject({ connectionHealth: dashql.ConnectionHealth.ONLINE, setupRunning: false, params });
-        // The connection owns the Trino channel, the platform keeps nothing of it and describes nothing
+        // The connection owns the Trino channel, the platform keeps nothing of it and opens nothing
         expect(platform.connected).toEqual([]);
         expect(trino.details.channel).toBeNull();
-        expect(platform.described).toEqual([]);
+        expect(platform.opened).toEqual([]);
         expect(platform.requests[0].headers).toContainEqual(['X-Trino-Catalog', 'tpch']);
         expect(platform.forgotten).toEqual(trino.queriesFinishedOrdered);
         expect(viewOf(runtime, 'query', trino.queriesFinishedOrdered[0])).toMatchObject({ queryMetadata: { title: 'Health Check', issuer: 'Connection Setup' } });
@@ -503,7 +500,7 @@ describe('The queries of the runtime', () => {
         const before = viewOf(runtime, 'connection', 'trino')!;
         runtime.takeChanges();
         const events: string[] = [];
-        const ticket = runtime.executeQuery('trino', { text: 'create table t as select 1', metadata: USER_QUERY, traceId: 7, options: { throwOnError: true } }, undefined, event => events.push(event.type));
+        const ticket = runtime.executeQuery('trino', { text: 'create table t as select 1', metadata: USER_QUERY, traceId: 7 }, undefined, event => events.push(event.type));
         expect(viewOf(runtime, 'connection', 'trino')!.queriesActiveOrdered).toEqual([ticket.queryId]);
         const outcome = await ticket.done;
         expect(outcome).toMatchObject({ status: 'resolved', hasResult: true });
@@ -529,7 +526,7 @@ describe('The queries of the runtime', () => {
         const runtime = createRuntime(platform);
         await setupTrino(runtime, platform);
         platform.hold = true;
-        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         await executing(platform);
         await runtime.cancelQuery(ticket.queryId);
         const outcome = await ticket.done;
@@ -544,37 +541,34 @@ describe('The queries of the runtime', () => {
     it('fails a query of an unknown connection, a query that the caller failed and one that is cancelled before it ran', async () => {
         const platform = new TestPlatform();
         const runtime = createRuntime(platform);
-        const unknown = runtime.executeQuery('gone', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const unknown = runtime.executeQuery('gone', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         expect(await unknown.done).toMatchObject({ status: 'rejected', failure: { message: expect.stringContaining('gone') } });
 
         await setupTrino(runtime, platform);
         const failure = new Error('bar.sql: unknown script :missing');
-        const failed = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, failure, null);
+        const failed = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, failure, null);
         const outcome = await failed.done;
         expect(outcome.status === 'rejected' && outcome.value).toBe(failure);
         expect(viewOf(runtime, 'query', failed.queryId)).toMatchObject({ status: dashql.QueryExecutionStatus.FAILED, error: { message: failure.message } });
 
-        // A query of a channel of the host that is cancelled while the platform describes it
-        let describe: (target: dashql.RuntimeChannelTarget) => void = () => { };
-        platform.describe = () => new Promise(resolve => { describe = resolve; });
-        const pending = runtime.executeQuery('main', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
-        await vi.waitFor(() => expect(platform.described).toEqual(['select 1']));
+        // A query of a channel of the host that is cancelled before the channel opens it
+        const pending = runtime.executeQuery('main', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         await runtime.cancelQuery(pending.queryId);
-        describe({ type: 'host' });
         expect(await pending.done).toMatchObject({ status: 'rejected', failure: { kind: 'cancelled' } });
+        expect(platform.opened).toEqual([]);
         expect(platform.requests).toHaveLength(0);
         runtime.free();
     });
 
-    it('records a query that the caller failed without describing it', async () => {
+    it('records a query that the caller failed without running it', async () => {
         const platform = new TestPlatform();
         const runtime = createRuntime(platform);
         const failure = new Error('bar.sql: unknown script :missing');
-        const failed = runtime.executeQuery('main', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true, analyzeResults: true } }, failure, null);
+        const failed = runtime.executeQuery('main', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { analyzeResults: true } }, failure, null);
         const outcome = await failed.done;
         expect(outcome.status === 'rejected' && outcome.value).toBe(failure);
         // Neither the channel nor the compute database is asked
-        expect(platform.described).toEqual([]);
+        expect(platform.opened).toEqual([]);
         expect(viewOf(runtime, 'query', failed.queryId)).toMatchObject({ status: dashql.QueryExecutionStatus.FAILED, error: { message: failure.message } });
         runtime.free();
     });
@@ -590,7 +584,7 @@ describe('The queries of the runtime', () => {
             cancelled.push(queryId);
             turns.get(queryId)?.(new DOMException('Query was cancelled', 'AbortError'));
         };
-        const ticket = runtime.executeQuery('main', { text: 'insert into t values (1)', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('main', { text: 'insert into t values (1)', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         await vi.waitFor(() => expect(turns.size).toBe(1));
         // The cancel reaches the channel and resolves once the query ended, it doesn't wait for the turn
         await runtime.cancelQuery(ticket.queryId);
@@ -649,7 +643,7 @@ describe('The queries of the runtime', () => {
         // The parts are counted, not kept
         platform.platform.tables.push = (_table, part) => { platform.resultBytes += part.byteLength; };
         const before = dashql.DashQL.moduleMemoryBytes();
-        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         expect((await ticket.done).status).toBe('resolved');
         const grown = dashql.DashQL.moduleMemoryBytes() - before;
         expect(platform.resultBytes).toBeGreaterThan(64 * 1024 * 1024);
@@ -664,7 +658,7 @@ describe('The queries of the runtime', () => {
         const layout = new dashql.buffers.profile.ProfileLayoutConfigT();
         layout.orientation = dashql.buffers.profile.ProfileLayoutOrientation.LEFT_TO_RIGHT;
         runtime.setProgressLayout(layout);
-        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         expect((await ticket.done).status).toBe('resolved');
         const view = viewOf(runtime, 'query', ticket.queryId)!;
         const profile = view.latestProgressUpdate!.profile!;
@@ -697,7 +691,7 @@ describe('The queries of the runtime', () => {
         const runtime = createRuntime(platform);
         await setupTrino(runtime, platform);
         platform.hold = true;
-        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         await executing(platform);
         runtime.dispatch({ connection: 'trino' }, { kind: 'resetConnection' });
         expect(viewOf(runtime, 'connection', 'trino')!.queriesActiveOrdered).toEqual([]);
@@ -722,7 +716,7 @@ describe('The queries of the runtime', () => {
             }
             return await new Promise(() => { });
         };
-        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         expect(await ticket.done).toMatchObject({ status: 'rejected', failure: { message: 'Result schema is missing' } });
         // The download of the next page stops and Trino stops the query
         expect(platform.aborted).toHaveLength(1);
@@ -747,7 +741,7 @@ describe('The queries of the runtime', () => {
                 stats: { state: 'FINISHED' },
             });
         };
-        const ticket = runtime.executeQuery('trino', { text: 'select ts', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('trino', { text: 'select ts', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         const outcome = await ticket.done;
         expect(outcome.status).toBe('resolved');
         const column = resultTable(outcome).getChild('ts')!;
@@ -786,7 +780,7 @@ describe('The queries of the runtime', () => {
         expect(await setup).toMatchObject({ status: 'succeeded' });
         platform.requests.length = 0;
         // A query of the user and one of the catalog loader share the channel with its fresh token, no further refresh
-        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1, options: { throwOnError: true } }, undefined, null);
+        const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         runtime.runCatalogLoader(true);
         expect((await ticket.done).status).toBe('resolved');
         await vi.waitFor(() => expect(viewOf(runtime, 'connection', 'trino')!.catalogUpdates.tasksFinished).toHaveLength(1));

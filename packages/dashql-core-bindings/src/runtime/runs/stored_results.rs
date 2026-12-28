@@ -267,7 +267,6 @@ impl Runs {
             refresh: false,
             local: true,
             reports_state: true,
-            analyze: true,
         };
         let (handle, run) = start_run(Rc::new(host), scope.workbook.clone(), options);
         self.update(workbook_id, |entry| {

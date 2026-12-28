@@ -159,8 +159,6 @@ export async function runWorkbookReported(runtime: Runtime, workbook: WorkbookSc
             run = await runtime.runWorkbook(workbookId, {
                 targets: requested ? selected.map(file => files.indexOf(file)) : undefined,
                 refresh: options.refresh,
-                // The feed shows the results of the run as those of its own runs, the rows come from their analyses
-                analyze: true,
             }, { onScript, prepareConnection });
         }
     } finally {

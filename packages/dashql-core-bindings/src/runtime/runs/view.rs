@@ -27,10 +27,6 @@ pub struct RunWorkbookOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub refresh: Option<bool>,
-    /// Analyze the results of the outputs on the compute database, true by default. The command line tool prints them.
-    #[serde(default)]
-    #[tsify(optional)]
-    pub analyze: Option<bool>,
 }
 
 /// The options of a run of a script

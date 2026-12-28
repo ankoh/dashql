@@ -177,7 +177,6 @@ export function testPlatform(storage: MemoryStorage = new MemoryStorage()): { pl
         channels: {
             connect: () => Promise.reject(new Error('no channels')),
             hyperLinkToken: () => null,
-            describe: () => Promise.reject(new Error('no channels')),
             forget: () => { },
             open: () => Promise.reject(new Error('no channels')),
             next: () => Promise.reject(new Error('no channels')),

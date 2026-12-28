@@ -564,7 +564,6 @@ fn request(query_id: QueryId, target: QueryTarget) -> TestQuery {
         analyze_results: false,
         result: None,
         touches_relations: false,
-        throw_on_error: false,
         log_details: vec![("workbookId".into(), "w".into())],
     };
     TestQuery { request, run: Rc::new(FakeRun { query_id, ..FakeRun::default() }) }
@@ -596,6 +595,13 @@ fn resolved(outcome: &QueryOutcome) -> Option<bool> {
     match outcome {
         QueryOutcome::Resolved { has_result } => Some(*has_result),
         QueryOutcome::Rejected(_) => None,
+    }
+}
+
+fn failed(outcome: &QueryOutcome) -> Option<FailureKind> {
+    match outcome {
+        QueryOutcome::Resolved { .. } => None,
+        QueryOutcome::Rejected(failure) => Some(failure.kind),
     }
 }
 
@@ -750,7 +756,6 @@ fn trino_fails_with_the_error_of_the_query() {
     trino_server(&host, vec![json_response(error)]);
     let executor = QueryExecutor::new(host.clone());
     let mut query = request(1, QueryTarget::Trino(trino_channel()));
-    query.throw_on_error = true;
     query.touches_relations = true;
     let QueryOutcome::Rejected(failure) = run(&host, &executor, query) else { panic!("expected a rejection") };
     assert_eq!(failure.kind, FailureKind::Error);
@@ -770,7 +775,7 @@ fn trino_cancels_a_query_at_the_server() {
     assert!(outcome.borrow().is_none());
     run.token.cancel();
     host.advance(0);
-    assert_eq!(resolved(outcome.borrow().as_ref().unwrap()), Some(false));
+    assert_eq!(failed(outcome.borrow().as_ref().unwrap()), Some(FailureKind::Cancelled));
     let sent = host.state.borrow().sent.clone();
     let delete = sent.last().unwrap();
     assert_eq!((delete.method.clone(), delete.url.clone()), (HttpMethod::Delete, next_uri(1)));
@@ -801,7 +806,7 @@ fn trino_gives_up_a_cancellation_at_the_server_that_hangs() {
     let aborted = host.aborted.borrow().len();
     // The cancellation is given up and aborted, the query ends cancelled
     host.advance(BACKEND_CANCEL_TIMEOUT_MS as u64);
-    assert_eq!(resolved(outcome.borrow().as_ref().unwrap()), Some(false));
+    assert_eq!(failed(outcome.borrow().as_ref().unwrap()), Some(FailureKind::Cancelled));
     assert_eq!(host.events().last().map(String::as_str), Some("cancelled"));
     assert_eq!(host.aborted.borrow().get(aborted..), Some(&[next_uri(1)][..]), "the cancellation is aborted");
     assert!(
@@ -892,7 +897,7 @@ fn trino_refreshes_an_expiring_token_once_for_all_queries_of_the_channel() {
     // The query that started the refresh is cancelled, the refresh runs on for the other one
     first_run.token.cancel();
     host.advance(0);
-    assert!(matches!(first.borrow().as_ref(), Some(QueryOutcome::Resolved { has_result: false })));
+    assert_eq!(first.borrow().as_ref().map(failed), Some(Some(FailureKind::Cancelled)));
     assert!(second.borrow().is_none());
     token_sender.send(token_answer("token-2"));
     host.advance(0);
@@ -938,7 +943,7 @@ fn trino_fails_a_refresh_that_hangs_and_refreshes_again_later() {
     assert!(first.borrow().is_none(), "the query waits for the refresh");
     // The refresh times out: the query fails, the host hears of the failure and the channel refreshes no more
     host.advance(TOKEN_REFRESH_TIMEOUT_MS as u64);
-    assert_eq!(first.borrow().as_ref().map(resolved), Some(Some(false)), "the query failed without a result");
+    assert_eq!(first.borrow().as_ref().map(failed), Some(Some(FailureKind::Error)), "the query failed");
     let refreshes = host.state.borrow().refreshes.clone();
     let [(1, Err(error))] = refreshes.as_slice() else { panic!("{refreshes:?}") };
     assert!(error.message.contains("timed out"), "{}", error.message);
@@ -1001,8 +1006,7 @@ fn trino_cancels_a_query_at_the_server_that_failed_in_the_protocol() {
         )],
     );
     let executor = QueryExecutor::new(host.clone());
-    let mut query = request(1, QueryTarget::Trino(trino_channel()));
-    query.throw_on_error = true;
+    let query = request(1, QueryTarget::Trino(trino_channel()));
     let QueryOutcome::Rejected(failure) = run(&host, &executor, query) else { panic!("expected a rejection") };
     assert_eq!(failure.message, "Result schema is missing");
     let sent = host.state.borrow().sent.clone();
@@ -1156,7 +1160,7 @@ fn hyper_asks_for_the_auth_headers_again_and_cancels_a_result_that_breaks_off() 
     let auth = Headers::from_pairs([("Authorization", "Bearer token-1")]);
     let executor = QueryExecutor::new(host.clone());
     let outcome = run(&host, &executor, request(1, QueryTarget::HyperHttp { channel, auth }));
-    assert_eq!(resolved(&outcome), Some(false));
+    assert_eq!(failed(&outcome), Some(FailureKind::Error));
     let sent = host.state.borrow().sent.clone();
     assert_eq!(sent[0].header("authorization"), Some("Bearer token-1"));
     let chunk = sent.iter().find(|r| r.url.contains("/chunks/")).expect("a chunk request");
@@ -1182,7 +1186,7 @@ fn hyper_fails_with_the_error_of_the_server() {
     .unwrap();
     let executor = QueryExecutor::new(host.clone());
     let outcome = run(&host, &executor, request(1, QueryTarget::HyperHttp { channel, auth: Headers::new() }));
-    assert_eq!(resolved(&outcome), Some(false));
+    assert_eq!(failed(&outcome), Some(FailureKind::Error));
     let events = host.events();
     assert!(events.last().unwrap().starts_with("failed:"), "{events:?}");
 }
@@ -1265,7 +1269,7 @@ fn a_channel_is_cancelled_at_the_backend() {
     host.advance(0);
     run.token.cancel();
     host.advance(0);
-    assert_eq!(resolved(outcome.borrow().as_ref().unwrap()), Some(false));
+    assert_eq!(failed(outcome.borrow().as_ref().unwrap()), Some(FailureKind::Cancelled));
     assert_eq!(host.state.borrow().channel_calls, ["open", "cancel"]);
     assert!(host.log_messages().contains(&"Failed to cancel query at the backend".to_string()));
     assert_eq!(host.events(), ["sending", "running", "cancelled"]);
@@ -1301,7 +1305,7 @@ fn a_cancel_while_the_channel_opens_the_query_stops_it_there() {
     // The token is the one cancellation: the task tells the channel, the open fails and the query ends at once
     run.token.cancel();
     host.advance(0);
-    assert_eq!(resolved(outcome.borrow().as_ref().unwrap()), Some(false));
+    assert_eq!(failed(outcome.borrow().as_ref().unwrap()), Some(FailureKind::Cancelled));
     assert_eq!(host.state.borrow().channel_calls, ["open", "cancel"]);
     assert_eq!(host.events(), ["sending", "cancelled", "touch"]);
 }
@@ -1322,7 +1326,7 @@ fn a_stream_that_the_channel_opens_after_a_cancel_is_cancelled() {
     assert!(outcome.borrow().is_none());
     answer.send(true);
     host.advance(0);
-    assert_eq!(resolved(outcome.borrow().as_ref().unwrap()), Some(false));
+    assert_eq!(failed(outcome.borrow().as_ref().unwrap()), Some(FailureKind::Cancelled));
     assert_eq!(host.state.borrow().channel_calls, ["open", "cancel", "cancel"]);
     assert_eq!(host.events(), ["sending", "cancelled"]);
 }
@@ -1337,8 +1341,7 @@ fn a_cancel_that_races_the_end_of_a_query_ends_it_once() {
         state.channel.push_back(Ok(ChannelMessage::End { metrics: metrics(1) }));
     }
     let executor = QueryExecutor::new(host.clone());
-    let mut query = request(1, QueryTarget::Host);
-    query.throw_on_error = true;
+    let query = request(1, QueryTarget::Host);
     let run = query.run.clone();
     let outcome = start(&host, &executor, query);
     host.advance(0);
@@ -1543,7 +1546,6 @@ fn a_read_of_a_file_that_is_gone_or_broken_fails_with_a_miss() {
         let executor = QueryExecutor::new(host.clone());
         let mut query = request(1, QueryTarget::Host);
         query.result = reads("a.parquet");
-        query.throw_on_error = true;
         query.touches_relations = true;
         let QueryOutcome::Rejected(failure) = run(&host, &executor, query) else { panic!("expected a rejection") };
         assert_eq!(failure.kind, FailureKind::CacheMiss);
@@ -1575,7 +1577,7 @@ fn a_cancel_during_the_read_of_a_stored_result_waits_for_the_table_of_the_run() 
     assert!(outcome.borrow().is_none());
     read_done.send(());
     host.advance(0);
-    assert_eq!(resolved(outcome.borrow().as_ref().unwrap()), Some(false));
+    assert_eq!(failed(outcome.borrow().as_ref().unwrap()), Some(FailureKind::Cancelled));
     assert_eq!(*host.cache_tables.borrow(), [1]);
     assert_eq!(host.events(), ["cancelled"]);
     assert_eq!(host.state.borrow().cache_calls, ["read:a.parquet"]);

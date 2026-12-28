@@ -348,8 +348,6 @@ pub struct RunOptions {
     pub local: bool,
     /// Report the state of the run to the host
     pub reports_state: bool,
-    /// Analyze the results of the outputs on the compute database, the command line tool only prints them
-    pub analyze: bool,
 }
 
 /// How a run ended

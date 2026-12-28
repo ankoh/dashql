@@ -4,12 +4,12 @@
 //! A query of a connection is in the history of the connection from the start: `executeQuery` hands out its id from
 //! the registry, registers it and runs it once the runtime described it (`Connections::describe`): the target on the
 //! channel of its connection and what the executor does around it. The connection owns its channel: the module
-//! speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, the platform describes only a channel of the host
-//! (`channels.describe`), which it keeps for the query until the run of the query is dropped (`channels.forget`). The
-//! executor reports every event into the history right away, the start and the end of a query as urgent changes, the
-//! rest with the next frame. What stays with the host goes through the platform: fetch, the channels of the host, the
-//! stored results, the result tables by handle. The analysis of a result runs on the computations of the runtime,
-//! the history decides which result of an owner is the latest and the computations of the others go.
+//! speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, the platform opens the queries of a channel of the
+//! host (`channels.open`) and keeps them until their runs are dropped (`channels.forget`). The executor reports every
+//! event into the history right away, the start and the end of a query as urgent changes, the rest with the next frame.
+//! What stays with the host goes through the platform: fetch, the channels of the host, the stored results, the result
+//! tables by handle. The analysis of a result runs on the computations of the runtime, the history decides which result
+//! of an owner is the latest and the computations of the others go.
 //!
 //! Every query is one `QueryRun`, the run of the executor (`ExecutorRun`): the executor hands it to every call of its
 //! host, so the host never looks a query up by its id. Its token is the one cancellation of the query, see there.
@@ -52,7 +52,7 @@ use wasm_bindgen::prelude::*;
 
 use super::connections::Connections;
 use super::results;
-use crate::host::{field, host_value, lifetime_token, IntlTimeZones, JsPlatform, RuntimeChannelTarget};
+use crate::host::{field, host_value, lifetime_token, IntlTimeZones, JsPlatform};
 use crate::query_history::view::{QueryMetadataView, QueryProgressView, QueryStreamMetrics};
 use crate::views::{to_js, JsonValue};
 
@@ -90,10 +90,6 @@ pub struct QueryOptions {
     #[serde(default)]
     #[tsify(optional)]
     pub publish_results: Option<bool>,
-    /// Reject with the error of a failed query instead of resolving
-    #[serde(default)]
-    #[tsify(optional)]
-    pub throw_on_error: Option<bool>,
     /// The time to wait for the next batch of a channel of the host, the default of the channel without
     #[serde(default)]
     #[tsify(optional)]
@@ -190,6 +186,8 @@ struct QueryDescription {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ChannelQuery<'a> {
+    /// The channel of the connection, none before its setup
+    channel: Option<Handle>,
     text: &'a str,
     read_timeout_ms: Option<u32>,
     publish_results: bool,
@@ -218,6 +216,8 @@ pub(crate) struct QueryRun {
     /// The setup epoch of the channel that the query was described on, none before. A failed refresh of a token of that
     /// channel fails the connection only while it keeps the channel.
     channel_epoch: Cell<Option<u64>>,
+    /// The query for a channel of the host (`ChannelQuery`), null for the channels that the module speaks
+    channel_query: RefCell<JsValue>,
     /// The views of the profile of the query
     controls: QueryControls,
     /// What the caller hears
@@ -267,6 +267,7 @@ impl QueryRun {
             preset_failure,
             token: CancellationToken::new(),
             channel_epoch: Cell::new(None),
+            channel_query: RefCell::new(JsValue::NULL),
             controls: QueryControls::default(),
             caller: QueryCaller::default(),
             state: RefCell::new(RunState::default()),
@@ -728,7 +729,9 @@ impl ExecutorHost for QueryHost {
     }
 
     fn channel_open(&self, run: &Rc<QueryRun>) -> impl Future<Output = Result<bool, HostError>> + 'static {
-        let opened = run.stream_table().map(|table| self.platform.channel_open(run.query_id as f64, table));
+        let opened = run
+            .stream_table()
+            .map(|table| self.platform.channel_open(run.query_id as f64, &run.channel_query.borrow(), table));
         async move { opened?.await }
     }
 
@@ -878,14 +881,13 @@ impl Connections {
 
     /// Describe where a query runs and what the executor does around it: the target on the channel of its connection,
     /// its stored result, whether it touches relations and the details of its log messages. The connection owns its
-    /// channel: the module speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, the platform describes only
-    /// a channel of the host, which it then keeps for the query until the query is forgotten.
+    /// channel: the module speaks Trino, Hyper over HTTP and the Hyper of Salesforce itself, a query of a channel of the
+    /// host reaches the platform when the executor opens the channel.
     async fn describe(
         self: &Rc<Self>,
         run: &QueryRun,
         description: &QueryDescription,
     ) -> Result<QueryRequest, QueryFailure> {
-        let query_id = run.query_id;
         let connection_id = description.connection_id.as_str();
         let connection = {
             let registry = self.registry.borrow();
@@ -919,12 +921,6 @@ impl Connections {
         // The executor reads and writes the files of the results with the compute database
         let result = description.result.clone().filter(|_| self.platform.has_results());
         let publish_results = options.publish_results != Some(false);
-        let query = ChannelQuery {
-            text: &description.text,
-            read_timeout_ms: options.read_timeout_ms,
-            publish_results,
-            connector: connector.connector().display_name(),
-        };
         let target = match channel {
             // The queries of a connection share its channel
             Some(ConnectionChannel::Trino(trino)) => QueryTarget::Trino(trino),
@@ -935,16 +931,16 @@ impl Connections {
             // A channel of the host, or none: a query that reads the stored result of its script needs none, any other
             // fails when it opens the channel
             channel => {
-                let handle = channel.as_ref().and_then(ConnectionChannel::host_handle);
+                let query = ChannelQuery {
+                    channel: channel.as_ref().and_then(ConnectionChannel::host_handle),
+                    text: &description.text,
+                    read_timeout_ms: options.read_timeout_ms,
+                    publish_results,
+                    connector: connector.connector().display_name(),
+                };
                 let query = serde_wasm_bindgen::to_value(&query)
                     .map_err(|error| QueryFailure::new(FailureKind::Error, error.to_string()))?;
-                let described =
-                    self.platform.channel_describe(query_id as f64, handle, &query).await.map_err(|error| {
-                        let mut failure = QueryFailure::from_host(&error);
-                        failure.target = LOG_TARGET.to_string();
-                        failure
-                    })?;
-                let RuntimeChannelTarget::Host = described;
+                run.channel_query.replace(query);
                 QueryTarget::Host
             }
         };
@@ -963,7 +959,6 @@ impl Connections {
             result,
             // Nothing that runs on Salesforce changes its relations
             touches_relations: description.metadata.user_provided && connector != ConnectorType::SalesforceDataCloud,
-            throw_on_error: options.throw_on_error == Some(true),
             log_details,
         })
     }
@@ -1017,10 +1012,9 @@ impl Connections {
     }
 
     /// Run a query of the runtime on a connection, e.g. a metadata query of the catalog loader or the probe of a health
-    /// check. It is a query of the history of the connection, the platform describes where it runs. Returns its id and
-    /// a future of its result: the result table as an Arrow IPC stream if `read` asks for it, empty bytes otherwise,
-    /// none for a query without a result. The token of the caller cancels the query, it ends as cancelled at the
-    /// backend.
+    /// check. It is a query of the history of the connection. Returns its id and a future of its result: the result table
+    /// as an Arrow IPC stream if `read` asks for it, empty bytes otherwise, none for a query without a result. The token
+    /// of the caller cancels the query, it ends as cancelled at the backend.
     pub(crate) fn run_internal(
         self: &Rc<Self>,
         connection_id: &str,
@@ -1035,7 +1029,7 @@ impl Connections {
             connection_id: connection_id.to_string(),
             text: text.to_string(),
             metadata: metadata.clone(),
-            options: QueryOptions { read_timeout_ms, throw_on_error: Some(true), ..Default::default() },
+            options: QueryOptions { read_timeout_ms, ..Default::default() },
             result: None,
         };
         let state = QueryExecutionState::new(query_id, 0, text.to_string(), metadata, self.now() as i64);
@@ -1096,7 +1090,6 @@ impl Connections {
             options: QueryOptions {
                 analyze_results: Some(statement.analyze_results),
                 publish_results: Some(statement.publish_results),
-                throw_on_error: Some(true),
                 read_timeout_ms: None,
             },
             result: statement.result,
