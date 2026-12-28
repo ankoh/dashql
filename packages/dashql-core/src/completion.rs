@@ -1306,7 +1306,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                 (child, aliases)
             }
             ReferencedTable::Subquery(child) => (*child, &source.column_aliases),
-            ReferencedTable::Table(_) | ReferencedTable::Unresolved(_) => return Vec::new(),
+            ReferencedTable::Table(_) | ReferencedTable::Unresolved => return Vec::new(),
         };
         let Some(child) = analyzed.scope(child) else { return Vec::new() };
         let outputs = &child.output_columns;
@@ -1789,7 +1789,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                                 );
                             }
                         }
-                        ReferencedTable::Unresolved(_) => {}
+                        ReferencedTable::Unresolved => {}
                     };
                 if sealed == 1 {
                     // a._: a might be a table alias

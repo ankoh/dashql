@@ -43,11 +43,6 @@ analyzer-snapshots:
             - {name: '?', computed: true}
             - {name: '?', computed: true}
           text: "select :a,.. in (?, ?)"
-      inferred-tables:
-        - name: t
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
 
   - name: parameters_tables
     script:
@@ -82,14 +77,7 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, known-function: CAST, is-const: true, text: "cast(:d as text)"}
-        - {id: 1, type: literal/integer, is-const: true, text: "10"}
-        - {id: 2, type: literal/integer, is-const: true, text: "2"}
-        - {id: 3, type: literal/integer, is-const: true, text: "20"}
-      constants:
-        - {expression: 1, text: "10"}
-        - {expression: 2, text: "2"}
-        - {expression: 3, text: "20"}
+        - {id: 0, type: function, known-function: CAST, text: "cast(:d as text)"}
       parameters:
         - {kind: scalar, name: a, cast: "integer", text: ":a"}
         - {kind: scalar, name: b, cast: "bigint[]", text: ":b"}
@@ -148,7 +136,7 @@ analyzer-snapshots:
         - {id: 1, type: colref/unresolved, statement-id: 0, text: "region"}
         - {id: 2, type: colref/unresolved, statement-id: 0, text: "day"}
         - {id: 3, type: colref/unresolved, statement-id: 0, text: "ts"}
-        - {id: 4, type: function, name: now, is-const: true, statement-id: 0, text: "now()"}
+        - {id: 4, type: function, name: now, statement-id: 0, text: "now()"}
       parameters:
         - {kind: scalar, name: min, statement-id: 0, text: ":min"}
         - {kind: scalar, name: region, statement-id: 0, text: ":region"}
@@ -173,14 +161,6 @@ analyzer-snapshots:
         - {name: span, value: "interval '3' day", statement-id: 0}
         - {name: bad, statement-id: 0}
         - {name: foo-2, value: "date '2024-01-01'", statement-id: 1}
-      inferred-tables:
-        - name: orders
-          confidence: confident
-          columns:
-            - {name: amount, confidence: confident}
-            - {name: region, confidence: confident}
-            - {name: day, confidence: confident}
-            - {name: ts, confidence: confident}
 
   - name: parameters_javadoc_param
     script:
@@ -241,9 +221,6 @@ analyzer-snapshots:
         - {id: 0, type: colref/unresolved, text: "k"}
         - {id: 1, type: colref/unresolved, text: "p.id"}
         - {id: 2, type: colref/unresolved, text: "c.id"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
       parameters:
         - {kind: table, name: src, text: ":src"}
         - {kind: scalar, name: k, text: ":k"}
@@ -252,7 +229,7 @@ analyzer-snapshots:
         - scope-id: 1
           parent: 2
           columns:
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
           text: "(select 1 ..id = c.id)"
         - scope-id: 2
           sources:

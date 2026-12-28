@@ -21,9 +21,6 @@ analyzer-snapshots:
         - {type: name/unresolved, text: "outer_source o"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "o.outer_column"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -31,11 +28,6 @@ analyzer-snapshots:
           columns:
             - {name: outer_column, expression: 0}
           text: "WITH pg AS..\n     ) gt"
-      inferred-tables:
-        - name: outer_source
-          confidence: confident
-          columns:
-            - {name: outer_column, confidence: confident}
 
   - name: syntax_only_graph_subquery
     script:
@@ -59,8 +51,3 @@ analyzer-snapshots:
           columns:
             - {name: outer_column, expression: 0}
           text: "WITH pg AS..ter_source"
-      inferred-tables:
-        - name: outer_source
-          confidence: confident
-          columns:
-            - {name: outer_column, confidence: confident}

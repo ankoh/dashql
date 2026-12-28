@@ -10,15 +10,13 @@ use crate::analyzer::*;
 use crate::catalog::*;
 use crate::utils::{non_empty, non_empty_str};
 use dashql_buffers::algebra::{
-    BinaryExpressionT, ColumnRefExpressionT, ComparisonT, ConstIntervalCastT, ExpressionSubTypeT, ExpressionT,
-    FunctionCallExpressionT, LiteralT, ResolvedColumnT, UnaryExpressionT,
+    ColumnRefExpressionT, ExpressionSubTypeT, ExpressionT, FunctionCallExpressionT, ResolvedColumnT,
 };
 use dashql_buffers::analyzer::{
-    AnalyzedScriptT, AnalyzerErrorT, ConstantExpressionT, FunctionDeclarationT, FunctionParamT, InferredColumnT,
-    InferredTableSchemaT, InsertStatementT, InsertTargetColumnT, NameScopeT, ParameterKind as PackedParameterKind,
-    ParameterT, QualifiedColumnNameT, QualifiedFunctionNameT, QualifiedTableNameT, ResolvedTableT,
-    SqlTypeKind as PackedSqlTypeKind, SqlTypeT, TableColumnT, TableReferenceRole, TableReferenceT, TableResolutionType,
-    TableT, VisualizationSpecT,
+    AnalyzedScriptT, AnalyzerErrorT, FunctionDeclarationT, FunctionParamT, InsertStatementT, InsertTargetColumnT,
+    NameScopeT, ParameterKind as PackedParameterKind, ParameterT, QualifiedColumnNameT, QualifiedFunctionNameT,
+    QualifiedTableNameT, ResolvedTableT, SqlTypeKind as PackedSqlTypeKind, SqlTypeT, TableColumnT, TableReferenceRole,
+    TableReferenceT, TableResolutionType, TableT, VisualizationSpecT,
 };
 use dashql_buffers::parser::{
     AttachDatabaseStatementT, AttributeKey, CommentBlockT, ErrorT, Node, NodeT, NodeType, ParsedScriptT,
@@ -443,10 +441,8 @@ fn resolved_column(ids: &ResolvedColumnIds) -> ResolvedColumnT {
     })
 }
 
-fn pack_expression(script: &AnalyzedScript, expr: &Expression) -> ExpressionT {
-    let scanned = &script.parsed.scanned;
+fn pack_expression(expr: &Expression) -> ExpressionT {
     let inner = match &expr.inner {
-        ExpressionInner::None => ExpressionSubTypeT::NONE,
         ExpressionInner::ColumnRef(c) => {
             ExpressionSubTypeT::ColumnRefExpression(Box::new(build!(ColumnRefExpressionT {
                 ast_scope_root: c.ast_scope_root.unwrap_or(u32::MAX),
@@ -456,72 +452,20 @@ fn pack_expression(script: &AnalyzedScript, expr: &Expression) -> ExpressionT {
                 resolved_source_ast_node_id: c.resolved_source.unwrap_or(PROTO_NULL_U32),
             })))
         }
-        ExpressionInner::Literal(l) => {
-            let begin = (l.raw_value.offset as usize).min(scanned.text.len());
-            let end = (begin + l.raw_value.length as usize).min(scanned.text.len());
-            ExpressionSubTypeT::Literal(Box::new(build!(LiteralT {
-                literal_type: l.literal_type,
-                // Always written, even if empty
-                raw_value: Some(scanned.text.get(begin..end).unwrap_or("").to_string()),
-            })))
-        }
-        ExpressionInner::Comparison(c) => ExpressionSubTypeT::Comparison(Box::new(build!(ComparisonT {
-            func: c.func,
-            left_child: c.left_expression_id,
-            right_child: c.right_expression_id,
-        }))),
-        ExpressionInner::UnaryExpression(u) => {
-            ExpressionSubTypeT::UnaryExpression(Box::new(build!(UnaryExpressionT {
-                func: u.func,
-                input: u.input_expression_id,
-            })))
-        }
-        ExpressionInner::BinaryExpression(b) => {
-            ExpressionSubTypeT::BinaryExpression(Box::new(build!(BinaryExpressionT {
-                func: b.func,
-                left_child: b.left_expression_id,
-                right_child: b.right_expression_id,
-            })))
-        }
         ExpressionInner::FunctionCall(f) => {
-            let arguments = match f.arguments {
-                FunctionArguments::None => None,
-                FunctionArguments::Generic { begin, count } => Some(
-                    // Arguments outside of the script are left out
-                    script
-                        .function_arguments
-                        .get(begin as usize..(begin + count) as usize)
-                        .unwrap_or_default()
-                        .iter()
-                        .filter_map(|a| a.expression_id)
-                        .collect(),
-                ),
-            };
             ExpressionSubTypeT::FunctionCallExpression(Box::new(build!(FunctionCallExpressionT {
                 func_name: match &f.function_name {
                     FunctionName::Qualified(n) => Some(Box::new(qualified_function_name(n))),
                     FunctionName::Known(_) => None,
                 },
                 func_call_modifiers: f.function_call_modifiers,
-                arguments,
             })))
-        }
-        ExpressionInner::ConstIntervalCast(c) => {
-            let mut out = build!(ConstIntervalCastT { value_expression: c.value_expression_id });
-            if let Some(interval) = &c.interval {
-                out.interval_type = interval.interval_type;
-                if let Some(p) = interval.precision_expression {
-                    out.interval_precision = p as u32;
-                }
-            }
-            ExpressionSubTypeT::ConstIntervalCast(Box::new(out))
         }
     };
     build!(ExpressionT {
         ast_node_id: expr.ast_node_id,
         ast_statement_id: expr.ast_statement_id.unwrap_or(PROTO_NULL_U32),
         symbol_span: expr.location.map(symbol_span),
-        is_constexpr: expr.is_constant_expression,
         inner,
     })
 }
@@ -604,7 +548,7 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
             })
         })
         .collect();
-    let expressions = script.expressions.iter().map(|e| pack_expression(script, e)).collect();
+    let expressions = script.expressions.iter().map(pack_expression).collect();
 
     let name_scopes = script
         .name_scopes
@@ -618,20 +562,6 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
                 child_scopes: Some(scope.child_scopes.clone()),
                 expressions: Some(scope.expressions.clone()),
                 table_references: Some(scope.table_references.clone()),
-            })
-        })
-        .collect();
-    let constant_expressions = script
-        .constant_expressions
-        .iter()
-        // A constant expression without its root expression is left out
-        .filter_map(|c| script.expression(c.root))
-        .map(|root| {
-            build!(ConstantExpressionT {
-                ast_node_id: root.ast_node_id,
-                ast_statement_id: root.ast_statement_id.unwrap_or(PROTO_NULL_U32),
-                symbol_span: symbol_span(root.location.unwrap_or_default()),
-                expression_id: root.expression_id,
             })
         })
         .collect();
@@ -672,29 +602,6 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
             })
         })
         .collect();
-    let inferred_table_schemas = script
-        .inferred_table_schemas
-        .iter()
-        .map(|schema| {
-            build!(InferredTableSchemaT {
-                table_name: Some(Box::new(qualified_table_name(&schema.table_name))),
-                confidence: dashql_buffers::analyzer::InferenceConfidence(schema.confidence as u8),
-                columns: Some(
-                    schema
-                        .columns
-                        .iter()
-                        .map(|c| build!(InferredColumnT {
-                            column_name: Some(c.column_name.text.to_string()),
-                            confidence: dashql_buffers::analyzer::InferenceConfidence(c.confidence as u8),
-                            candidate_table_names: non_empty(
-                                c.candidate_table_names.iter().map(qualified_table_name).collect()
-                            ),
-                        }))
-                        .collect(),
-                ),
-            })
-        })
-        .collect();
     let errors = script
         .errors
         .iter()
@@ -716,11 +623,9 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
         table_references: Some(table_references),
         insert_statements: Some(insert_statements),
         expressions: Some(expressions),
-        constant_expressions: Some(constant_expressions),
         name_scopes: Some(name_scopes),
         function_declarations: Some(function_declarations),
         visualization_specs: Some(visualization_specs),
-        inferred_table_schemas: Some(inferred_table_schemas),
         parameters: non_empty(parameters),
     })
 }

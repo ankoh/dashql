@@ -223,10 +223,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/unresolved, statement-id: 1, text: "my"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from my'

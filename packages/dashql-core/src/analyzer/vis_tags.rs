@@ -93,7 +93,7 @@ fn statement_columns(state: &AnalysisState, root: u32) -> Option<HashSet<String>
     if scope.result_targets.iter().any(|rt| rt.is_star) {
         let unknown = scope.sources.iter().any(|s| match &s.table {
             ReferencedTable::Table(loc) => state.table(*loc).is_none(),
-            ReferencedTable::Unresolved(_) => true,
+            ReferencedTable::Unresolved => true,
             _ => false,
         });
         if unknown || scope.output_columns.is_empty() {

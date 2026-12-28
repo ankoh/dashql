@@ -131,10 +131,6 @@ completion-snapshots:
       touched-relations:
         - {statement-id: 0, name: na}
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'na'
@@ -393,10 +389,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/cte, text: "c"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'na)'

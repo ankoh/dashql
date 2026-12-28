@@ -22,16 +22,6 @@ analyzer-snapshots:
             - {name: y, expression: 1}
             - {name: z, expression: 2}
           text: "select f.x..o f, bar g"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
-            - {name: y, confidence: confident}
-        - name: bar
-          confidence: confident
-          columns:
-            - {name: z, confidence: confident}
 
   - name: alias_pinned_join
     script:
@@ -57,18 +47,6 @@ analyzer-snapshots:
             - {name: y, expression: 1}
             - {name: z, expression: 2}
           text: "select f.x...id = g.id"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
-            - {name: y, confidence: confident}
-            - {name: id, confidence: confident}
-        - name: bar
-          confidence: confident
-          columns:
-            - {name: z, confidence: confident}
-            - {name: id, confidence: confident}
 
   - name: single_table_unqualified
     script:
@@ -90,15 +68,8 @@ analyzer-snapshots:
             - {name: b, expression: 1}
             - {name: c, expression: 2}
           text: "select a, ..c from foo"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: a, confidence: confident}
-            - {name: b, confidence: confident}
-            - {name: c, confidence: confident}
 
-  - name: two_tables_unqualified_candidate
+  - name: two_tables_unqualified
     script:
       input: select x from foo f, bar g
       catalog-id: 1
@@ -116,13 +87,8 @@ analyzer-snapshots:
           columns:
             - {name: x, expression: 0}
           text: "select x f..o f, bar g"
-      inferred-tables:
-        - name: foo
-          confidence: candidate
-          columns:
-            - {name: x, confidence: candidate, candidates: [bar]}
 
-  - name: unqualified_resolved_by_qualified_peer
+  - name: unqualified_next_to_qualified
     script:
       input: select f.id, name from foo f, bar g where f.id = 1
       catalog-id: 1
@@ -134,9 +100,6 @@ analyzer-snapshots:
         - {id: 0, type: colref/unresolved, text: "f.id"}
         - {id: 1, type: colref/unresolved, text: "name"}
         - {id: 2, type: colref/unresolved, text: "f.id"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -146,14 +109,8 @@ analyzer-snapshots:
             - {name: id, expression: 0}
             - {name: name, expression: 1}
           text: "select f.i..e f.id = 1"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: id, confidence: confident}
-            - {name: name, confidence: candidate, candidates: [bar]}
 
-  - name: cross_statement_merge
+  - name: cross_statement
     script:
       input: |-
         select f.a from foo f;
@@ -179,14 +136,8 @@ analyzer-snapshots:
           columns:
             - {name: b, expression: 1}
           text: "select g.b..from foo g"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: a, confidence: confident}
-            - {name: b, confidence: confident}
 
-  - name: created_later_inferred
+  - name: created_later
     script:
       input: |-
         select f.x from foo f;
@@ -216,13 +167,8 @@ analyzer-snapshots:
           sources:
             - {type: table, name: foo, text: "foo"}
           text: "create tab..foo(x int)"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
 
-  - name: cte_not_inferred
+  - name: cte
     script:
       input: with cte as (select 1 as x) select c.x from cte c
       catalog-id: 1
@@ -231,15 +177,12 @@ analyzer-snapshots:
         - {type: name/cte, text: "cte c"}
       expressions:
         - {id: 0, type: colref/local, scope: 0, column: 0, source: "cte c", text: "c.x"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           columns:
-            - {name: x, expression: 1}
+            - {name: x, computed: true}
           text: "select 1 as x"
         - scope-id: 1
           sources:
@@ -270,13 +213,6 @@ analyzer-snapshots:
             - {name: x, expression: 0}
             - {name: y, expression: 1}
           text: "select a.x...id = b.id"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
-            - {name: y, confidence: confident}
-            - {name: id, confidence: confident}
 
   - name: duplicate_alias_two_unresolved
     script:
@@ -296,13 +232,8 @@ analyzer-snapshots:
           columns:
             - {name: x, expression: 0}
           text: "select x f..o f, bar f"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
 
-  - name: cross_statement_candidate_then_confident
+  - name: cross_statement_unqualified_then_qualified
     script:
       input: |-
         select name from foo f, bar g;
@@ -330,11 +261,6 @@ analyzer-snapshots:
           columns:
             - {name: name, expression: 1}
           text: "select f.n..from foo f"
-      inferred-tables:
-        - name: foo
-          confidence: confident
-          columns:
-            - {name: name, confidence: confident}
 
   - name: schema_qualified_unresolved
     script:
@@ -360,19 +286,6 @@ analyzer-snapshots:
             - {name: y, expression: 1}
             - {name: z, expression: 2}
           text: "select m1...missing m3"
-      inferred-tables:
-        - name: s1.missing
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
-        - name: s2.missing
-          confidence: confident
-          columns:
-            - {name: y, confidence: confident}
-        - name: missing
-          confidence: confident
-          columns:
-            - {name: z, confidence: confident}
 
   - name: set_operation_branches
     script:
@@ -404,15 +317,6 @@ analyzer-snapshots:
           columns:
             - {name: x, expression: 0}
           text: "select x f..m missing2"
-      inferred-tables:
-        - name: missing
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
-        - name: missing2
-          confidence: confident
-          columns:
-            - {name: y, confidence: confident}
 
   - name: using_column_of_both_tables
     script:
@@ -436,17 +340,6 @@ analyzer-snapshots:
             - {name: l, expression: 1}
             - {name: r, expression: 2}
           text: "select id,..using (id)"
-      inferred-tables:
-        - name: m1
-          confidence: confident
-          columns:
-            - {name: id, confidence: confident}
-            - {name: l, confidence: candidate, candidates: [m2]}
-            - {name: r, confidence: candidate, candidates: [m2]}
-        - name: m2
-          confidence: confident
-          columns:
-            - {name: id, confidence: confident}
 
   - name: using_column_of_a_nested_join
     script:
@@ -472,17 +365,3 @@ analyzer-snapshots:
           columns:
             - {name: id, expression: 0}
           text: "select id ..using (id)"
-      inferred-tables:
-        - name: m1
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
-            - {name: id, confidence: candidate, candidates: [m2]}
-        - name: m2
-          confidence: confident
-          columns:
-            - {name: y, confidence: confident}
-        - name: m3
-          confidence: confident
-          columns:
-            - {name: id, confidence: confident}

@@ -241,16 +241,15 @@ first (`AnalysisState::resolve_function`).
 
 ## Analysis
 
-`analyze(parsed, catalog)` (`analyzer/mod.rs`) runs four passes over the post-order AST, interleaved
+`analyze(parsed, catalog)` (`analyzer/mod.rs`) runs three passes over the post-order AST, interleaved
 in morsels of 1024 nodes so that expression ids come out in a fixed order. The visualizations are
 built after the scan:
 
 | # | Pass | Output |
 |---|---|---|
-| 1 | Name resolution (`name_resolution.rs`) | Scopes, table and column references, declarations, inferred schemas |
-| 2 | Function calls (`function_calls.rs`) | Function call expressions and their arguments |
-| 3 | Constant propagation (`constants.rs`) | Constant expression roots, the constants that are no operand of another constant (`-1` is one) |
-| 4 | Parameters (`parameters.rs`) | `parameters`, sorted by their position in the text, a scalar parameter with the structured type of its cast (`sql_types.rs`) |
+| 1 | Name resolution (`name_resolution.rs`) | Scopes, table and column references, declarations |
+| 2 | Function calls (`function_calls.rs`) | Function call expressions |
+| 3 | Parameters (`parameters.rs`) | `parameters`, sorted by their position in the text, a scalar parameter with the structured type of its cast (`sql_types.rs`) |
 | - | Visualizations (`vis_tags.rs`, after the scan) | `VisualizationSpec`s of the `@vis` tags of queries, `flow` of the first `@flow` tag |
 | - | Inputs (`param_tags.rs`, after the scan) | `inputs`, the first `@param :name = <literal>` tag of every name, the literal read by `sql_literal` (see `workbook_inputs.md`) |
 | - | Transactions (`transactions.rs`, after the scan) | `transactions`, the statements that begin and end every transaction of the script, see below |
@@ -275,7 +274,7 @@ reserved entry `TABLE_PARAMETERS_ENTRY_ID`, which named table parameters read (s
 All passes share `AnalysisState` (`analyzer/state.rs`): the parsed script, the catalog, the name
 texts, the output `AnalyzedScript`, and `expression_index` (AST node → expression), through which
 later passes find what earlier ones produced. The output is a set of flat arenas indexed by `u32`
-ids (`expressions`, `table_references`, `name_scopes`, `function_arguments`, …) with id-based links
+ids (`expressions`, `table_references`, `name_scopes`, …) with id-based links
 between them.
 
 ### Name resolution
@@ -295,18 +294,13 @@ creates a `NameScope` and links it to its parent. Declarations are registered as
    the statements of a declaration, it materializes the tables of `CREATE TABLE AS`, `CREATE VIEW` and
    `SELECT INTO` from the output columns of their defining scopes and applies their pending `ALTER`s,
    so that later statements read their columns
-3. resolves the remaining unresolved columns against the unresolved tables
-4. assigns statement ids
-5. solves schema inference: columns referenced on tables that are not in the catalog become
-   `InferredTableSchema`s with a confidence. The `USING` columns of a join are columns of both of its inputs: an input
-   without a FROM item that has the column gives it to its unresolved FROM item, or to one of them. An unqualified
-   reference of a `USING` column belongs to the first input of the join.
-6. binds explicit INSERT target columns
+3. assigns statement ids
+4. binds explicit INSERT target columns
 
 Results:
 
 ```rust
-enum ReferencedTable { Table(TableLoc), Cte(CteLoc), Subquery(ScopeId), Unresolved(..) }
+enum ReferencedTable { Table(TableLoc), Cte(CteLoc), Subquery(ScopeId), Unresolved }
 enum ColumnResolution { Unresolved, TableColumn(ColumnLoc), ScopeColumn { scope, column }, WholeRow }
 ```
 
@@ -330,17 +324,16 @@ The rules follow PostgreSQL and Hyper:
   is a `DUPLICATE_TABLE_ALIAS`, unless an aliased join hides one of them.
 - **Qualified column refs** try the longest qualifier first: `db.s.t.c`, `s.t.c`, `t.c`. A qualifier
   that names a FROM item binds the ref to it, even if the item has no such column: the parent scopes
-  aren't searched, the ref stays unresolved, and schema inference gives the column to that item. A qualifier that
+  aren't searched, the ref stays unresolved. A qualifier that
   names a FROM item that the column ref doesn't see, of a clause that restricts them or after a lateral FROM item, is
-  an `INVALID_FROM_CLAUSE_REFERENCE` (PostgreSQL's invalid reference to a FROM-clause entry), its column is not
-  inferred. A derived table without `LATERAL` and a CTE see no FROM items of their parent, a qualifier of one stays
+  an `INVALID_FROM_CLAUSE_REFERENCE` (PostgreSQL's invalid reference to a FROM-clause entry). A derived table without `LATERAL` and a CTE see no FROM items of their parent, a qualifier of one stays
   unresolved without an error.
 - **Join conditions** see the FROM items inside their join only, also from their subqueries
   (`SourceVisibility::Within` of the join, published in `NameScope::clauses`): `t join u on u.a = v.id, v` and
   `v, t join u on u.a = v.id` are an `INVALID_FROM_CLAUSE_REFERENCE`, as in PostgreSQL.
 - **Whole rows**: an unqualified name that no column has, also none of a parent scope, but that names a FROM item reads
   the whole row of the item (`ColumnResolution::WholeRow`), as in PostgreSQL: `select t from t`. A FROM item with an
-  unknown schema may have the column, its column is inferred. `t.` with a trailing dot is a qualifier still.
+  unknown schema may have the column, the ref stays unresolved. `t.` with a trailing dot is a qualifier still.
 - **Output names in ORDER BY, DISTINCT ON and GROUP BY**: a bare name of an item of ORDER BY or DISTINCT ON reads the
   output column of the name before a column of a FROM item, a bare name of an item of GROUP BY, also inside ROLLUP,
   CUBE and GROUPING SETS, only if no FROM item has the column (PostgreSQL's `findTargetlistEntrySQL92`). A name of
@@ -375,8 +368,7 @@ The rules follow PostgreSQL and Hyper:
   these clauses in `NameScope::clauses`, and `NameScope::visibility_at` names what a node in them sees, the innermost
   clause around the node decides: name resolution and completion read the FROM items of a column ref there.
   The columns that UPDATE and MERGE write, the SET targets and the INSERT columns of MERGE, are column refs that bind
-  to the target only, also when a read relation has a column of the same name; the column of a target that the
-  catalog doesn't know is inferred for it. The explicit columns of INSERT bind to its target after resolution.
+  to the target only, also when a read relation has a column of the same name. The explicit columns of INSERT bind to its target after resolution.
   `ON CONFLICT` of INSERT binds the columns of its conflict target and the SET targets of `DO UPDATE` like the written
   columns of UPDATE. `DO UPDATE` adds `excluded`, the row proposed for insertion, as a FROM item of the INSERT scope
   with the table of the target (its AST node is the `OBJECT_SQL_INSERT_ON_CONFLICT`), and only the values and the
@@ -389,8 +381,7 @@ The rules follow PostgreSQL and Hyper:
 - **An aliased join**, `(t join u using (a)) as j`, names the join: outside of it, the alias hides the names of the
   FROM items inside it, `j.b` and an unqualified `b` read the columns of the join as `*` lists them, and the column
   aliases rename them. A `t.b` and a `t.*` outside of the join are an `INVALID_FROM_CLAUSE_REFERENCE` (PostgreSQL's invalid
-  reference to a FROM-clause entry) that names the alias of the join, as is the alias of an aliased join nested in it,
-  its column is not inferred. An ambiguous column of the join, `j.a`
+  reference to a FROM-clause entry) that names the alias of the join, as is the alias of an aliased join nested in it. An ambiguous column of the join, `j.a`
   over `t join u on ...`, lists the columns inside the join as its candidates, `t.a, u.a`. A column ref inside the join, in its `ON`, sees the inner names. A FROM item outside of the join can take a
   name that the join hides, `(t join u on ...) as j, t`, inside of the join the inner `t` shadows it
   (`NameScope::named_sources`). The FROM items stay the
@@ -695,7 +686,7 @@ database and schema, statements on `t` and `db.schema.t` are ordered as one rela
 | The relations of a connection | `packages/dashql-core-runtime/src/catalog_loader/`, `replace_tables` in `catalog/mod.rs` |
 | Analyzer entry point, `AnalyzedScript` | `packages/dashql-core/src/analyzer/mod.rs` |
 | Shared pass state | `packages/dashql-core/src/analyzer/state.rs` |
-| Name resolution, schema inference | `packages/dashql-core/src/analyzer/name_resolution.rs` |
+| Name resolution | `packages/dashql-core/src/analyzer/name_resolution.rs` |
 | Function checks: nested aggregates, unknown functions | `packages/dashql-core/src/analyzer/function_checks.rs` |
 | Analysis types | `packages/dashql-core/src/analyzer/types.rs` |
 | Script pipeline | `packages/dashql-core/src/script.rs` |

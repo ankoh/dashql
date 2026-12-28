@@ -14,7 +14,7 @@ pub(super) fn visit(state: &mut AnalysisState, morsel: Range<usize>) -> Result<(
         if node.node_type() != NodeType::OBJECT_SQL_FUNCTION_EXPRESSION {
             continue;
         }
-        let [star, all, distinct, variadic, over, within_group, name, args] = attrs!(
+        let [star, all, distinct, variadic, over, within_group, name] = attrs!(
             state.children(node),
             [
                 K::SQL_FUNCTION_ARGUMENTS_STAR,
@@ -24,7 +24,6 @@ pub(super) fn visit(state: &mut AnalysisState, morsel: Range<usize>) -> Result<(
                 K::SQL_FUNCTION_OVER,
                 K::SQL_FUNCTION_WITHIN_GROUP,
                 K::SQL_FUNCTION_NAME,
-                K::SQL_FUNCTION_ARGUMENTS,
             ]
         );
         let mut modifiers = 0u8;
@@ -55,38 +54,7 @@ pub(super) fn visit(state: &mut AnalysisState, morsel: Range<usize>) -> Result<(
                 _ => {}
             }
         }
-        let mut arguments = FunctionArguments::None;
-        if let Some(args) = args {
-            let begin = state.out.function_arguments.len() as u32;
-            let count = args.children_count();
-            for i in 0..count {
-                let arg_node_id = args.children_begin_or_value() + i;
-                let mut arg = FunctionArgument { ast_node_id: arg_node_id, ..Default::default() };
-                let Some(arg_node) = state.node(arg_node_id) else {
-                    return Err(Error::invalid_argument("function argument outside of the AST"));
-                };
-                if arg_node.node_type() != NodeType::OBJECT_SQL_FUNCTION_ARG {
-                    arg.value_ast_node_id = arg_node_id;
-                    state.out.function_arguments.push(arg);
-                    continue;
-                }
-                let [value, name] =
-                    attrs!(state.children(arg_node), [K::SQL_FUNCTION_ARG_VALUE, K::SQL_FUNCTION_ARG_NAME]);
-                match value {
-                    // Error recovery can leave an incomplete function argument
-                    None => arg.value_ast_node_id = arg_node_id,
-                    Some(value) => {
-                        arg.value_ast_node_id = state.node_id(value);
-                        if let Some(name) = name {
-                            arg.name = Some(state.node_name(name));
-                        }
-                    }
-                }
-                state.out.function_arguments.push(arg);
-            }
-            arguments = FunctionArguments::Generic { begin, count };
-        }
-        let call = FunctionCall { function_name, function_call_modifiers: modifiers, arguments };
+        let call = FunctionCall { function_name, function_call_modifiers: modifiers };
         let span = *node.symbol_span();
         let expr = state.add_expression(node_id as u32, span, ExpressionInner::FunctionCall(call));
         state.set_expression_of(node_id as u32, expr);

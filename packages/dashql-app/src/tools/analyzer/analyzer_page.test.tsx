@@ -88,10 +88,9 @@ where s_suppkey = ps_suppkey
         const columns = factTexts('Column refs');
         expect(columns.some(text => text!.includes('unresolved'))).toBe(false);
         expect(factNames('Column refs')).toContain('r_name: catalog region');
-        // The analyzer records the call, the column refs and the constants, no row of other expressions such as the ANDs
+        // The analyzer records the call and the column refs, no row of other expressions such as the ANDs
         expect(factTexts('Calls')).toEqual(['min(ps_supplycost)']);
         expect(facts('Expressions')).toEqual([]);
-        expect(factTexts('Constants')).toContain("literal'EUROPE'");
         expect(factTexts('Scopes').length).toBeGreaterThan(0);
 
         // A fact under the pointer highlights its node in the AST and its tokens in the scanner

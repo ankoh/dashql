@@ -1,10 +1,8 @@
 //! The FlatBuffers enums are the in-memory representation of the AST, and the core relies on their
-//! exact numbering: ordinal range checks on `NodeType`, `LITERAL_* - 5 == LiteralType`, the
-//! catalog object types doubling as completion candidate types, and `Script::compute_signature`
-//! hashing raw enum values into a cache key. These tests pin the invariants so that a schema edit
+//! exact numbering: ordinal range checks on `NodeType`, the catalog object types doubling as
+//! completion candidate types, and `Script::compute_signature` hashing raw enum values into a cache key. These tests pin the invariants so that a schema edit
 //! that breaks them fails loudly.
 
-use dashql_buffers::algebra::LiteralType;
 use dashql_buffers::completion::CompletionCandidateObjectType;
 use dashql_buffers::parser::{AttributeKey, Node, NodeType, SymbolSpan};
 use dashql_core::catalog::CatalogObjectType;
@@ -23,16 +21,6 @@ fn node_type_ranges() {
             assert!(name.starts_with("OBJECT_"), "{name}");
         }
     }
-}
-
-#[test]
-fn literal_types() {
-    let literal_type = |t: NodeType| LiteralType(t.0 as u8 - 5);
-    assert_eq!(literal_type(NodeType::LITERAL_NULL), LiteralType::NULL_);
-    assert_eq!(literal_type(NodeType::LITERAL_INTEGER), LiteralType::INTEGER);
-    assert_eq!(literal_type(NodeType::LITERAL_FLOAT), LiteralType::FLOAT);
-    assert_eq!(literal_type(NodeType::LITERAL_STRING), LiteralType::STRING);
-    assert_eq!(literal_type(NodeType::LITERAL_INTERVAL), LiteralType::INTERVAL);
 }
 
 #[test]

@@ -194,11 +194,6 @@ completion-snapshots:
         - {type: name/unresolved, text: "tab"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "attr2"}
-      inferred-tables:
-        - name: tab
-          confidence: confident
-          columns:
-            - {name: attr2, confidence: confident}
     cursor:
       search:
         text: tab

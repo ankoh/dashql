@@ -535,9 +535,6 @@ completion-snapshots:
         - {type: name/cte, text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "t."}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 't.'
@@ -662,10 +659,6 @@ completion-snapshots:
       inserts:
         - target-ref: 0
           source: "values (1)"
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'sch.t'
@@ -1283,9 +1276,6 @@ completion-snapshots:
         - {type: name/cte, text: "c"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "c.zz"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 'c.zz'

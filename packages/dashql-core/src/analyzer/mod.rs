@@ -1,15 +1,14 @@
 //! The analyzer.
 //!
-//! The analysis runs four left-to-right passes over the post-order AST, interleaved per morsel of
-//! 1024 nodes: name resolution, function calls, constant propagation and parameters. The interleaving
-//! determines the expression ids. The visualizations of the `@vis` comment tags are built at the end. The extensions of SQL that
-//! the catalog doesn't offer are flagged and skipped (`capabilities`).
+//! The analysis runs three left-to-right passes over the post-order AST, interleaved per morsel of
+//! 1024 nodes: name resolution, function calls and parameters. The interleaving determines the expression ids. The
+//! visualizations of the `@vis` comment tags are built at the end. The extensions of SQL that the catalog doesn't
+//! offer are flagged and skipped (`capabilities`).
 //!
 //! The scanned script is not modified. The analyzed script owns a copy of the names with the
 //! analyzer tags and the objects they resolve to.
 
 mod capabilities;
-mod constants;
 mod function_calls;
 mod function_checks;
 pub mod manual_tag;
@@ -67,14 +66,10 @@ pub struct AnalyzedScript {
     pub insert_statements: Vec<InsertStatement>,
     /// The expressions
     pub expressions: Vec<Expression>,
-    /// The function arguments, referenced by function calls
-    pub function_arguments: Vec<FunctionArgument>,
     /// The name scopes
     pub name_scopes: Vec<NameScope>,
     /// The name scopes by scope root
     pub name_scopes_by_root_node: HashMap<u32, ScopeId>,
-    /// The constant expression roots
-    pub constant_expressions: Vec<ConstantExpression>,
     /// The parameters, in the order of the script
     pub parameters: Vec<Parameter>,
     /// The visualization specs
@@ -91,12 +86,6 @@ pub struct AnalyzedScript {
     pub manual: bool,
     /// The transactions of the script in statement order, see `transactions`
     pub transactions: Vec<TransactionBlock>,
-    /// The schema-inference constraints
-    pub inference_constraints: Vec<InferenceConstraint>,
-    /// The inferred schemas of tables that are not in the catalog
-    pub inferred_table_schemas: Vec<InferredTableSchema>,
-    /// The inferred schemas by (database, schema, table)
-    pub inferred_table_schemas_by_name: HashMap<QualifiedKey, usize>,
     /// The names of the script for completion, shared with the catalog when the script is published
     pub(crate) name_search_index: Arc<NameSearchIndex>,
     /// The results of the scripts of the session that table parameters read, the analysis is current with them only
@@ -217,7 +206,6 @@ pub fn analyze_with(
     let mut state = state::AnalysisState::new(&parsed, catalog);
     state.out.table_parameters = table_parameters.cloned();
     let mut name_resolution = name_resolution::NameResolutionPass::new(&state);
-    let mut constants = constants::ConstantPropagationPass::default();
 
     // Scan all nodes in morsels, interleaving the passes
     const MORSEL_SIZE: usize = 1024;
@@ -227,12 +215,10 @@ pub fn analyze_with(
         let end = (begin + MORSEL_SIZE).min(node_count);
         name_resolution.visit(&mut state, begin..end);
         function_calls::visit(&mut state, begin..end)?;
-        constants.visit(&mut state, begin..end);
         parameters::visit(&mut state, begin..end);
         begin = end;
     }
     name_resolution.finish(&mut state);
-    constants.finish(&mut state);
     // The AST is in post-order with sorted attributes, sort the parameters by their position in the text
     state.out.parameters.sort_by_key(|p| p.location.offset());
     capabilities::analyze_parameters(&mut state);

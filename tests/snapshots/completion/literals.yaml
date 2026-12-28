@@ -11,10 +11,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "dbname.sch..maname.foo"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "10"}
-      constants:
-        - {expression: 0, text: "10"}
     cursor:
       search:
         text: limit 10

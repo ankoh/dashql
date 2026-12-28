@@ -35,8 +35,8 @@ analyzer-snapshots:
         input: create table orders (id int, product row(name text, quantity int));
     script:
       input: select row(id, product.name) from orders where (id, (product).quantity) = (1, 2)
-  # Field access on an unknown table infers the row-typed column
-  - name: row_field_access_inferred
+  # Field access of a column of an unknown table
+  - name: row_field_access_unknown_table
     script:
       input: select o.product.name from orders o
   # Qualifiers that are neither tables nor columns stay unresolved

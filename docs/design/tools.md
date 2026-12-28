@@ -74,10 +74,9 @@ the changes. Below the editor of the editor script is a section per phase:
 - **Analyzer.** The errors of the analysis, and its facts as rows of chips by their kind: the declared tables, the table
   references with the kind of their resolution (`catalog`, `script`, `parameter`, `cte`), the column references with
   the table reference they read (`catalog region`, `cte d`), a derived table (`subquery`) or an output column of their
-  own SELECT (`output`), the function calls, the roots of the constant subtrees with their kind, the function
-  references, the parameters, the inferred schemas and the name scopes, the rarer parts by their count. The analyzer
-  records only these expressions: column references, calls and constant subtrees. An AND or a comparison of columns is
-  none, so there is no row of "expressions". An unresolved reference is marked. A fact under the pointer highlights its
+  own SELECT (`output`), the function calls, the parameters and the name scopes, the rarer parts by their count. The
+  analyzer records column references and calls, a literal or an operator is no expression of it, so there is no row of
+  "expressions". An unresolved reference is marked. A fact under the pointer highlights its
   AST node and its tokens, a node under the pointer in the AST its facts. A column reference under the pointer
   highlights its table reference in purple, a table reference the column references that read it.
 

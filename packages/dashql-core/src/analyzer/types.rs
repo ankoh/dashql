@@ -4,11 +4,8 @@
 
 use crate::catalog::*;
 use crate::hash::HashMap;
-use dashql_buffers::algebra::{BinaryExpressionFunction, ComparisonFunction, LiteralType, UnaryFunction};
 use dashql_buffers::analyzer::{AnalyzerErrorSeverity, AnalyzerErrorType};
-use dashql_buffers::parser::{
-    AttributeKey, GroupByItemType, IntervalType as IntervalTypeEnum, KnownFunction, Node, NodeType, SymbolSpan,
-};
+use dashql_buffers::parser::{AttributeKey, GroupByItemType, KnownFunction, Node, NodeType, SymbolSpan};
 use dashql_buffers::visualization::{KpiBetter, KpiChart, KpiDelta};
 use dashql_parser::span::TextSpan;
 use std::borrow::Borrow;
@@ -169,26 +166,6 @@ pub struct InsertStatement {
     pub target_columns: Vec<InsertTargetColumn>,
 }
 
-/// The confidence of a schema inference
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
-pub enum InferenceConfidence {
-    #[default]
-    None = 0,
-    Candidate = 1,
-    Confident = 2,
-}
-
-/// The inferred owner of an unresolved column
-#[derive(Clone, Debug)]
-pub struct InferredOwner {
-    /// The unresolved table reference that owns the column
-    pub table_ref: TableRefId,
-    /// The (un-normalized) table name of the owner
-    pub table_name: QualifiedTableName,
-    /// The confidence of the assignment
-    pub confidence: InferenceConfidence,
-}
-
 /// What a column reference resolved to
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ColumnResolution {
@@ -232,67 +209,6 @@ pub struct ColumnRef {
     /// The catalog ids behind the resolution, computed once the analysis is done
     /// (scope columns are followed through their source expressions)
     pub resolved_ids: Option<ResolvedColumnIds>,
-    /// The inferred owner of a column that stays unresolved, set by the schema inference
-    pub inferred: Option<InferredOwner>,
-}
-
-/// A literal
-#[derive(Clone, Debug)]
-pub struct Literal {
-    /// The literal type
-    pub literal_type: LiteralType,
-    /// The raw value in the script text
-    pub raw_value: TextSpan,
-}
-
-/// A comparison
-#[derive(Clone, Copy, Debug)]
-pub struct Comparison {
-    /// The comparison function
-    pub func: ComparisonFunction,
-    /// The expression id of the left child
-    pub left_expression_id: u32,
-    /// The expression id of the right child
-    pub right_expression_id: u32,
-}
-
-/// A unary expression
-#[derive(Clone, Copy, Debug)]
-pub struct UnaryExpression {
-    /// The unary function
-    pub func: UnaryFunction,
-    /// The expression id of the input
-    pub input_expression_id: u32,
-}
-
-/// A binary expression
-#[derive(Clone, Copy, Debug)]
-pub struct BinaryExpression {
-    /// The binary expression function
-    pub func: BinaryExpressionFunction,
-    /// The expression id of the left child
-    pub left_expression_id: u32,
-    /// The expression id of the right child
-    pub right_expression_id: u32,
-}
-
-/// A function argument
-#[derive(Clone, Debug)]
-pub struct FunctionArgument {
-    /// The AST node id of the argument
-    pub ast_node_id: u32,
-    /// The AST node id of the argument value
-    pub value_ast_node_id: u32,
-    /// The argument name, if the argument is named
-    pub name: Option<Name>,
-    /// The expression id, `Some(0)` by default
-    pub expression_id: Option<u32>,
-}
-
-impl Default for FunctionArgument {
-    fn default() -> Self {
-        Self { ast_node_id: 0, value_ast_node_id: 0, name: None, expression_id: Some(0) }
-    }
 }
 
 /// The name of a called function
@@ -302,15 +218,6 @@ pub enum FunctionName {
     Qualified(QualifiedFunctionName),
 }
 
-/// The arguments of a function call
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum FunctionArguments {
-    #[default]
-    None,
-    /// A slice of the function arguments of the script
-    Generic { begin: u32, count: u32 },
-}
-
 /// A function call
 #[derive(Clone, Debug)]
 pub struct FunctionCall {
@@ -318,40 +225,13 @@ pub struct FunctionCall {
     pub function_name: FunctionName,
     /// The `FunctionCallModifier` bits (star, ALL, DISTINCT, VARIADIC, OVER, WITHIN GROUP)
     pub function_call_modifiers: u8,
-    /// The arguments
-    pub arguments: FunctionArguments,
 }
 
-/// An interval type
-#[derive(Clone, Copy, Debug)]
-pub struct IntervalType {
-    /// The interval type
-    pub interval_type: IntervalTypeEnum,
-    /// The expression id of the interval precision, if any
-    pub precision_expression: Option<i32>,
-}
-
-/// A constant interval cast
-#[derive(Clone, Copy, Debug)]
-pub struct ConstIntervalCast {
-    /// The expression id of the value
-    pub value_expression_id: u32,
-    /// The interval type, if not in the value text
-    pub interval: Option<IntervalType>,
-}
-
-/// The kind of an expression
-#[derive(Clone, Debug, Default)]
+/// The kind of an expression, the analyzer records column refs and function calls only
+#[derive(Clone, Debug)]
 pub enum ExpressionInner {
-    #[default]
-    None,
     ColumnRef(ColumnRef),
-    Literal(Literal),
-    Comparison(Comparison),
-    UnaryExpression(UnaryExpression),
-    BinaryExpression(BinaryExpression),
     FunctionCall(FunctionCall),
-    ConstIntervalCast(ConstIntervalCast),
 }
 
 /// An expression
@@ -367,8 +247,6 @@ pub struct Expression {
     pub ast_statement_id: Option<u32>,
     /// The kind of the expression
     pub inner: ExpressionInner,
-    /// Whether the expression is constant
-    pub is_constant_expression: bool,
 }
 
 impl Expression {
@@ -407,7 +285,10 @@ pub enum ScopeColumnSource {
     Expression(ExprId),
     TableColumn(ColumnLoc),
     /// A computed column that has no expression of the analyzer
-    Computed,
+    Computed {
+        /// The AST node of the value, None for a column of a function in FROM
+        ast_node_id: Option<u32>,
+    },
 }
 
 /// An output column of a scope
@@ -456,15 +337,6 @@ pub struct CteLoc {
     pub index: u32,
 }
 
-/// An unresolved table in scope
-#[derive(Clone, Debug)]
-pub struct UnresolvedRelation {
-    /// The table reference that introduced the relation
-    pub table_ref: TableRefId,
-    /// The (un-normalized) table name, the identity for schema inference
-    pub table_name: QualifiedTableName,
-}
-
 /// A table-like source in scope
 #[derive(Clone, Debug)]
 pub enum ReferencedTable {
@@ -472,13 +344,8 @@ pub enum ReferencedTable {
     Cte(CteLoc),
     /// A derived table, the output columns of a child scope
     Subquery(ScopeId),
-    Unresolved(UnresolvedRelation),
-}
-
-impl ReferencedTable {
-    pub fn is_unresolved_relation(&self) -> bool {
-        matches!(self, ReferencedTable::Unresolved(_))
-    }
+    /// Neither a CTE nor in the catalog, its columns are unknown
+    Unresolved,
 }
 
 /// A FROM item of a scope
@@ -815,59 +682,6 @@ impl NameScope {
     }
 }
 
-/// A candidate owner of an inference constraint
-#[derive(Clone, Debug)]
-pub struct InferenceCandidate {
-    /// The (un-normalized) table name, the identity in the solver
-    pub table_name: QualifiedTableName,
-    /// The unresolved table reference
-    pub table_ref: TableRefId,
-}
-
-/// The kind of an inference constraint
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum InferenceConstraintKind {
-    Forced,
-    Disjunctive,
-}
-
-/// A schema-inference constraint
-#[derive(Clone, Debug)]
-pub struct InferenceConstraint {
-    /// The kind of the constraint
-    pub kind: InferenceConstraintKind,
-    /// The column ref expression the constraint was derived from, None for a USING column of a join
-    pub expression_id: Option<u32>,
-    /// The column name that must be owned
-    pub column_name: Name,
-    /// The candidate owner tables, one for a forced constraint
-    pub candidates: Vec<InferenceCandidate>,
-}
-
-/// An inferred column of an unresolved table
-#[derive(Clone, Debug)]
-pub struct InferredColumn {
-    /// The column name
-    pub column_name: Name,
-    /// The confidence of the inference
-    pub confidence: InferenceConfidence,
-    /// The other feasible owner tables of a candidate column, empty if confident
-    pub candidate_table_names: Vec<QualifiedTableName>,
-}
-
-/// An inferred schema of a table that is not in the catalog
-#[derive(Clone, Debug)]
-pub struct InferredTableSchema {
-    /// The (un-normalized) table name, the identity across statements
-    pub table_name: QualifiedTableName,
-    /// The confidence of the schema, the maximum over its columns
-    pub confidence: InferenceConfidence,
-    /// The inferred columns in order of first appearance
-    pub columns: Vec<InferredColumn>,
-    /// The columns by name (index into the columns)
-    pub columns_by_name: HashMap<Arc<str>, usize>,
-}
-
 /// What a parameter stands for
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ParameterKind {
@@ -892,13 +706,6 @@ pub struct Parameter {
     pub name: Option<Arc<str>>,
     /// The type of the cast whose value is a scalar parameter, `:min::int`
     pub cast_type: Option<super::sql_types::SqlType>,
-}
-
-/// A constant expression root
-#[derive(Clone, Copy, Debug)]
-pub struct ConstantExpression {
-    /// The root expression of the constant tree
-    pub root: ExprId,
 }
 
 /// Dashboard placement

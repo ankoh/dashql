@@ -686,7 +686,7 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: function, known-function: CAST, is-const: true, text: "cast(a as var)"}
+        - {id: 1, type: function, known-function: CAST, text: "cast(a as var)"}
     cursor:
       search:
         text: 'as var'
@@ -868,9 +868,6 @@ completion-snapshots:
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "u", text: "u.a"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "c"}
         - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 4, text: "1"}
     cursor:
       search:
         text: 'and c'
@@ -1233,9 +1230,6 @@ completion-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:2.0", source: "u", text: "u.id"}
         - {id: 1, type: colref/unresolved, text: "n"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
     cursor:
       search:
         text: '= n'
@@ -1308,9 +1302,6 @@ completion-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:2.0", source: "u", text: "u.id"}
         - {id: 1, type: colref/unresolved, text: "t."}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
     cursor:
       search:
         text: 't.'
@@ -1414,9 +1405,6 @@ completion-snapshots:
         - {id: 0, type: colref/unresolved, text: "n"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:2.0", source: "u", text: "u.id"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
     cursor:
       search:
         text: 'select n'
@@ -1491,11 +1479,6 @@ completion-snapshots:
         - {id: 0, type: colref/unresolved, text: "excluded."}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "id"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
-        - {expression: 4, text: "1"}
     cursor:
       search:
         text: 'excluded.'
@@ -1529,9 +1512,6 @@ completion-snapshots:
         - {id: 0, type: colref/unresolved, text: "excluded."}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "id"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "x"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
     cursor:
       search:
         text: 'excluded.'
@@ -1935,9 +1915,6 @@ completion-snapshots:
       expressions:
         - {id: 0, type: colref/unresolved, text: "na"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
     cursor:
       search:
         text: 'on na'
@@ -2059,9 +2036,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "na"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 'set na'

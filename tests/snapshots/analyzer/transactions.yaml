@@ -20,16 +20,12 @@ analyzer-snapshots:
         - statement-id: 1
           target-ref: 0
           source: "values (1)"
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "values (1)"
         - scope-id: 1
           sources:
@@ -52,10 +48,6 @@ analyzer-snapshots:
         - {begin: 4, end: 5}
         - {begin: 6, end: 7}
         - {begin: 8, end: 9}
-      expressions:
-        - {id: 0, type: literal/string, is-const: true, statement-id: 9, text: "'batch'"}
-      constants:
-        - {expression: 0, text: "'batch'"}
 
   - name: transaction_prepared_standalone
     script:
@@ -64,12 +56,6 @@ analyzer-snapshots:
         rollback prepared 'other';
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/string, is-const: true, statement-id: 0, text: "'batch'"}
-        - {id: 1, type: literal/string, is-const: true, statement-id: 1, text: "'other'"}
-      constants:
-        - {expression: 0, text: "'batch'"}
-        - {expression: 1, text: "'other'"}
 
   - name: transaction_not_ended
     script:
@@ -81,14 +67,10 @@ analyzer-snapshots:
         - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'the transaction is not ended in this script, commit or roll it back', text: "begin"}
       transactions:
         - {begin: 0}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
 
   - name: transaction_not_begun
@@ -103,16 +85,10 @@ analyzer-snapshots:
         - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction to commit, begin it in this script', text: "commit"}
         - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction to roll back, begin it in this script', text: "rollback"}
         - {type: UNMATCHED_TRANSACTION_CONTROL, message: 'no transaction to prepare, begin it in this script', text: "prepare tr..on 'batch'"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/string, is-const: true, statement-id: 3, text: "'batch'"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "'batch'"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
 
   - name: transaction_nested_begin
@@ -180,26 +156,18 @@ analyzer-snapshots:
       transactions:
         - {begin: 0, end: 2}
         - {begin: 4}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 3, text: "2"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 5, text: "3"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
-        - {expression: 2, text: "3"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 1
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "select 2"
         - scope-id: 2
           columns:
-            - {name: '?', expression: 2}
+            - {name: '?', computed: true}
           text: "select 3"
 
   - name: transaction_syntax_error

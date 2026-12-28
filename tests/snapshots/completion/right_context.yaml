@@ -124,11 +124,6 @@ completion-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "tbl", text: "a"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "tbl", text: "b"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-        - {id: 3, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "2"}
     cursor:
       search:
         text: '1 and'
@@ -584,9 +579,6 @@ completion-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "tbl gro", text: "a"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "tbl gro", text: "b"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
     cursor:
       search:
         text: gro

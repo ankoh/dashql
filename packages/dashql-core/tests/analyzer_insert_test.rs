@@ -1,7 +1,7 @@
 //! Tests of the analysis of INSERT statements.
 
 use dashql_buffers::analyzer::TableReferenceRole;
-use dashql_core::analyzer::{AnalyzedScript, TableRole};
+use dashql_core::analyzer::{AnalyzedScript, ReferencedTable, TableRole};
 use dashql_core::catalog::Catalog;
 use dashql_core::catalog::CatalogLayer;
 use dashql_core::pack::pack_analyzed_script;
@@ -32,7 +32,7 @@ fn unresolved_reads(analyzed: &AnalyzedScript) -> usize {
         .name_scopes
         .iter()
         .flat_map(|scope| scope.sources.iter())
-        .filter(|source| source.table.is_unresolved_relation())
+        .filter(|source| matches!(source.table, ReferencedTable::Unresolved))
         .count()
 }
 

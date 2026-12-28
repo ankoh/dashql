@@ -233,29 +233,12 @@ fn analyzed_scripts_pack_expressions() {
     );
     let packed = pack_analyzed_script(&script);
     let expressions = packed.expressions.unwrap();
-    let has = |f: &dyn Fn(&ExpressionSubTypeT) -> bool| expressions.iter().any(|e| f(&e.inner));
-    assert!(has(&|e| matches!(e, ExpressionSubTypeT::ColumnRefExpression(_))));
-    assert!(has(&|e| matches!(e, ExpressionSubTypeT::Literal(_))));
-    assert!(has(&|e| matches!(e, ExpressionSubTypeT::BinaryExpression(_))));
-    assert!(has(&|e| matches!(e, ExpressionSubTypeT::Comparison(_))));
-    assert!(has(&|e| matches!(e, ExpressionSubTypeT::FunctionCallExpression(_))));
-    assert!(has(&|e| matches!(e, ExpressionSubTypeT::ConstIntervalCast(_))));
+    let column_refs = expressions.iter().filter(|e| matches!(e.inner, ExpressionSubTypeT::ColumnRefExpression(_)));
+    let calls = expressions.iter().filter(|e| matches!(e.inner, ExpressionSubTypeT::FunctionCallExpression(_)));
+    assert_eq!((column_refs.count(), calls.count(), expressions.len()), (5, 2, 7));
     assert_eq!(packed.table_references.unwrap().len(), 1);
     assert_eq!(packed.tables.unwrap().len(), 1);
     assert!(packed.errors.is_none());
-}
-
-#[test]
-fn analyzed_scripts_pack_inferred_schemas() {
-    let catalog = Catalog::new();
-    let script = analyzed(&catalog, "select a, b from unknown_table where c = 1");
-    let packed = pack_analyzed_script(&script);
-    let inferred = packed.inferred_table_schemas.expect("inferred schemas");
-    assert_eq!(inferred.len(), 1);
-    let columns = inferred[0].columns.as_ref().unwrap();
-    let mut names: Vec<_> = columns.iter().map(|c| c.column_name.clone().unwrap()).collect();
-    names.sort();
-    assert_eq!(names, vec!["a", "b", "c"]);
 }
 
 #[test]

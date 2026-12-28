@@ -384,22 +384,22 @@ analyzer-snapshots:
     script:
       input: with recursive r(n) as (select 1 union all select n + 1 from r where n < 3) select n from r
 
-  # Schema inference sees the same FROM items
-  - name: inference_through_derived
+  # Columns of unresolved tables
+  - name: unresolved_through_derived
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
     script:
       input: select s.q from (select q from missing) s
 
-  - name: inference_expression_subquery
+  - name: unresolved_expression_subquery
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
     script:
       input: select q from missing where id in (select q from missing2)
 
-  - name: inference_derived_no_sibling
+  - name: unresolved_derived_no_sibling
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
@@ -480,7 +480,7 @@ analyzer-snapshots:
     script:
       input: select * from t where exists (select 1 from u t where t.b = 1)
 
-  - name: qualifier_of_unresolved_table_infers_column
+  - name: qualifier_of_unresolved_table
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int); create table s1.k (a int, b int); create table s2.k (c int); create table db1.s3.n (e int);
@@ -592,6 +592,11 @@ analyzer-snapshots:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
     script:
       input: select a, b as a from t order by a
+
+  # The same value twice, a literal or a computed one, is one output column
+  - name: order_by_duplicate_output_same_value
+    script:
+      input: select 1 as x, 1 as x from t order by x; select b + 1 as x, b + 1 as x from t order by x; select 1 as x, 2 as x from t order by x
 
   - name: order_by_duplicate_output_same_column
     catalog:

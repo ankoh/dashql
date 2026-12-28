@@ -3,104 +3,6 @@ include "dashql/parsed_script_enums.fbs";
 
 namespace dashql.buffers.algebra;
 
-enum LiteralType: uint8 {
-    NULL_ = 0,
-    INTEGER = 1,
-    FLOAT = 2,
-    STRING = 3,
-    INTERVAL = 4,
-}
-
-table Literal {
-    /// The literal type
-    literal_type: LiteralType;
-    /// The raw value as it was written in the text
-    raw_value: string;
-}
-
-table ConstTypeCast {
-    
-}
-
-table ConstFunctionCast {
-    
-}
-
-table ConstIntervalCast {
-    /// The id of the value expression
-    value_expression: uint32;
-    /// The interval type
-    interval_type: dashql.buffers.parser.IntervalType;
-    /// The interval precision
-    interval_precision: uint32;
-}
-
-enum UnaryFunction: uint8 {
-    UNKNOWN = 0,
-    NOT = 1,
-    NEGATE = 2,
-}
-
-table UnaryExpression {
-    /// The unary function
-    func: UnaryFunction;
-    /// The unary expression
-    input: uint32;
-}
-
-enum BinaryExpressionFunction: uint8 {
-    UNKNOWN = 0,
-    PLUS = 1,
-    MINUS = 2,
-    MULTIPLY = 4,
-    DIVIDE = 5,
-    MODULUS = 6,
-    XOR = 7,
-}
-
-table BinaryExpression {
-    /// The binary function
-    func: BinaryExpressionFunction;
-    /// The left child
-    left_child: uint32;
-    /// The right child
-    right_child: uint32;
-}
-
-enum ComparisonFunction: uint8 {
-    UNKNOWN = 0,
-    EQUAL = 1,
-    NOT_EQUAL = 2,
-    LESS_THAN = 3,
-    LESS_EQUAL = 4,
-    GREATER_THAN = 5,
-    GREATER_EQUAL = 6,
-}
-
-table Comparison {
-    /// The comparison function
-    func: ComparisonFunction;
-    /// The left child
-    left_child: uint32;
-    /// The right child
-    right_child: uint32;
-}
-
-
-enum NaryExpressionFunction: uint8 {
-    AND = 0,
-    OR = 1,
-}
-
-table NaryExpression {
-    /// The expression function
-    func: NaryExpressionFunction;
-    /// The children
-    children: [uint32];
-    /// Is the comparison constant?
-    is_constant: bool;
-}
-
 enum FunctionCallModifier: uint8 {
     NONE = 0,
     ARGS_STAR = 1,
@@ -116,8 +18,6 @@ table FunctionCallExpression {
     func_name: QualifiedFunctionName;
     /// The fucntion modifier bits
     func_call_modifiers: uint8;
-    /// The arguments
-    arguments: [uint32];
 }
 
 table ResolvedColumn {
@@ -149,15 +49,7 @@ table ColumnRefExpression {
 
 union ExpressionSubType {
     ColumnRefExpression,
-    Literal,
-    UnaryExpression,
-    BinaryExpression,
-    NaryExpression,
-    Comparison,
     FunctionCallExpression,
-    ConstTypeCast,
-    ConstIntervalCast,
-    ConstFunctionCast,
 }
 
 table Expression {
@@ -169,6 +61,4 @@ table Expression {
     symbol_span: parser.SymbolSpan;
     /// The inner type
     inner: ExpressionSubType;
-    /// Is the expression constant?
-    is_constexpr: bool;
 }

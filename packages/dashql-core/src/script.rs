@@ -425,7 +425,6 @@ impl Script {
             + table_column_bytes
             + analyzed.table_references.len() * size_of::<crate::analyzer::TableReference>()
             + analyzed.expressions.len() * size_of::<crate::analyzer::Expression>()
-            + analyzed.function_arguments.len() * size_of::<crate::analyzer::FunctionArgument>()
             + analyzed.name_scopes.len() * size_of::<crate::analyzer::NameScope>();
         let latest = &mut memory.latest_script;
         latest.analyzer_description_bytes = description_bytes as u32;

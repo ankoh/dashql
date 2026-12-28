@@ -246,7 +246,6 @@
     cursor: default;
 }
 
-.fact_kind,
 .fact_detail {
     color: var(--color_fg_muted);
 }

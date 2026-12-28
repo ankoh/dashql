@@ -277,10 +277,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/cte, text: "t"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from t'
@@ -334,9 +330,6 @@ completion-snapshots:
         - {type: name/cte, text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "na"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 'na'

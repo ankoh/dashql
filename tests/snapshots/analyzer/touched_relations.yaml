@@ -59,13 +59,6 @@ analyzer-snapshots:
         - {id: 2, type: colref/internal, catalog: "256.65536.1:0.0", source: "orders", statement-id: 2, text: "id"}
         - {id: 3, type: colref/internal, catalog: "256.65536.1:0.1", source: "orders", statement-id: 2, text: "amount"}
         - {id: 4, type: colref/internal, catalog: "256.65536.1:0.0", source: "orders", statement-id: 3, text: "id"}
-        - {id: 5, type: literal/integer, is-const: true, statement-id: 4, text: "1"}
-        - {id: 6, type: literal/float, is-const: true, statement-id: 4, text: "2.0"}
-        - {id: 7, type: literal/string, is-const: true, statement-id: 4, text: "'a'"}
-      constants:
-        - {expression: 5, text: "1"}
-        - {expression: 6, text: "2.0"}
-        - {expression: 7, text: "'a'"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -95,9 +88,9 @@ analyzer-snapshots:
           parent: 5
           correlation-barrier: true
           columns:
-            - {name: '?', expression: 5}
-            - {name: '?', expression: 6}
-            - {name: '?', expression: 7}
+            - {name: '?', computed: true}
+            - {name: '?', computed: true}
+            - {name: '?', computed: true}
           text: "values (1,.. 2.0, 'a')"
         - scope-id: 5
           sources:
@@ -238,32 +231,22 @@ analyzer-snapshots:
         - {statement-id: 1, name: y}
         - {statement-id: 2, name: z}
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 2, text: "1"}
-        - {id: 3, type: literal/integer, is-const: true, statement-id: 3, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 1
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 2
           columns:
-            - {name: '?', expression: 2}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 3
           columns:
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
           text: "select 1"
 
   - name: catalog_changes_catalog_columns
@@ -465,8 +448,3 @@ analyzer-snapshots:
           columns:
             - {name: a, expression: 3}
           text: "select a from z2"
-      inferred-tables:
-        - name: z2
-          confidence: confident
-          columns:
-            - {name: a, confidence: confident}

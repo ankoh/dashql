@@ -8,10 +8,6 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       caption:
         statement-id: 0
         title: '@v'
@@ -38,10 +34,6 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       caption:
         statement-id: 0
         title: '@e'
@@ -62,10 +54,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kind "ve", expected vegalite, markdown, kpi or table', text: "ve"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 've'
@@ -91,10 +79,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "h"', text: "h"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1"
@@ -163,10 +147,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: EOF while parsing a string at line 1 column 5', text: "}"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '"ma'
@@ -193,10 +173,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: EOF while parsing a string at line 1 column 30', text: "\""}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '"encoding": {"'
@@ -230,10 +206,6 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1"
@@ -324,10 +296,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: key must be a string at line 1 column 50', text: "ty"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: ' ty'
@@ -356,10 +324,6 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -391,10 +355,6 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -437,10 +397,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 15', text: "}}"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '"op'
@@ -474,10 +430,6 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -519,10 +471,6 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -554,10 +502,6 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -600,10 +544,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 49', text: "}}}}"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '"ty'
@@ -627,10 +567,6 @@ completion-snapshots:
         select 1 as a
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -668,10 +604,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 48', text: "}}}}"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '"ti'
@@ -706,10 +638,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 54', text: "}}}}"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '"or'
@@ -744,10 +672,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected `:` at line 1 column 46', text: "}]}}"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '"ty'
@@ -776,12 +700,6 @@ completion-snapshots:
         select 1 as region, 2 as revenue
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       visualizations:
         - statement-id: 0
           source: "select 1 a..as revenue"
@@ -862,10 +780,6 @@ completion-snapshots:
         select 1
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       caption:
         statement-id: 0
         title: see re
@@ -886,10 +800,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi takes key=value args, not "d"', text: "d"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -971,12 +881,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi has an unterminated delimited identifier', text: "\"To"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       visualizations:
         - statement-id: 0
           source: "select 1 a.., 2 as tax"
@@ -1010,12 +914,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown column "la", the statement has the columns last week, revenue', text: "base=la"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       visualizations:
         - statement-id: 0
           source: "select 1 a..last week\""
@@ -1051,10 +949,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi better "d", expected up, down', text: "better=d"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -1088,10 +982,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown @vis kpi delta "f", expected previous, first, none', text: "delta=f"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -1125,10 +1015,6 @@ completion-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite takes key=value args, not "hi"', text: "hi"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 as a"
@@ -1170,9 +1056,6 @@ completion-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", text: "revenue"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "region"}
-        - {id: 3, type: literal/string, is-const: true, text: "'EMEA'"}
-      constants:
-        - {expression: 3, text: "'EMEA'"}
       visualizations:
         - statement-id: 0
           source: "select reg..from sales"
@@ -1205,10 +1088,6 @@ completion-snapshots:
         select 1 as a, true as b
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       visualizations:
         - statement-id: 0
           source: "select 1 a.. true as b"

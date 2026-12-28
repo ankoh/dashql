@@ -116,102 +116,6 @@ analyzer-snapshots:
         - {statement-id: 6, name: nation}
         - {statement-id: 7, name: region}
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "55"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 0, text: "25"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 0, text: "10"}
-        - {id: 3, type: literal/integer, is-const: true, statement-id: 0, text: "25"}
-        - {id: 4, type: literal/integer, is-const: true, statement-id: 0, text: "10"}
-        - {id: 5, type: literal/integer, is-const: true, statement-id: 0, text: "12"}
-        - {id: 6, type: literal/integer, is-const: true, statement-id: 0, text: "2"}
-        - {id: 7, type: literal/integer, is-const: true, statement-id: 0, text: "23"}
-        - {id: 8, type: literal/integer, is-const: true, statement-id: 1, text: "25"}
-        - {id: 9, type: literal/integer, is-const: true, statement-id: 1, text: "40"}
-        - {id: 10, type: literal/integer, is-const: true, statement-id: 1, text: "15"}
-        - {id: 11, type: literal/integer, is-const: true, statement-id: 1, text: "12"}
-        - {id: 12, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-        - {id: 13, type: literal/integer, is-const: true, statement-id: 1, text: "101"}
-        - {id: 14, type: literal/integer, is-const: true, statement-id: 2, text: "12"}
-        - {id: 15, type: literal/integer, is-const: true, statement-id: 2, text: "2"}
-        - {id: 16, type: literal/integer, is-const: true, statement-id: 2, text: "199"}
-        - {id: 17, type: literal/integer, is-const: true, statement-id: 3, text: "25"}
-        - {id: 18, type: literal/integer, is-const: true, statement-id: 3, text: "40"}
-        - {id: 19, type: literal/integer, is-const: true, statement-id: 3, text: "15"}
-        - {id: 20, type: literal/integer, is-const: true, statement-id: 3, text: "12"}
-        - {id: 21, type: literal/integer, is-const: true, statement-id: 3, text: "2"}
-        - {id: 22, type: literal/integer, is-const: true, statement-id: 3, text: "10"}
-        - {id: 23, type: literal/integer, is-const: true, statement-id: 3, text: "117"}
-        - {id: 24, type: literal/integer, is-const: true, statement-id: 4, text: "1"}
-        - {id: 25, type: literal/integer, is-const: true, statement-id: 4, text: "12"}
-        - {id: 26, type: literal/integer, is-const: true, statement-id: 4, text: "2"}
-        - {id: 27, type: literal/integer, is-const: true, statement-id: 4, text: "15"}
-        - {id: 28, type: literal/integer, is-const: true, statement-id: 4, text: "15"}
-        - {id: 29, type: literal/integer, is-const: true, statement-id: 4, text: "79"}
-        - {id: 30, type: literal/integer, is-const: true, statement-id: 5, text: "12"}
-        - {id: 31, type: literal/integer, is-const: true, statement-id: 5, text: "2"}
-        - {id: 32, type: literal/integer, is-const: true, statement-id: 5, text: "12"}
-        - {id: 33, type: literal/integer, is-const: true, statement-id: 5, text: "2"}
-        - {id: 34, type: literal/integer, is-const: true, statement-id: 5, text: "12"}
-        - {id: 35, type: literal/integer, is-const: true, statement-id: 5, text: "2"}
-        - {id: 36, type: literal/integer, is-const: true, statement-id: 5, text: "12"}
-        - {id: 37, type: literal/integer, is-const: true, statement-id: 5, text: "2"}
-        - {id: 38, type: literal/integer, is-const: true, statement-id: 5, text: "1"}
-        - {id: 39, type: literal/integer, is-const: true, statement-id: 5, text: "1"}
-        - {id: 40, type: literal/integer, is-const: true, statement-id: 5, text: "25"}
-        - {id: 41, type: literal/integer, is-const: true, statement-id: 5, text: "10"}
-        - {id: 42, type: literal/integer, is-const: true, statement-id: 5, text: "44"}
-        - {id: 43, type: literal/integer, is-const: true, statement-id: 6, text: "25"}
-        - {id: 44, type: literal/integer, is-const: true, statement-id: 6, text: "152"}
-        - {id: 45, type: literal/integer, is-const: true, statement-id: 7, text: "25"}
-        - {id: 46, type: literal/integer, is-const: true, statement-id: 7, text: "152"}
-      constants:
-        - {expression: 0, text: "55"}
-        - {expression: 1, text: "25"}
-        - {expression: 2, text: "10"}
-        - {expression: 3, text: "25"}
-        - {expression: 4, text: "10"}
-        - {expression: 5, text: "12"}
-        - {expression: 6, text: "2"}
-        - {expression: 7, text: "23"}
-        - {expression: 8, text: "25"}
-        - {expression: 9, text: "40"}
-        - {expression: 10, text: "15"}
-        - {expression: 11, text: "12"}
-        - {expression: 12, text: "2"}
-        - {expression: 13, text: "101"}
-        - {expression: 14, text: "12"}
-        - {expression: 15, text: "2"}
-        - {expression: 16, text: "199"}
-        - {expression: 17, text: "25"}
-        - {expression: 18, text: "40"}
-        - {expression: 19, text: "15"}
-        - {expression: 20, text: "12"}
-        - {expression: 21, text: "2"}
-        - {expression: 22, text: "10"}
-        - {expression: 23, text: "117"}
-        - {expression: 24, text: "1"}
-        - {expression: 25, text: "12"}
-        - {expression: 26, text: "2"}
-        - {expression: 27, text: "15"}
-        - {expression: 28, text: "15"}
-        - {expression: 29, text: "79"}
-        - {expression: 30, text: "12"}
-        - {expression: 31, text: "2"}
-        - {expression: 32, text: "12"}
-        - {expression: 33, text: "2"}
-        - {expression: 34, text: "12"}
-        - {expression: 35, text: "2"}
-        - {expression: 36, text: "12"}
-        - {expression: 37, text: "2"}
-        - {expression: 38, text: "1"}
-        - {expression: 39, text: "1"}
-        - {expression: 40, text: "25"}
-        - {expression: 41, text: "10"}
-        - {expression: 42, text: "44"}
-        - {expression: 43, text: "25"}
-        - {expression: 44, text: "152"}
-        - {expression: 45, text: "25"}
-        - {expression: 46, text: "152"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -309,17 +213,6 @@ analyzer-snapshots:
         - {id: 32, type: colref/catalog, catalog: "256.65536.1:1.1", text: "s_name"}
         - {id: 33, type: colref/catalog, catalog: "256.65536.1:0.0", text: "p_partkey"}
         - {id: 34, type: function, name: min, text: "min(ps_supplycost)"}
-        - {id: 35, type: literal/integer, is-const: true, text: "15"}
-        - {id: 36, type: literal/string, is-const: true, text: "'%BRASS'"}
-        - {id: 37, type: literal/string, is-const: true, text: "'EUROPE'"}
-        - {id: 38, type: literal/string, is-const: true, text: "'EUROPE'"}
-        - {id: 39, type: literal/integer, is-const: true, text: "100"}
-      constants:
-        - {expression: 35, text: "15"}
-        - {expression: 36, text: "'%BRASS'"}
-        - {expression: 37, text: "'EUROPE'"}
-        - {expression: 38, text: "'EUROPE'"}
-        - {expression: 39, text: "100"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -389,17 +282,6 @@ analyzer-snapshots:
         - {id: 15, type: colref/local, scope: 0, column: 1, text: "revenue"}
         - {id: 16, type: colref/catalog, catalog: "256.65536.1:4.4", text: "o_orderdate"}
         - {id: 17, type: function, name: sum, text: "sum(l_exte..discount))"}
-        - {id: 18, type: literal/integer, is-const: true, text: "1"}
-        - {id: 19, type: literal/string, is-const: true, text: "'BUILDING'"}
-        - {id: 20, type: literal/string, is-const: true, text: "'1995-03-15'"}
-        - {id: 21, type: literal/string, is-const: true, text: "'1995-03-15'"}
-        - {id: 22, type: literal/integer, is-const: true, text: "10"}
-      constants:
-        - {expression: 18, text: "1"}
-        - {expression: 19, text: "'BUILDING'"}
-        - {expression: 20, text: "'1995-03-15'"}
-        - {expression: 21, text: "'1995-03-15'"}
-        - {expression: 22, text: "10"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -465,11 +347,6 @@ analyzer-snapshots:
         - {id: 7, type: colref/catalog, catalog: "256.65536.1:4.5", source: "orders", text: "o_orderpriority"}
         - {id: 8, type: colref/catalog, catalog: "256.65536.1:4.5", text: "o_orderpriority"}
         - {id: 9, type: function, name: count, text: "count(*)"}
-        - {id: 10, type: literal/string, is-const: true, text: "'1993-07-01'"}
-        - {id: 11, type: literal/string, is-const: true, text: "'1993-10-01'"}
-      constants:
-        - {expression: 10, text: "'1993-07-01'"}
-        - {expression: 11, text: "'1993-10-01'"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -571,15 +448,6 @@ analyzer-snapshots:
         - {id: 18, type: colref/catalog, catalog: "256.65536.1:6.1", source: "nation", text: "n_name"}
         - {id: 19, type: colref/local, scope: 0, column: 1, text: "revenue"}
         - {id: 20, type: function, name: sum, text: "sum(l_exte..discount))"}
-        - {id: 21, type: literal/integer, is-const: true, text: "1"}
-        - {id: 22, type: literal/string, is-const: true, text: "'ASIA'"}
-        - {id: 23, type: literal/string, is-const: true, text: "'1994-01-01'"}
-        - {id: 24, type: literal/string, is-const: true, text: "'1995-01-01'"}
-      constants:
-        - {expression: 21, text: "1"}
-        - {expression: 22, text: "'ASIA'"}
-        - {expression: 23, text: "'1994-01-01'"}
-        - {expression: 24, text: "'1995-01-01'"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -630,21 +498,6 @@ analyzer-snapshots:
         - {id: 4, type: colref/catalog, catalog: "256.65536.1:5.6", source: "lineitem", text: "l_discount"}
         - {id: 5, type: colref/catalog, catalog: "256.65536.1:5.4", source: "lineitem", text: "l_quantity"}
         - {id: 6, type: function, name: sum, text: "sum(l_exte.._discount)"}
-        - {id: 7, type: literal/string, is-const: true, text: "'1994-01-01'"}
-        - {id: 8, type: literal/string, is-const: true, text: "'1995-01-01'"}
-        - {id: 9, type: literal/float, is-const: true, text: "0.06"}
-        - {id: 10, type: literal/float, is-const: true, text: "0.01"}
-        - {id: 11, type: literal/float, is-const: true, text: "0.06"}
-        - {id: 12, type: literal/float, is-const: true, text: "0.01"}
-        - {id: 13, type: binary, op: MINUS, arg-left: 9, arg-right: 10, is-const: true, text: "0.06 - 0.01"}
-        - {id: 14, type: binary, op: PLUS, arg-left: 11, arg-right: 12, is-const: true, text: "0.06 + 0.01"}
-        - {id: 15, type: literal/integer, is-const: true, text: "24"}
-      constants:
-        - {expression: 7, text: "'1994-01-01'"}
-        - {expression: 8, text: "'1995-01-01'"}
-        - {expression: 13, text: "0.06 - 0.01"}
-        - {expression: 14, text: "0.06 + 0.01"}
-        - {expression: 15, text: "24"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -748,22 +601,7 @@ analyzer-snapshots:
         - {id: 28, type: colref/catalog, catalog: "256.65536.1:6.1", text: "cust_nation"}
         - {id: 29, type: colref/local, scope: 1, column: 2, text: "l_year"}
         - {id: 30, type: function, name: sum, text: "sum(volume)"}
-        - {id: 31, type: function, known-function: EXTRACT, is-const: true, text: "extract(ye.._shipdate)"}
-        - {id: 32, type: literal/integer, is-const: true, text: "1"}
-        - {id: 33, type: literal/string, is-const: true, text: "'FRANCE'"}
-        - {id: 34, type: literal/string, is-const: true, text: "'GERMANY'"}
-        - {id: 35, type: literal/string, is-const: true, text: "'GERMANY'"}
-        - {id: 36, type: literal/string, is-const: true, text: "'FRANCE'"}
-        - {id: 37, type: literal/string, is-const: true, text: "'1995-01-01'"}
-        - {id: 38, type: literal/string, is-const: true, text: "'1996-12-31'"}
-      constants:
-        - {expression: 32, text: "1"}
-        - {expression: 33, text: "'FRANCE'"}
-        - {expression: 34, text: "'GERMANY'"}
-        - {expression: 35, text: "'GERMANY'"}
-        - {expression: 36, text: "'FRANCE'"}
-        - {expression: 37, text: "'1995-01-01'"}
-        - {expression: 38, text: "'1996-12-31'"}
+        - {id: 31, type: function, known-function: EXTRACT, text: "extract(ye.._shipdate)"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -884,22 +722,7 @@ analyzer-snapshots:
         - {id: 26, type: colref/local, scope: 1, column: 0, text: "o_year"}
         - {id: 27, type: function, name: sum, text: "sum(case\n ..      end)"}
         - {id: 28, type: function, name: sum, text: "sum(volume)"}
-        - {id: 29, type: function, known-function: EXTRACT, is-const: true, text: "extract(ye..orderdate)"}
-        - {id: 30, type: literal/string, is-const: true, text: "'BRAZIL'"}
-        - {id: 31, type: literal/integer, is-const: true, text: "0"}
-        - {id: 32, type: literal/integer, is-const: true, text: "1"}
-        - {id: 33, type: literal/string, is-const: true, text: "'AMERICA'"}
-        - {id: 34, type: literal/string, is-const: true, text: "'1995-01-01'"}
-        - {id: 35, type: literal/string, is-const: true, text: "'1996-12-31'"}
-        - {id: 36, type: literal/string, is-const: true, text: "'ECONOMY A..ZED STEEL'"}
-      constants:
-        - {expression: 30, text: "'BRAZIL'"}
-        - {expression: 31, text: "0"}
-        - {expression: 32, text: "1"}
-        - {expression: 33, text: "'AMERICA'"}
-        - {expression: 34, text: "'1995-01-01'"}
-        - {expression: 35, text: "'1996-12-31'"}
-        - {expression: 36, text: "'ECONOMY A..ZED STEEL'"}
+        - {id: 29, type: function, known-function: EXTRACT, text: "extract(ye..orderdate)"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1010,12 +833,7 @@ analyzer-snapshots:
         - {id: 24, type: colref/catalog, catalog: "256.65536.1:6.1", text: "nation"}
         - {id: 25, type: colref/local, scope: 1, column: 1, text: "o_year"}
         - {id: 26, type: function, name: sum, text: "sum(amount)"}
-        - {id: 27, type: function, known-function: EXTRACT, is-const: true, text: "extract(ye..orderdate)"}
-        - {id: 28, type: literal/integer, is-const: true, text: "1"}
-        - {id: 29, type: literal/string, is-const: true, text: "'%green%'"}
-      constants:
-        - {expression: 28, text: "1"}
-        - {expression: 29, text: "'%green%'"}
+        - {id: 27, type: function, known-function: EXTRACT, text: "extract(ye..orderdate)"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1091,17 +909,6 @@ analyzer-snapshots:
         - {id: 24, type: colref/catalog, catalog: "256.65536.1:3.7", source: "customer", text: "c_comment"}
         - {id: 25, type: colref/local, scope: 0, column: 2, text: "revenue"}
         - {id: 26, type: function, name: sum, text: "sum(l_exte..discount))"}
-        - {id: 27, type: literal/integer, is-const: true, text: "1"}
-        - {id: 28, type: literal/string, is-const: true, text: "'1993-10-01'"}
-        - {id: 29, type: literal/string, is-const: true, text: "'1994-01-01'"}
-        - {id: 30, type: literal/string, is-const: true, text: "'R'"}
-        - {id: 31, type: literal/integer, is-const: true, text: "20"}
-      constants:
-        - {expression: 27, text: "1"}
-        - {expression: 28, text: "'1993-10-01'"}
-        - {expression: 29, text: "'1994-01-01'"}
-        - {expression: 30, text: "'R'"}
-        - {expression: 31, text: "20"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -1194,13 +1001,6 @@ analyzer-snapshots:
         - {id: 19, type: function, name: sum, text: "sum(ps_sup.._availqty)"}
         - {id: 20, type: function, name: sum, text: "sum(ps_sup.._availqty)"}
         - {id: 21, type: function, name: sum, text: "sum(ps_sup.._availqty)"}
-        - {id: 22, type: literal/string, is-const: true, text: "'GERMANY'"}
-        - {id: 23, type: literal/float, is-const: true, text: "0.0001"}
-        - {id: 24, type: literal/string, is-const: true, text: "'GERMANY'"}
-      constants:
-        - {expression: 22, text: "'GERMANY'"}
-        - {expression: 23, text: "0.0001"}
-        - {expression: 24, text: "'GERMANY'"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1288,31 +1088,6 @@ analyzer-snapshots:
         - {id: 15, type: colref/catalog, catalog: "256.65536.1:5.14", text: "l_shipmode"}
         - {id: 16, type: function, name: sum, text: "sum(case\n ..      end)"}
         - {id: 17, type: function, name: sum, text: "sum(case\n ..      end)"}
-        - {id: 18, type: literal/string, is-const: true, text: "'1-URGENT'"}
-        - {id: 19, type: literal/string, is-const: true, text: "'2-HIGH'"}
-        - {id: 20, type: literal/integer, is-const: true, text: "1"}
-        - {id: 21, type: literal/integer, is-const: true, text: "0"}
-        - {id: 22, type: literal/string, is-const: true, text: "'1-URGENT'"}
-        - {id: 23, type: literal/string, is-const: true, text: "'2-HIGH'"}
-        - {id: 24, type: literal/integer, is-const: true, text: "1"}
-        - {id: 25, type: literal/integer, is-const: true, text: "0"}
-        - {id: 26, type: literal/string, is-const: true, text: "'MAIL'"}
-        - {id: 27, type: literal/string, is-const: true, text: "'SHIP'"}
-        - {id: 28, type: literal/string, is-const: true, text: "'1994-01-01'"}
-        - {id: 29, type: literal/string, is-const: true, text: "'1995-01-01'"}
-      constants:
-        - {expression: 18, text: "'1-URGENT'"}
-        - {expression: 19, text: "'2-HIGH'"}
-        - {expression: 20, text: "1"}
-        - {expression: 21, text: "0"}
-        - {expression: 22, text: "'1-URGENT'"}
-        - {expression: 23, text: "'2-HIGH'"}
-        - {expression: 24, text: "1"}
-        - {expression: 25, text: "0"}
-        - {expression: 26, text: "'MAIL'"}
-        - {expression: 27, text: "'SHIP'"}
-        - {expression: 28, text: "'1994-01-01'"}
-        - {expression: 29, text: "'1995-01-01'"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -1377,9 +1152,6 @@ analyzer-snapshots:
         - {id: 9, type: colref/local, scope: 1, column: 0, text: "c_count"}
         - {id: 10, type: function, name: count, text: "count(*)"}
         - {id: 11, type: function, name: count, text: "count(o_orderkey)"}
-        - {id: 12, type: literal/string, is-const: true, text: "'%special%..requests%'"}
-      constants:
-        - {expression: 12, text: "'%special%..requests%'"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1446,21 +1218,6 @@ analyzer-snapshots:
         - {id: 8, type: colref/catalog, catalog: "256.65536.1:5.10", source: "lineitem", text: "l_shipdate"}
         - {id: 9, type: function, name: sum, text: "sum(case\n ..      end)"}
         - {id: 10, type: function, name: sum, text: "sum(l_exte..discount))"}
-        - {id: 11, type: literal/string, is-const: true, text: "'PROMO%'"}
-        - {id: 12, type: literal/integer, is-const: true, text: "1"}
-        - {id: 13, type: literal/integer, is-const: true, text: "0"}
-        - {id: 14, type: literal/float, is-const: true, text: "100.00"}
-        - {id: 15, type: literal/integer, is-const: true, text: "1"}
-        - {id: 16, type: literal/string, is-const: true, text: "'1995-09-01'"}
-        - {id: 17, type: literal/string, is-const: true, text: "'1995-10-01'"}
-      constants:
-        - {expression: 11, text: "'PROMO%'"}
-        - {expression: 12, text: "1"}
-        - {expression: 13, text: "0"}
-        - {expression: 14, text: "100.00"}
-        - {expression: 15, text: "1"}
-        - {expression: 16, text: "'1995-09-01'"}
-        - {expression: 17, text: "'1995-10-01'"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -1511,13 +1268,6 @@ analyzer-snapshots:
         - {id: 15, type: colref/catalog, catalog: "256.65536.1:1.0", text: "s_suppkey"}
         - {id: 16, type: function, name: sum, text: "sum(l_exte..discount))"}
         - {id: 17, type: function, name: max, text: "max(total_revenue)"}
-        - {id: 18, type: literal/integer, is-const: true, text: "1"}
-        - {id: 19, type: literal/string, is-const: true, text: "'1996-01-01'"}
-        - {id: 20, type: literal/string, is-const: true, text: "'1996-04-01'"}
-      constants:
-        - {expression: 18, text: "1"}
-        - {expression: 19, text: "'1996-01-01'"}
-        - {expression: 20, text: "'1996-04-01'"}
       name-scopes:
         - scope-id: 0
           parent: 2
@@ -1619,29 +1369,6 @@ analyzer-snapshots:
         - {id: 17, type: colref/catalog, catalog: "256.65536.1:0.4", text: "p_type"}
         - {id: 18, type: colref/catalog, catalog: "256.65536.1:0.5", text: "p_size"}
         - {id: 19, type: function, name: count, text: "count(dist..s_suppkey)"}
-        - {id: 20, type: literal/string, is-const: true, text: "'Brand#45'"}
-        - {id: 21, type: literal/string, is-const: true, text: "'MEDIUM POLISHED%'"}
-        - {id: 22, type: literal/integer, is-const: true, text: "49"}
-        - {id: 23, type: literal/integer, is-const: true, text: "14"}
-        - {id: 24, type: literal/integer, is-const: true, text: "23"}
-        - {id: 25, type: literal/integer, is-const: true, text: "45"}
-        - {id: 26, type: literal/integer, is-const: true, text: "19"}
-        - {id: 27, type: literal/integer, is-const: true, text: "3"}
-        - {id: 28, type: literal/integer, is-const: true, text: "36"}
-        - {id: 29, type: literal/integer, is-const: true, text: "9"}
-        - {id: 30, type: literal/string, is-const: true, text: "'%Customer..mplaints%'"}
-      constants:
-        - {expression: 20, text: "'Brand#45'"}
-        - {expression: 21, text: "'MEDIUM POLISHED%'"}
-        - {expression: 22, text: "49"}
-        - {expression: 23, text: "14"}
-        - {expression: 24, text: "23"}
-        - {expression: 25, text: "45"}
-        - {expression: 26, text: "19"}
-        - {expression: 27, text: "3"}
-        - {expression: 28, text: "36"}
-        - {expression: 29, text: "9"}
-        - {expression: 30, text: "'%Customer..mplaints%'"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1711,15 +1438,6 @@ analyzer-snapshots:
         - {id: 8, type: colref/catalog, catalog: "256.65536.1:5.4", source: "lineitem", text: "l_quantity"}
         - {id: 9, type: function, name: sum, text: "sum(l_exte..ndedprice)"}
         - {id: 10, type: function, name: avg, text: "avg(l_quantity)"}
-        - {id: 11, type: literal/float, is-const: true, text: "7.0"}
-        - {id: 12, type: literal/string, is-const: true, text: "'Brand#23'"}
-        - {id: 13, type: literal/string, is-const: true, text: "'MED BOX'"}
-        - {id: 14, type: literal/float, is-const: true, text: "0.2"}
-      constants:
-        - {expression: 11, text: "7.0"}
-        - {expression: 12, text: "'Brand#23'"}
-        - {expression: 13, text: "'MED BOX'"}
-        - {expression: 14, text: "0.2"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1782,11 +1500,6 @@ analyzer-snapshots:
         - {id: 20, type: colref/catalog, catalog: "256.65536.1:4.4", text: "o_orderdate"}
         - {id: 21, type: function, name: sum, text: "sum(l_quantity)"}
         - {id: 22, type: function, name: sum, text: "sum(l_quantity)"}
-        - {id: 23, type: literal/integer, is-const: true, text: "300"}
-        - {id: 24, type: literal/integer, is-const: true, text: "100"}
-      constants:
-        - {expression: 23, text: "300"}
-        - {expression: 24, text: "100"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1895,87 +1608,6 @@ analyzer-snapshots:
         - {id: 27, type: colref/catalog, catalog: "256.65536.1:5.14", source: "lineitem", text: "l_shipmode"}
         - {id: 28, type: colref/catalog, catalog: "256.65536.1:5.13", source: "lineitem", text: "l_shipinstruct"}
         - {id: 29, type: function, name: sum, text: "sum(l_exte..discount))"}
-        - {id: 30, type: literal/integer, is-const: true, text: "1"}
-        - {id: 31, type: literal/string, is-const: true, text: "'Brand#12'"}
-        - {id: 32, type: literal/string, is-const: true, text: "'SM CASE'"}
-        - {id: 33, type: literal/string, is-const: true, text: "'SM BOX'"}
-        - {id: 34, type: literal/string, is-const: true, text: "'SM PACK'"}
-        - {id: 35, type: literal/string, is-const: true, text: "'SM PKG'"}
-        - {id: 36, type: literal/integer, is-const: true, text: "1"}
-        - {id: 37, type: literal/integer, is-const: true, text: "1"}
-        - {id: 38, type: literal/integer, is-const: true, text: "10"}
-        - {id: 39, type: binary, op: PLUS, arg-left: 37, arg-right: 38, is-const: true, text: "1 + 10"}
-        - {id: 40, type: literal/integer, is-const: true, text: "1"}
-        - {id: 41, type: literal/integer, is-const: true, text: "5"}
-        - {id: 42, type: literal/string, is-const: true, text: "'AIR'"}
-        - {id: 43, type: literal/string, is-const: true, text: "'AIR REG'"}
-        - {id: 44, type: literal/string, is-const: true, text: "'DELIVER IN PERSON'"}
-        - {id: 45, type: literal/string, is-const: true, text: "'Brand#23'"}
-        - {id: 46, type: literal/string, is-const: true, text: "'MED BAG'"}
-        - {id: 47, type: literal/string, is-const: true, text: "'MED BOX'"}
-        - {id: 48, type: literal/string, is-const: true, text: "'MED PKG'"}
-        - {id: 49, type: literal/string, is-const: true, text: "'MED PACK'"}
-        - {id: 50, type: literal/integer, is-const: true, text: "10"}
-        - {id: 51, type: literal/integer, is-const: true, text: "10"}
-        - {id: 52, type: literal/integer, is-const: true, text: "10"}
-        - {id: 53, type: binary, op: PLUS, arg-left: 51, arg-right: 52, is-const: true, text: "10 + 10"}
-        - {id: 54, type: literal/integer, is-const: true, text: "1"}
-        - {id: 55, type: literal/integer, is-const: true, text: "10"}
-        - {id: 56, type: literal/string, is-const: true, text: "'AIR'"}
-        - {id: 57, type: literal/string, is-const: true, text: "'AIR REG'"}
-        - {id: 58, type: literal/string, is-const: true, text: "'DELIVER IN PERSON'"}
-        - {id: 59, type: literal/string, is-const: true, text: "'Brand#34'"}
-        - {id: 60, type: literal/string, is-const: true, text: "'LG CASE'"}
-        - {id: 61, type: literal/string, is-const: true, text: "'LG BOX'"}
-        - {id: 62, type: literal/string, is-const: true, text: "'LG PACK'"}
-        - {id: 63, type: literal/string, is-const: true, text: "'LG PKG'"}
-        - {id: 64, type: literal/integer, is-const: true, text: "20"}
-        - {id: 65, type: literal/integer, is-const: true, text: "20"}
-        - {id: 66, type: literal/integer, is-const: true, text: "10"}
-        - {id: 67, type: binary, op: PLUS, arg-left: 65, arg-right: 66, is-const: true, text: "20 + 10"}
-        - {id: 68, type: literal/integer, is-const: true, text: "1"}
-        - {id: 69, type: literal/integer, is-const: true, text: "15"}
-        - {id: 70, type: literal/string, is-const: true, text: "'AIR'"}
-        - {id: 71, type: literal/string, is-const: true, text: "'AIR REG'"}
-        - {id: 72, type: literal/string, is-const: true, text: "'DELIVER IN PERSON'"}
-      constants:
-        - {expression: 30, text: "1"}
-        - {expression: 31, text: "'Brand#12'"}
-        - {expression: 32, text: "'SM CASE'"}
-        - {expression: 33, text: "'SM BOX'"}
-        - {expression: 34, text: "'SM PACK'"}
-        - {expression: 35, text: "'SM PKG'"}
-        - {expression: 36, text: "1"}
-        - {expression: 39, text: "1 + 10"}
-        - {expression: 40, text: "1"}
-        - {expression: 41, text: "5"}
-        - {expression: 42, text: "'AIR'"}
-        - {expression: 43, text: "'AIR REG'"}
-        - {expression: 44, text: "'DELIVER IN PERSON'"}
-        - {expression: 45, text: "'Brand#23'"}
-        - {expression: 46, text: "'MED BAG'"}
-        - {expression: 47, text: "'MED BOX'"}
-        - {expression: 48, text: "'MED PKG'"}
-        - {expression: 49, text: "'MED PACK'"}
-        - {expression: 50, text: "10"}
-        - {expression: 53, text: "10 + 10"}
-        - {expression: 54, text: "1"}
-        - {expression: 55, text: "10"}
-        - {expression: 56, text: "'AIR'"}
-        - {expression: 57, text: "'AIR REG'"}
-        - {expression: 58, text: "'DELIVER IN PERSON'"}
-        - {expression: 59, text: "'Brand#34'"}
-        - {expression: 60, text: "'LG CASE'"}
-        - {expression: 61, text: "'LG BOX'"}
-        - {expression: 62, text: "'LG PACK'"}
-        - {expression: 63, text: "'LG PKG'"}
-        - {expression: 64, text: "20"}
-        - {expression: 67, text: "20 + 10"}
-        - {expression: 68, text: "1"}
-        - {expression: 69, text: "15"}
-        - {expression: 70, text: "'AIR'"}
-        - {expression: 71, text: "'AIR REG'"}
-        - {expression: 72, text: "'DELIVER IN PERSON'"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -2066,17 +1698,6 @@ analyzer-snapshots:
         - {id: 17, type: colref/catalog, catalog: "256.65536.1:6.1", source: "nation", text: "n_name"}
         - {id: 18, type: colref/catalog, catalog: "256.65536.1:1.1", text: "s_name"}
         - {id: 19, type: function, name: sum, text: "sum(l_quantity)"}
-        - {id: 20, type: literal/string, is-const: true, text: "'forest%'"}
-        - {id: 21, type: literal/float, is-const: true, text: "0.5"}
-        - {id: 22, type: literal/string, is-const: true, text: "'1994-01-01'"}
-        - {id: 23, type: literal/string, is-const: true, text: "'1995-01-01'"}
-        - {id: 24, type: literal/string, is-const: true, text: "'CANADA'"}
-      constants:
-        - {expression: 20, text: "'forest%'"}
-        - {expression: 21, text: "0.5"}
-        - {expression: 22, text: "'1994-01-01'"}
-        - {expression: 23, text: "'1995-01-01'"}
-        - {expression: 24, text: "'CANADA'"}
       name-scopes:
         - scope-id: 0
           parent: 2
@@ -2158,13 +1779,6 @@ analyzer-snapshots:
         - {id: 22, type: colref/local, scope: 2, column: 1, text: "numwait"}
         - {id: 23, type: colref/catalog, catalog: "256.65536.1:1.1", text: "s_name"}
         - {id: 24, type: function, name: count, text: "count(*)"}
-        - {id: 25, type: literal/string, is-const: true, text: "'F'"}
-        - {id: 26, type: literal/string, is-const: true, text: "'SAUDI ARABIA'"}
-        - {id: 27, type: literal/integer, is-const: true, text: "100"}
-      constants:
-        - {expression: 25, text: "'F'"}
-        - {expression: 26, text: "'SAUDI ARABIA'"}
-        - {expression: 27, text: "100"}
       name-scopes:
         - scope-id: 0
           parent: 2
@@ -2295,53 +1909,10 @@ analyzer-snapshots:
         - {id: 12, type: colref/local, scope: 3, column: 0, text: "cntrycode"}
         - {id: 13, type: function, name: count, text: "count(*)"}
         - {id: 14, type: function, name: sum, text: "sum(c_acctbal)"}
-        - {id: 15, type: function, known-function: SUBSTRING, is-const: true, text: "substring(..m 1 for 2)"}
-        - {id: 16, type: function, known-function: SUBSTRING, is-const: true, text: "substring(..m 1 for 2)"}
+        - {id: 15, type: function, known-function: SUBSTRING, text: "substring(..m 1 for 2)"}
+        - {id: 16, type: function, known-function: SUBSTRING, text: "substring(..m 1 for 2)"}
         - {id: 17, type: function, name: avg, text: "avg(c_acctbal)"}
-        - {id: 18, type: function, known-function: SUBSTRING, is-const: true, text: "substring(..m 1 for 2)"}
-        - {id: 19, type: literal/integer, is-const: true, text: "1"}
-        - {id: 20, type: literal/integer, is-const: true, text: "2"}
-        - {id: 21, type: literal/integer, is-const: true, text: "1"}
-        - {id: 22, type: literal/integer, is-const: true, text: "2"}
-        - {id: 23, type: literal/string, is-const: true, text: "'13'"}
-        - {id: 24, type: literal/string, is-const: true, text: "'31'"}
-        - {id: 25, type: literal/string, is-const: true, text: "'23'"}
-        - {id: 26, type: literal/string, is-const: true, text: "'29'"}
-        - {id: 27, type: literal/string, is-const: true, text: "'30'"}
-        - {id: 28, type: literal/string, is-const: true, text: "'18'"}
-        - {id: 29, type: literal/string, is-const: true, text: "'17'"}
-        - {id: 30, type: literal/float, is-const: true, text: "0.00"}
-        - {id: 31, type: literal/integer, is-const: true, text: "1"}
-        - {id: 32, type: literal/integer, is-const: true, text: "2"}
-        - {id: 33, type: literal/string, is-const: true, text: "'13'"}
-        - {id: 34, type: literal/string, is-const: true, text: "'31'"}
-        - {id: 35, type: literal/string, is-const: true, text: "'23'"}
-        - {id: 36, type: literal/string, is-const: true, text: "'29'"}
-        - {id: 37, type: literal/string, is-const: true, text: "'30'"}
-        - {id: 38, type: literal/string, is-const: true, text: "'18'"}
-        - {id: 39, type: literal/string, is-const: true, text: "'17'"}
-      constants:
-        - {expression: 19, text: "1"}
-        - {expression: 20, text: "2"}
-        - {expression: 21, text: "1"}
-        - {expression: 22, text: "2"}
-        - {expression: 23, text: "'13'"}
-        - {expression: 24, text: "'31'"}
-        - {expression: 25, text: "'23'"}
-        - {expression: 26, text: "'29'"}
-        - {expression: 27, text: "'30'"}
-        - {expression: 28, text: "'18'"}
-        - {expression: 29, text: "'17'"}
-        - {expression: 30, text: "0.00"}
-        - {expression: 31, text: "1"}
-        - {expression: 32, text: "2"}
-        - {expression: 33, text: "'13'"}
-        - {expression: 34, text: "'31'"}
-        - {expression: 35, text: "'23'"}
-        - {expression: 36, text: "'29'"}
-        - {expression: 37, text: "'30'"}
-        - {expression: 38, text: "'18'"}
-        - {expression: 39, text: "'17'"}
+        - {id: 18, type: function, known-function: SUBSTRING, text: "substring(..m 1 for 2)"}
       name-scopes:
         - scope-id: 0
           parent: 2

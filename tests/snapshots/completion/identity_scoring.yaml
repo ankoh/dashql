@@ -127,11 +127,6 @@ completion-snapshots:
         - {type: name/unresolved, text: "supplier"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "s_co"}
-      inferred-tables:
-        - name: supplier
-          confidence: confident
-          columns:
-            - {name: s_co, confidence: confident}
     cursor:
       search:
         text: s_co

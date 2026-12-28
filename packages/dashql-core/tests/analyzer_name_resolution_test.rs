@@ -146,12 +146,10 @@ fn expression_subquery_outputs_are_not_visible() {
 }
 
 #[test]
-fn expression_subquery_outputs_do_not_shadow_schema_inference() {
+fn expression_subquery_outputs_do_not_shadow_columns_of_unresolved_tables() {
     let test = NameResolutionTest::new();
-    let analyzed = test.analyze("select q from missing where id in (select q from missing2)");
-    let schema = analyzed.inferred_table_schemas.iter().find(|s| s.table_name.table_name.text() == "missing").unwrap();
-    let columns: Vec<_> = schema.columns.iter().map(|c| c.column_name.text()).collect();
-    assert_eq!(columns, ["q", "id"]);
+    let resolved = test.resolve("select q from missing where id in (select q from missing2)");
+    assert_eq!(resolved, ["q -> ?", "id -> ?", "q -> ?"]);
 }
 
 #[test]
@@ -208,8 +206,7 @@ fn qualified_star_forwards_the_columns_of_one_source() {
 #[test]
 fn qualified_star_is_no_column_of_an_unresolved_table() {
     let test = NameResolutionTest::new();
-    let analyzed = test.analyze("select m.* from missing m");
-    assert!(analyzed.inferred_table_schemas.is_empty());
+    assert!(test.resolve("select m.* from missing m").is_empty());
 }
 
 #[test]
@@ -315,10 +312,6 @@ fn qualified_column_refs_stop_at_the_scope_of_their_qualifier() {
     // The column belongs to the inner unresolved table
     let sql = "select * from t where exists (select 1 from unknown_tbl t where t.b = 1)";
     assert_eq!(test.resolve(sql), ["t.b -> ?"]);
-    let analyzed = test.analyze(sql);
-    let schema = analyzed.inferred_table_schemas.iter().find(|s| s.table_name.table_name.text() == "unknown_tbl");
-    let columns: Vec<_> = schema.expect("inferred").columns.iter().map(|c| c.column_name.text()).collect();
-    assert_eq!(columns, ["b"]);
 }
 
 #[test]

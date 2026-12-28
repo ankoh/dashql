@@ -92,7 +92,7 @@ analyzer-snapshots:
     script:
       input: insert into t values (1, 2) on conflict (z) do nothing; insert into t values (1, 2) on conflict on constraint t_pkey do update set z = excluded.z
 
-  # The columns of an unknown target are inferred, also through excluded
+  # The columns of an unknown target stay unresolved, also through excluded
   - name: insert_on_conflict_unresolved_target
     catalog:
       script:
@@ -188,7 +188,7 @@ analyzer-snapshots:
     script:
       input: update t set z = a
 
-  # The SET targets and the columns of an unknown target are inferred for it
+  # The SET targets and the columns of an unknown target stay unresolved
   - name: update_unresolved_target
     catalog:
       script:
@@ -257,7 +257,7 @@ analyzer-snapshots:
         when not matched and exists (select 1 from v where v.id = a) then insert (a) values (a)
         when not matched by source and exists (select 1 from w where w.id = a) then delete
 
-  - name: merge_not_matched_clause_inference
+  - name: merge_not_matched_clause_unresolved
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
@@ -267,8 +267,7 @@ analyzer-snapshots:
         when not matched then insert (k, l) values (o.k, n)
         when not matched by source and z > 0 then delete
 
-  # A qualifier that names the relation that a WHEN NOT MATCHED clause doesn't see is an invalid reference, its column
-  # is not inferred
+  # A qualifier that names the relation that a WHEN NOT MATCHED clause doesn't see is an invalid reference
   - name: merge_not_matched_clause_invisible_qualifier
     catalog:
       script:
@@ -279,7 +278,7 @@ analyzer-snapshots:
         when not matched then insert (a) values (t.b)
         when not matched by source and u.c > 0 and exists (select 1 from v where v.id = u.a) then delete
 
-  - name: merge_not_matched_clause_invisible_qualifier_inference
+  - name: merge_not_matched_clause_invisible_qualifier_unresolved
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
@@ -290,7 +289,7 @@ analyzer-snapshots:
         when not matched by source and o.z > 0 then delete
 
   # RETURNING doesn't see the excluded row of ON CONFLICT
-  - name: insert_on_conflict_returning_excluded_inference
+  - name: insert_on_conflict_returning_excluded_unresolved
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);

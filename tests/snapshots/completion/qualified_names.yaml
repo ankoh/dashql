@@ -131,11 +131,6 @@ completion-snapshots:
         - {type: name/unresolved, text: "schema1.\"A..ttribute2\""}
       expressions:
         - {id: 0, type: colref/unresolved, text: "attr"}
-      inferred-tables:
-        - name: schema0.AmbiguousAttribute1
-          confidence: candidate
-          columns:
-            - {name: attr, confidence: candidate, candidates: [schema1.AmbiguousAttribute2]}
     cursor:
       search:
         text: ' attr'

@@ -29,11 +29,6 @@ analyzer-snapshots:
         - {id: 5, type: function, name: arbitrary, text: "arbitrary(g)"}
         - {id: 6, type: function, name: approx_distinct, text: "approx_dis..nct(event)"}
         - {id: 7, type: function, name: pg_catalog.count_if, text: "pg_catalog.._if(g > 1)"}
-        - {id: 8, type: literal/integer, is-const: true, text: "0"}
-        - {id: 9, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 8, text: "0"}
-        - {expression: 9, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -61,9 +56,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "events", text: "waiting_jobs"}
         - {id: 1, type: function, name: count_if, text: "count_if(w.._jobs > 0)"}
-        - {id: 2, type: literal/integer, is-const: true, text: "0"}
-      constants:
-        - {expression: 2, text: "0"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -115,29 +107,16 @@ analyzer-snapshots:
         - {id: 14, type: function, name: int4, statement-id: 1, text: "int4(g)"}
         - {id: 15, type: function, name: text, statement-id: 1, text: "text(g)"}
         - {id: 16, type: function, known-function: COALESCE, statement-id: 1, text: "coalesce(g, 0)"}
-        - {id: 17, type: function, known-function: CURRENT_DATE, is-const: true, statement-id: 1, text: "current_date"}
-        - {id: 18, type: function, known-function: CURRENT_DATE, is-const: true, statement-id: 1, text: "current_date"}
-        - {id: 19, type: function, known-function: CURRENT_DATE, is-const: true, statement-id: 1, text: "current_date"}
-        - {id: 20, type: function, name: date_diff, is-const: true, statement-id: 1, text: "date_diff(..rent_date)"}
-        - {id: 21, type: function, known-function: CURRENT_DATE, is-const: true, statement-id: 1, text: "current_date"}
-        - {id: 22, type: function, known-function: CURRENT_DATE, is-const: true, statement-id: 1, text: "current_date"}
-        - {id: 23, type: function, name: tableau.date_diff, is-const: true, statement-id: 1, text: "tableau.da..rent_date)"}
-        - {id: 24, type: function, name: my_fn, is-const: true, statement-id: 1, text: "my_fn()"}
+        - {id: 17, type: function, known-function: CURRENT_DATE, statement-id: 1, text: "current_date"}
+        - {id: 18, type: function, known-function: CURRENT_DATE, statement-id: 1, text: "current_date"}
+        - {id: 19, type: function, known-function: CURRENT_DATE, statement-id: 1, text: "current_date"}
+        - {id: 20, type: function, name: date_diff, statement-id: 1, text: "date_diff(..rent_date)"}
+        - {id: 21, type: function, known-function: CURRENT_DATE, statement-id: 1, text: "current_date"}
+        - {id: 22, type: function, known-function: CURRENT_DATE, statement-id: 1, text: "current_date"}
+        - {id: 23, type: function, name: tableau.date_diff, statement-id: 1, text: "tableau.da..rent_date)"}
+        - {id: 24, type: function, name: my_fn, statement-id: 1, text: "my_fn()"}
         - {id: 25, type: function, name: hyper.pg_catalog.whatever, statement-id: 1, text: "hyper.pg_c..hatever(g)"}
         - {id: 26, type: function, name: grouping, statement-id: 2, text: "grouping(g)"}
-        - {id: 27, type: literal/string, is-const: true, statement-id: 1, text: "','"}
-        - {id: 28, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
-        - {id: 29, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-        - {id: 30, type: literal/integer, is-const: true, statement-id: 1, text: "0"}
-        - {id: 31, type: literal/string, is-const: true, statement-id: 1, text: "'day'"}
-        - {id: 32, type: literal/string, is-const: true, statement-id: 1, text: "'day'"}
-      constants:
-        - {expression: 27, text: "','"}
-        - {expression: 28, text: "1"}
-        - {expression: 29, text: "2"}
-        - {expression: 30, text: "0"}
-        - {expression: 20, text: "date_diff(..rent_date)"}
-        - {expression: 23, text: "tableau.da..rent_date)"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -179,12 +158,9 @@ analyzer-snapshots:
       table-refs:
         - {type: name/catalog, catalog-id: "256.65536.2:0", text: "events"}
       expressions:
-        - {id: 0, type: function, known-function: CURRENT_DATE, is-const: true, text: "current_date"}
-        - {id: 1, type: function, known-function: CURRENT_DATE, is-const: true, text: "current_date"}
-        - {id: 2, type: function, name: pg_catalog.date_diff, is-const: true, text: "pg_catalog..rent_date)"}
-        - {id: 3, type: literal/string, is-const: true, text: "'day'"}
-      constants:
-        - {expression: 2, text: "pg_catalog..rent_date)"}
+        - {id: 0, type: function, known-function: CURRENT_DATE, text: "current_date"}
+        - {id: 1, type: function, known-function: CURRENT_DATE, text: "current_date"}
+        - {id: 2, type: function, name: pg_catalog.date_diff, text: "pg_catalog..rent_date)"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -215,9 +191,6 @@ analyzer-snapshots:
         - {id: 1, type: function, name: array_agg, text: "array_agg(e.event)"}
         - {id: 2, type: function, name: array_distinct, text: "array_dist..(e.event))"}
         - {id: 3, type: function, name: string_agg, text: "string_agg..nt)), ',')"}
-        - {id: 4, type: literal/string, is-const: true, text: "','"}
-      constants:
-        - {expression: 4, text: "','"}
       name-scopes:
         - scope-id: 0
           sources:

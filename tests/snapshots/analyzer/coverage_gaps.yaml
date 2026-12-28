@@ -1,188 +1,6 @@
 analyzer-snapshots:
 
-  - name: const_arithmetic
-    script:
-      input: select 1 + 2, 3 - 1, 2 * 3, 6 / 2, 7 % 3, 5 ^ 2
-      catalog-id: 1
-      errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-        - {id: 2, type: binary, op: PLUS, arg-left: 0, arg-right: 1, is-const: true, text: "1 + 2"}
-        - {id: 3, type: literal/integer, is-const: true, text: "3"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-        - {id: 5, type: binary, op: MINUS, arg-left: 3, arg-right: 4, is-const: true, text: "3 - 1"}
-        - {id: 6, type: literal/integer, is-const: true, text: "2"}
-        - {id: 7, type: literal/integer, is-const: true, text: "3"}
-        - {id: 8, type: binary, op: MULTIPLY, arg-left: 6, arg-right: 7, is-const: true, text: "2 * 3"}
-        - {id: 9, type: literal/integer, is-const: true, text: "6"}
-        - {id: 10, type: literal/integer, is-const: true, text: "2"}
-        - {id: 11, type: binary, op: DIVIDE, arg-left: 9, arg-right: 10, is-const: true, text: "6 / 2"}
-        - {id: 12, type: literal/integer, is-const: true, text: "7"}
-        - {id: 13, type: literal/integer, is-const: true, text: "3"}
-        - {id: 14, type: binary, op: MODULUS, arg-left: 12, arg-right: 13, is-const: true, text: "7 % 3"}
-        - {id: 15, type: literal/integer, is-const: true, text: "5"}
-        - {id: 16, type: literal/integer, is-const: true, text: "2"}
-        - {id: 17, type: binary, op: XOR, arg-left: 15, arg-right: 16, is-const: true, text: "5 ^ 2"}
-      constants:
-        - {expression: 2, text: "1 + 2"}
-        - {expression: 5, text: "3 - 1"}
-        - {expression: 8, text: "2 * 3"}
-        - {expression: 11, text: "6 / 2"}
-        - {expression: 14, text: "7 % 3"}
-        - {expression: 17, text: "5 ^ 2"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', expression: 2}
-            - {name: '?', expression: 5}
-            - {name: '?', expression: 8}
-            - {name: '?', expression: 11}
-            - {name: '?', expression: 14}
-            - {name: '?', expression: 17}
-          text: "select 1 +..% 3, 5 ^ 2"
-
-  - name: const_comparisons
-    script:
-      input: select 1 = 1, 1 <> 2, 1 < 2, 1 <= 2, 3 > 2, 3 >= 2
-      catalog-id: 1
-      errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: comparison, op: EQUAL, arg-left: 0, arg-right: 1, is-const: true, text: "1 = 1"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-        - {id: 4, type: literal/integer, is-const: true, text: "2"}
-        - {id: 5, type: comparison, op: NOT_EQUAL, arg-left: 3, arg-right: 4, is-const: true, text: "1 <> 2"}
-        - {id: 6, type: literal/integer, is-const: true, text: "1"}
-        - {id: 7, type: literal/integer, is-const: true, text: "2"}
-        - {id: 8, type: comparison, op: LESS_THAN, arg-left: 6, arg-right: 7, is-const: true, text: "1 < 2"}
-        - {id: 9, type: literal/integer, is-const: true, text: "1"}
-        - {id: 10, type: literal/integer, is-const: true, text: "2"}
-        - {id: 11, type: comparison, op: LESS_EQUAL, arg-left: 9, arg-right: 10, is-const: true, text: "1 <= 2"}
-        - {id: 12, type: literal/integer, is-const: true, text: "3"}
-        - {id: 13, type: literal/integer, is-const: true, text: "2"}
-        - {id: 14, type: comparison, op: GREATER_THAN, arg-left: 12, arg-right: 13, is-const: true, text: "3 > 2"}
-        - {id: 15, type: literal/integer, is-const: true, text: "3"}
-        - {id: 16, type: literal/integer, is-const: true, text: "2"}
-        - {id: 17, type: comparison, op: GREATER_EQUAL, arg-left: 15, arg-right: 16, is-const: true, text: "3 >= 2"}
-      constants:
-        - {expression: 2, text: "1 = 1"}
-        - {expression: 5, text: "1 <> 2"}
-        - {expression: 8, text: "1 < 2"}
-        - {expression: 11, text: "1 <= 2"}
-        - {expression: 14, text: "3 > 2"}
-        - {expression: 17, text: "3 >= 2"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', expression: 2}
-            - {name: '?', expression: 5}
-            - {name: '?', expression: 8}
-            - {name: '?', expression: 11}
-            - {name: '?', expression: 14}
-            - {name: '?', expression: 17}
-          text: "select 1 =.. 2, 3 >= 2"
-
-  - name: const_mixed_not_constant
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-        errors: []
-    script:
-      input: select a + 1, 2 * 3, b = 2 from t where a < 5 + 5
-      catalog-id: 2
-      errors: []
-      table-refs:
-        - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-        - {id: 4, type: literal/integer, is-const: true, text: "2"}
-        - {id: 5, type: literal/integer, is-const: true, text: "3"}
-        - {id: 6, type: binary, op: MULTIPLY, arg-left: 4, arg-right: 5, is-const: true, text: "2 * 3"}
-        - {id: 7, type: literal/integer, is-const: true, text: "2"}
-        - {id: 8, type: literal/integer, is-const: true, text: "5"}
-        - {id: 9, type: literal/integer, is-const: true, text: "5"}
-        - {id: 10, type: binary, op: PLUS, arg-left: 8, arg-right: 9, is-const: true, text: "5 + 5"}
-      constants:
-        - {expression: 3, text: "1"}
-        - {expression: 6, text: "2 * 3"}
-        - {expression: 7, text: "2"}
-        - {expression: 10, text: "5 + 5"}
-      name-scopes:
-        - scope-id: 0
-          sources:
-            - {type: table, name: t, text: "t"}
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', expression: 6}
-            - {name: '?', computed: true}
-          text: "select a +.. a < 5 + 5"
-
-  - name: const_unary_and_nested
-    script:
-      input: select -1, -(2 + 3), (1 + 2) * (3 + 4)
-      catalog-id: 1
-      errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: unary, op: NEGATE, arg: 0, is-const: true, text: "-1"}
-        - {id: 2, type: literal/integer, is-const: true, text: "2"}
-        - {id: 3, type: literal/integer, is-const: true, text: "3"}
-        - {id: 4, type: binary, op: PLUS, arg-left: 2, arg-right: 3, is-const: true, text: "2 + 3"}
-        - {id: 5, type: unary, op: NEGATE, arg: 4, is-const: true, text: "-(2 + 3)"}
-        - {id: 6, type: literal/integer, is-const: true, text: "1"}
-        - {id: 7, type: literal/integer, is-const: true, text: "2"}
-        - {id: 8, type: literal/integer, is-const: true, text: "3"}
-        - {id: 9, type: literal/integer, is-const: true, text: "4"}
-        - {id: 10, type: binary, op: PLUS, arg-left: 6, arg-right: 7, is-const: true, text: "1 + 2"}
-        - {id: 11, type: binary, op: PLUS, arg-left: 8, arg-right: 9, is-const: true, text: "3 + 4"}
-        - {id: 12, type: binary, op: MULTIPLY, arg-left: 10, arg-right: 11, is-const: true, text: "(1 + 2) * (3 + 4)"}
-      constants:
-        - {expression: 1, text: "-1"}
-        - {expression: 5, text: "-(2 + 3)"}
-        - {expression: 12, text: "(1 + 2) * (3 + 4)"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', expression: 1}
-            - {name: '?', expression: 5}
-            - {name: '?', expression: 12}
-          text: "select -1,.. * (3 + 4)"
-
-  - name: const_interval_precision
-    script:
-      input: select interval '1' day, interval '1 2' day to hour, interval(3) '4' second, interval '1' year to month
-      catalog-id: 1
-      errors: []
-      expressions:
-        - {id: 0, type: literal/string, is-const: true, text: "'1'"}
-        - {id: 1, type: constcast/interval, is-const: true, text: "interval '1' day"}
-        - {id: 2, type: literal/string, is-const: true, text: "'1 2'"}
-        - {id: 3, type: constcast/interval, is-const: true, text: "interval '..ay to hour"}
-        - {id: 4, type: literal/string, is-const: true, text: "'4'"}
-        - {id: 5, type: literal/integer, is-const: true, text: "3"}
-        - {id: 6, type: literal/string, is-const: true, text: "'1'"}
-        - {id: 7, type: constcast/interval, is-const: true, text: "interval '..r to month"}
-      constants:
-        - {expression: 1, text: "interval '1' day"}
-        - {expression: 3, text: "interval '..ay to hour"}
-        - {expression: 4, text: "'4'"}
-        - {expression: 5, text: "3"}
-        - {expression: 7, text: "interval '..r to month"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', expression: 1}
-            - {name: '?', expression: 3}
-            - {name: '?', expression: 7}
-          text: "select int..r to month"
-
-  - name: const_function_calls
+  - name: func_nested_calls
     catalog:
       script:
         input: |-
@@ -196,20 +14,12 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 1, type: function, name: now, is-const: true, text: "now()"}
-        - {id: 2, type: function, name: upper, is-const: true, text: "upper('a')"}
-        - {id: 3, type: function, name: upper, is-const: true, text: "upper('b')"}
-        - {id: 4, type: function, name: lower, is-const: true, text: "lower(upper('b'))"}
+        - {id: 1, type: function, name: now, text: "now()"}
+        - {id: 2, type: function, name: upper, text: "upper('a')"}
+        - {id: 3, type: function, name: upper, text: "upper('b')"}
+        - {id: 4, type: function, name: lower, text: "lower(upper('b'))"}
         - {id: 5, type: function, name: length, text: "length(a)"}
-        - {id: 6, type: function, known-function: COALESCE, is-const: true, text: "coalesce(1, 2)"}
-        - {id: 7, type: literal/string, is-const: true, text: "'a'"}
-        - {id: 8, type: literal/string, is-const: true, text: "'b'"}
-        - {id: 9, type: literal/integer, is-const: true, text: "1"}
-        - {id: 10, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 2, text: "upper('a')"}
-        - {expression: 4, text: "lower(upper('b'))"}
-        - {expression: 6, text: "coalesce(1, 2)"}
+        - {id: 6, type: function, known-function: COALESCE, text: "coalesce(1, 2)"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -222,7 +32,7 @@ analyzer-snapshots:
             - {name: '?', expression: 6}
           text: "select now.. 2) from t"
 
-  - name: const_function_modifiers
+  - name: func_modifiers
     catalog:
       script:
         input: |-
@@ -239,13 +49,6 @@ analyzer-snapshots:
         - {id: 1, type: function, name: count, text: "count(distinct 1)"}
         - {id: 2, type: function, name: sum, text: "sum(1) over ()"}
         - {id: 3, type: function, name: sum, text: "sum(1) over w"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-        - {id: 5, type: literal/integer, is-const: true, text: "1"}
-        - {id: 6, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 4, text: "1"}
-        - {expression: 5, text: "1"}
-        - {expression: 6, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -263,15 +66,8 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, name: f, is-const: true, text: "f(a => 1, b => 'x')"}
-        - {id: 1, type: function, name: g, is-const: true, text: "g(1, name => 2)"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-        - {id: 3, type: literal/string, is-const: true, text: "'x'"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-        - {id: 5, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 0, text: "f(a => 1, b => 'x')"}
-        - {expression: 1, text: "g(1, name => 2)"}
+        - {id: 0, type: function, name: f, text: "f(a => 1, b => 'x')"}
+        - {id: 1, type: function, name: g, text: "g(1, name => 2)"}
       name-scopes:
         - scope-id: 0
           columns:
@@ -285,14 +81,9 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, name: pg_catalog.length, is-const: true, text: "pg_catalog..ength('a')"}
-        - {id: 1, type: function, name: db.sch.f, is-const: true, text: "db.sch.f(1)"}
-        - {id: 2, type: function, name: s.f, is-const: true, text: "s.f()"}
-        - {id: 3, type: literal/string, is-const: true, text: "'a'"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "pg_catalog..ength('a')"}
-        - {expression: 1, text: "db.sch.f(1)"}
+        - {id: 0, type: function, name: pg_catalog.length, text: "pg_catalog..ength('a')"}
+        - {id: 1, type: function, name: db.sch.f, text: "db.sch.f(1)"}
+        - {id: 2, type: function, name: s.f, text: "s.f()"}
       name-scopes:
         - scope-id: 0
           columns:
@@ -307,48 +98,17 @@ analyzer-snapshots:
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, known-function: EXTRACT, is-const: true, text: "extract(ye..20-01-01')"}
-        - {id: 1, type: function, known-function: POSITION, is-const: true, text: "position('.. in 'abc')"}
-        - {id: 2, type: function, known-function: SUBSTRING, is-const: true, text: "substring(..m 2 for 1)"}
-        - {id: 3, type: function, known-function: TRIM, is-const: true, text: "trim(both ..rom 'abc')"}
-        - {id: 4, type: function, known-function: OVERLAY, is-const: true, text: "overlay('a..x' from 2)"}
-        - {id: 5, type: function, known-function: NULLIF, is-const: true, text: "nullif(1, 2)"}
-        - {id: 6, type: function, known-function: COALESCE, is-const: true, text: "coalesce(1, 2)"}
-        - {id: 7, type: function, known-function: CAST, is-const: true, text: "cast(1 as text)"}
-        - {id: 8, type: function, known-function: CURRENT_DATE, is-const: true, text: "current_date"}
-        - {id: 9, type: function, known-function: CURRENT_TIMESTAMP, is-const: true, text: "current_timestamp"}
-        - {id: 10, type: function, known-function: CURRENT_USER, is-const: true, text: "current_user"}
-        - {id: 11, type: literal/string, is-const: true, text: "'2020-01-01'"}
-        - {id: 12, type: literal/string, is-const: true, text: "'a'"}
-        - {id: 13, type: literal/string, is-const: true, text: "'abc'"}
-        - {id: 14, type: literal/string, is-const: true, text: "'abc'"}
-        - {id: 15, type: literal/integer, is-const: true, text: "2"}
-        - {id: 16, type: literal/integer, is-const: true, text: "1"}
-        - {id: 17, type: literal/string, is-const: true, text: "'abc'"}
-        - {id: 18, type: literal/string, is-const: true, text: "'a'"}
-        - {id: 19, type: literal/string, is-const: true, text: "'abc'"}
-        - {id: 20, type: literal/string, is-const: true, text: "'x'"}
-        - {id: 21, type: literal/integer, is-const: true, text: "2"}
-        - {id: 22, type: literal/integer, is-const: true, text: "1"}
-        - {id: 23, type: literal/integer, is-const: true, text: "2"}
-        - {id: 24, type: literal/integer, is-const: true, text: "1"}
-        - {id: 25, type: literal/integer, is-const: true, text: "2"}
-        - {id: 26, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 11, text: "'2020-01-01'"}
-        - {expression: 12, text: "'a'"}
-        - {expression: 13, text: "'abc'"}
-        - {expression: 14, text: "'abc'"}
-        - {expression: 15, text: "2"}
-        - {expression: 16, text: "1"}
-        - {expression: 17, text: "'abc'"}
-        - {expression: 18, text: "'a'"}
-        - {expression: 19, text: "'abc'"}
-        - {expression: 20, text: "'x'"}
-        - {expression: 21, text: "2"}
-        - {expression: 5, text: "nullif(1, 2)"}
-        - {expression: 6, text: "coalesce(1, 2)"}
-        - {expression: 26, text: "1"}
+        - {id: 0, type: function, known-function: EXTRACT, text: "extract(ye..20-01-01')"}
+        - {id: 1, type: function, known-function: POSITION, text: "position('.. in 'abc')"}
+        - {id: 2, type: function, known-function: SUBSTRING, text: "substring(..m 2 for 1)"}
+        - {id: 3, type: function, known-function: TRIM, text: "trim(both ..rom 'abc')"}
+        - {id: 4, type: function, known-function: OVERLAY, text: "overlay('a..x' from 2)"}
+        - {id: 5, type: function, known-function: NULLIF, text: "nullif(1, 2)"}
+        - {id: 6, type: function, known-function: COALESCE, text: "coalesce(1, 2)"}
+        - {id: 7, type: function, known-function: CAST, text: "cast(1 as text)"}
+        - {id: 8, type: function, known-function: CURRENT_DATE, text: "current_date"}
+        - {id: 9, type: function, known-function: CURRENT_TIMESTAMP, text: "current_timestamp"}
+        - {id: 10, type: function, known-function: CURRENT_USER, text: "current_user"}
       name-scopes:
         - scope-id: 0
           columns:
@@ -388,9 +148,6 @@ analyzer-snapshots:
         - {id: 7, type: function, name: count, text: "count(distinct a)"}
         - {id: 8, type: function, name: f, text: "f(variadic arr)"}
         - {id: 9, type: function, name: string_agg, text: "string_agg..rder by b)"}
-        - {id: 10, type: literal/string, is-const: true, text: "','"}
-      constants:
-        - {expression: 10, text: "','"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -420,11 +177,6 @@ analyzer-snapshots:
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
         - {id: 2, type: function, name: percentile_cont, text: "percentile..rder by a)"}
         - {id: 3, type: function, name: count, text: "count(*) f..ere b > 1)"}
-        - {id: 4, type: literal/float, is-const: true, text: "0.5"}
-        - {id: 5, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 4, text: "0.5"}
-        - {expression: 5, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -448,10 +200,7 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: function, name: f, text: "f(a => )"}
-        - {id: 1, type: function, name: g, is-const: true, text: "g(1, )"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "g(1, )"}
+        - {id: 1, type: function, name: g, text: "g(1, )"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -469,119 +218,26 @@ analyzer-snapshots:
       catalog-id: 1
       errors:
         - {type: MALFORMED_COMMENT_TAG, severity: WARNING, message: '@end without an opening tag', text: "-- @end"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
 
-  - name: const_and_or_quirk
-    script:
-      input: select 1 = 1 and 2 < 3, 1 = 1 or 2 = 2, true and false, not (1 = 1)
-      catalog-id: 1
-      errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, text: "2"}
-        - {id: 3, type: literal/integer, is-const: true, text: "3"}
-        - {id: 4, type: comparison, op: EQUAL, arg-left: 0, arg-right: 1, is-const: true, text: "1 = 1"}
-        - {id: 5, type: comparison, op: LESS_THAN, arg-left: 2, arg-right: 3, is-const: true, text: "2 < 3"}
-        - {id: 6, type: binary, op: UNKNOWN, arg-left: 4, arg-right: 5, is-const: true, text: "1 = 1 and 2 < 3"}
-        - {id: 7, type: literal/integer, is-const: true, text: "1"}
-        - {id: 8, type: literal/integer, is-const: true, text: "1"}
-        - {id: 9, type: literal/integer, is-const: true, text: "2"}
-        - {id: 10, type: literal/integer, is-const: true, text: "2"}
-        - {id: 11, type: comparison, op: EQUAL, arg-left: 7, arg-right: 8, is-const: true, text: "1 = 1"}
-        - {id: 12, type: comparison, op: EQUAL, arg-left: 9, arg-right: 10, is-const: true, text: "2 = 2"}
-        - {id: 13, type: binary, op: UNKNOWN, arg-left: 11, arg-right: 12, is-const: true, text: "1 = 1 or 2 = 2"}
-        - {id: 14, type: literal/integer, is-const: true, text: "1"}
-        - {id: 15, type: literal/integer, is-const: true, text: "1"}
-        - {id: 16, type: comparison, op: EQUAL, arg-left: 14, arg-right: 15, is-const: true, text: "1 = 1"}
-      constants:
-        - {expression: 6, text: "1 = 1 and 2 < 3"}
-        - {expression: 13, text: "1 = 1 or 2 = 2"}
-        - {expression: 16, text: "1 = 1"}
-      name-scopes:
-        - scope-id: 0
-          columns:
-            - {name: '?', expression: 6}
-            - {name: '?', expression: 13}
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "select 1 =..ot (1 = 1)"
-
-  - name: const_non_constant_forms
-    script:
-      input: select 1::int, cast(1 as int), 'a' || 'b', 1 between 0 and 2, 1 in (1, 2), case when 1 = 1 then 2 end, (select 1)
-      catalog-id: 1
-      errors: []
-      expressions:
-        - {id: 0, type: function, known-function: CAST, is-const: true, text: "cast(1 as int)"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-        - {id: 3, type: literal/string, is-const: true, text: "'a'"}
-        - {id: 4, type: literal/string, is-const: true, text: "'b'"}
-        - {id: 5, type: literal/integer, is-const: true, text: "1"}
-        - {id: 6, type: literal/integer, is-const: true, text: "0"}
-        - {id: 7, type: literal/integer, is-const: true, text: "2"}
-        - {id: 8, type: literal/integer, is-const: true, text: "1"}
-        - {id: 9, type: literal/integer, is-const: true, text: "2"}
-        - {id: 10, type: literal/integer, is-const: true, text: "1"}
-        - {id: 11, type: literal/integer, is-const: true, text: "1"}
-        - {id: 12, type: literal/integer, is-const: true, text: "1"}
-        - {id: 13, type: comparison, op: EQUAL, arg-left: 11, arg-right: 12, is-const: true, text: "1 = 1"}
-        - {id: 14, type: literal/integer, is-const: true, text: "2"}
-        - {id: 15, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "'a'"}
-        - {expression: 4, text: "'b'"}
-        - {expression: 5, text: "1"}
-        - {expression: 6, text: "0"}
-        - {expression: 7, text: "2"}
-        - {expression: 8, text: "1"}
-        - {expression: 9, text: "2"}
-        - {expression: 10, text: "1"}
-        - {expression: 13, text: "1 = 1"}
-        - {expression: 14, text: "2"}
-        - {expression: 15, text: "1"}
-      name-scopes:
-        - scope-id: 0
-          parent: 1
-          columns:
-            - {name: '?', expression: 15}
-          text: "(select 1)"
-        - scope-id: 1
-          columns:
-            - {name: '?', computed: true}
-            - {name: '?', expression: 0}
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-            - {name: '?', computed: true}
-          text: "select 1::..(select 1)"
-
-  - name: const_known_functions_without_args
+  - name: func_known_functions_without_args
     script:
       input: select current_time, localtime, localtimestamp, current_role, session_user, user, current_catalog, current_schema
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, known-function: CURRENT_TIME, is-const: true, text: "current_time"}
-        - {id: 1, type: function, known-function: LOCALTIME, is-const: true, text: "localtime"}
-        - {id: 2, type: function, known-function: LOCALTIMESTAMP, is-const: true, text: "localtimestamp"}
-        - {id: 3, type: function, known-function: CURRENT_ROLE, is-const: true, text: "current_role"}
-        - {id: 4, type: function, known-function: SESSION_USER, is-const: true, text: "session_user"}
-        - {id: 5, type: function, known-function: USER, is-const: true, text: "user"}
-        - {id: 6, type: function, known-function: CURRENT_CATALOG, is-const: true, text: "current_catalog"}
-        - {id: 7, type: function, known-function: CURRENT_SCHEMA, is-const: true, text: "current_schema"}
+        - {id: 0, type: function, known-function: CURRENT_TIME, text: "current_time"}
+        - {id: 1, type: function, known-function: LOCALTIME, text: "localtime"}
+        - {id: 2, type: function, known-function: LOCALTIMESTAMP, text: "localtimestamp"}
+        - {id: 3, type: function, known-function: CURRENT_ROLE, text: "current_role"}
+        - {id: 4, type: function, known-function: SESSION_USER, text: "session_user"}
+        - {id: 5, type: function, known-function: USER, text: "user"}
+        - {id: 6, type: function, known-function: CURRENT_CATALOG, text: "current_catalog"}
+        - {id: 7, type: function, known-function: CURRENT_SCHEMA, text: "current_schema"}
       name-scopes:
         - scope-id: 0
           columns:
@@ -595,25 +251,16 @@ analyzer-snapshots:
             - {name: '?', expression: 7}
           text: "select cur..ent_schema"
 
-  - name: const_known_functions_special
+  - name: func_known_functions_special
     script:
       input: select try_cast('1' as int), collation for ('a'), current_time(3), localtimestamp(2)
       catalog-id: 1
       errors: []
       expressions:
-        - {id: 0, type: function, known-function: TRY_CAST, is-const: true, text: "try_cast('..1' as int)"}
-        - {id: 1, type: function, known-function: COLLATION_FOR, is-const: true, text: "collation for ('a')"}
-        - {id: 2, type: function, known-function: CURRENT_TIME, is-const: true, text: "current_time(3)"}
-        - {id: 3, type: function, known-function: LOCALTIMESTAMP, is-const: true, text: "localtimestamp(2)"}
-        - {id: 4, type: literal/string, is-const: true, text: "'1'"}
-        - {id: 5, type: literal/string, is-const: true, text: "'a'"}
-        - {id: 6, type: literal/integer, is-const: true, text: "3"}
-        - {id: 7, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 4, text: "'1'"}
-        - {expression: 1, text: "collation for ('a')"}
-        - {expression: 2, text: "current_time(3)"}
-        - {expression: 3, text: "localtimestamp(2)"}
+        - {id: 0, type: function, known-function: TRY_CAST, text: "try_cast('..1' as int)"}
+        - {id: 1, type: function, known-function: COLLATION_FOR, text: "collation for ('a')"}
+        - {id: 2, type: function, known-function: CURRENT_TIME, text: "current_time(3)"}
+        - {id: 3, type: function, known-function: LOCALTIMESTAMP, text: "localtimestamp(2)"}
       name-scopes:
         - scope-id: 0
           columns:

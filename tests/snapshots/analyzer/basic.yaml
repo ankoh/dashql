@@ -118,9 +118,6 @@ analyzer-snapshots:
         - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
         - {id: 5, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
         - {id: 6, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
-        - {id: 7, type: literal/integer, is-const: true, text: "42"}
-      constants:
-        - {expression: 7, text: "42"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -150,9 +147,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "d"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "A", text: "a"}
-        - {id: 2, type: literal/integer, is-const: true, text: "42"}
-      constants:
-        - {expression: 2, text: "42"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -222,11 +216,6 @@ analyzer-snapshots:
             - {name: a, table-column: "256.65536.1:0.0"}
             - {name: b, table-column: "256.65536.1:0.1"}
           text: "select * f..here a = c"
-      inferred-tables:
-        - name: c
-          confidence: confident
-          columns:
-            - {name: c, confidence: confident}
 
   - name: unresolved_1
     catalog:
@@ -295,12 +284,6 @@ analyzer-snapshots:
             - {type: unresolved, name: a, text: "A"}
             - {type: unresolved, name: b, text: "B"}
           text: "select * f..here c = d"
-      inferred-tables:
-        - name: a
-          confidence: candidate
-          columns:
-            - {name: c, confidence: candidate, candidates: [b]}
-            - {name: d, confidence: candidate, candidates: [b]}
 
   - name: nesting_1
     catalog:
@@ -476,9 +459,6 @@ analyzer-snapshots:
         - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", text: "product"}
         - {id: 5, type: colref/local, scope: 0, column: 1, source: "(select pr..duct) as s", text: "total"}
         - {id: 6, type: function, name: sum, text: "sum(amount)"}
-        - {id: 7, type: literal/integer, is-const: true, text: "100"}
-      constants:
-        - {expression: 7, text: "100"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -601,9 +581,6 @@ analyzer-snapshots:
         - {id: 6, type: colref/catalog, catalog: "256.65536.1:0.0", source: "summary", text: "customer_id"}
         - {id: 7, type: colref/local, scope: 1, column: 1, source: "summary", text: "total"}
         - {id: 8, type: function, name: sum, text: "sum(amount)"}
-        - {id: 9, type: literal/string, is-const: true, text: "'done'"}
-      constants:
-        - {expression: 9, text: "'done'"}
       name-scopes:
         - scope-id: 0
           parent: 2

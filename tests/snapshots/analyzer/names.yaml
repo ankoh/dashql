@@ -17,9 +17,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:1", text: "B"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "a"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -46,9 +43,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "A"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "a"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -85,11 +79,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:1.0", source: "B", text: "a"}
         - {id: 1, type: colref/unresolved, text: "a"}
-        - {id: 2, type: literal/integer, is-const: true, text: "2"}
-        - {id: 3, type: literal/integer, is-const: true, text: "3"}
-      constants:
-        - {expression: 2, text: "2"}
-        - {expression: 3, text: "3"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -187,9 +176,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "foo.a"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -212,9 +198,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "foo.a"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -241,9 +224,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "foo.a"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -267,9 +247,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo x"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "foo.a"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:

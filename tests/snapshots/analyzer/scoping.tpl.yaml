@@ -293,7 +293,7 @@ analyzer-snapshots:
     script:
       input: select t.*, j.* from (t join u on true) j
 
-  # A hidden FROM item of a table that the catalog doesn't know gets no inferred column
+  # A hidden FROM item of a table that the catalog doesn't know
   - name: join_parenthesized_alias_invalid_reference_unresolved
     catalog:
       script:

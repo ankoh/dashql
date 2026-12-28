@@ -59,10 +59,8 @@ impl<'a> AnalysisState<'a> {
             table_references: Vec::new(),
             insert_statements: Vec::new(),
             expressions: Vec::new(),
-            function_arguments: Vec::new(),
             name_scopes: Vec::new(),
             name_scopes_by_root_node: Default::default(),
-            constant_expressions: Vec::new(),
             parameters: Vec::new(),
             visualization_specs: Vec::new(),
             board: None,
@@ -71,9 +69,6 @@ impl<'a> AnalysisState<'a> {
             param_values: Vec::new(),
             manual: false,
             transactions: Vec::new(),
-            inference_constraints: Vec::new(),
-            inferred_table_schemas: Vec::new(),
-            inferred_table_schemas_by_name: Default::default(),
             name_search_index: Default::default(),
             table_parameters: None,
         };
@@ -237,7 +232,6 @@ impl<'a> AnalysisState<'a> {
             location: Some(location),
             ast_statement_id: None,
             inner,
-            is_constant_expression: false,
         });
         id
     }
@@ -406,11 +400,6 @@ impl<'a> AnalysisState<'a> {
             .position(|s| ast_node_id >= s.nodes_begin && ast_node_id < s.nodes_begin + s.node_count)
             .map(|i| i as u32)
     }
-}
-
-/// The literal type of a literal node type
-pub(super) fn literal_type(node_type: NodeType) -> dashql_buffers::algebra::LiteralType {
-    dashql_buffers::algebra::LiteralType((node_type.0 - 5) as u8)
 }
 
 pub(super) use crate::utils::quote_identifier;

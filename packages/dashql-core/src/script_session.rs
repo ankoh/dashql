@@ -883,7 +883,6 @@ impl ScriptSession {
             let is_function = match &expression.inner {
                 ExpressionInner::ColumnRef(_) => false,
                 ExpressionInner::FunctionCall(_) => true,
-                _ => continue,
             };
             let Some(mut location) = expression.location else {
                 continue;

@@ -91,16 +91,13 @@ analyzer-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.0", source: "stock", text: "stock.name"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "product.name"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           sources:
             - {type: table, name: stock, text: "stock"}
           columns:
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
           text: "(select 1 ..duct.name)"
         - scope-id: 1
           sources:
@@ -125,11 +122,6 @@ analyzer-snapshots:
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "product.name"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "orders", text: "product"}
         - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "orders", text: "id"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-        - {id: 5, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 4, text: "1"}
-        - {expression: 5, text: "2"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -138,7 +130,7 @@ analyzer-snapshots:
             - {name: '?', computed: true}
           text: "select row..) = (1, 2)"
 
-  - name: row_field_access_inferred
+  - name: row_field_access_unknown_table
     script:
       input: select o.product.name from orders o
       catalog-id: 1
@@ -154,11 +146,6 @@ analyzer-snapshots:
           columns:
             - {name: name, expression: 0}
           text: "select o.p..m orders o"
-      inferred-tables:
-        - name: orders
-          confidence: confident
-          columns:
-            - {name: product, confidence: confident}
 
   - name: row_field_access_unresolved
     catalog:

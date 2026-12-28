@@ -36,8 +36,7 @@ analyzer-snapshots:
     script:
       input: with c as (select 1 as k) select * from c, (select 2 as k) c
 
-  # The whole row of a CTE and of a derived table. A name of an unresolved table is no whole row, its column is
-  # inferred.
+  # The whole row of a CTE and of a derived table. A name of an unresolved table is no whole row.
   - name: whole_row_of_cte_derived_table_and_unresolved
     catalog:
       script:
@@ -174,31 +173,16 @@ analyzer-snapshots:
     script:
       input: create table g (a int default 1, b int references t (a) on delete cascade, check (d > a), unique (a, b)); select a, b from g
 
-  # NULL and float literals are constants, comparisons of them too
-  - name: const_null_and_float_literals
-    script:
-      input: select null, 1.5, 1e3, .5, null = null, -1.5, 'a' = 'b'
-
-  # Operators without a binary function or comparison of the analyzer are no constant expressions
-  - name: const_other_operators
-    script:
-      input: select 1 is null, 1 is distinct from 2, 'a' like 'b', 'a' similar to 'b', +1, 1 = any (array[1]), 'a' collate "C"
-
-  # Interval casts in arithmetic
-  - name: const_interval_arithmetic
-    script:
-      input: select interval '1' day * 2, -interval '1' day, interval '1' day + interval '2' hour, now() - interval '1' day
-
-  # Functions with a subquery, a parameter or a column as argument are no constants
-  - name: const_function_non_constant_args
+  # Functions with a subquery, a parameter or a column as argument
+  - name: func_subquery_parameter_column_args
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
     script:
       input: select abs((select 1)), length(:x), round(1.5, a) from t
 
-  # Functions of constants in FROM
-  - name: const_functions_in_from
+  # Functions of literals in FROM
+  - name: func_in_from
     script:
       input: select * from generate_series(1, 3) g, unnest(array[1, 2]) n
 
@@ -287,7 +271,7 @@ analyzer-snapshots:
       input: select * from t join u using (a) join v on v.id = a
 
   # An unqualified column of a subquery whose only unresolved table is in the outer query
-  - name: inference_correlated_unqualified_outer_unresolved
+  - name: correlated_unqualified_outer_unresolved
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);

@@ -127,20 +127,12 @@ analyzer-snapshots:
         select 'a' as metric, 1 as value, 'x' as detail;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/string, is-const: true, text: "'a'"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: literal/string, is-const: true, text: "'x'"}
-      constants:
-        - {expression: 0, text: "'a'"}
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "'x'"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: metric, expression: 0}
-            - {name: value, expression: 1}
-            - {name: detail, expression: 2}
+            - {name: metric, computed: true}
+            - {name: value, computed: true}
+            - {name: detail, computed: true}
           text: "select 'a'.. as detail"
       visualizations:
         - statement-id: 0
@@ -232,14 +224,10 @@ analyzer-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'invalid Vega-Lite JSON: expected value at line 2 column 14', text: "}"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
 
   - name: vis_tag_markdown_empty
@@ -251,14 +239,10 @@ analyzer-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis markdown needs a row template', text: "markdown"}
-      expressions:
-        - {id: 0, type: literal/string, is-const: true, text: "'Ada'"}
-      constants:
-        - {expression: 0, text: "'Ada'"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: author, expression: 0}
+            - {name: author, computed: true}
           text: "select 'Ad.. as author"
 
   - name: vis_tag_data_ignored
@@ -269,14 +253,10 @@ analyzer-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'data is ignored, the statement is the data of the chart', text: "\"data\""}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
       visualizations:
         - statement-id: 0
@@ -307,14 +287,10 @@ analyzer-snapshots:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board takes key=value args, not "row"', text: "row"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@board width must be an integer', text: "width=x"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'the statement already has a @board, this tag is ignored', text: "board"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
       visualizations:
         - statement-id: 0
@@ -339,14 +315,10 @@ analyzer-snapshots:
         - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard row must be non-negative and was removed, text: "row=-1"}
         - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard height was clamped to 1, text: "height=0"}
         - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard column was moved so column + width does not exceed 12, text: "column=9"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
       visualizations:
         - statement-id: 0
@@ -374,20 +346,14 @@ analyzer-snapshots:
         select 2 as b;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
         - scope-id: 1
           columns:
-            - {name: b, expression: 1}
+            - {name: b, computed: true}
           text: "select 2 as b"
       visualizations:
         - statement-id: 0
@@ -420,14 +386,10 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
       board:
         statement-id: 0
@@ -451,14 +413,10 @@ analyzer-snapshots:
       touched-relations:
         - {statement-id: 1, name: t}
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
         - scope-id: 1
           sources:
@@ -578,26 +536,18 @@ analyzer-snapshots:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow x must be an integer', text: "x=y"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow y is out of range', text: "y=99999999999"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs x', text: "flow"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 2, text: "3"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
-        - {expression: 2, text: "3"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 1
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "select 2"
         - scope-id: 2
           columns:
-            - {name: '?', expression: 2}
+            - {name: '?', computed: true}
           text: "select 3"
       flow:
         statement-id: 2
@@ -611,14 +561,10 @@ analyzer-snapshots:
         select 1;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
       flow:
         statement-id: 0
@@ -637,20 +583,14 @@ analyzer-snapshots:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow width must be positive', text: "width=0"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs y', text: "flow"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow height must be positive', text: "height=-3"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 1
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "select 2"
       flow:
         statement-id: 1
@@ -664,14 +604,10 @@ analyzer-snapshots:
         select 1 as a;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
       caption:
         statement-id: 0
@@ -702,9 +638,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/internal, catalog: "256.65536.1:0.0", source: "t", statement-id: 1, text: "a"}
         - {id: 1, type: colref/internal, catalog: "256.65536.1:0.0", source: "t", statement-id: 2, text: "a"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 2, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -756,26 +689,18 @@ analyzer-snapshots:
         select 3 as c;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 2, text: "3"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
-        - {expression: 2, text: "3"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
         - scope-id: 1
           columns:
-            - {name: b, expression: 1}
+            - {name: b, computed: true}
           text: "select 2 as b"
         - scope-id: 2
           columns:
-            - {name: c, expression: 2}
+            - {name: c, computed: true}
           text: "select 3 as c"
       visualizations:
         - statement-id: 0
@@ -803,20 +728,14 @@ analyzer-snapshots:
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis vegalite needs a Vega-Lite spec as JSON object', text: "vegalite"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: the Vega-Lite spec must be a JSON object, text: "["}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
         - scope-id: 1
           columns:
-            - {name: b, expression: 1}
+            - {name: b, computed: true}
           text: "select 2 as b"
 
   - name: vis_tag_unknown_field_of_many_columns
@@ -827,41 +746,19 @@ analyzer-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "k", the statement has the columns a1, a10, a2, a3, a4, a5, a6, a7 and 2 more', text: "\"k\""}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-        - {id: 2, type: literal/integer, is-const: true, text: "3"}
-        - {id: 3, type: literal/integer, is-const: true, text: "4"}
-        - {id: 4, type: literal/integer, is-const: true, text: "5"}
-        - {id: 5, type: literal/integer, is-const: true, text: "6"}
-        - {id: 6, type: literal/integer, is-const: true, text: "7"}
-        - {id: 7, type: literal/integer, is-const: true, text: "8"}
-        - {id: 8, type: literal/integer, is-const: true, text: "9"}
-        - {id: 9, type: literal/integer, is-const: true, text: "10"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
-        - {expression: 2, text: "3"}
-        - {expression: 3, text: "4"}
-        - {expression: 4, text: "5"}
-        - {expression: 5, text: "6"}
-        - {expression: 6, text: "7"}
-        - {expression: 7, text: "8"}
-        - {expression: 8, text: "9"}
-        - {expression: 9, text: "10"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a1, expression: 0}
-            - {name: a2, expression: 1}
-            - {name: a3, expression: 2}
-            - {name: a4, expression: 3}
-            - {name: a5, expression: 4}
-            - {name: a6, expression: 5}
-            - {name: a7, expression: 6}
-            - {name: a8, expression: 7}
-            - {name: a9, expression: 8}
-            - {name: a10, expression: 9}
+            - {name: a1, computed: true}
+            - {name: a2, computed: true}
+            - {name: a3, computed: true}
+            - {name: a4, computed: true}
+            - {name: a5, computed: true}
+            - {name: a6, computed: true}
+            - {name: a7, computed: true}
+            - {name: a8, computed: true}
+            - {name: a9, computed: true}
+            - {name: a10, computed: true}
           text: "select 1 a.. 10 as a10"
       visualizations:
         - statement-id: 0
@@ -886,33 +783,23 @@ analyzer-snapshots:
       catalog-id: 1
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: 'unknown field "c", the statement has the columns a, b', text: "\"c\""}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-        - {id: 2, type: literal/integer, is-const: true, text: "3"}
-        - {id: 3, type: literal/integer, is-const: true, text: "4"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
-        - {expression: 2, text: "3"}
-        - {expression: 3, text: "4"}
       name-scopes:
         - scope-id: 0
           parent: 2
           columns:
-            - {name: a, expression: 0}
-            - {name: b, expression: 1}
+            - {name: a, computed: true}
+            - {name: b, computed: true}
           text: "select 1 a.. a, 2 as b"
         - scope-id: 1
           parent: 2
           columns:
-            - {name: '?', expression: 2}
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
+            - {name: '?', computed: true}
           text: "select 3, 4"
         - scope-id: 2
           columns:
-            - {name: a, expression: 0}
-            - {name: b, expression: 1}
+            - {name: a, computed: true}
+            - {name: b, computed: true}
           text: "select 1 a..elect 3, 4"
       visualizations:
         - statement-id: 0
@@ -935,20 +822,14 @@ analyzer-snapshots:
       errors:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@flow needs x and y, a width or a height', text: "flow"}
         - {type: INVALID_DASHBOARD_LAYOUT, severity: WARNING, message: dashboard column must be non-negative and was removed, text: "column=-2"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 1
           columns:
-            - {name: b, expression: 1}
+            - {name: b, computed: true}
           text: "select 2 as b"
       visualizations:
         - statement-id: 1
@@ -1273,18 +1154,13 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-        - {id: 3, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "2"}
       name-scopes:
         - scope-id: 0
           parent: 1
           correlation-barrier: true
           columns:
-            - {name: '?', expression: 2}
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
+            - {name: '?', computed: true}
           text: "values (1, 2)"
         - scope-id: 1
           sources:
@@ -1312,20 +1188,14 @@ analyzer-snapshots:
         select 2 as revenue;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: n, expression: 0}
+            - {name: n, computed: true}
           text: "select 1 as n"
         - scope-id: 1
           columns:
-            - {name: revenue, expression: 1}
+            - {name: revenue, computed: true}
           text: "select 2 as revenue"
       visualizations:
         - statement-id: 1
@@ -1350,14 +1220,10 @@ analyzer-snapshots:
         select 1 as n;
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: n, expression: 0}
+            - {name: n, computed: true}
           text: "select 1 as n"
       visualizations:
         - statement-id: 0
@@ -1382,20 +1248,12 @@ analyzer-snapshots:
         select 1 as day, 2 as revenue, 3 as "last week";
       catalog-id: 1
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-        - {id: 2, type: literal/integer, is-const: true, text: "3"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
-        - {expression: 2, text: "3"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: day, expression: 0}
-            - {name: revenue, expression: 1}
-            - {name: last week, expression: 2}
+            - {name: day, computed: true}
+            - {name: revenue, computed: true}
+            - {name: last week, computed: true}
           text: "select 1 a..last week\""
       visualizations:
         - statement-id: 0
@@ -1432,20 +1290,14 @@ analyzer-snapshots:
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi base takes a column name, a name with spaces in double quotes', text: "base='a'"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi better takes up, down', text: "better='up'"}
         - {type: INVALID_VIS_TAG, severity: WARNING, message: '@vis kpi format takes a d3-format specifier in single quotes, e.g. ''$,.2s'' or ''.1%''', text: "format=s"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
         - scope-id: 1
           columns:
-            - {name: a, expression: 1}
+            - {name: a, computed: true}
           text: "select 1 as a"
       visualizations:
         - statement-id: 0
@@ -1495,9 +1347,6 @@ analyzer-snapshots:
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "sales", statement-id: 0, text: "revenue"}
         - {id: 3, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 0, text: "region"}
         - {id: 4, type: colref/catalog, catalog: "256.65536.1:0.0", source: "sales", statement-id: 1, text: "region"}
-        - {id: 5, type: literal/string, is-const: true, statement-id: 0, text: "'EMEA'"}
-      constants:
-        - {expression: 5, text: "'EMEA'"}
       name-scopes:
         - scope-id: 0
           sources:

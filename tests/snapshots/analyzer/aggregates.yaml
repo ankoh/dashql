@@ -17,9 +17,6 @@ analyzer-snapshots:
         - {id: 1, type: function, name: array_agg, text: "array_agg(e.event)"}
         - {id: 2, type: function, name: array_distinct, text: "array_dist..(e.event))"}
         - {id: 3, type: function, name: string_agg, text: "string_agg..nt)), ',')"}
-        - {id: 4, type: literal/string, is-const: true, text: "','"}
-      constants:
-        - {expression: 4, text: "','"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -105,11 +102,6 @@ analyzer-snapshots:
         - {id: 3, type: function, name: count, statement-id: 0, text: "count(*) f..ax(g) > 0)"}
         - {id: 4, type: function, name: sum, statement-id: 1, text: "sum(g)"}
         - {id: 5, type: function, name: percentile_cont, statement-id: 1, text: "percentile..by sum(g))"}
-        - {id: 6, type: literal/integer, is-const: true, statement-id: 0, text: "0"}
-        - {id: 7, type: literal/float, is-const: true, statement-id: 1, text: "0.5"}
-      constants:
-        - {expression: 6, text: "0"}
-        - {expression: 7, text: "0.5"}
       name-scopes:
         - scope-id: 0
           sources:

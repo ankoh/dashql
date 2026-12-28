@@ -281,8 +281,6 @@ interface AnalysisFact {
     key: string;
     /// The AST node of the fact, highlighted with the node under the pointer
     node: number | null;
-    /// The kind of an expression
-    kind?: string;
     /// The text of the fact, e.g. the text of its node
     text: string;
     /// What the analyzer found, e.g. the resolved table
@@ -321,7 +319,6 @@ function FactRow(props: { title: string; facts: AnalysisFact[]; focus: number | 
                             data-focus={focused || undefined}
                             data-linked={linked || undefined}
                         >
-                            {fact.kind != null && <span className={styles.fact_kind}>{fact.kind}</span>}
                             <span>{text.length > FACT_TEXT_LENGTH ? `${text.slice(0, FACT_TEXT_LENGTH)}…` : text}</span>
                             {fact.detail != null && <span className={styles.fact_detail}>{fact.detail}</span>}
                         </span>
@@ -344,23 +341,9 @@ const TABLE_RESOLUTIONS: Record<dashql.buffers.analyzer.TableResolutionType, str
     [dashql.buffers.analyzer.TableResolutionType.CTE]: 'cte',
 };
 
-/// The kinds of constant expressions as their chips name them
-const CONSTANT_KINDS: Partial<Record<dashql.buffers.algebra.ExpressionSubType, string>> = {
-    [dashql.buffers.algebra.ExpressionSubType.Literal]: 'literal',
-    [dashql.buffers.algebra.ExpressionSubType.UnaryExpression]: 'unary',
-    [dashql.buffers.algebra.ExpressionSubType.BinaryExpression]: 'binary',
-    [dashql.buffers.algebra.ExpressionSubType.NaryExpression]: 'n-ary',
-    [dashql.buffers.algebra.ExpressionSubType.Comparison]: 'comparison',
-    [dashql.buffers.algebra.ExpressionSubType.FunctionCallExpression]: 'call',
-    [dashql.buffers.algebra.ExpressionSubType.ConstTypeCast]: 'cast',
-    [dashql.buffers.algebra.ExpressionSubType.ConstIntervalCast]: 'cast',
-    [dashql.buffers.algebra.ExpressionSubType.ConstFunctionCast]: 'cast',
-};
-
-/// The facts of an analysis by their kind, each with the AST node it belongs to. The analyzer records only some
-/// expressions: the column references, the function calls and the constant subtrees (literals, constant casts, and
-/// arithmetic or comparisons over constants). Other operators, e.g. an AND or a comparison of columns, are no
-/// expressions of the analysis, so the rows name what is recorded instead of listing "expressions".
+/// The facts of an analysis by their kind, each with the AST node it belongs to. The analyzer records only the column
+/// references and the function calls as expressions, no operators or literals, so the rows name what is recorded instead
+/// of listing "expressions".
 function analysisFacts(analyzed: dashql.buffers.analyzer.AnalyzedScriptT, parsed: dashql.buffers.parser.ParsedScriptT | null, bytes: ScriptBytes) {
     const text = (span: dashql.buffers.parser.SymbolSpanT | null) => parsed == null ? '' : symbolText(parsed, bytes, span);
     // The table references with the kind of their resolution, the resolved name only if the reference reads differently
@@ -386,7 +369,6 @@ function analysisFacts(analyzed: dashql.buffers.analyzer.AnalyzedScriptT, parsed
                 key: `e${i}`,
                 node: expression.astNodeId,
                 text: text(expression.symbolSpan),
-                detail: expression.isConstexpr ? 'const' : undefined,
             });
         } else if (expression.innerType === dashql.buffers.algebra.ExpressionSubType.ColumnRefExpression) {
             // A column names the table ref that it reads, a derived table, or an output column of its own scope
@@ -421,26 +403,10 @@ function analysisFacts(analyzed: dashql.buffers.analyzer.AnalyzedScriptT, parsed
         tableReferences,
         columns,
         calls,
-        // The roots of the constant subtrees with the kind of their root
-        constants: analyzed.constantExpressions.map((constant, i): AnalysisFact => {
-            const type = analyzed.expressions[constant.expressionId]?.innerType ?? dashql.buffers.algebra.ExpressionSubType.NONE;
-            return {
-                key: `k${i}`,
-                node: constant.astNodeId,
-                kind: CONSTANT_KINDS[type] ?? enumName(dashql.buffers.algebra.ExpressionSubType, type),
-                text: text(constant.symbolSpan),
-            };
-        }),
         parameters: analyzed.parameters.map((parameter, i): AnalysisFact => ({
             key: `p${i}`,
             node: parameter.astNodeId,
             text: bufferString(parameter.name) || text(parameter.symbolSpan),
-        })),
-        inferred: analyzed.inferredTableSchemas.map((schema, i): AnalysisFact => ({
-            key: `i${i}`,
-            node: schema.tableName?.astNodeId ?? null,
-            text: qualifiedTableName(schema.tableName),
-            detail: schema.columns.map(column => bufferString(column.columnName)).join(', '),
         })),
         scopes: analyzed.nameScopes.map((scope): AnalysisFact => ({
             key: `s${scope.scopeId}`,
@@ -481,14 +447,13 @@ function AnalyzerSection(props: {
     const { analyzed, parsed, bytes, focus, setFocus } = props;
     const facts = React.useMemo(() => analysisFacts(analyzed, parsed, bytes), [analyzed, parsed, bytes]);
     const linked = React.useMemo(() => linkedFacts(focus, facts.columns), [focus, facts]);
-    // References to CTEs count as resolved, they have no catalog ids and are not in the index of the resolved tables
+    // References to CTEs count as resolved, they have no catalog ids
     const resolved = facts.tableReferences.filter(fact => fact.resolved).length;
     const summary = [
         `${analyzed.tables.length} ${analyzed.tables.length === 1 ? 'table' : 'tables'}`,
         `${analyzed.tableReferences.length} table refs (${resolved} resolved)`,
         `${facts.columns.length} column refs`,
         `${facts.calls.length} ${facts.calls.length === 1 ? 'call' : 'calls'}`,
-        `${facts.constants.length} ${facts.constants.length === 1 ? 'constant' : 'constants'}`,
         `${analyzed.nameScopes.length} name scopes`,
         analyzed.errors.length > 0 ? `${analyzed.errors.length} errors` : null,
     ].filter(part => part != null).join(', ');
@@ -504,9 +469,7 @@ function AnalyzerSection(props: {
                 <FactRow title="Table refs" facts={facts.tableReferences} focus={focus} linked={linked} />
                 <FactRow title="Column refs" facts={facts.columns} focus={focus} linked={linked} />
                 <FactRow title="Calls" facts={facts.calls} focus={focus} />
-                <FactRow title="Constants" facts={facts.constants} focus={focus} />
                 <FactRow title="Parameters" facts={facts.parameters} focus={focus} />
-                <FactRow title="Inferred" facts={facts.inferred} focus={focus} />
                 <FactRow title="Scopes" facts={facts.scopes} focus={focus} />
                 <FactRow title="Other" facts={facts.others} focus={focus} />
             </div>

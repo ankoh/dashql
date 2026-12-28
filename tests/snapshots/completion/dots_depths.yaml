@@ -530,11 +530,6 @@ completion-snapshots:
       errors: []
       expressions:
         - {id: 0, type: colref/unresolved, text: "v."}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "2"}
     cursor:
       search:
         text: 'v.'
@@ -578,9 +573,6 @@ completion-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
         - {id: 2, type: colref/unresolved, text: "c."}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
     cursor:
       search:
         text: 'c.'
@@ -616,9 +608,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "j."}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 'j.'
@@ -679,11 +668,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:1", text: "u"}
       expressions:
         - {id: 0, type: colref/local, scope: 0, column: 0, source: "(select 1 ..2 as kk) s", text: "j.k"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "2"}
     cursor:
       search:
         text: 'j.k'
@@ -794,11 +778,6 @@ completion-snapshots:
       expressions:
         - {id: 0, type: colref/unresolved, text: "r."}
         - {id: 1, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-        - {id: 3, type: literal/integer, is-const: true, text: "3"}
-      constants:
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "3"}
     cursor:
       search:
         text: 'r.'
@@ -952,9 +931,6 @@ completion-snapshots:
         - {id: 0, type: colref/unresolved, text: "excluded."}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
     cursor:
       search:
         text: 'excluded.'
@@ -1135,11 +1111,6 @@ completion-snapshots:
         - {type: name/internal, catalog-id: "256.65536.1:0", statement-id: 1, text: "myv"}
       expressions:
         - {id: 0, type: colref/unresolved, statement-id: 1, text: "myv."}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 0, text: "2"}
-      constants:
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "2"}
     cursor:
       search:
         text: 'myv. '
@@ -1413,9 +1384,6 @@ completion-snapshots:
       errors: []
       expressions:
         - {id: 0, type: colref/unresolved, text: "q."}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 'q.'
@@ -1451,11 +1419,6 @@ completion-snapshots:
         - {type: name/unresolved, text: "nothing q"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "q."}
-      inferred-tables:
-        - name: nothing
-          confidence: confident
-          columns:
-            - {name: q, confidence: confident}
     cursor:
       search:
         text: 'q.'

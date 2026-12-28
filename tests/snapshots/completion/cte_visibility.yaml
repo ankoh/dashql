@@ -14,10 +14,6 @@ completion-snapshots:
       table-refs:
         - {type: name/unresolved, text: "fi"}
         - {type: name/cte, text: "second_c"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from fi'
@@ -70,10 +66,6 @@ completion-snapshots:
       table-refs:
         - {type: name/unresolved, text: "se"}
         - {type: name/cte, text: "first_c"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from se'
@@ -176,10 +168,6 @@ completion-snapshots:
       table-refs:
         - {type: name/unresolved, text: "se"}
         - {type: name/cte, text: "self_c"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from se'
@@ -231,10 +219,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/unresolved, text: "inn"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from inn'
@@ -287,12 +271,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/unresolved, statement-id: 1, text: "my_"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 'from my_'
@@ -766,14 +744,6 @@ completion-snapshots:
         - {type: name/unresolved, statement-id: 1, text: "my_"}
       expressions:
         - {id: 0, type: colref/unresolved, statement-id: 1, text: "x"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
-      inferred-tables:
-        - name: my_
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
     cursor:
       search:
         text: 'x from my_'

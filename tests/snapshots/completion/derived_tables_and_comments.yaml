@@ -85,9 +85,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t x"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "x.n"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: x.n

@@ -42,11 +42,6 @@ analyzer-snapshots:
             - {name: d, table-column: "256.65536.1:1.0"}
             - {name: e, table-column: "256.65536.1:1.1"}
           text: "select * f..here d = c"
-      inferred-tables:
-        - name: c
-          confidence: confident
-          columns:
-            - {name: c, confidence: confident}
 
   - name: multi_recovery_0
     catalog:
@@ -91,8 +86,3 @@ analyzer-snapshots:
             - {name: d, table-column: "256.65536.1:1.0"}
             - {name: e, table-column: "256.65536.1:1.1"}
           text: "select * f..here d = c"
-      inferred-tables:
-        - name: c
-          confidence: confident
-          columns:
-            - {name: c, confidence: confident}

@@ -2,7 +2,7 @@
 //!
 //! The visit collects table references, derived tables, column references, result targets, CTEs and
 //! declarations bottom-up and groups them into name scopes. Finish resolves the names of all scopes,
-//! populates derived tables, assigns statement ids and runs the schema inference.
+//! populates derived tables and assigns statement ids.
 //!
 //! Column refs resolve against the FROM items of a scope (tables, CTEs, derived tables), each with
 //! its ordered columns. Expression subqueries see the FROM items of their parents, derived tables and
@@ -123,8 +123,8 @@ enum Lookup {
 enum FinishedColumnRef {
     /// Reported as ambiguous
     Ambiguous,
-    /// The qualifier names a FROM item without the column, with the unresolved table that owns the column
-    Bound(Option<InferenceCandidate>),
+    /// The qualifier names a FROM item without the column
+    Bound,
 }
 
 /// A declaration whose columns are derived after its SELECT scope is resolved
@@ -1051,14 +1051,14 @@ impl NameResolutionPass {
                 continue;
             }
 
-            // Neither a CTE nor in the catalog. Register an unresolved relation so that columns used
-            // against it can be associated for schema inference.
+            // Neither a CTE nor in the catalog
             let Some(table_ref) = state.out.table_ref(table_ref_id) else { continue };
-            let unresolved = ReferencedTable::Unresolved(UnresolvedRelation {
-                table_ref: table_ref_id,
-                table_name: table_name.clone(),
-            });
-            sources.push(source(table_ref, Self::table_ref_alias(table_ref, &ref_name), unresolved, Some(table_name)));
+            sources.push(source(
+                table_ref,
+                Self::table_ref_alias(table_ref, &ref_name),
+                ReferencedTable::Unresolved,
+                Some(table_name),
+            ));
         }
         // Register the FROM items in FROM order, table refs follow the nodes of earlier FROM items in
         // the post-order AST
@@ -1131,7 +1131,7 @@ impl NameResolutionPass {
                 }
             }
             // An unresolved relation has an unknown schema
-            ReferencedTable::Unresolved(_) => ColumnResolution::Unresolved,
+            ReferencedTable::Unresolved => ColumnResolution::Unresolved,
             ReferencedTable::Cte(loc) => {
                 let cte = state.out.scope(loc.scope).and_then(|s| s.cte_definitions.at(loc.index as usize));
                 let Some(cte) = cte else { return ColumnResolution::Unresolved };
@@ -1161,25 +1161,6 @@ impl NameResolutionPass {
             join.uses(column_name)
                 && source_nodes.iter().all(|&node_id| is_within(state.ast, node_id, join.ast_node_id))
         })
-    }
-
-    /// The first input of the outermost join that names a column in USING and holds all of some FROM items. A NATURAL
-    /// join of tables with unknown columns may not join the column.
-    fn using_join_first_input(
-        &self,
-        state: &AnalysisState,
-        scope: ScopeId,
-        source_nodes: &[u32],
-        column_name: &str,
-    ) -> Option<u32> {
-        let joins = self.using_joins.get(&scope)?;
-        let join = joins.iter().rev().find(|join| {
-            join.using.is_some()
-                && join.uses(column_name)
-                && source_nodes.iter().all(|&node_id| is_within(state.ast, node_id, join.ast_node_id))
-        })?;
-        let [inputs] = state.node(join.ast_node_id).map_or([None], |n| attrs!(state.children(n), [K::SQL_JOIN_INPUT]));
-        inputs.and_then(|inputs| state.children(inputs).first()).map(|first| state.node_id(first))
     }
 
     /// Report an ambiguous column ref with the FROM items that have the column
@@ -1225,29 +1206,21 @@ impl NameResolutionPass {
             .map(|source| (source.ast_node_id, source.name.clone(), Self::resolve_column(state, source, column_name)))
             .filter(|(_, _, resolution)| resolution.is_resolved())
             .collect();
-        self.bind_qualified_column(state, expr, candidates, sources, column_name)
+        self.bind_qualified_column(state, expr, candidates, column_name)
     }
 
     /// Bind a qualified column ref to the one column that its qualifier names. Without a column, the column ref is
-    /// bound to the FROM items, its column is inferred for the first unresolved one.
+    /// bound to the FROM items.
     fn bind_qualified_column(
         &mut self,
         state: &mut AnalysisState,
         expr: ExprId,
         candidates: Vec<(u32, Option<Arc<str>>, ColumnResolution)>,
-        sources: &[ScopeSource],
         column_name: &str,
     ) -> Lookup {
         match candidates.as_slice() {
             [] => {
-                // The column of an unresolved table is inferred
-                let owner = sources.iter().find_map(|source| match &source.table {
-                    ReferencedTable::Unresolved(rel) => {
-                        Some(InferenceCandidate { table_name: rel.table_name.clone(), table_ref: rel.table_ref })
-                    }
-                    _ => None,
-                });
-                self.finished_column_refs.insert(expr, FinishedColumnRef::Bound(owner));
+                self.finished_column_refs.insert(expr, FinishedColumnRef::Bound);
                 Lookup::Bound
             }
             [(source_node, _, resolution)] => {
@@ -1302,28 +1275,8 @@ impl NameResolutionPass {
                 }
             }
             ReferencedTable::Subquery(scope) => ColumnResolution::ScopeColumn { scope: *scope, column: position },
-            ReferencedTable::Unresolved(_) => ColumnResolution::Unresolved,
+            ReferencedTable::Unresolved => ColumnResolution::Unresolved,
         }
-    }
-
-    /// Resolve a column ref whose qualifier names an aliased join against the columns of the join
-    fn resolve_join_alias_column(
-        &mut self,
-        state: &mut AnalysisState,
-        expr: ExprId,
-        scope: ScopeId,
-        join: &ScopeJoin,
-        column_name: &str,
-    ) -> Lookup {
-        let candidates = self.join_alias_candidates(state, scope, join, column_name);
-        let Some(s) = state.out.scope(scope) else { return Lookup::Missing };
-        let inner: Vec<ScopeSource> = s
-            .sources
-            .iter()
-            .filter(|source| is_within(state.ast, source.ast_node_id, join.ast_node_id))
-            .cloned()
-            .collect();
-        self.bind_qualified_column(state, expr, candidates, &inner, column_name)
     }
 
     /// Look up a column ref with more than two names as a column of a schema-qualified table, `s.t.a` or `d.s.t.a`.
@@ -1400,7 +1353,8 @@ impl NameResolutionPass {
                 return lookup;
             }
             if let Some(join) = hiding.iter().find(|join| join.name == alias) {
-                return self.resolve_join_alias_column(state, expr, target, join, &column_name);
+                let candidates = self.join_alias_candidates(state, target, join, &column_name);
+                return self.bind_qualified_column(state, expr, candidates, &column_name);
             }
             let Some(scope) = state.out.scope(target) else { return Lookup::Missing };
             let sources: Vec<ScopeSource> = scope
@@ -1553,16 +1507,18 @@ impl NameResolutionPass {
                 .and_then(Expression::column_ref)
                 .filter(|c| c.resolved.is_resolved())
                 .map(|c| (c.resolved, c.resolved_source)),
-            ScopeColumnSource::Computed => None,
+            ScopeColumnSource::Computed { .. } => None,
         };
         if let (Some((l, l_source)), Some((r, r_source))) = (column(left), column(right)) {
             return l == r && (l_source.is_none() || r_source.is_none() || l_source == r_source);
         }
-        let text = |c: &ScopeColumn| match c.source {
-            ScopeColumnSource::Expression(expr) => {
-                state.out.expression(expr).and_then(|e| e.location).map(|location| state.text_at(location))
-            }
-            _ => None,
+        let text = |c: &ScopeColumn| {
+            let node_id = match c.source {
+                ScopeColumnSource::Expression(expr) => state.out.expression(expr).map(|e| e.ast_node_id),
+                ScopeColumnSource::Computed { ast_node_id } => ast_node_id,
+                ScopeColumnSource::TableColumn(_) => None,
+            };
+            node_id.and_then(|id| state.node(id)).map(|node| state.text_at(*node.symbol_span()))
         };
         text(left).is_some_and(|l| Some(l) == text(right))
     }
@@ -1736,7 +1692,7 @@ impl NameResolutionPass {
 
     /// Resolve the unqualified column refs that name no column, but a FROM item, as the whole row of the FROM item, as
     /// in PostgreSQL: `select t from t`. A column of the name wins, also one of a parent scope. A FROM item with an
-    /// unknown schema may have the column, its column is inferred.
+    /// unknown schema may have the column.
     fn resolve_whole_rows(&mut self, state: &mut AnalysisState, scope: ScopeId) {
         let Some(exprs) = state.out.scope(scope).map(|s| s.expressions.clone()) else { return };
         for expr in exprs {
@@ -1755,7 +1711,7 @@ impl NameResolutionPass {
             let name = column_ref.column_name.column_name.clone();
             let visibility = Self::visibility(state, scope, expr);
             let source = Self::lookup_source_in_scope_chain(state, scope, &name.text, node_id, visibility)
-                .filter(|source| !source.table.is_unresolved_relation())
+                .filter(|source| !matches!(source.table, ReferencedTable::Unresolved))
                 .map(|source| source.ast_node_id);
             let Some(source) = source else { continue };
             if let Some(column_ref) = state.out.expression_mut(expr).and_then(Expression::column_ref_mut) {
@@ -1808,7 +1764,7 @@ impl NameResolutionPass {
                 column_ref.column_name = qualified;
             }
             // The qualifier names a FROM item that the column ref doesn't see, as in PostgreSQL the column ref is an
-            // error and its column is not inferred
+            // error
             if let Some(message) =
                 Self::invalid_from_clause_reference(state, scope, &qualifier.text, node_id, visibility)
             {
@@ -1818,149 +1774,9 @@ impl NameResolutionPass {
                     node_id,
                     message,
                 );
-                self.finished_column_refs.insert(expr, FinishedColumnRef::Bound(None));
+                self.finished_column_refs.insert(expr, FinishedColumnRef::Bound);
             }
         }
-    }
-
-    /// Associate still-unresolved column refs with unresolved tables in scope
-    fn associate_unresolved_columns(&self, state: &mut AnalysisState, scope: ScopeId) {
-        let Some(s) = state.out.scope(scope) else { return };
-        // The unresolved relations of this scope in FROM order
-        let local_unresolved: Vec<(u32, InferenceCandidate)> = s
-            .sources
-            .iter()
-            .filter_map(|source| match &source.table {
-                ReferencedTable::Unresolved(rel) => Some((
-                    source.ast_node_id,
-                    InferenceCandidate { table_name: rel.table_name.clone(), table_ref: rel.table_ref },
-                )),
-                _ => None,
-            })
-            .collect();
-
-        for expr in s.expressions.clone() {
-            let Some(expression) = state.out.expression(expr) else { continue };
-            let Some(column_ref) = expression.column_ref() else { continue };
-            if column_ref.resolved.is_resolved() || column_ref.inferred.is_some() {
-                continue;
-            }
-            let column_name = column_ref.column_name.column_name.clone();
-            let bound = match self.finished_column_refs.get(&expr) {
-                Some(FinishedColumnRef::Bound(owner)) => Some(owner),
-                _ => None,
-            };
-            let constraint = match &column_ref.column_name.table_alias {
-                // The qualifier names a FROM item without the column, or the column is written to a target without it,
-                // the column belongs to an unresolved one
-                _ if bound.is_some() => {
-                    let Some(Some(owner)) = bound else { continue };
-                    InferenceConstraint {
-                        kind: InferenceConstraintKind::Forced,
-                        expression_id: Some(expression.expression_id),
-                        column_name,
-                        candidates: vec![owner.clone()],
-                    }
-                }
-                // Alias-qualified, the owner is pinned to whatever the alias refers to
-                Some(alias) => {
-                    let Some(ReferencedTable::Unresolved(rel)) = Self::lookup_source_in_scope_chain(
-                        state,
-                        scope,
-                        &alias.text,
-                        expression.ast_node_id,
-                        Self::visibility(state, scope, expr),
-                    )
-                    .map(|s| &s.table) else {
-                        continue;
-                    };
-                    InferenceConstraint {
-                        kind: InferenceConstraintKind::Forced,
-                        expression_id: Some(expression.expression_id),
-                        column_name,
-                        candidates: vec![InferenceCandidate {
-                            table_name: rel.table_name.clone(),
-                            table_ref: rel.table_ref,
-                        }],
-                    }
-                }
-                // Unqualified, the candidates are the unresolved tables in scope that the column ref sees
-                None => {
-                    let visibility = Self::visibility(state, scope, expr);
-                    let mut candidates: Vec<(u32, InferenceCandidate)> = local_unresolved
-                        .iter()
-                        .filter(|(node_id, _)| visibility.sees_node(state.ast, *node_id))
-                        .cloned()
-                        .collect();
-                    if candidates.is_empty() {
-                        continue;
-                    }
-                    // A USING column of a join is the column of its first input, all inputs have it
-                    let nodes: Vec<u32> = candidates.iter().map(|(node_id, _)| *node_id).collect();
-                    if let Some(first) = self.using_join_first_input(state, scope, &nodes, &column_name.text) {
-                        candidates.retain(|(node_id, _)| is_within(state.ast, *node_id, first));
-                    }
-                    let candidates: Vec<InferenceCandidate> =
-                        candidates.into_iter().map(|(_, candidate)| candidate).collect();
-                    InferenceConstraint {
-                        kind: if candidates.len() == 1 {
-                            InferenceConstraintKind::Forced
-                        } else {
-                            InferenceConstraintKind::Disjunctive
-                        },
-                        expression_id: Some(expression.expression_id),
-                        column_name,
-                        candidates,
-                    }
-                }
-            };
-            state.out.inference_constraints.push(constraint);
-        }
-        self.associate_using_columns(state, scope);
-    }
-
-    /// The USING columns of a join are columns of both of its inputs: an input without a FROM item that has the column
-    /// gives it to its unresolved FROM items, to the one or to one of them
-    fn associate_using_columns(&self, state: &mut AnalysisState, scope: ScopeId) {
-        let (Some(s), Some(joins)) = (state.out.scope(scope), self.using_joins.get(&scope)) else { return };
-        let mut constraints = Vec::new();
-        for join in joins {
-            let Some(using) = &join.using else { continue };
-            let [inputs] =
-                state.node(join.ast_node_id).map_or([None], |n| attrs!(state.children(n), [K::SQL_JOIN_INPUT]));
-            for input in inputs.map(|i| state.children(i)).unwrap_or_default() {
-                let input = state.node_id(input);
-                let sources: Vec<&ScopeSource> =
-                    s.sources.iter().filter(|source| is_within(state.ast, source.ast_node_id, input)).collect();
-                for column in using {
-                    if sources.iter().any(|source| Self::resolve_column(state, source, &column.text).is_resolved()) {
-                        continue;
-                    }
-                    let candidates: Vec<InferenceCandidate> = sources
-                        .iter()
-                        .filter_map(|source| match &source.table {
-                            ReferencedTable::Unresolved(rel) => Some(InferenceCandidate {
-                                table_name: rel.table_name.clone(),
-                                table_ref: rel.table_ref,
-                            }),
-                            _ => None,
-                        })
-                        .collect();
-                    let kind = match candidates.len() {
-                        0 => continue,
-                        1 => InferenceConstraintKind::Forced,
-                        _ => InferenceConstraintKind::Disjunctive,
-                    };
-                    constraints.push(InferenceConstraint {
-                        kind,
-                        expression_id: None,
-                        column_name: column.clone(),
-                        candidates,
-                    });
-                }
-            }
-        }
-        state.out.inference_constraints.extend(constraints);
     }
 
     /// The columns of a FROM item, as a star forwards them
@@ -1981,7 +1797,7 @@ impl NameResolutionPass {
                 None => Vec::new(),
             },
             // An unresolved relation has an unknown schema
-            ReferencedTable::Unresolved(_) => Vec::new(),
+            ReferencedTable::Unresolved => Vec::new(),
             ReferencedTable::Cte(loc) => {
                 match state.out.scope(loc.scope).and_then(|s| s.cte_definitions.at(loc.index as usize)) {
                     Some(cte) => {
@@ -2127,11 +1943,12 @@ impl NameResolutionPass {
         // The columns of VALUES are unnamed, aliases of a derived table can name them
         if let Some(row) = values.and_then(|v| state.children(v).first()).filter(|r| r.node_type() == NodeType::ARRAY) {
             for value in state.children(row) {
+                let value = state.node_id(value);
                 columns.push(ScopeColumn {
                     column_name: state.empty_name(),
-                    source: match state.expression_of(state.node_id(value)) {
+                    source: match state.expression_of(value) {
                         Some(expr) => ScopeColumnSource::Expression(expr),
-                        None => ScopeColumnSource::Computed,
+                        None => ScopeColumnSource::Computed { ast_node_id: Some(value) },
                     },
                 });
             }
@@ -2172,20 +1989,16 @@ impl NameResolutionPass {
                 }
                 continue;
             }
-            let mut expr = rt.expression_id;
-            if let (None, Some(rt_node)) = (expr, state.node(rt.ast_node_id)) {
-                let [value] = attrs!(state.children(rt_node), [K::SQL_RESULT_TARGET_VALUE]);
-                if let Some(value) = value {
-                    expr = state.expression_of(state.node_id(value));
-                    rt.expression_id = expr;
-                }
-            }
+            let [value] =
+                state.node(rt.ast_node_id).map_or([None], |n| attrs!(state.children(n), [K::SQL_RESULT_TARGET_VALUE]));
+            let value = value.map(|value| state.node_id(value));
+            rt.expression_id = rt.expression_id.or_else(|| state.expression_of(value?));
             columns.push(ScopeColumn {
                 column_name: rt.column_name.clone().unwrap_or_else(|| state.empty_name()),
                 // Computed columns keep their position for column aliases
-                source: match expr {
+                source: match rt.expression_id {
                     Some(expr) => ScopeColumnSource::Expression(expr),
-                    None => ScopeColumnSource::Computed,
+                    None => ScopeColumnSource::Computed { ast_node_id: value },
                 },
             });
         }
@@ -2243,11 +2056,6 @@ impl NameResolutionPass {
         }
         for table in pending {
             self.derive_table(state, &table);
-        }
-
-        // Pass 3: associate the remaining unresolved columns with unresolved tables, in scope order
-        for scope in 0..state.out.name_scopes.len() {
-            self.associate_unresolved_columns(state, scope as ScopeId);
         }
     }
 
@@ -2406,7 +2214,6 @@ impl NameResolutionPass {
                         resolved: ColumnResolution::Unresolved,
                         resolved_source: None,
                         resolved_ids: None,
-                        inferred: None,
                     };
                     let expr =
                         state.add_expression(node_id, *node.symbol_span(), ExpressionInner::ColumnRef(column_ref));
@@ -2988,7 +2795,6 @@ impl NameResolutionPass {
             resolved: ColumnResolution::Unresolved,
             resolved_source: None,
             resolved_ids: None,
-            inferred: None,
         };
         let expr = state.add_expression(column_node_id, *column.symbol_span(), ExpressionInner::ColumnRef(column_ref));
         state.set_expression_of(column_node_id, expr);
@@ -2997,7 +2803,7 @@ impl NameResolutionPass {
     }
 
     /// Bind a column that UPDATE or MERGE writes to the target table. A target without the column binds it all the
-    /// same, the column of a target that the catalog doesn't know is inferred.
+    /// same.
     fn resolve_assignment_target(&mut self, state: &mut AnalysisState, expr: ExprId, scope: ScopeId, target: u32) {
         let source = state.out.scope(scope).and_then(|s| s.sources.iter().find(|s| s.ast_node_id == target)).cloned();
         let Some(column_ref) = state.out.expression(expr).and_then(Expression::column_ref) else { return };
@@ -3007,7 +2813,7 @@ impl NameResolutionPass {
                 self.resolve_qualified_column(state, expr, &[source], &column_name);
             }
             None => {
-                self.finished_column_refs.insert(expr, FinishedColumnRef::Bound(None));
+                self.finished_column_refs.insert(expr, FinishedColumnRef::Bound);
             }
         }
     }
@@ -3097,7 +2903,8 @@ impl NameResolutionPass {
                 if !column_name.text.is_empty() {
                     s.output_columns_by_name.entry(column_name.text.clone()).or_insert(s.output_columns.len());
                 }
-                s.output_columns.push(ScopeColumn { column_name, source: ScopeColumnSource::Computed });
+                s.output_columns
+                    .push(ScopeColumn { column_name, source: ScopeColumnSource::Computed { ast_node_id: None } });
             }
         }
         node_state.derived_tables.push(ScopeSource {
@@ -3170,7 +2977,7 @@ impl NameResolutionPass {
         self.publish_join_columns(state);
 
         // Assign statement ids. The objects are not ordered by their AST nodes: every morsel of the scan adds the
-        // column refs, then the function calls, then the constants, so every node looks up its statement
+        // column refs, then the function calls, so every node looks up its statement
         if !state.parsed.statements.is_empty() {
             let statements = &state.parsed.statements;
             let assign = |nodes: &mut dyn Iterator<Item = (u32, &mut Option<u32>)>| {
@@ -3210,8 +3017,6 @@ impl NameResolutionPass {
         // Index the columns of the table declarations
         state.entry_mut().index_table_columns();
 
-        // Solve the schema-inference constraints
-        Self::run_schema_inference(state);
         Self::resolve_insert_target_columns(state);
         Self::compute_resolved_column_ids(state);
     }
@@ -3262,7 +3067,7 @@ impl NameResolutionPass {
                     let column = state.out.scope(scope)?.output_columns.get(column as usize)?;
                     match column.source {
                         ScopeColumnSource::TableColumn(loc) => return Some(loc),
-                        ScopeColumnSource::Computed => return None,
+                        ScopeColumnSource::Computed { .. } => return None,
                         ScopeColumnSource::Expression(expr) => {
                             current = state.out.expression(expr).and_then(Expression::column_ref)?.resolved;
                         }
@@ -3292,149 +3097,5 @@ impl NameResolutionPass {
                 column_ref.resolved_ids = ids;
             }
         }
-    }
-
-    /// Solve the schema-inference constraints into inferred table schemas
-    fn run_schema_inference(state: &mut AnalysisState) {
-        let constraints = std::mem::take(&mut state.out.inference_constraints);
-        if constraints.is_empty() {
-            return;
-        }
-        let out = &mut state.out;
-
-        fn get_or_create_schema(out: &mut super::AnalyzedScript, table_name: &QualifiedTableName) -> usize {
-            let key = table_name.key();
-            if let Some(&i) = out.inferred_table_schemas_by_name.get(&key) {
-                return i;
-            }
-            out.inferred_table_schemas.push(InferredTableSchema {
-                table_name: table_name.clone(),
-                confidence: InferenceConfidence::None,
-                columns: Vec::new(),
-                columns_by_name: HashMap::default(),
-            });
-            let i = out.inferred_table_schemas.len() - 1;
-            out.inferred_table_schemas_by_name.insert(key, i);
-            i
-        }
-        fn add_column(schema: &mut InferredTableSchema, column: &Name, confidence: InferenceConfidence) -> usize {
-            if let Some(&i) = schema.columns_by_name.get(&column.text) {
-                if let Some(c) = schema.columns.get_mut(i) {
-                    c.confidence = c.confidence.max(confidence);
-                }
-                schema.confidence = schema.confidence.max(confidence);
-                return i;
-            }
-            let i = schema.columns.len();
-            schema.columns_by_name.insert(column.text.clone(), i);
-            schema.columns.push(InferredColumn {
-                column_name: column.clone(),
-                confidence,
-                candidate_table_names: Vec::new(),
-            });
-            schema.confidence = schema.confidence.max(confidence);
-            i
-        }
-        let has_confident_column = |out: &super::AnalyzedScript, table_name: &QualifiedTableName, column: &str| {
-            let schema = out
-                .inferred_table_schemas_by_name
-                .get(&table_name.key())
-                .and_then(|&i| out.inferred_table_schemas.get(i));
-            let Some(schema) = schema else { return false };
-            let column = schema.columns_by_name.get(column).and_then(|&c| schema.columns.get(c));
-            column.is_some_and(|c| c.confidence == InferenceConfidence::Confident)
-        };
-        let write_owner =
-            |out: &mut super::AnalyzedScript, expr: Option<u32>, owner: &InferenceCandidate, confidence| {
-                let expr = expr.and_then(|expr| out.expressions.get_mut(expr as usize));
-                if let Some(column_ref) = expr.and_then(|e| e.column_ref_mut()) {
-                    column_ref.inferred = Some(InferredOwner {
-                        table_ref: owner.table_ref,
-                        table_name: owner.table_name.clone(),
-                        confidence,
-                    });
-                }
-            };
-
-        let mut resolved = vec![false; constraints.len()];
-
-        // Step 1: seed the forced constraints
-        for (c, is_resolved) in constraints.iter().zip(resolved.iter_mut()) {
-            if c.kind != InferenceConstraintKind::Forced {
-                continue;
-            }
-            let Some(candidate) = c.candidates.first() else { continue };
-            let schema = get_or_create_schema(out, &candidate.table_name);
-            if let Some(schema) = out.inferred_table_schemas.get_mut(schema) {
-                add_column(schema, &c.column_name, InferenceConfidence::Confident);
-            }
-            write_owner(out, c.expression_id, candidate, InferenceConfidence::Confident);
-            *is_resolved = true;
-        }
-
-        // Step 2: propagate over disjunctive constraints to a fixpoint. A disjunction is explained
-        // when exactly one candidate confidently owns its column.
-        let mut changed = true;
-        while changed {
-            changed = false;
-            for (c, is_resolved) in constraints.iter().zip(resolved.iter_mut()) {
-                if *is_resolved || c.kind != InferenceConstraintKind::Disjunctive {
-                    continue;
-                }
-                let owners: Vec<&InferenceCandidate> = c
-                    .candidates
-                    .iter()
-                    .filter(|candidate| has_confident_column(out, &candidate.table_name, &c.column_name.text))
-                    .collect();
-                let Some(&owner) = owners.first() else { continue };
-                // Several owners make the use ambiguous, record a best guess
-                let confidence =
-                    if owners.len() == 1 { InferenceConfidence::Confident } else { InferenceConfidence::Candidate };
-                write_owner(out, c.expression_id, owner, confidence);
-                *is_resolved = true;
-                changed = true;
-            }
-        }
-
-        // Step 3: assign the residual disjunctions to the candidate with the most inferred columns
-        for (c, is_resolved) in constraints.iter().zip(resolved.iter_mut()) {
-            if *is_resolved || c.kind != InferenceConstraintKind::Disjunctive {
-                continue;
-            }
-            if c.candidates.is_empty() || c.candidates.len() > MAX_TABLE_REF_AMBIGUITY {
-                *is_resolved = true;
-                continue;
-            }
-            let mut best = 0;
-            let mut best_columns = 0;
-            for (ci, candidate) in c.candidates.iter().enumerate() {
-                let n = out
-                    .inferred_table_schemas_by_name
-                    .get(&candidate.table_name.key())
-                    .and_then(|&s| out.inferred_table_schemas.get(s))
-                    .map_or(0, |s| s.columns.len());
-                if n > best_columns {
-                    best_columns = n;
-                    best = ci;
-                }
-            }
-            let Some(best_candidate) = c.candidates.get(best) else { continue };
-            let schema = get_or_create_schema(out, &best_candidate.table_name);
-            if let Some(schema) = out.inferred_table_schemas.get_mut(schema) {
-                let column = add_column(schema, &c.column_name, InferenceConfidence::Candidate);
-                if let Some(column) = schema.columns.get_mut(column) {
-                    // Several uses of the column name the same other tables once
-                    for (ci, candidate) in c.candidates.iter().enumerate() {
-                        let key = candidate.table_name.key();
-                        if ci != best && !column.candidate_table_names.iter().any(|n| n.key() == key) {
-                            column.candidate_table_names.push(candidate.table_name.clone());
-                        }
-                    }
-                }
-            }
-            write_owner(out, c.expression_id, best_candidate, InferenceConfidence::Candidate);
-            *is_resolved = true;
-        }
-        state.out.inference_constraints = constraints;
     }
 }

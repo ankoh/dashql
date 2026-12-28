@@ -1,35 +1,6 @@
 analyzer-snapshots:
-  # Constant arithmetic folds into binary expression constants
-  - name: const_arithmetic
-    script:
-      input: select 1 + 2, 3 - 1, 2 * 3, 6 / 2, 7 % 3, 5 ^ 2
-
-  # Constant comparisons are constant expressions
-  - name: const_comparisons
-    script:
-      input: select 1 = 1, 1 <> 2, 1 < 2, 1 <= 2, 3 > 2, 3 >= 2
-
-  # An expression with a column is not constant
-  - name: const_mixed_not_constant
-    catalog:
-      script:
-        input: |-
-          create table t (a int, b int); create table u (a int, c int);
-    script:
-      input: select a + 1, 2 * 3, b = 2 from t where a < 5 + 5
-
-  # Unary minus and nested constants
-  - name: const_unary_and_nested
-    script:
-      input: select -1, -(2 + 3), (1 + 2) * (3 + 4)
-
-  # Interval casts with a precision and type
-  - name: const_interval_precision
-    script:
-      input: select interval '1' day, interval '1 2' day to hour, interval(3) '4' second, interval '1' year to month
-
-  # Functions of constants are constant, functions of columns are not
-  - name: const_function_calls
+  # Nested function calls, with literals and with a column
+  - name: func_nested_calls
     catalog:
       script:
         input: |-
@@ -37,8 +8,8 @@ analyzer-snapshots:
     script:
       input: select now(), upper('a'), lower(upper('b')), length(a), coalesce(1, 2) from t
 
-  # Functions with modifiers are not constants
-  - name: const_function_modifiers
+  # Functions with modifiers
+  - name: func_modifiers
     catalog:
       script:
         input: |-
@@ -95,24 +66,13 @@ analyzer-snapshots:
         -- @end
         select 1
 
-  # AND and OR of constants are binary expressions with the function UNKNOWN (see docs/design/core_quirks.md), booleans
-  # and NOT are no constants
-  - name: const_and_or_quirk
-    script:
-      input: select 1 = 1 and 2 < 3, 1 = 1 or 2 = 2, true and false, not (1 = 1)
-
-  # Casts, string concatenation, BETWEEN, IN, CASE and scalar subqueries are no constant expressions
-  - name: const_non_constant_forms
-    script:
-      input: select 1::int, cast(1 as int), 'a' || 'b', 1 between 0 and 2, 1 in (1, 2), case when 1 = 1 then 2 end, (select 1)
-
-  # Known functions without arguments are constant, but no constant roots
-  - name: const_known_functions_without_args
+  # Known functions without arguments
+  - name: func_known_functions_without_args
     script:
       input: select current_time, localtime, localtimestamp, current_role, session_user, user, current_catalog, current_schema
 
   # Known functions with a special syntax and a precision
-  - name: const_known_functions_special
+  - name: func_known_functions_special
     script:
       input: select try_cast('1' as int), collation for ('a'), current_time(3), localtimestamp(2)
 

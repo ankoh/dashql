@@ -1,66 +1,66 @@
 analyzer-snapshots:
-  # Alias-qualified columns against two unresolved tables -> confident per-table schemas
+  # Alias-qualified columns against two unresolved tables
   - name: alias_pinned
     script:
       input: select f.x, f.y, g.z from foo f, bar g
-  # Join predicate forces the join key onto both unresolved tables
+  # A join predicate with the columns of two unresolved tables
   - name: alias_pinned_join
     script:
       input: select f.x, f.y, g.z from foo f, bar g where f.id = g.id
-  # Single unresolved table, unqualified columns -> confident
+  # Single unresolved table, unqualified columns
   - name: single_table_unqualified
     script:
       input: select a, b, c from foo
-  # Two unresolved tables, an unqualified column owned by neither yet -> candidate
-  - name: two_tables_unqualified_candidate
+  # Two unresolved tables, an unqualified column of either
+  - name: two_tables_unqualified
     script:
       input: select x from foo f, bar g
-  # An unqualified column whose owner is forced by a qualified use of the same column
-  - name: unqualified_resolved_by_qualified_peer
+  # An unqualified column next to a qualified one
+  - name: unqualified_next_to_qualified
     script:
       input: select f.id, name from foo f, bar g where f.id = 1
-  # The same unresolved table used across two statements merges into one schema
-  - name: cross_statement_merge
+  # The same unresolved table used across two statements
+  - name: cross_statement
     script:
       input: |-
         select f.a from foo f;
         select g.b from foo g
-  # A table created later in the script is unknown to the statements before it, they infer its columns
-  - name: created_later_inferred
+  # A table created later in the script is unknown to the statements before it
+  - name: created_later
     script:
       input: |-
         select f.x from foo f;
         create table foo(x int)
-  # A CTE in scope is never inferred
-  - name: cte_not_inferred
+  # A CTE in scope is no unresolved table
+  - name: cte
     script:
       input: with cte as (select 1 as x) select c.x from cte c
-  # Self-join with distinct aliases against the same unresolved table merges into one schema
+  # Self-join with distinct aliases of the same unresolved table
   - name: self_join_distinct_aliases
     script:
       input: select a.x, b.y from foo a, foo b where a.id = b.id
-  # Duplicate alias over two unresolved tables (error input) must not list a table as its own candidate
+  # Duplicate alias over two unresolved tables (error input)
   - name: duplicate_alias_two_unresolved
     script:
       input: select x from foo f, bar f
-  # Cross-statement: a candidate column in one statement is forced confident by a qualified use in another
-  - name: cross_statement_candidate_then_confident
+  # Cross-statement: a column is unqualified in one statement and qualified in another
+  - name: cross_statement_unqualified_then_qualified
     script:
       input: |-
         select name from foo f, bar g;
         select f.name from foo f
 
-  # Unresolved tables of different schemas infer different schemas
+  # Unresolved tables of one name in different schemas
   - name: schema_qualified_unresolved
     script:
       input: select m1.x, m2.y, m3.z from s1.missing m1, s2.missing m2, missing m3
 
-  # Every branch of a set operation infers the columns of its own FROM items
+  # Every branch of a set operation has its own FROM items
   - name: set_operation_branches
     script:
       input: select x from missing union select y from missing2
 
-  # A USING column is a column of both inputs of the join, an unqualified reference reads the first one
+  # A USING column is a column of both inputs of the join
   - name: using_column_of_both_tables
     script:
       input: select id, l, r from m1 join m2 using (id)

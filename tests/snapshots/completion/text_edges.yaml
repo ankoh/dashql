@@ -699,10 +699,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: literal/string, is-const: true, text: "$$ na $$"}
-      constants:
-        - {expression: 0, text: "$$ na $$"}
     cursor:
       search:
         text: 'na'

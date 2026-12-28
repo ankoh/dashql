@@ -46,10 +46,6 @@ entry when you find another one. The headings name where the behavior lives.
 
 ## Analyzer (`packages/dashql-core/src/analyzer/`)
 
-- **`AND`/`OR` over constants become binary expressions with function `UNKNOWN`**, because
-  `binary_function` (`constants.rs`) has no mapping for them.
-- **Function calls without arguments are constant but never constant roots.** Only calls with
-  arguments are added to the constant list.
 - **Unreadable qualified function names fail the analysis** with the error "bad optional access"
   (`function_calls.rs`).
 - **Root scopes iterate in insertion order, and erasing moves the last element into the hole**

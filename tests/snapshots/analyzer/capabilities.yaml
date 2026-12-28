@@ -47,20 +47,14 @@ analyzer-snapshots:
       errors:
         - {type: DISABLED_CAPABILITY, severity: WARNING, message: '@flow is not available here, the tag is ignored', text: "flow"}
         - {type: DISABLED_CAPABILITY, severity: WARNING, message: '@flow is not available here, the tag is ignored', text: "flow"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, statement-id: 1, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           columns:
-            - {name: a, expression: 0}
+            - {name: a, computed: true}
           text: "select 1 as a"
         - scope-id: 1
           columns:
-            - {name: b, expression: 1}
+            - {name: b, computed: true}
           text: "select 2 as b"
       visualizations:
         - statement-id: 0
@@ -113,8 +107,3 @@ analyzer-snapshots:
       caption:
         statement-id: 0
         title: Sums the amounts.
-      inferred-tables:
-        - name: t
-          confidence: confident
-          columns:
-            - {name: amount, confidence: confident}

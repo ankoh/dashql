@@ -638,9 +638,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "foo"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "foo", text: "a"}
-        - {id: 1, type: literal/string, is-const: true, text: "'x and b"}
-      constants:
-        - {expression: 1, text: "'x and b"}
     cursor:
       search:
         text: 'and b'

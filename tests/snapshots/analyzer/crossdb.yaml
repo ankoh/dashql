@@ -55,11 +55,6 @@ analyzer-snapshots:
             - {name: c, table-column: "257.65537.1:1.0"}
             - {name: d, table-column: "257.65537.1:1.1"}
           text: "select * f..re x.a = c"
-      inferred-tables:
-        - name: db1.schema1.a
-          confidence: confident
-          columns:
-            - {name: a, confidence: confident}
 
   - name: cross_2_entries_implicit
     catalog:
@@ -82,12 +77,6 @@ analyzer-snapshots:
             - {type: unresolved, name: a, text: "db1.schema1.A"}
             - {type: unresolved, name: b, text: "db2.schema2.B"}
           text: "select * f..here a = c"
-      inferred-tables:
-        - name: db1.schema1.a
-          confidence: candidate
-          columns:
-            - {name: a, confidence: candidate, candidates: [db2.schema2.b]}
-            - {name: c, confidence: candidate, candidates: [db2.schema2.b]}
 
   - name: cross_2_entries_explicit
     catalog:
@@ -113,11 +102,6 @@ analyzer-snapshots:
             - {name: a, table-column: "256.65536.1:0.0"}
             - {name: b, table-column: "256.65536.1:0.1"}
           text: "select * f..here a = c"
-      inferred-tables:
-        - name: db2.schema2.b
-          confidence: confident
-          columns:
-            - {name: c, confidence: confident}
 
   - name: cross_first_schema_wins
     catalog:
@@ -136,11 +120,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "db1.schema1.A", statement-id: 0, text: "a"}
         - {id: 1, type: colref/unresolved, statement-id: 1, text: "c"}
-        - {id: 2, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-        - {id: 3, type: literal/integer, is-const: true, statement-id: 1, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:

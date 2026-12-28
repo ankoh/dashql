@@ -257,16 +257,12 @@ analyzer-snapshots:
         - {type: DUPLICATE_TABLE_ALIAS, message: duplicate table alias s, text: "(select 1) s"}
       table-refs:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t as s"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "(select 1)"
         - scope-id: 1
           sources:
@@ -356,9 +352,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/local, scope: 0, column: 0, source: "(select a .. from t) s", text: "s.n"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -389,9 +382,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/local, scope: 0, column: 0, source: "(select a ..om t) s(p)", text: "s.p"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -498,22 +488,13 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/local, scope: 0, column: 0, source: "(values (1..)) r(k, l)", text: "r.k"}
         - {id: 1, type: colref/local, scope: 0, column: 1, source: "(values (1..)) r(k, l)", text: "r.l"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-        - {id: 3, type: literal/integer, is-const: true, text: "2"}
-        - {id: 4, type: literal/integer, is-const: true, text: "3"}
-        - {id: 5, type: literal/integer, is-const: true, text: "4"}
-      constants:
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "2"}
-        - {expression: 4, text: "3"}
-        - {expression: 5, text: "4"}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           columns:
-            - {name: '?', expression: 2}
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
+            - {name: '?', computed: true}
           text: "(values (1..), (3, 4))"
         - scope-id: 1
           sources:
@@ -532,26 +513,20 @@ analyzer-snapshots:
       input: select * from (values (1, 2)) r
       catalog-id: 2
       errors: []
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-        - {id: 1, type: literal/integer, is-const: true, text: "2"}
-      constants:
-        - {expression: 0, text: "1"}
-        - {expression: 1, text: "2"}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           columns:
-            - {name: '?', expression: 0}
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
+            - {name: '?', computed: true}
           text: "(values (1, 2))"
         - scope-id: 1
           sources:
             - {type: subquery, name: r, scope: 0, text: "(values (1, 2)) r"}
           columns:
-            - {name: '?', expression: 0}
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
+            - {name: '?', computed: true}
           text: "select * f.. (1, 2)) r"
 
   - name: cte_column_aliases_overridden
@@ -634,16 +609,13 @@ analyzer-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:1.1", source: "u", text: "u.c"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "t.b"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           sources:
             - {type: table, name: u, text: "u"}
           columns:
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
           text: "(select 1 ..u.c = t.b)"
         - scope-id: 1
           sources:
@@ -701,25 +673,20 @@ analyzer-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:2.1", source: "v", text: "v.x"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "t.b"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
-        - {expression: 4, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           sources:
             - {type: table, name: v, text: "v"}
           columns:
-            - {name: '?', expression: 4}
+            - {name: '?', computed: true}
           text: "(select 1 ..v.x = t.b)"
         - scope-id: 1
           parent: 2
           sources:
             - {type: table, name: u, text: "u"}
           columns:
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
           text: "(select 1 ...x = t.b))"
         - scope-id: 2
           sources:
@@ -774,9 +741,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "a"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -790,7 +754,7 @@ analyzer-snapshots:
           sources:
             - {type: table, name: t, text: "t"}
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "select 1 f.., u as u2)"
 
   - name: derived_no_sibling_correlation
@@ -1392,9 +1356,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 1, type: colref/local, scope: 0, column: 0, text: "n"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -1439,9 +1400,6 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
         - {id: 1, type: colref/unresolved, text: "n"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -1638,11 +1596,6 @@ analyzer-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "c", text: "c.q"}
-        - {id: 3, type: literal/integer, is-const: true, text: "0"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "0"}
-        - {expression: 4, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -1676,18 +1629,11 @@ analyzer-snapshots:
         - {id: 0, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
         - {id: 1, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
         - {id: 2, type: colref/local, scope: 2, column: 0, source: "r", text: "n"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-        - {id: 4, type: literal/integer, is-const: true, text: "1"}
-        - {id: 5, type: literal/integer, is-const: true, text: "3"}
-      constants:
-        - {expression: 3, text: "1"}
-        - {expression: 4, text: "1"}
-        - {expression: 5, text: "3"}
       name-scopes:
         - scope-id: 0
           parent: 2
           columns:
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
           text: "select 1"
         - scope-id: 1
           parent: 2
@@ -1700,7 +1646,7 @@ analyzer-snapshots:
           parent: 3
           parent-sources: none
           columns:
-            - {name: '?', expression: 3}
+            - {name: '?', computed: true}
           text: "select 1 u..here n < 3"
         - scope-id: 3
           sources:
@@ -1709,7 +1655,7 @@ analyzer-snapshots:
             - {name: n, expression: 2}
           text: "with recur..t n from r"
 
-  - name: inference_through_derived
+  - name: unresolved_through_derived
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
@@ -1738,13 +1684,8 @@ analyzer-snapshots:
           columns:
             - {name: q, expression: 0}
           text: "select s.q..missing) s"
-      inferred-tables:
-        - name: missing
-          confidence: confident
-          columns:
-            - {name: q, confidence: confident}
 
-  - name: inference_expression_subquery
+  - name: unresolved_expression_subquery
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
@@ -1774,18 +1715,8 @@ analyzer-snapshots:
           columns:
             - {name: q, expression: 0}
           text: "select q f.. missing2)"
-      inferred-tables:
-        - name: missing2
-          confidence: confident
-          columns:
-            - {name: q, confidence: confident}
-        - name: missing
-          confidence: confident
-          columns:
-            - {name: q, confidence: confident}
-            - {name: id, confidence: confident}
 
-  - name: inference_derived_no_sibling
+  - name: unresolved_derived_no_sibling
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int);
@@ -1827,15 +1758,12 @@ analyzer-snapshots:
       expressions:
         - {id: 0, type: colref/unresolved, text: "z"}
         - {id: 1, type: colref/catalog, catalog: "256.65537.1:4.0", source: "s1.k", text: "a"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           columns:
-            - {name: z, expression: 2}
+            - {name: z, computed: true}
           text: "select 1 as z"
         - scope-id: 1
           sources:
@@ -1858,15 +1786,12 @@ analyzer-snapshots:
         - {type: name/cte, text: "k"}
       expressions:
         - {id: 0, type: colref/local, scope: 0, column: 0, source: "k", text: "z"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           parent-sources: none
           columns:
-            - {name: z, expression: 1}
+            - {name: z, computed: true}
           text: "select 1 as z"
         - scope-id: 1
           sources:
@@ -1917,16 +1842,12 @@ analyzer-snapshots:
       table-refs:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
             - {type: table, name: t, text: "t"}
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1 from t, t"
 
   - name: same_alias_of_different_schemas_is_duplicate
@@ -1942,16 +1863,12 @@ analyzer-snapshots:
       table-refs:
         - {type: name/catalog, catalog-id: "256.65537.1:4", text: "s1.k x"}
         - {type: name/catalog, catalog-id: "256.65538.1:5", text: "s2.k x"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
             - {type: table, name: x, text: "s1.k x"}
           columns:
-            - {name: '?', expression: 0}
+            - {name: '?', computed: true}
           text: "select 1 f.. x, s2.k x"
 
   - name: column_ref_schema_qualified
@@ -2013,9 +1930,6 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65537.1:4", text: "s1.k"}
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65537.1:4.1", source: "s1.k", text: "s1.k.b"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
@@ -2026,7 +1940,7 @@ analyzer-snapshots:
           sources:
             - {type: table, name: k, text: "s1.k"}
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "select 1 f..ct s1.k.b)"
 
   - name: column_ref_schema_qualified_alias_hides_table
@@ -2064,18 +1978,13 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "t.b"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           sources:
             - {type: table, name: t, text: "u t"}
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "(select 1 ..e t.b = 1)"
         - scope-id: 1
           sources:
@@ -2085,7 +1994,7 @@ analyzer-snapshots:
             - {name: b, table-column: "256.65536.1:0.1"}
           text: "select * f..e t.b = 1)"
 
-  - name: qualifier_of_unresolved_table_infers_column
+  - name: qualifier_of_unresolved_table
     catalog:
       script:
         input: create table t (a int, b int); create table u (a int, c int); create table v (id int, x int); create table w (id int, y int); create table s1.k (a int, b int); create table s2.k (c int); create table db1.s3.n (e int);
@@ -2099,18 +2008,13 @@ analyzer-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "t.b"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
-        - {expression: 2, text: "1"}
       name-scopes:
         - scope-id: 0
           parent: 1
           sources:
             - {type: unresolved, name: t, text: "unknown_tbl t"}
           columns:
-            - {name: '?', expression: 1}
+            - {name: '?', computed: true}
           text: "(select 1 ..e t.b = 1)"
         - scope-id: 1
           sources:
@@ -2119,11 +2023,6 @@ analyzer-snapshots:
             - {name: a, table-column: "256.65536.1:0.0"}
             - {name: b, table-column: "256.65536.1:0.1"}
           text: "select * f..e t.b = 1)"
-      inferred-tables:
-        - name: unknown_tbl
-          confidence: confident
-          columns:
-            - {name: b, confidence: confident}
 
   - name: create_table_column_order
     catalog:
@@ -2307,9 +2206,6 @@ analyzer-snapshots:
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", statement-id: 0, text: "b"}
         - {id: 3, type: colref/internal, catalog: "256.65536.2:0.3", source: "m as mm(w, x, y, z)", statement-id: 1, text: "z"}
         - {id: 4, type: function, name: count, statement-id: 0, text: "count(*)"}
-        - {id: 5, type: literal/integer, is-const: true, statement-id: 0, text: "1"}
-      constants:
-        - {expression: 5, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -2601,11 +2497,6 @@ analyzer-snapshots:
           sources:
             - {type: unresolved, name: unknown_tbl, text: "unknown_tbl"}
           text: "select * f.. b from t)"
-      inferred-tables:
-        - name: unknown_tbl
-          confidence: confident
-          columns:
-            - {name: a, confidence: confident}
 
   - name: create_table_as_parenthesized_select
     catalog:
@@ -2661,6 +2552,45 @@ analyzer-snapshots:
             - {name: a, expression: 1}
           text: "select a, ..order by a"
 
+  - name: order_by_duplicate_output_same_value
+    script:
+      input: select 1 as x, 1 as x from t order by x; select b + 1 as x, b + 1 as x from t order by x; select 1 as x, 2 as x from t order by x
+      catalog-id: 1
+      errors:
+        - {type: COLUMN_REF_AMBIGUOUS, message: ORDER BY x is ambiguous, text: "x"}
+      table-refs:
+        - {type: name/unresolved, statement-id: 0, text: "t"}
+        - {type: name/unresolved, statement-id: 1, text: "t"}
+        - {type: name/unresolved, statement-id: 2, text: "t"}
+      expressions:
+        - {id: 0, type: colref/local, scope: 0, column: 0, statement-id: 0, text: "x"}
+        - {id: 1, type: colref/unresolved, statement-id: 1, text: "b"}
+        - {id: 2, type: colref/unresolved, statement-id: 1, text: "b"}
+        - {id: 3, type: colref/local, scope: 1, column: 0, statement-id: 1, text: "x"}
+        - {id: 4, type: colref/unresolved, statement-id: 2, text: "x"}
+      name-scopes:
+        - scope-id: 0
+          sources:
+            - {type: unresolved, name: t, text: "t"}
+          columns:
+            - {name: x, computed: true}
+            - {name: x, computed: true}
+          text: "select 1 a..order by x"
+        - scope-id: 1
+          sources:
+            - {type: unresolved, name: t, text: "t"}
+          columns:
+            - {name: x, computed: true}
+            - {name: x, computed: true}
+          text: "select b +..order by x"
+        - scope-id: 2
+          sources:
+            - {type: unresolved, name: t, text: "t"}
+          columns:
+            - {name: x, computed: true}
+            - {name: x, computed: true}
+          text: "select 1 a..order by x"
+
   - name: order_by_duplicate_output_same_column
     catalog:
       script:
@@ -2701,9 +2631,6 @@ analyzer-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
         - {id: 2, type: colref/unresolved, text: "n"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
       name-scopes:
         - scope-id: 0
           sources:

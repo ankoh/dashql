@@ -19,9 +19,6 @@ completion-snapshots:
           returning: true
       expressions:
         - {id: 0, type: colref/unresolved, text: "na"}
-        - {id: 1, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 1, text: "1"}
     cursor:
       search:
         text: 'returning na'
@@ -83,9 +80,6 @@ completion-snapshots:
       expressions:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 1, type: colref/unresolved, text: "na"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
     cursor:
       search:
         text: 'returning na'
@@ -151,9 +145,6 @@ completion-snapshots:
         - {id: 0, type: colref/unresolved, text: "na"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "b"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 3, text: "1"}
     cursor:
       search:
         text: '= na'
@@ -345,9 +336,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
       expressions:
         - {id: 0, type: colref/unresolved, text: "na"}
-        - {id: 1, type: literal/string, is-const: true, text: "'x'"}
-      constants:
-        - {expression: 1, text: "'x'"}
     cursor:
       search:
         text: 'select na'
@@ -470,9 +458,6 @@ completion-snapshots:
         - {id: 0, type: colref/catalog, catalog: "256.65536.1:0.2", source: "t", text: "name"}
         - {id: 1, type: colref/unresolved, text: "na"}
         - {id: 2, type: function, name: string_agg, text: "string_agg..der by na)"}
-        - {id: 3, type: literal/string, is-const: true, text: "','"}
-      constants:
-        - {expression: 3, text: "','"}
     cursor:
       search:
         text: 'by na'
@@ -534,9 +519,6 @@ completion-snapshots:
       expressions:
         - {id: 0, type: colref/unresolved, text: "na"}
         - {id: 1, type: function, name: generate_series, text: "generate_s..ies(1, na)"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
     cursor:
       search:
         text: ', na'
@@ -595,10 +577,6 @@ completion-snapshots:
       errors: []
       table-refs:
         - {type: name/unresolved, text: "oth"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from oth'
@@ -651,10 +629,6 @@ completion-snapshots:
       table-refs:
         - {type: name/catalog, catalog-id: "256.65536.1:0", text: "t"}
         - {type: name/unresolved, text: "my_"}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'from my_'
@@ -712,16 +686,6 @@ completion-snapshots:
       expressions:
         - {id: 0, type: colref/unresolved, text: "x"}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "a"}
-        - {id: 2, type: literal/integer, is-const: true, text: "1"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 2, text: "1"}
-        - {expression: 3, text: "1"}
-      inferred-tables:
-        - name: fi
-          confidence: confident
-          columns:
-            - {name: x, confidence: confident}
     cursor:
       search:
         text: 'from fi'
@@ -1139,10 +1103,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
       inserts:
         - target-ref: 0
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'ret'
@@ -1342,10 +1302,6 @@ completion-snapshots:
         - {type: name/catalog, catalog-id: "256.65536.1:0", role: write, text: "t"}
       inserts:
         - target-ref: 0
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: 'upd'
@@ -1382,10 +1338,7 @@ completion-snapshots:
       catalog-id: 2
       errors: []
       expressions:
-        - {id: 0, type: function, name: percentile_cont, is-const: true, text: "percentile.._cont(0.5)"}
-        - {id: 1, type: literal/float, is-const: true, text: "0.5"}
-      constants:
-        - {expression: 0, text: "percentile.._cont(0.5)"}
+        - {id: 0, type: function, name: percentile_cont, text: "percentile.._cont(0.5)"}
     cursor:
       search:
         text: 'wit'

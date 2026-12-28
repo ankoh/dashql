@@ -581,10 +581,6 @@ completion-snapshots:
           source: "values (1)"
           columns:
             - {name: na, resolved: false}
-      expressions:
-        - {id: 0, type: literal/integer, is-const: true, text: "1"}
-      constants:
-        - {expression: 0, text: "1"}
     cursor:
       search:
         text: '(na'
@@ -795,11 +791,6 @@ completion-snapshots:
         - {id: 0, type: colref/unresolved, text: "excluded."}
         - {id: 1, type: colref/catalog, catalog: "256.65536.1:0.0", source: "t", text: "id"}
         - {id: 2, type: colref/catalog, catalog: "256.65536.1:0.1", source: "t", text: "name"}
-        - {id: 3, type: literal/integer, is-const: true, text: "1"}
-        - {id: 4, type: literal/string, is-const: true, text: "'a'"}
-      constants:
-        - {expression: 3, text: "1"}
-        - {expression: 4, text: "'a'"}
     cursor:
       search:
         text: 'excluded.'

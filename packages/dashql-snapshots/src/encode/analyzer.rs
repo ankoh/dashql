@@ -4,7 +4,6 @@ use super::visualize::{encode_dashboard_spec, encode_kpi_spec};
 use super::{encode_location_text, object_id_text, Map};
 use crate::ryml::Node;
 use crate::trim_input;
-use dashql_buffers::algebra::LiteralType;
 use dashql_buffers::parser::{Node as AstNode, SymbolSpan};
 use dashql_core::analyzer::*;
 use dashql_core::capabilities::Capabilities;
@@ -261,7 +260,6 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
                 let mut m = Map::new();
                 m.int("id", i as i64);
                 match &expr.inner {
-                    ExpressionInner::None => {}
                     ExpressionInner::ColumnRef(column_ref) => {
                         if !column_ref.resolved.is_resolved() {
                             m.plain("type", "colref/unresolved");
@@ -296,34 +294,6 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
                             }
                         }
                     }
-                    ExpressionInner::Literal(literal) => {
-                        let name = match literal.literal_type {
-                            LiteralType::NULL_ => "null",
-                            LiteralType::INTERVAL => "interval",
-                            LiteralType::INTEGER => "integer",
-                            LiteralType::FLOAT => "float",
-                            LiteralType::STRING => "string",
-                            _ => "",
-                        };
-                        m.plain("type", &format!("literal/{name}"));
-                    }
-                    ExpressionInner::Comparison(cmp) => {
-                        m.plain("type", "comparison");
-                        m.plain("op", cmp.func.variant_name().unwrap_or(""));
-                        m.int("arg-left", cmp.left_expression_id as i64);
-                        m.int("arg-right", cmp.right_expression_id as i64);
-                    }
-                    ExpressionInner::UnaryExpression(unary) => {
-                        m.plain("type", "unary");
-                        m.plain("op", unary.func.variant_name().unwrap_or(""));
-                        m.int("arg", unary.input_expression_id as i64);
-                    }
-                    ExpressionInner::BinaryExpression(binary) => {
-                        m.plain("type", "binary");
-                        m.plain("op", binary.func.variant_name().unwrap_or(""));
-                        m.int("arg-left", binary.left_expression_id as i64);
-                        m.int("arg-right", binary.right_expression_id as i64);
-                    }
                     ExpressionInner::FunctionCall(call) => {
                         m.plain("type", "function");
                         match &call.function_name {
@@ -335,12 +305,6 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
                             }
                         }
                     }
-                    ExpressionInner::ConstIntervalCast(_) => {
-                        m.plain("type", "constcast/interval");
-                    }
-                }
-                if expr.is_constant_expression {
-                    m.insert("is-const", Node::boolean(true));
                 }
                 if let Some(statement) = expr.ast_statement_id {
                     e.statement_id(&mut m, statement);
@@ -350,22 +314,6 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
             })
             .collect();
         out.insert("expressions", Node::seq(items));
-    }
-
-    // Constant expressions
-    if !script.constant_expressions.is_empty() {
-        let items = script
-            .constant_expressions
-            .iter()
-            .map(|constant| {
-                let root = &script.expressions[constant.root as usize];
-                let mut m = Map::new();
-                m.int("expression", root.expression_id as i64);
-                e.location(&mut m, root.ast_node_id, "text");
-                m.into_flow_node()
-            })
-            .collect();
-        out.insert("constants", Node::seq(items));
     }
 
     // Parameters, scalar values and tables
@@ -472,41 +420,6 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
         out.boolean("manual", true);
     }
 
-    // Inferred table schemas
-    if !script.inferred_table_schemas.is_empty() {
-        let confidence = |c: InferenceConfidence| match c {
-            InferenceConfidence::Confident => "confident",
-            InferenceConfidence::Candidate => "candidate",
-            InferenceConfidence::None => "none",
-        };
-        let items = script
-            .inferred_table_schemas
-            .iter()
-            .map(|schema| {
-                let mut m = Map::new();
-                m.plain("name", &schema.table_name.debug_string());
-                m.plain("confidence", confidence(schema.confidence));
-                let columns = schema
-                    .columns
-                    .iter()
-                    .map(|column| {
-                        let mut c = Map::new();
-                        c.plain("name", &column.column_name.text);
-                        c.plain("confidence", confidence(column.confidence));
-                        if !column.candidate_table_names.is_empty() {
-                            let candidates =
-                                column.candidate_table_names.iter().map(|n| super::plain(&n.debug_string())).collect();
-                            c.insert("candidates", Node::seq(candidates));
-                        }
-                        c.into_flow_node()
-                    })
-                    .collect();
-                m.insert("columns", Node::seq(columns));
-                m.into_node()
-            })
-            .collect();
-        out.insert("inferred-tables", Node::seq(items));
-    }
     out.into_node()
 }
 
@@ -552,7 +465,7 @@ fn encode_name_scope(e: &Encoder, catalog: &Catalog, scope: &NameScope) -> Optio
                     ReferencedTable::Table(_) => s.plain("type", "table"),
                     ReferencedTable::Cte(_) => s.plain("type", "cte"),
                     ReferencedTable::Subquery(_) => s.plain("type", "subquery"),
-                    ReferencedTable::Unresolved(_) => s.plain("type", "unresolved"),
+                    ReferencedTable::Unresolved => s.plain("type", "unresolved"),
                 };
                 if let Some(name) = &source.name {
                     s.plain("name", name);
@@ -567,7 +480,7 @@ fn encode_name_scope(e: &Encoder, catalog: &Catalog, scope: &NameScope) -> Optio
                     ReferencedTable::Subquery(child) => {
                         s.int("scope", *child as i64);
                     }
-                    ReferencedTable::Table(_) | ReferencedTable::Unresolved(_) => {}
+                    ReferencedTable::Table(_) | ReferencedTable::Unresolved => {}
                 }
                 if !source.column_aliases.is_empty() {
                     let aliases = source.column_aliases.iter().map(|a| super::plain(&a.text)).collect();
@@ -640,7 +553,7 @@ fn encode_scope_column(e: &Encoder, catalog: &Catalog, column: &ScopeColumn) -> 
         ScopeColumnSource::TableColumn(loc) => {
             c.quoted("table-column", &column_catalog_id(e, catalog, loc));
         }
-        ScopeColumnSource::Computed => {
+        ScopeColumnSource::Computed { .. } => {
             c.insert("computed", Node::boolean(true));
         }
     }
