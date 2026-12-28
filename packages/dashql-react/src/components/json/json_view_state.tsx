@@ -1,7 +1,6 @@
 import * as React from 'react';
 
 import { type JsonViewProps } from './json_view.js';
-import { ToolVisibilityStore, ToolVisibilityStateProvider } from './json_tool_state.js';
 import { useNestedExpansionReducer, NestedExpansionStateProvider } from './json_nested_state.js';
 
 export interface JsonViewerState {
@@ -29,15 +28,12 @@ export function expandedInitially(collapsed: boolean | number, level: number): b
 }
 
 export const JsonViewerStateProvider = ({ children, state }: React.PropsWithChildren<{ state: JsonViewerState }>) => {
-    const [toolStore] = React.useState(() => new ToolVisibilityStore());
     const [expands, expandsDispatch] = useNestedExpansionReducer();
     return (
         <Context.Provider value={state}>
-            <ToolVisibilityStateProvider store={toolStore}>
-                <NestedExpansionStateProvider initial={expands} dispatch={expandsDispatch}>
-                    {children}
-                </NestedExpansionStateProvider>
-            </ToolVisibilityStateProvider>
+            <NestedExpansionStateProvider initial={expands} dispatch={expandsDispatch}>
+                {children}
+            </NestedExpansionStateProvider>
         </Context.Provider>
     );
 };

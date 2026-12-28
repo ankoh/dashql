@@ -4,7 +4,6 @@ import * as styles from './json_view.module.css';
 import icons from '@akohn/dashql-svg-symbols';
 
 import { useJsonViewerState } from './json_view_state.js';
-import { useToolVisibility } from './json_tool_state.js';
 import { bigIntToString } from './json_literal.js';
 import { classNames } from '../../dom/classnames.js';
 
@@ -19,13 +18,11 @@ export interface JsonCopyButtonProps<T extends object> extends Omit<React.Button
     expandKey: string;
 }
 
+/// Copies a value, the styles show the button while the pointer is on the value
 export function JsonCopyButton<T extends object>(props: JsonCopyButtonProps<T>) {
     const { keyName, value, parentValue, expandKey, keyPath, ...other } = props;
     const { beforeCopy } = useJsonViewerState();
-    const isShowTools = useToolVisibility(expandKey);
     const [copied, setCopied] = React.useState(false);
-
-    if (!isShowTools) return null;
 
     const click = (event: React.MouseEvent<HTMLButtonElement, MouseEvent>) => {
         event.stopPropagation();

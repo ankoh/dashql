@@ -6,6 +6,21 @@ import { createRoot, type Root } from 'react-dom/client';
 
 import { JsonView } from './json_view.js';
 
+/// A script can't move the pointer: the elements under it get an attribute, and copies of the styles for `:hover` match it
+function hover(element: Element): () => void {
+    const style = document.createElement('style');
+    style.textContent = [...document.styleSheets].flatMap(sheet => [...sheet.cssRules]).map(rule => rule.cssText)
+        .filter(rule => rule.includes(':hover')).join('\n').replaceAll(':hover', '[data-hovered]');
+    document.head.appendChild(style);
+    const hovered: Element[] = [];
+    for (let e: Element | null = element; e != null; e = e.parentElement) hovered.push(e);
+    hovered.forEach(e => e.setAttribute('data-hovered', ''));
+    return () => {
+        style.remove();
+        hovered.forEach(e => e.removeAttribute('data-hovered'));
+    };
+}
+
 describe('JsonView array pagination', () => {
     let container: HTMLDivElement;
     let root: Root;
@@ -78,19 +93,22 @@ describe('JsonView array pagination', () => {
     });
 
     it('shows the copy button of hovered values only', () => {
-        act(() => root.render(<JsonView value={{ a: 1, b: 2 }} />));
-        const copyButtons = '[data-testid="json-copy-value"]';
-        expect(container.querySelectorAll(copyButtons).length).toBe(0);
+        act(() => root.render(<JsonView value={{ a: 1, nested: { b: 2 } }} />));
+        const shown = () => [...container.querySelectorAll<HTMLElement>('[data-testid="json-copy-value"]')]
+            .map(button => getComputedStyle(button).display !== 'none');
+        const [lineA, lineB] = container.querySelectorAll('[data-testid="json-entry-line"]');
+        // The buttons of the root, of `a`, of `nested` and of `b`
+        expect(shown()).toEqual([false, false, false, false]);
 
-        const [lineA, lineB] = Array.from(container.querySelectorAll('[data-testid="json-entry-line"]'));
-        expect(lineA).toBeDefined();
-        expect(lineB).toBeDefined();
-        act(() => lineA.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
-        expect(lineA.querySelector(copyButtons)).not.toBeNull();
-        expect(lineB.querySelector(copyButtons)).toBeNull();
+        const leave = hover(lineA);
+        expect(shown()).toEqual([true, true, false, false]);
+        leave();
+        expect(shown()).toEqual([false, false, false, false]);
 
-        act(() => lineA.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
-        expect(container.querySelectorAll(copyButtons).length).toBe(0);
+        // The pointer is on the values around a nested one as well
+        const leaveNested = hover(lineB);
+        expect(shown()).toEqual([true, false, true, true]);
+        leaveNested();
     });
 
     it('copies strings without quotes', () => {
@@ -103,9 +121,7 @@ describe('JsonView array pagination', () => {
 
         const [lineS, lineN] = Array.from(container.querySelectorAll('[data-testid="json-entry-line"]'));
         for (const line of [lineS, lineN]) {
-            act(() => line.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
             act(() => line.querySelector<HTMLButtonElement>('[data-testid="json-copy-value"]')!.click());
-            act(() => line.dispatchEvent(new MouseEvent('mouseout', { bubbles: true })));
         }
         expect(copied).toEqual(['a "b"', '1']);
     });

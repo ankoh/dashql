@@ -89,10 +89,16 @@
     height: 1em;
     width: 1em;
     cursor: pointer;
-    display: inline-flex;
+    display: none;
     padding: 0;
     border: 0;
     background-color: var(--color_bg_card);
+}
+
+/* The button of a value shows while the pointer is on the value, the one of a nested value sits in its header */
+.object_entries_line:hover > .copy_button,
+.value_container:hover > * > .copy_button {
+    display: inline-flex;
 }
 
 .copy_button svg { width: 100%; height: 100%; }

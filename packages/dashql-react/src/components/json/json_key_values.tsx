@@ -3,7 +3,6 @@ import * as styles from './json_view.module.css';
 
 import { expandedInitially, useJsonViewerState } from './json_view_state.js';
 import { useNestedExpansionState } from './json_nested_state.js';
-import { useToolVisibilityDispatch } from './json_tool_state.js';
 import { JsonLiteral } from './json_literal.js';
 import { JsonKeyName } from './json_key_name.js';
 import { JsonValue } from './json_value.js';
@@ -69,7 +68,6 @@ export function JsonKeyValues<T extends object>(props: KeyValuesProps<T>) {
 };
 
 export function KeyValuesItem<T extends object>(props: KeyValuesProps<T>) {
-    const dispatch = useToolVisibilityDispatch();
     const subkeyid = useUniqueKey();
     const isMyArray = Array.isArray(props.value);
     const isMySet = props.value instanceof Set;
@@ -94,12 +92,7 @@ export function KeyValuesItem<T extends object>(props: KeyValuesProps<T>) {
         );
     }
     return (
-        <div
-            className={styles.object_entries_line}
-            data-testid="json-entry-line"
-            onMouseEnter={() => dispatch({ [subkeyid]: true })}
-            onMouseLeave={() => dispatch({ [subkeyid]: false })}
-        >
+        <div className={styles.object_entries_line} data-testid="json-entry-line">
             <JsonKeyName
                 keyName={props.keyName}
                 keyPath={props.keyPath}
