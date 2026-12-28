@@ -2,7 +2,7 @@ import * as React from 'react';
 
 import { Button, ButtonSize, ButtonVariant } from '@akohn/dashql-react/components/button';
 import { Sheet } from '@akohn/dashql-react/components/sheet';
-import type { OutdatedResult } from '@akohn/dashql-react/models/script_model';
+import type { OutdatedResult } from '@akohn/dashql-react/models/outdated_result';
 import { OutdatedResultStrip } from '../persistence/outdated_result.js';
 import { dataflowNodeKey, type DataflowNode } from './dataflow_graph.js';
 import type { DataflowTileStatus } from './dataflow_tile.js';

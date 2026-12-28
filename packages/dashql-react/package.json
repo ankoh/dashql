@@ -389,6 +389,11 @@
       "types": "./dist/models/computation_model.d.ts",
       "import": "./dist/models/computation_model.js"
     },
+    "./models/outdated_result": {
+      "@akohn/source": "./src/models/outdated_result.ts",
+      "types": "./dist/models/outdated_result.d.ts",
+      "import": "./dist/models/outdated_result.js"
+    },
     "./models/query_model": {
       "@akohn/source": "./src/models/query_model.ts",
       "types": "./dist/models/query_model.d.ts",

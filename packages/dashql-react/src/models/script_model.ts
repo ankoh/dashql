@@ -1,10 +1,10 @@
 import * as React from 'react';
 
-import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
 import type { ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 
-import { listedConnectionName, outdatedCauses, useRuntime, useScript, useScriptRun, useWorkbookInputs } from '../hooks.js';
+import { useRuntime, useScript, useScriptRun } from '../hooks.js';
 import { useView } from '../use_view.js';
+import { useOutdatedResult, type OutdatedResult } from './outdated_result.js';
 import { useQueryModel, type QueryModel } from './query_model.js';
 
 // The model of a script of a workbook (docs/agents/writing_components.md). A component that shows a script reads the
@@ -46,29 +46,6 @@ export interface ScriptModel {
     setVisSpec(spec: string): Promise<void>;
 }
 
-/// A result that a script shows although it no longer fits the script: the result of its stored file, computed for other
-/// values of its inputs or for an earlier text, or computed over such a result upstream (`resultOutdated` of the script,
-/// the core compares the keys, `outdatedBy` of the stored result names the scripts whose results don't fit them)
-export interface OutdatedResult {
-    /// The name of the connection of the script whose result is why, the script itself or the first one upstream, as
-    /// the list of the connections numbers it, e.g. `Hyper #2`
-    readonly connectionName: string;
-    /// Is that connection not online? Then it is why no run replaced the result, a run waits for the connection.
-    readonly offline: boolean;
-    /// The file name of the script upstream whose result is why, e.g. `orders.sql`, null if it is the script itself
-    readonly upstream: string | null;
-    /// The inputs that the scripts whose results are why read, with their values now, the literals of their `@param`
-    /// tags: the result doesn't show them
-    readonly inputs: readonly OutdatedResultInput[];
-}
-
-/// An input that a script reads, with its value now
-export interface OutdatedResultInput {
-    readonly name: string;
-    /// The SQL literal of the value, null without one
-    readonly literal: string | null;
-}
-
 /// The operations of a script model
 type ScriptOperations = Pick<ScriptModel, 'run' | 'cancel' | 'setText' | 'acceptDiff' | 'rejectDiff' | 'setVisSpec'>;
 
@@ -87,7 +64,7 @@ export function useScriptModel(workbookId: string, scriptKey: number | null | un
     const waiting = useView('run', workbookId, run => run?.state?.busy === true && fileName != null
         && run.state.waitingFiles.includes(fileName));
     const key = script?.scriptKey ?? null;
-    const outdated = useOutdatedResult(workbookId, script, waiting);
+    const outdated = useOutdatedResult(workbookId, script?.scriptKey, waiting);
     const operations = React.useMemo((): ScriptOperations | null => key == null ? null : {
         run: async options => await runScript(workbookId, key, options),
         cancel: async () => await runtime.cancelScript(workbookId, key),
@@ -100,33 +77,4 @@ export function useScriptModel(workbookId: string, scriptKey: number | null | un
         () => script == null || operations == null ? null : { workbookId, script, query, runActive, waiting, outdated, ...operations },
         [workbookId, script, query, runActive, waiting, outdated, operations],
     );
-}
-
-const NO_CAUSES: readonly number[] = [];
-
-/// The outdated result of a script, null while it shows none or waits for a run that replaces it. It renders again
-/// when the connection that is why goes on- or offline or the inputs change, not with the other changes of the
-/// connection. The script model holds it, a view that shows the result of a script without the model reads it here.
-export function useOutdatedResult(workbookId: string, script: ScriptData | null, waiting: boolean): OutdatedResult | null {
-    const shows = script?.resultOutdated === true && !waiting;
-    const key = script?.scriptKey ?? null;
-    // The scripts whose results don't fit them, the script itself or scripts upstream; the first one names the reason
-    const outdatedBy = shows ? script?.storedResult?.outdatedBy : null;
-    const causes = React.useMemo(() => !shows || key == null ? NO_CAUSES : outdatedCauses(key, outdatedBy), [shows, key, outdatedBy]);
-    const upstreamKey = shows && causes[0] !== key ? causes[0] : null;
-    const upstream = useView('script', upstreamKey, view => view?.fileName ?? null);
-    const upstreamConnectionId = useView('script', upstreamKey, view => view?.connectionId ?? null);
-    const connectionId = !shows ? null : upstreamKey != null ? upstreamConnectionId : script?.connectionId ?? null;
-    const listedName = useView('connectionList', connectionId == null ? null : 'root', list => listedConnectionName(list, connectionId));
-    const viewName = useView('connection', connectionId, connection => connection?.label.name ?? null);
-    const connectionName = listedName ?? viewName;
-    const offline = useView('connection', connectionId, connection => connection?.connectionHealth !== ConnectionHealth.ONLINE);
-    const inputs = useWorkbookInputs(shows ? workbookId : null);
-    return React.useMemo((): OutdatedResult | null => {
-        if (!shows || key == null) return null;
-        const read = (inputs ?? [])
-            .filter(input => input.consumers.some(consumer => causes.includes(consumer.scriptKey)))
-            .map(input => ({ name: input.name, literal: input.literal }));
-        return { connectionName: connectionName ?? 'The connection', offline: offline ?? true, upstream, inputs: read };
-    }, [shows, key, causes, connectionName, offline, upstream, inputs]);
 }

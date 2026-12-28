@@ -1,7 +1,8 @@
 import * as React from 'react';
 
 import type { ModifyWorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
-import { useOutdatedScripts, useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { useWorkbookInputs } from '@akohn/dashql-react/hooks';
+import { useOutdatedResults } from '@akohn/dashql-react/models/outdated_result';
 import { useOnceEdited } from '../editor/editor_focus.js';
 import { OutdatedInputsNote, type OutdatedResultsSummary } from '../persistence/outdated_result.js';
 import { StageSection } from '../stage_section.js';
@@ -22,15 +23,11 @@ const NO_INPUTS: WorkbookInput[] = [];
 
 /// The scripts that show outdated results because they or scripts upstream read inputs, and the offline connections
 /// that are why, null without such scripts
-function useOutdatedInputs(workbookId: string, inputs: WorkbookInput[]): OutdatedResultsSummary | null {
-    const outdated = useOutdatedScripts(workbookId);
-    return React.useMemo(() => {
-        const readers = new Set(inputs.flatMap(input => input.consumers.map(consumer => consumer.scriptKey)));
-        const scripts = outdated.filter(script => script.causes.some(cause => readers.has(cause)));
-        if (scripts.length === 0) return null;
-        const offline = new Set(scripts.filter(script => script.offline).map(script => script.connectionName ?? 'A connection'));
-        return { count: scripts.length, offlineConnections: [...offline] };
-    }, [inputs, outdated]);
+function useOutdatedInputs(workbookId: string): OutdatedResultsSummary | null {
+    const results = useOutdatedResults(workbookId).filter(result => result.inputs.length > 0);
+    if (results.length === 0) return null;
+    const offline = new Set(results.filter(result => result.offline).map(result => result.connectionName));
+    return { count: results.length, offlineConnections: [...offline] };
 }
 
 /// The inputs of a workbook as one filter row in the section "Parameters" at the top of a view, the time inputs first.
@@ -39,7 +36,7 @@ export function WorkbookInputStrip(props: Props): React.ReactElement | null {
     const inputs = useWorkbookInputs(props.workbookId) ?? NO_INPUTS;
     const row = React.useMemo(() => filterRowOrder(inputs), [inputs]);
     const { apply, literalOf, busyInputs } = useApplyWorkbookInput(props.workbookId, props.modifyWorkbookScripts);
-    const outdated = useOutdatedInputs(props.workbookId, inputs);
+    const outdated = useOutdatedInputs(props.workbookId);
     const showOutdated = useOnceEdited(outdated != null);
     if (inputs.length === 0) return null;
     return (

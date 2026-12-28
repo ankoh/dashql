@@ -46,7 +46,8 @@ import { createFlowScript, persistFlowPlacement, removeFlowPositions } from './d
 import { useScriptSelection } from '../scripts/script_selection.js';
 import { useRuntime, useWorkbookDerived, useWorkbookScriptMap } from '@akohn/dashql-react/hooks';
 import { useQueryModel } from '@akohn/dashql-react/models/query_model';
-import { useOutdatedResult, useScriptModel } from '@akohn/dashql-react/models/script_model';
+import { useOutdatedResult } from '@akohn/dashql-react/models/outdated_result';
+import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 import { OutdatedResultFrame } from '../persistence/outdated_result.js';
 import { ResultTableOverlay } from '../../results/result_table_overlay.js';
 import { DataflowNodeSheet } from './dataflow_node_sheet.js';
@@ -1046,7 +1047,7 @@ function DataflowBox(props: BoxProps): React.ReactElement {
     const config = props.config;
     const model = props.dependencies.useQueryModel(script?.latestQueryId ?? null);
     const query = model?.query ?? null;
-    const outdated = useOutdatedResult(props.workbookScripts.workbookId, script ?? null, false);
+    const outdated = useOutdatedResult(props.workbookScripts.workbookId, script?.scriptKey, false);
     const name = scriptDisplayName(box.script.fileName);
     const scriptKey = box.script.scriptKey;
     const terminal = box.rows.length - 1;

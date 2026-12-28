@@ -377,8 +377,8 @@ than they have now (`ResultKey::outdated_by`, the keys carry these scripts, `out
 `orders.sql` (offline) → `top.sql` (embedded Hyper) → `share.sql` (offline), a change of an input that `orders.sql` reads
 makes all three outdated by `orders.sql`.
 
-The script model (`outdated` of `useScriptModel` in `@akohn/dashql-react`, `useOutdatedResult` for views without the
-model) adds the name of the connection of the first script that is why, with the ordinal of the list, whether it is
+The script model (`outdated` of `useScriptModel` in `@akohn/dashql-react`, `useOutdatedResult` of
+`models/outdated_result` for views without the model) adds the name of the connection of the first script that is why, with the ordinal of the list, whether it is
 offline, the file name of that script when it is one upstream (`upstream`), and the inputs that the scripts that are why
 read, with their values now. The result of `top.sql` above then names `Hyper #2 offline` and the values that
 `orders.sql` reads, and offers no **Run**: a run waits for the connection of `orders.sql`. A script that waits for a run of the workbook has no outdated result, it shows its
@@ -394,7 +394,7 @@ skeleton. The views show it the same way (`workbook/persistence/outdated_result.
   stored result. A collapsed card of the dashboard hides its result and shows an icon in its header whose tooltip is
   the row. A tile shows the stale dot.
 - The inputs of a workbook name how many results that read them, or are computed over results that read them, don't
-  show their values and the offline connections that are why (`useOutdatedScripts`).
+  show their values and the offline connections that are why (`useOutdatedResults`).
 
 An edit of a script makes its result outdated, and the results downstream of it. The feed, the console and the note of
 the inputs tell that only after the edit: a mark that appears while a script editor has the focus waits until the focus

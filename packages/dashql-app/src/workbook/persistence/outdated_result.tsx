@@ -4,7 +4,7 @@ import * as styles from './outdated_result.module.css';
 import { classNames } from '@akohn/dashql-react/dom/classnames';
 import { AlertIcon, UnlinkIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { Tooltip } from '@akohn/dashql-react/components/tooltip';
-import type { OutdatedResult } from '@akohn/dashql-react/models/script_model';
+import type { OutdatedResult } from '@akohn/dashql-react/models/outdated_result';
 
 // A result that a script shows although it no longer fits the script (`outdated` of the script model, see
 // docs/design/workbook_results.md, Outdated Results): every view of a result fades it and tells in one row along its
