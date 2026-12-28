@@ -403,16 +403,29 @@ pub struct ConnectionListEntry {
 #[serde(rename_all = "camelCase")]
 #[tsify(missing_as_null)]
 pub struct ConnectionListView {
-    /// The connections in the order they were registered
+    /// The connections by connector (Hyper, Database.com, Salesforce, Trino), those of a connector in the order they
+    /// were registered
     pub connections: Vec<ConnectionListEntry>,
     /// The ids of the connections by connector, in the order they were registered
     pub connections_by_type: Vec<Vec<String>>,
+}
+
+/// The place of a connector in the list of the connections
+fn list_position(connector: rt::ConnectorType) -> u8 {
+    match connector {
+        rt::ConnectorType::Hyper => 0,
+        rt::ConnectorType::Dbcom => 1,
+        rt::ConnectorType::SalesforceDataCloud => 2,
+        rt::ConnectorType::Trino => 3,
+    }
 }
 
 impl ConnectionListView {
     /// The list as DashQL shows it: a connection is listed next to the workbooks when workbooks use it or it is
     /// active, the listed connections of a connector are numbered when there are several
     pub fn of(listed: &[ListedConnection]) -> Self {
+        let mut listed: Vec<&ListedConnection> = listed.iter().collect();
+        listed.sort_by_key(|connection| list_position(connection.connector_type));
         let mut connections: Vec<ConnectionListEntry> = listed
             .iter()
             .map(|connection| ConnectionListEntry {
@@ -434,11 +447,11 @@ impl ConnectionListView {
             let of_connector = |entry: &ConnectionListEntry, listed: &ListedConnection| {
                 entry.listed && listed.connector_type == connector
             };
-            if connections.iter().zip(listed).filter(|(entry, listed)| of_connector(entry, listed)).count() < 2 {
+            if connections.iter().zip(&listed).filter(|(entry, listed)| of_connector(entry, listed)).count() < 2 {
                 continue;
             }
             let mut next = 0;
-            for (entry, listed) in connections.iter_mut().zip(listed) {
+            for (entry, listed) in connections.iter_mut().zip(&listed) {
                 if of_connector(entry, listed) {
                     next += 1;
                     entry.ordinal = Some(next);
@@ -485,7 +498,7 @@ mod tests {
             listed("c", rt::ConnectorType::Trino, false, false),
         ]);
         let shown: Vec<(bool, Option<u32>)> = view.connections.iter().map(|c| (c.listed, c.ordinal)).collect();
-        assert_eq!(shown, [(true, None), (false, None), (false, None)]);
+        assert_eq!(shown, [(false, None), (true, None), (false, None)]);
         // Once a workbook uses c, both Trino connections are listed and numbered
         let view = ConnectionListView::of(&[
             listed("a", rt::ConnectorType::Trino, true, false),
@@ -493,9 +506,22 @@ mod tests {
             listed("c", rt::ConnectorType::Trino, false, true),
         ]);
         let ordinals: Vec<Option<u32>> = view.connections.iter().map(|c| c.ordinal).collect();
-        assert_eq!(ordinals, [Some(1), None, Some(2)]);
+        assert_eq!(ordinals, [None, Some(1), Some(2)]);
         let labels: Vec<&str> = view.connections.iter().map(|c| c.label.text.as_str()).collect();
-        assert_eq!(labels, ["Trino #1 Http", "Hyper Http", "Trino #2 Http"]);
+        assert_eq!(labels, ["Hyper Http", "Trino #1 Http", "Trino #2 Http"]);
+    }
+
+    #[test]
+    fn lists_the_connections_by_connector() {
+        let view = ConnectionListView::of(&[
+            listed("trino", rt::ConnectorType::Trino, true, false),
+            listed("salesforce", rt::ConnectorType::SalesforceDataCloud, true, false),
+            listed("hyper-b", rt::ConnectorType::Hyper, true, false),
+            listed("dbcom", rt::ConnectorType::Dbcom, true, false),
+            listed("hyper-a", rt::ConnectorType::Hyper, true, false),
+        ]);
+        let ids: Vec<&str> = view.connections.iter().map(|c| c.connection_id.as_str()).collect();
+        assert_eq!(ids, ["hyper-b", "hyper-a", "dbcom", "salesforce", "trino"]);
     }
 }
 

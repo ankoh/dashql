@@ -26,7 +26,7 @@ import { WorkbookBarSeparator } from '../../workbook/workbook_bar_separator.js';
 import { renderWorkbookName } from '../../workbook/workbook_name.js';
 import { ATTACHABLE_CONNECTORS } from '../attached_connection.js';
 import { catalogTableCount, relationKey } from '../connection_catalog.js';
-import { isListedConnection } from '../connection_label.js';
+import { listedConnections } from '../connection_label.js';
 import { ConnectionList } from '../connection_list.js';
 import { useConnectionListActions } from '../connection_list_actions.js';
 import { ConnectionSettingsOverlay } from '../connection_settings_overlay.js';
@@ -70,7 +70,7 @@ export function ConnectionsPage(props: { workbookId: string }): React.ReactEleme
     const actions = useConnectionListActions(openSettings);
 
     const listed = React.useMemo(
-        () => [...connections.values()].filter(connection => isListedConnection(connectionList, connection.connectionId)),
+        () => listedConnections(connections, connectionList, []),
         [connections, connectionList],
     );
     const connectionId = connectionIdFromPathname(location.pathname);

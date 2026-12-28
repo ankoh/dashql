@@ -22,7 +22,7 @@ export function isListedConnection(list: Pick<core.ConnectionListView, 'connecti
 }
 
 /// The connections that a workbook can pick: its own connections come first, followed by the connections of other
-/// workbooks and active connections that no workbook uses.
+/// workbooks and active connections that no workbook uses, in the order of the list.
 export function listedConnections(
     connections: ReadonlyMap<string, ConnectionState>,
     list: Pick<core.ConnectionListView, 'connections'> | null,
@@ -30,10 +30,9 @@ export function listedConnections(
 ): ConnectionState[] {
     const listed = [...currentWorkbookConnections];
     const seen = new Set(listed.map(database => database.connectionId));
-    for (const [connectionId, database] of connections) {
-        if (!seen.has(connectionId) && isListedConnection(list, connectionId)) {
-            listed.push(database);
-        }
+    for (const entry of list?.connections ?? []) {
+        const database = connections.get(entry.connectionId);
+        if (database != null && entry.listed && !seen.has(entry.connectionId)) listed.push(database);
     }
     return listed;
 }

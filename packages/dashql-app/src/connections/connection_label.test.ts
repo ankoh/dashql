@@ -55,4 +55,11 @@ describe('connections of the same connector', () => {
         const { connections, list } = viewsOf([hyper('a', { active: false }), hyper('b', { active: false })], { a: true });
         expect(listedConnections(connections, list, []).map(database => database.connectionId)).toEqual(['a']);
     });
+
+    it('lists the connections in the order of the list, those of the workbook first', () => {
+        const { connections, list } = viewsOf([hyper('a'), hyper('b'), trino('t')]);
+        const registered = new Map([...connections].reverse());
+        expect(listedConnections(registered, list, []).map(database => database.connectionId)).toEqual(['a', 'b', 't']);
+        expect(listedConnections(registered, list, [connections.get('t')!]).map(database => database.connectionId)).toEqual(['t', 'a', 'b']);
+    });
 });

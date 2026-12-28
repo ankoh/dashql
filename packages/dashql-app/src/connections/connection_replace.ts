@@ -1,5 +1,5 @@
 import type * as core from '@akohn/dashql';
-import { isListedConnection } from './connection_label.js';
+import { listedConnections } from './connection_label.js';
 import type { ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 
 /// The connections that can replace a connection, grouped by their connector
@@ -22,8 +22,8 @@ export function connectionReplaceCandidates(
     const source = connections.get(sourceId);
     const candidates: ConnectionReplaceCandidates = { sameConnector: [], otherConnectors: [] };
     if (source == null) return candidates;
-    for (const [connectionId, connection] of connections) {
-        if (connectionId === sourceId || !isListedConnection(list, connectionId)) continue;
+    for (const connection of listedConnections(connections, list, [])) {
+        if (connection.connectionId === sourceId) continue;
         if (connection.connectorType === source.connectorType) {
             candidates.sameConnector.push(connection);
         } else {
