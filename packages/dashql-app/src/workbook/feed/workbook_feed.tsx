@@ -304,7 +304,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const inputsRef = React.useRef<HTMLDivElement>(null);
     const headHeight = Math.ceil(useObservedSize(inputsRef)?.height ?? 0);
     const topInset = entries.length === 0 ? 0 : headHeight;
-    const feedLayout = useWorkbookFeedLayout(entries, bottomInset, topInset);
+    const feedLayout = useWorkbookFeedLayout(entries, bottomInset, topInset, props.active);
     const { listRef: feedListRef, getEntrySpan } = feedLayout;
     // The head above an empty feed, the prompt places the greeting below it. Its height counts its padding above the
     // greeting, which the content box of the size observer leaves out.

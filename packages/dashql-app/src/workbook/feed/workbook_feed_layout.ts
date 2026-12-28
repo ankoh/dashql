@@ -156,8 +156,11 @@ export class FeedRowHeightCache {
 export const REVEAL_MARGIN = 16;
 
 /// The layout of the feed. `bottomInset` is the height of the prompt that floats over the bottom of the feed, `topInset`
-/// the height of the inputs above the first script.
-export function useWorkbookFeedLayout(entries: FeedLayoutEntry[], bottomInset = 0, topInset = 0) {
+/// the height of the inputs above the first script. A feed that is not `active` is hidden and keeps the heights of its
+/// cards, and with them its scroll position: its cards are lower without their editors.
+export function useWorkbookFeedLayout(entries: FeedLayoutEntry[], bottomInset = 0, topInset = 0, active = true) {
+    const activeRef = React.useRef(active);
+    activeRef.current = active;
     const listContainerRef = React.useRef<HTMLDivElement>(null);
     const listRef = useListRef(null);
     const [heightsVersion, setHeightsVersion] = React.useState(0);
@@ -181,10 +184,14 @@ export function useWorkbookFeedLayout(entries: FeedLayoutEntry[], bottomInset = 
     // after every measure: a card observed anew would report again, and during a report only in the next frame.
     const [cardObserver] = React.useState(() => {
         const cards = new Set<Element>();
-        const observer = new ResizeObserver(reports => flushSync(() => rowHeightCache.setRowHeights(reports.flatMap(report => {
-            const index = report.target.parentElement?.getAttribute('data-react-window-index');
-            return index == null ? [] : [[Number(index), Math.ceil(report.borderBoxSize[0].blockSize)] as const];
-        }))));
+        const observer = new ResizeObserver(reports => {
+            // The cards report again once the feed shows and mounts their editors
+            if (!activeRef.current) return;
+            flushSync(() => rowHeightCache.setRowHeights(reports.flatMap(report => {
+                const index = report.target.parentElement?.getAttribute('data-react-window-index');
+                return index == null ? [] : [[Number(index), Math.ceil(report.borderBoxSize[0].blockSize)] as const];
+            })));
+        });
         return {
             observeRowElements: (rows: Element[] | NodeListOf<Element>) => {
                 const shown = new Set(Array.from(rows, row => row.firstElementChild).filter(card => card != null));
@@ -212,6 +219,33 @@ export function useWorkbookFeedLayout(entries: FeedLayoutEntry[], bottomInset = 
         const element = listRef.current?.element;
         if (scrollShift !== 0 && element != null) element.scrollTop += scrollShift;
     }, [heightsVersion, listRef]);
+    // The feed comes back where it was. Hidden, it may be cut off at its end by a higher page, and the browser would
+    // anchor the scroll position to a card whose editor mounts again.
+    const shownAt = React.useRef<{ element: Element; scrollTop: number } | null>(null);
+    React.useLayoutEffect(() => {
+        const container = listContainerRef.current;
+        if (!active || container == null) return;
+        const element = listRef.current?.element;
+        let anchorFrame: number | null = null;
+        if (element != null && shownAt.current?.element === element) {
+            element.style.overflowAnchor = 'none';
+            element.scrollTop = shownAt.current.scrollTop;
+            anchorFrame = requestAnimationFrame(() => { element.style.overflowAnchor = ''; });
+        }
+        // The container stays when the list mounts again for another workbook, scroll events only reach it captured
+        const remember = () => {
+            const list = listRef.current?.element;
+            if (list != null) shownAt.current = { element: list, scrollTop: list.scrollTop };
+        };
+        container.addEventListener('scroll', remember, { capture: true, passive: true });
+        return () => {
+            container.removeEventListener('scroll', remember, { capture: true });
+            if (anchorFrame != null) {
+                cancelAnimationFrame(anchorFrame);
+                element!.style.overflowAnchor = '';
+            }
+        };
+    }, [active, listRef]);
     // The inputs changed their height: the scripts in view stay in place, unless the inputs are in view themselves
     const shownTopInset = React.useRef(topInset);
     React.useLayoutEffect(() => {
