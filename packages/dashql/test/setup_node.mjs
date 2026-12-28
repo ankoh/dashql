@@ -27,7 +27,6 @@ globalThis.__DASHQL_TEST_HYPERDB__ = async context => {
     return await (await engine).createDatabase({
         compute: `${lease}-compute.hyper`,
         default: `${lease}-default.hyper`,
-        snippets: `${lease}-snippets.hyper`,
     });
 };
 afterAll(async () => {

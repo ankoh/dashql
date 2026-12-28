@@ -60,9 +60,6 @@ export interface HyperDBOptions {
     computeDatabasePath?: string;
     /// The database attached as "hyper", created on startup and dropped on termination
     defaultDatabasePath?: string;
-    /// The snippet database, attached as "__dashql_snippets", created on startup and dropped on termination. Nothing
-    /// uses it.
-    snippetsDatabasePath?: string;
     /// Terminate the engine with the database. Tests share one engine client between databases.
     terminateEngine?: boolean;
     /// Mount a file of a statement, e.g. the Arrow IPC of an insert, or a registered file. The browser build mounts the
@@ -135,7 +132,6 @@ export class HyperDB implements EmbeddedComputeDatabase {
     private readonly terminateEngine: boolean;
     private readonly computeDatabasePath: string | null;
     private readonly defaultDatabasePath: string | null;
-    private readonly snippetsDatabasePath: string | null;
     private readonly mountFileIn: MountFile;
     private readonly externalFiles = new Map<string, MountedResource>();
     private readonly externalDirectories = new Map<string, MountedResource>();
@@ -147,7 +143,6 @@ export class HyperDB implements EmbeddedComputeDatabase {
     ) {
         this.computeDatabasePath = options.computeDatabasePath ?? null;
         this.defaultDatabasePath = options.defaultDatabasePath ?? null;
-        this.snippetsDatabasePath = options.snippetsDatabasePath ?? null;
         this.terminateEngine = options.terminateEngine ?? true;
         this.mountFileIn = options.mountFile ?? MOUNT_FILE;
         this.logger = options.logger ?? null;
@@ -195,14 +190,12 @@ export class HyperDB implements EmbeddedComputeDatabase {
                 return this.computeDatabasePath;
             case 'hyper':
                 return this.defaultDatabasePath;
-            case '__dashql_snippets':
-                return this.snippetsDatabasePath;
         }
     }
 
     /// The paths of the databases that are created on startup and dropped on termination
     private databasePaths(): string[] {
-        return [this.computeDatabasePath, this.defaultDatabasePath, this.snippetsDatabasePath].filter(path => path != null);
+        return [this.computeDatabasePath, this.defaultDatabasePath].filter(path => path != null);
     }
 
     /// Open an engine connection with the database attached under the alias.

@@ -258,7 +258,6 @@ export async function setupWebHyperDB(
             const database = await failOnStall('create databases', () => HyperDB.create(engine, {
                 computeDatabasePath: instance.computeDatabasePath,
                 defaultDatabasePath: instance.userDatabasePath,
-                snippetsDatabasePath: instance.snippetsDatabasePath,
                 logger,
             }));
             step('create databases');

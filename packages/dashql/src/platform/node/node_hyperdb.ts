@@ -59,7 +59,7 @@ export interface NodeHyperEngine {
     /// The Hyper path of the folder of the instance
     readonly instancePath: string;
     /// Create a HyperDB on the engine. Its databases are dropped when it terminates, the engine stays.
-    createDatabase(databases: { compute?: string; default?: string; snippets?: string }): Promise<HyperDB>;
+    createDatabase(databases: { compute?: string; default?: string }): Promise<HyperDB>;
     /// Stop the engine and remove the folder of the instance
     close(): Promise<void>;
 }
@@ -96,7 +96,6 @@ export async function startNodeHyperEngine(folder: string): Promise<NodeHyperEng
         createDatabase: async databases => await HyperDB.create(engine, {
             computeDatabasePath: pathOf(databases.compute),
             defaultDatabasePath: pathOf(databases.default),
-            snippetsDatabasePath: pathOf(databases.snippets),
             terminateEngine: false,
             mountFile,
         }),

@@ -34,7 +34,6 @@ startup (see Versions and migrations).
 ├── instances/<instance-id>/                   embedded database of one app window
 │   ├── compute.hyper                          data frames
 │   ├── user.hyper                             database of the embedded Hyper connector
-│   ├── snippets.hyper                         an empty database, nothing uses it
 │   └── logs/hyperd_<timestamp>.log            log files of its Hyper process
 └── exports/<export-id>/                       transient Parquet exports
 ```
@@ -162,13 +161,12 @@ Every app window runs one embedded hyperdb-wasm instance, `setupWebHyperDB` give
   Every compute connection attaches it.
 - `user.hyper`, attached as `hyper`, is the database of the embedded Hyper connector and the shell
   (`connect({ defaultDatabase: 'hyper' })`).
-- `snippets.hyper`, attached as `__dashql_snippets`, is empty, nothing in the app uses it.
 - `logs/` holds the log files of the Hyper process of the instance, the instance sets it as `log_file_path`. They
   are rotated by `log_file_size_limit` and `log_file_max_count` (`HYPERDB_WASM_ENGINE_SETTINGS`), and
   `hyper_log()` reads them.
 
 The databases are scratch space: data frames are computed again when queries run in a new window. `HyperDB.terminate()`
-drops the three databases and removes the folder. A Web Lock `dashql-instance-<uuid>` is held while the window lives,
+drops both databases and removes the folder. A Web Lock `dashql-instance-<uuid>` is held while the window lives,
 and the startup of the next instance removes every instance folder whose lock is free, e.g. after a crash.
 
 A window that unloads (`pagehide`, not into the back-forward cache) gets no time for `HyperDB.terminate()`, whose

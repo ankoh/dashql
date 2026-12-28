@@ -1,7 +1,7 @@
 import type { HyperDB } from '../hyperdb/hyperdb_wasm.js';
 
 declare global {
-    /// Creates a HyperDB with compute, default and snippets databases of its own on the engine that the tests of a
+    /// Creates a HyperDB with compute and default databases of its own on the engine that the tests of a
     /// platform share. The browser tests of the app install it over their engine worker (tests/hyperdb_pool.ts), the
     /// tests in Node over the embedded Hyper of Node (test/setup_node.mjs).
     var __DASHQL_TEST_HYPERDB__: ((context: string) => Promise<HyperDB>) | undefined;
