@@ -701,16 +701,21 @@ fn restores_the_relations_and_functions_of_a_connection() {
 
 #[test]
 fn leaves_a_catalog_that_does_not_read_to_a_refresh() {
-    let fixture = Fixture::new();
-    fixture.host.store.borrow_mut().connections =
-        Some(vec![json!({ "id": CONNECTION, "params": trino("https://trino.example") })]);
-    fixture.set_file(CONNECTION, "dashql-catalog-relations.sql", "CREATE TABLE broken(");
-    let restored = fixture.restore();
+    let relations = "CREATE TABLE db.public.t(id integer);";
+    // A file that doesn't read keeps the other one out as well
+    for (relations, functions) in [("CREATE TABLE broken(", ""), (relations, "CREATE FUNCTION broken(")] {
+        let fixture = Fixture::new();
+        fixture.host.store.borrow_mut().connections =
+            Some(vec![json!({ "id": CONNECTION, "params": trino("https://trino.example") })]);
+        fixture.set_file(CONNECTION, "dashql-catalog-relations.sql", relations);
+        fixture.set_file(CONNECTION, "dashql-catalog-functions.sql", functions);
+        let restored = fixture.restore();
 
-    let main = connection(&restored, CONNECTION);
-    assert_eq!(relation_tables(main), 0);
-    assert!(!main.catalog_updates().described);
-    assert_eq!(fixture.logged("Failed to restore connection catalog").len(), 1);
+        let main = connection(&restored, CONNECTION);
+        assert_eq!(relation_tables(main), 0);
+        assert!(!main.catalog_updates().described);
+        assert_eq!(fixture.logged("Failed to restore connection catalog").len(), 1);
+    }
 }
 
 #[test]

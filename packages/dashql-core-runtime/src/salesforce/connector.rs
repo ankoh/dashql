@@ -1,11 +1,12 @@
 //! The Salesforce connectors, see `connections::connector`: Salesforce Data Cloud, and Database.com, which logs in like
 //! Salesforce and queries the Hyper of a Hyper Cloud database.
 
+use futures_util::future::LocalBoxFuture;
 use serde_json::{json, Value};
 
 use crate::catalog_loader::hyper::HyperCatalogUpdate;
-use crate::catalog_loader::salesforce::SalesforceCatalogUpdate;
-use crate::catalog_loader::{ConnectorCatalogUpdate, UnchangedCatalog};
+use crate::catalog_loader::salesforce::read_salesforce_catalog;
+use crate::catalog_loader::{CatalogChange, CatalogLoadError, CatalogUpdateHost};
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
@@ -96,20 +97,22 @@ impl Connector for SalesforceConnector {
 
     /// Data Cloud reads its metadata over the API and refreshes in full, Database.com queries the Hyper of its Hyper
     /// Cloud database
-    fn catalog_update(
-        &self,
+    fn read_catalog<'a>(
+        &'a self,
         details: &ConnectionDetails,
-        scope: CatalogUpdateScope,
+        scope: &CatalogUpdateScope,
+        host: &'a dyn CatalogUpdateHost,
         now: Timestamp,
-    ) -> Box<dyn ConnectorCatalogUpdate> {
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
         if self.is_dbcom() {
             let setup_params = details.setup_params.clone().unwrap_or_default();
-            Box::new(HyperCatalogUpdate::of_dbcom(&setup_params, scope, now))
-        } else if scope == CatalogUpdateScope::Functions {
+            let update = HyperCatalogUpdate::of_dbcom(&setup_params, scope.clone(), now);
+            Box::pin(async move { update.read(host).await })
+        } else if *scope == CatalogUpdateScope::Functions {
             // Data Cloud has the bundled functions, they don't change
-            Box::new(UnchangedCatalog)
+            Box::pin(async { Ok(CatalogChange::default()) })
         } else {
-            Box::new(SalesforceCatalogUpdate)
+            Box::pin(read_salesforce_catalog(host))
         }
     }
 }

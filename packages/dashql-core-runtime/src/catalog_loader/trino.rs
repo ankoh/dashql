@@ -1,7 +1,6 @@
 //! The catalog of a Trino connection: the columns of the `information_schema` of its catalogs. The params name the
 //! catalogs to read, without them the update reads every catalog of the server. Trino has no functions in the catalog.
 
-use futures_util::future::LocalBoxFuture;
 use serde_json::Value;
 
 use super::columns::{batches_with_rows, row_count, Strings};
@@ -9,9 +8,7 @@ use super::information_schema::{
     catalog_tables_from_information_schema, information_schema_query, relation_scopes, InformationSchemaScope,
 };
 use super::tables::Groups;
-use super::{
-    CatalogChange, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogUpdateHost, ConnectorCatalogUpdate,
-};
+use super::{CatalogChange, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogUpdateHost};
 use crate::connections::{trino_session_defaults, JsonObject, RelationName};
 use crate::query::QueryType;
 
@@ -143,6 +140,16 @@ impl TrinoCatalogUpdate {
         Self { relations, scopes: trino_catalog_scopes(setup_params) }
     }
 
+    /// Read the catalog
+    pub async fn read(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogChange, CatalogLoadError> {
+        let relations = match self.relations.as_deref() {
+            Some([]) => None,
+            Some(relations) => Some(self.read_relations(host, relations).await?),
+            None => Some(self.read_all(host).await?),
+        };
+        Ok(CatalogChange { relations, ..CatalogChange::default() })
+    }
+
     /// Read the whole catalog
     async fn read_all(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogRelations, CatalogLoadError> {
         let mut scopes = self.scopes.clone();
@@ -177,21 +184,5 @@ impl TrinoCatalogUpdate {
         let batches = host.run_query(query).await.map_err(CatalogLoadError::Failed)?;
         let tables = catalog_tables_from_information_schema(&batches)?;
         Ok(CatalogRelations::Some { databases: Vec::new(), relations: relations.to_vec(), tables })
-    }
-}
-
-impl ConnectorCatalogUpdate for TrinoCatalogUpdate {
-    fn read<'a>(
-        &'a self,
-        host: &'a dyn CatalogUpdateHost,
-    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
-        Box::pin(async move {
-            let relations = match self.relations.as_deref() {
-                Some([]) => None,
-                Some(relations) => Some(self.read_relations(host, relations).await?),
-                None => Some(self.read_all(host).await?),
-            };
-            Ok(CatalogChange { relations, ..CatalogChange::default() })
-        })
     }
 }

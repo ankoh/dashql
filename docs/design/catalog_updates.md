@@ -22,7 +22,7 @@ describes a connection yet. The catalog types, snapshots and name resolution are
 | Relations of a connection | A descriptor entry (`catalogRelationEntryId`), without a script | Metadata queries |
 | Relations on disk | `dashql-catalog-relations.sql` | Rendered from the descriptor |
 | Open questions and relations that are gone | `dashql-catalog-state.json` | The connection state and `Catalog::absent_relations` |
-| Functions of a connection | A descriptor entry with a script | Batches, they come as SQL |
+| Functions of a connection | A descriptor entry with a script | Catalog updates and the restore, they come as SQL (`CatalogSql`) |
 | Declarations of scripts | Script entries in the session layer | The analyzer |
 
 Names resolve against the script itself, then the connection layer, then the session layer. The matches of the first layer
@@ -92,7 +92,7 @@ its functions as a full refresh does, without the relations; Trino and Data 360 
 `pg_proc` has no signatures of these functions, so the action also describes them (`FunctionDescription`): their
 parameters, types and descriptions, from the manifests of all extensions that are installed. The connection keeps them
 in `CatalogUpdates.described_functions`, and every update that reads the functions declares the functions of `pg_temp`
-with them in the descriptor (`describe_functions` of `catalog_loader/batch.rs`). A described function that `pg_proc`
+with them in the descriptor (`describe_functions` of `catalog_loader/catalog_sql.rs`). A described function that `pg_proc`
 doesn't have stays out. The SQL text of the functions keeps only the names.
 
 ## Relations that are gone

@@ -3,14 +3,15 @@
 //! `ConnectorType::connector` finds the implementation. Generic code asks the connector instead of matching on the
 //! connector type.
 //!
-//! The methods need no host. The update of a catalog (`catalog_update`) reads it over the host that the catalog loader
-//! runs it on: queries, a fresh channel and HTTP requests. The setups and the queries stay in the modules of the
+//! The methods need no host. `read_catalog` reads the catalog over the host that the catalog loader gives it: queries, a fresh channel and HTTP requests. The setups and the queries stay in the modules of the
 //! connectors behind their own host traits, see docs/design/dashql_core.md.
+
+use futures_util::future::LocalBoxFuture;
 
 use super::details::{CatalogNameDefaults, ConnectionDetails, Timestamp};
 use super::params::{ConnectorType, JsonObject};
 use super::CatalogUpdateScope;
-use crate::catalog_loader::ConnectorCatalogUpdate;
+use crate::catalog_loader::{CatalogChange, CatalogLoadError, CatalogUpdateHost};
 
 /// A connector of the runtime
 pub trait Connector: Sync {
@@ -73,13 +74,16 @@ pub trait Connector: Sync {
     /// setup. They match the names that the catalog loader gives the relations of the connection.
     fn catalog_name_defaults(&self, setup_params: Option<&JsonObject>) -> CatalogNameDefaults;
 
-    /// Start an update of the catalog of a connection: all of it, the relations of executed statements or the functions
-    fn catalog_update(
-        &self,
+    /// Read the catalog of a connection over a host: all of it, the relations of executed statements or the functions.
+    /// What it returns is published, nothing if a catalog of the connector doesn't have the scope. Dropping the future
+    /// stops the read.
+    fn read_catalog<'a>(
+        &'a self,
         details: &ConnectionDetails,
-        scope: CatalogUpdateScope,
+        scope: &CatalogUpdateScope,
+        host: &'a dyn CatalogUpdateHost,
         now: Timestamp,
-    ) -> Box<dyn ConnectorCatalogUpdate>;
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>>;
 }
 
 impl ConnectorType {

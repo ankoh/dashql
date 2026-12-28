@@ -8,7 +8,6 @@ use arrow_array::{ArrayRef, BooleanArray, Int32Array, Int64Array, RecordBatch, S
 use dashql_buffers::analyzer::QualifiedTableNameT;
 use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogEntryRef, CatalogLayer};
 use dashql_core::script::Script;
-use dashql_core_runtime::catalog_loader::batch::{publish_catalog_batch_sync, CatalogBatch, CatalogBatchEntry};
 use dashql_core_runtime::catalog_loader::hyper::{catalog_tables_from_hyper_cloud, hyper_cloud_catalog_query_sql};
 use dashql_core_runtime::catalog_loader::information_schema::{
     information_schema_columns_query, InformationSchemaScope,
@@ -34,7 +33,7 @@ use dashql_core_runtime::catalog_loader::trino::{
     parse_trino_catalog_entry, trino_catalog_entries, trino_catalog_scopes, TrinoCatalogEntry, TRINO_CATALOGS_QUERY,
 };
 use dashql_core_runtime::catalog_loader::{
-    CatalogLoadError, CatalogQuery, CatalogUpdate, CatalogUpdateHost, CatalogUpdateOutcome, QueryAnswer,
+    CatalogLoadError, CatalogQuery, CatalogSql, CatalogUpdate, CatalogUpdateHost, CatalogUpdateOutcome, QueryAnswer,
 };
 use dashql_core_runtime::connections::*;
 use dashql_core_runtime::http::{CancellationToken, HttpRequest, HttpResponse};
@@ -905,18 +904,12 @@ fn pg_proc_rejects_invalid_argument_metadata() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The bundled functions of Hyper and the catalog batch
+// The bundled functions of Hyper and the SQL of a catalog
 
 /// Publish function SQL as the descriptor of a function script, the number of functions
 fn publish_functions(catalog: &mut Catalog, entry_id: CatalogEntryId, sql: &str) -> Result<usize, CatalogLoadError> {
-    let batch = CatalogBatch::new(vec![CatalogBatchEntry {
-        entry_id,
-        text: sql.to_string(),
-        require_functions: true,
-        functions_complete: false,
-        described_functions: Vec::new(),
-    }]);
-    publish_catalog_batch_sync(catalog, &batch)?;
+    let sql = CatalogSql { text: sql.to_string(), require_functions: true, functions_complete: false };
+    catalog.replace_descriptor(entry_id, CatalogLayer::CONNECTION, sql.descriptor(&[])?)?;
     let descriptor = catalog.descriptor(entry_id).cloned().unwrap_or_default();
     Ok(descriptor.function_declarations.map_or(0, |functions| functions.len()))
 }
@@ -972,24 +965,11 @@ fn rejects_invalid_or_empty_function_sql_without_publishing() {
 }
 
 #[test]
-fn a_batch_publishes_a_descriptor_per_entry_and_refuses_invalid_sql() {
-    let mut catalog = Catalog::new();
-    let (a, b) = (catalog.allocate_entry_id(), catalog.allocate_entry_id());
-    let entry = |entry_id, text: &str| CatalogBatchEntry {
-        entry_id,
-        text: text.to_string(),
-        require_functions: false,
-        functions_complete: false,
-        described_functions: Vec::new(),
-    };
-    let both = CatalogBatch::new(vec![entry(a, "create table a(x int);"), entry(b, "create table b(y int);")]);
-    let broken = CatalogBatch::new(vec![entry(a, "create table a(x int);"), entry(b, "create tabel b(y int);")]);
-    assert!(broken.prepare().unwrap_err().message().starts_with("Catalog contains invalid SQL"));
-    publish_catalog_batch_sync(&mut catalog, &both).unwrap();
-    for entry in [a, b] {
-        let descriptor = catalog.descriptor(entry).unwrap().clone();
-        assert_eq!(descriptor.tables.map_or(0, |tables| tables.len()), 1);
-    }
+fn describes_the_tables_of_catalog_sql_and_refuses_invalid_sql() {
+    let describe = |text: &str| CatalogSql { text: text.to_string(), ..Default::default() }.descriptor(&[]);
+    assert_eq!(describe("create table a(x int);").unwrap().tables.map_or(0, |tables| tables.len()), 1);
+    let error = describe("create tabel b(y int);").unwrap_err();
+    assert!(error.message().starts_with("Catalog contains invalid SQL"), "{error}");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

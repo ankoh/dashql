@@ -1,10 +1,11 @@
 //! The Hyper connector: the embedded Hyper of the platform (protocol `WASM`) and Hyper servers over HTTP, gRPC or a
 //! link, see `connections::connector`.
 
+use futures_util::future::LocalBoxFuture;
 use serde_json::{json, Value};
 
 use crate::catalog_loader::hyper::HyperCatalogUpdate;
-use crate::catalog_loader::ConnectorCatalogUpdate;
+use crate::catalog_loader::{CatalogChange, CatalogLoadError, CatalogUpdateHost};
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
@@ -102,13 +103,15 @@ impl Connector for HyperConnector {
         CatalogNameDefaults { database_name: database_name.to_string(), schema_name: HYPER_DEFAULT_SCHEMA.to_string() }
     }
 
-    fn catalog_update(
-        &self,
+    fn read_catalog<'a>(
+        &'a self,
         details: &ConnectionDetails,
-        scope: CatalogUpdateScope,
+        scope: &CatalogUpdateScope,
+        host: &'a dyn CatalogUpdateHost,
         now: Timestamp,
-    ) -> Box<dyn ConnectorCatalogUpdate> {
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
         let setup_params = details.setup_params.clone().unwrap_or_default();
-        Box::new(HyperCatalogUpdate::of_hyper(&setup_params, scope, now))
+        let update = HyperCatalogUpdate::of_hyper(&setup_params, scope.clone(), now);
+        Box::pin(async move { update.read(host).await })
     }
 }

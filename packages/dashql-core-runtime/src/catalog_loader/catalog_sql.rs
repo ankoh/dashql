@@ -1,0 +1,104 @@
+//! SQL of the catalog of a connection, e.g. its functions or the file with its relations, as the descriptor that is
+//! published into the connection layer of the catalog. It is parsed on an empty catalog of its own, never on the one it
+//! is published into.
+
+use std::collections::HashSet;
+
+use dashql_buffers::analyzer::{FunctionDeclarationT, FunctionParamT};
+use dashql_buffers::batch::{DiagnosticSeverity, ProcessingStage};
+use dashql_buffers::catalog::CatalogDescriptorT;
+use dashql_core::batch::check_script;
+use dashql_core::catalog::Catalog;
+use dashql_core::pack::pack_catalog_descriptor;
+
+use super::hyper::TEMPORARY_SCHEMA;
+use super::CatalogLoadError;
+use crate::connections::FunctionDescription;
+
+/// SQL of the catalog of a connection
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct CatalogSql {
+    pub text: String,
+    /// Must it declare functions? The function catalog of Hyper never is empty.
+    pub require_functions: bool,
+    /// Are the functions all functions of the engine? The descriptor says so (`CatalogDescriptor.functions_complete`),
+    /// and the analyzer warns about calls of other functions.
+    pub functions_complete: bool,
+}
+
+impl CatalogSql {
+    /// Parse the SQL into a descriptor, fails unless it analyzes without an error. `described_functions` is what the
+    /// host knows of the temporary functions in it.
+    pub fn descriptor(
+        &self,
+        described_functions: &[FunctionDescription],
+    ) -> Result<CatalogDescriptorT, CatalogLoadError> {
+        let checked = check_script(&Catalog::new(), &self.text, ProcessingStage::ANALYZE);
+        if let Some(failure) = checked.failure {
+            return Err(CatalogLoadError::failed(failure));
+        }
+        let error = checked.diagnostics.iter().find(|diagnostic| diagnostic.severity == DiagnosticSeverity::ERROR);
+        if let Some(error) = error {
+            return Err(CatalogLoadError::failed(format!("Catalog contains invalid SQL: {}", error.message)));
+        }
+        let analyzed = checked.script.analyzed.as_deref();
+        let analyzed = analyzed.ok_or_else(|| CatalogLoadError::failed("The catalog SQL has no descriptor"))?;
+        let mut descriptor =
+            pack_catalog_descriptor(&analyzed.entry).map_err(|error| CatalogLoadError::failed(error.message))?;
+        // No function is no list of the functions of an engine: every call would be unknown
+        descriptor.functions_complete = self.functions_complete && !analyzed.entry.function_declarations.is_empty();
+        describe_functions(&mut descriptor, described_functions);
+        if self.require_functions && descriptor.function_declarations.as_ref().is_none_or(Vec::is_empty) {
+            return Err(CatalogLoadError::failed("Hyper function catalog is empty"));
+        }
+        Ok(descriptor)
+    }
+}
+
+/// Declare the temporary functions of a descriptor that the host described with their signatures and descriptions. One
+/// that the connection doesn't have stays out, e.g. after a statement dropped it. The SQL of a function has only one
+/// declaration of a name without a signature, so the descriptions replace all declarations of their name.
+fn describe_functions(descriptor: &mut CatalogDescriptorT, described: &[FunctionDescription]) {
+    if described.is_empty() {
+        return;
+    }
+    let mut declared: HashSet<String> = HashSet::new();
+    let mut functions = Vec::new();
+    for function in descriptor.function_declarations.take().unwrap_or_default() {
+        let name = function.function_name.as_deref();
+        let temporary = name.and_then(|name| name.schema_name.as_deref()) == Some(TEMPORARY_SCHEMA);
+        let name = name.and_then(|name| name.function_name.clone()).unwrap_or_default();
+        let same_name: Vec<&FunctionDescription> =
+            described.iter().filter(|described| temporary && described.name == name).collect();
+        if same_name.is_empty() {
+            functions.push(function);
+        } else if declared.insert(name) {
+            functions.extend(same_name.into_iter().map(|described| describe_function(&function, described)));
+        }
+    }
+    descriptor.function_declarations = Some(functions);
+}
+
+/// The declaration of a function with what the host knows of it
+fn describe_function(function: &FunctionDeclarationT, described: &FunctionDescription) -> FunctionDeclarationT {
+    let text = |text: &str| (!text.is_empty()).then(|| text.to_string());
+    let mut function = function.clone();
+    function.description = text(&described.description);
+    // A catalog takes no parameters of the same name, the name of the function is enough then
+    let mut names = HashSet::new();
+    if !described.parameters.iter().all(|parameter| names.insert(&parameter.name)) {
+        return function;
+    }
+    function.return_type = text(&described.returns).or_else(|| Some("any".to_string()));
+    let params = described.parameters.iter().map(|parameter| {
+        let mut param = FunctionParamT::default();
+        param.ast_node_id = u32::MAX;
+        param.param_name = Some(parameter.name.clone());
+        param.param_type = text(&parameter.data_type).or_else(|| Some("any".to_string()));
+        param.description = text(&parameter.description);
+        param.is_optional = parameter.optional;
+        param
+    });
+    function.params = Some(params.collect());
+    function
+}

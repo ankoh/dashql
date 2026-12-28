@@ -1,14 +1,14 @@
 //! The catalog loader: the SQL that describes the catalog of a connection, the descriptors and table updates that the
 //! answers become, and when to update which catalog.
 //!
-//! The connector of the connection reads the catalog (`Connector::catalog_update`, `ConnectorCatalogUpdate::read`): an
+//! The connector of the connection reads the catalog (`Connector::read_catalog`): an
 //! async function that runs queries, asks for a fresh channel and sends HTTP requests over a `CatalogUpdateHost` and
 //! returns what to publish, a `CatalogChange`. `CatalogUpdate::run` publishes it into the catalog and knows no
 //! connector. The host of an update is the loader (`service`) over its host, or a fake of the tests. `next_update` decides
 //! which update a connection asks for next. The connection keeps the running update and what it asks for
 //! (`connections::CatalogUpdates`), the host reports the start and the end of an update as a `ConnectionAction`.
 
-pub mod batch;
+pub mod catalog_sql;
 mod columns;
 pub mod hyper;
 pub mod information_schema;
@@ -29,17 +29,16 @@ use arrow_schema::ArrowError;
 use dashql_core::catalog::{CatalogEntryId, CatalogLayer, CatalogVersion};
 use futures_util::future::LocalBoxFuture;
 
-use self::batch::publish_prepared;
 use self::tables::{descriptor_of_tables, key_of_relation, pack_catalog_table, CatalogTable};
 use crate::connections::{
     CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus, ConnectionAction, ConnectionChannel,
-    ConnectionState, FunctionDescription, RelationName, Timestamp,
+    ConnectionDetails, ConnectionState, FunctionDescription, RelationName, Timestamp,
 };
 use crate::http::{HttpRequest, HttpResponse};
 use crate::query::QueryType;
 use crate::workbook::CatalogHandle;
 
-pub use batch::{CatalogBatch, CatalogBatchEntry};
+pub use catalog_sql::CatalogSql;
 pub use next_update::{next_update, NextUpdate};
 pub use service::{CatalogLoader, CatalogLoaderHost, QueryBatches};
 
@@ -151,48 +150,15 @@ impl CatalogUpdateOutcome {
     }
 }
 
-/// The update of the catalog of a connection by its connector, created by `Connector::catalog_update`
-pub trait ConnectorCatalogUpdate: fmt::Debug {
-    /// Read the catalog of the connection over the host, what it returns is published. Dropping the future stops the
-    /// update.
-    fn read<'a>(
-        &'a self,
-        host: &'a dyn CatalogUpdateHost,
-    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>>;
-}
-
-/// The update of a connector whose catalog an update of its scope can't change, e.g. the functions of Trino
-#[derive(Debug)]
-pub struct UnchangedCatalog;
-
-impl ConnectorCatalogUpdate for UnchangedCatalog {
-    fn read<'a>(
-        &'a self,
-        _host: &'a dyn CatalogUpdateHost,
-    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
-        Box::pin(async { Ok(CatalogChange::default()) })
-    }
-}
-
 /// What an update read and publishes into the catalog of the connection
 #[derive(Debug, Clone, Default)]
 pub struct CatalogChange {
     /// The functions, none leaves them alone
-    pub functions: Option<CatalogFunctions>,
+    pub functions: Option<CatalogSql>,
     /// The relations, none leaves them alone
     pub relations: Option<CatalogRelations>,
     /// The error of the databases that failed, they keep the relations they had
     pub partial_error: Option<String>,
-}
-
-/// The text of the function script of a connection
-#[derive(Debug, Clone)]
-pub struct CatalogFunctions {
-    pub text: String,
-    /// Must the text declare functions? See `CatalogBatchEntry`.
-    pub require_functions: bool,
-    /// Are they all functions of the engine? See `CatalogBatchEntry`.
-    pub functions_complete: bool,
 }
 
 /// A change of the relations of a catalog
@@ -220,18 +186,20 @@ pub trait CatalogUpdateHost {
 }
 
 /// An update of the catalog of a connection that began
-#[derive(Debug)]
 pub struct CatalogUpdate {
     /// The task of the update, the connection registers it (`ConnectionAction::UpdateCatalog`)
     pub task: CatalogUpdateTask,
     /// The version of the catalog when the update began
     version_before: CatalogVersion,
-    /// The entries to publish into
-    entries: CatalogEntries,
+    /// The entry of the relations
+    relations: CatalogEntryId,
+    /// The entry of the function script, none once the connection is deleted
+    functions: Option<CatalogEntryId>,
     /// The functions that the host described
     described_functions: Vec<FunctionDescription>,
-    /// The update of the connector
-    connector: Box<dyn ConnectorCatalogUpdate>,
+    /// The connection when the update began
+    details: ConnectionDetails,
+    now: Timestamp,
 }
 
 impl CatalogUpdate {
@@ -244,15 +212,17 @@ impl CatalogUpdate {
     ) -> Result<Self, CatalogLoadError> {
         let version_before =
             connection.catalog().try_borrow().map_err(|_| CatalogLoadError::failed("the catalog is in use"))?.version();
-        let entries = CatalogEntries {
-            relations: connection.relation_entry_id(),
-            functions: connection.function_script().map(|script| script.catalog_entry_id()),
-        };
-        let connector =
-            connection.connector_type().connector().catalog_update(connection.details(), scope.clone(), now);
         let described_functions = connection.catalog_updates().described_functions.clone();
         let task = CatalogUpdateTask { task_id, scope, touched_functions: false };
-        Ok(Self { task, version_before, entries, described_functions, connector })
+        Ok(Self {
+            task,
+            version_before,
+            relations: connection.relation_entry_id(),
+            functions: connection.function_script().map(|script| script.catalog_entry_id()),
+            described_functions,
+            details: connection.details().clone(),
+            now,
+        })
     }
 
     /// Read the catalog over the host and publish it. Nothing is published before everything is read, an update whose
@@ -264,7 +234,8 @@ impl CatalogUpdate {
             catalog_changed: false,
             function_script_text: None,
         };
-        let published = match self.connector.read(host).await {
+        let connector = self.details.connector.connector();
+        let published = match connector.read_catalog(&self.details, &self.task.scope, host, self.now).await {
             Ok(change) => self.publish(change, host, &mut outcome),
             Err(error) => Err(error),
         };
@@ -291,27 +262,21 @@ impl CatalogUpdate {
         }
         // The functions are parsed before the catalog is borrowed
         let functions = match functions {
-            Some(CatalogFunctions { text, require_functions, functions_complete }) => {
-                let entry_id = self.entries.function_entry()?;
-                let entry = CatalogBatchEntry {
-                    entry_id,
-                    text: text.clone(),
-                    require_functions,
-                    functions_complete,
-                    described_functions: self.described_functions.clone(),
-                };
-                Some((text, CatalogBatch::new(vec![entry]).prepare()?))
+            Some(sql) => {
+                let entry =
+                    self.functions.ok_or_else(|| CatalogLoadError::failed("the connection has no function script"))?;
+                Some((entry, sql.descriptor(&self.described_functions)?, sql.text))
             }
             None => None,
         };
         let catalog = host.catalog()?;
         let mut catalog = catalog.try_borrow_mut().map_err(|_| CatalogLoadError::failed("the catalog is in use"))?;
         let publish = || {
-            if let Some((text, prepared)) = functions {
-                publish_prepared(&mut catalog, prepared)?;
+            if let Some((entry, descriptor, text)) = functions {
+                catalog.replace_descriptor(entry, CatalogLayer::CONNECTION, descriptor)?;
                 outcome.function_script_text = Some(text);
             }
-            let (entry_id, layer) = (self.entries.relations, CatalogLayer::CONNECTION);
+            let (entry_id, layer) = (self.relations, CatalogLayer::CONNECTION);
             match relations {
                 Some(CatalogRelations::All(tables)) => {
                     catalog.replace_descriptor(entry_id, layer, descriptor_of_tables(&tables))?
@@ -328,21 +293,5 @@ impl CatalogUpdate {
         let published = publish();
         outcome.catalog_changed = catalog.version() != self.version_before;
         published
-    }
-}
-
-/// The catalog entries that an update publishes into
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct CatalogEntries {
-    /// The descriptor of the relations
-    pub relations: CatalogEntryId,
-    /// The function script, none once the connection is deleted
-    pub functions: Option<CatalogEntryId>,
-}
-
-impl CatalogEntries {
-    /// The entry of the function script, an error without one
-    pub fn function_entry(&self) -> Result<CatalogEntryId, CatalogLoadError> {
-        self.functions.ok_or_else(|| CatalogLoadError::failed("the connection has no function script"))
     }
 }

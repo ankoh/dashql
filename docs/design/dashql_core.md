@@ -314,9 +314,9 @@ See [vegalite_crossfilter.md](vegalite_crossfilter.md).
 A connection keeps what its catalog asks for (`CatalogUpdates`): a requested refresh, touched relations, changed
 functions, and the update that runs. `next_update` (`catalog_loader/next_update.rs`) decides from that whether an update
 starts, waits or isn't needed. The loader (`CatalogLoader` in `catalog_loader/service.rs`) asks it for every connection
-whenever the connections changed and runs the updates as tasks: metadata queries on the executor, the batches parsed
-in the module (`CatalogBatch::prepare`), published into the catalog of the connection while the connection still runs
-the update. The connector reads the catalog (`ConnectorCatalogUpdate::read`, an async function) over a
+whenever the connections changed and runs the updates as tasks: metadata queries on the executor, the SQL of
+the functions parsed in the module (`CatalogSql::descriptor`), published into the catalog of the connection while the
+connection still runs the update. The connector reads the catalog (`Connector::read_catalog`) over a
 `CatalogUpdateHost` and returns a `CatalogChange`, `CatalogUpdate::run` publishes it and knows no connector. The loader
 answers the host with queries, a refreshed channel (`ConnectionChannel::fresh`) and the HTTP requests that an update
 asks for, e.g. the Data Cloud metadata of Salesforce, the tests of the loader with a fake. A connection that is not

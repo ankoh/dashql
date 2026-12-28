@@ -10,6 +10,8 @@ become descriptors directly (see `catalog_updates.md`). The batch API separates 
 - The loader validates all results before it replaces any catalog entry.
 - The previous catalog stays published when preparation fails, is cancelled, or becomes obsolete.
 
+The runtime parses the SQL of one entry at a time with the same steps (`CatalogSql`), see [Publication](#publication).
+
 The native API is synchronous. A batch processes its scripts sequentially. Interactive editing, completion and query
 execution do not use the batch API.
 
@@ -21,12 +23,12 @@ described in `core_analysis_catalog.md`.
 ```mermaid
 sequenceDiagram
     participant L as Catalog loader (core module)
-    participant B as Batch (own catalog)
-    L->>L: Begin a catalog batch; fetch metadata
-    L->>B: BatchRequest with catalog SQL
+    participant B as Parse (own catalog)
+    L->>L: Fetch metadata
+    L->>B: The SQL of an entry (CatalogSql)
     B->>B: Scan / parse / analyze in a fresh catalog
-    B-->>L: Diagnostics and descriptor buffers
-    L->>L: Check generation, cancellation and results
+    B-->>L: The descriptor or an error
+    L->>L: Check cancellation and that the connection still runs the update
     loop Each entry
         L->>L: Replace its descriptor (one catalog version)
     end
@@ -66,7 +68,7 @@ Each input has a caller-defined string id, SQL text, and a mask of outputs:
 
 The core package has a batch worker per main-thread `DashQL` instance (`batch_worker.ts`, `batch_worker_client.ts`,
 exported as `@akohn/dashql/browser-worker`) for integrations that parse large files off the event loop. The app
-doesn't start it: the catalog loader and the restore of the runtime parse their batches in the core module.
+doesn't start it: the catalog loader and the restore of the runtime parse their SQL in the core module.
 
 - `initialize()` warms the module with an empty batch and memoizes readiness.
 - The worker caches its core module across requests; only the scripts and the temporary catalog are
@@ -75,19 +77,19 @@ doesn't start it: the catalog loader and the restore of the runtime parse their 
 
 ## Publication
 
-The catalog loader of the runtime publishes the batches of an update (`catalog_loader/batch.rs` and
-`catalog_loader/service.rs` of `dashql_core_runtime`). Production callers request only `catalogDescriptor` outputs.
+The catalog loader of the runtime publishes what an update read (`CatalogUpdate` of `catalog_loader/mod.rs` in
+`dashql_core_runtime`). The SQL of the functions, and of the files of a restored connection, is a `CatalogSql`
+(`catalog_loader/catalog_sql.rs`): `CatalogSql::descriptor` parses it into the descriptor of an entry.
 
 - The loader runs at most one update of a connection at a time (`CatalogLoader`).
 - The connector returns the SQL of the functions with the relations it read (`CatalogChange`), the update parses it in
-  the module before it publishes (`CatalogBatch::prepare`), on an empty catalog of its own.
+  the module before it publishes (`CatalogSql::descriptor`), on an empty catalog of its own.
 - An update that is cancelled is dropped while it reads (`CancellationToken::run`), and immediately before publication
   the loader checks that the connection still runs the update. A reset or a delete of the connection aborts its updates.
-  Every entry was checked when it was parsed: failures, error diagnostics, descriptor presence, and `require_functions`
+  The functions were checked when they were parsed: failures, error diagnostics, and `require_functions`
   (a non-empty function catalog).
-- Entries are then published in order without an asynchronous gap (`publish_prepared`). A failure stops the
-  publication, earlier entries stay published and later ones are not attempted, so a refresh is atomic per descriptor
-  but not across descriptors. The text of the function script is replaced once its descriptor is published.
+- The functions and then the relations are published without an asynchronous gap. A failure stops the publication, the
+  functions stay published if the relations fail, so a refresh is atomic per descriptor but not across descriptors. The text of the function script is replaced once its descriptor is published.
 - A forced refresh aborts the running update of the connection. An automatic refresh only describes a connection that
   nothing describes yet (`CatalogUpdates::described`); only a forced refresh replaces a catalog.
 
@@ -95,11 +97,11 @@ The catalog loader of the runtime publishes the batches of an update (`catalog_l
 
 | Path | Inputs |
 |---|---|
-| Restoring a connection catalog (`restore/catalog.rs` of `dashql_core_storage`) | Persisted relation and function SQL of `connections/<id>/`; durable connections only (`publish_catalog_batch_sync`). |
+| Restoring a connection catalog (`restore/catalog.rs` of `dashql_core_storage`) | Persisted relation and function SQL of `connections/<id>/`; durable connections only. Both are parsed before one is published. |
 | Hyper refresh (`catalog_loader/hyper.rs`) | Functions from `pg_proc` for a Hyper server and Database.com, the bundled function SQL (`prefetched_hyper_functions.sql`) and the `pg_temp` functions of `pg_proc` for the WASM protocol. `require_functions` is set unless the live `pg_proc` catalog is used, `functions_complete` for both (`CatalogDescriptor.functions_complete`, unless the descriptor declares no function). |
 | Salesforce refresh (`catalog_loader/salesforce.rs`) | The bundled functions |
 
-The functions of a refresh are published first. Its relations follow without a batch, a failure leaves them as they were.
+The functions of a refresh are published first. Its relations are no SQL, a failure leaves them as they were.
 
 The live Hyper function query uses `unnest(...) WITH ORDINALITY` and `format_type` over native arrays
 (`catalog_loader/pg_proc.rs`), because Hyper supports neither `array_to_json` nor casting `oidvector` to
@@ -111,7 +113,7 @@ declared by its name, the list stays complete.
 
 - Core: `packages/dashql-core/tests/batch_test.rs`, `packages/dashql-core/tests/catalog_descriptor_test.rs`.
 - Core JS: `packages/dashql/src/core/batch.test.ts`, `batch_worker_client.test.ts`.
-- Runtime: `packages/dashql-core-runtime/tests/catalog_loader_test.rs` (the updates and their batches) and
+- Runtime: `packages/dashql-core-runtime/tests/catalog_loader_test.rs` (the updates and their SQL) and
   `catalog_loader_service_test.rs` (the loader on a host). `catalog_updates.integration.test.ts` of
   `packages/dashql/src/runtime` runs lookups through the loader on the embedded Hyper.
 
@@ -123,6 +125,6 @@ declared by its name, the list stays complete.
 - `packages/dashql/src/core/batch.ts`, `api.ts`: API and buffer ownership.
 - `packages/dashql/src/core/batch_worker.ts`, `batch_worker_client.ts`, `batch_worker_protocol.ts`: worker
   transport.
-- `packages/dashql-core-runtime/src/catalog_loader/batch.rs`: batches and publication.
-- `packages/dashql-core-runtime/src/catalog_loader/service.rs`: refresh queue, supersession and the updates.
+- `packages/dashql-core-runtime/src/catalog_loader/catalog_sql.rs`, `mod.rs`: the SQL of a catalog and its publication.
+- `packages/dashql-core-runtime/src/catalog_loader/service.rs`, `next_update.rs`: which update runs when.
 - `packages/dashql-core-storage/src/restore/catalog.rs`: catalog restoration.

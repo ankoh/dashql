@@ -10,7 +10,7 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use arrow_array::RecordBatch;
-use futures_util::future::{join_all, LocalBoxFuture};
+use futures_util::future::join_all;
 
 use super::columns::{batches_with_rows, row_count, Integers, Strings};
 use super::pg_attribute::{catalog_tables_from_pg_attribute, pg_attribute_query, PgAttributeScope};
@@ -18,10 +18,7 @@ use super::pg_proc::{catalog_sql_from_pg_proc, pg_proc_query};
 use super::prefetched_hyper_functions::bundled_hyper_functions;
 use super::sql::{function_script_header, quote_identifier, relation_filter, HYPER_PG_PROC_SOURCE};
 use super::tables::{catalog_tables_of_schema, CatalogTable, ColumnMetadata, SchemaTables};
-use super::{
-    CatalogChange, CatalogFunctions, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogUpdateHost,
-    ConnectorCatalogUpdate,
-};
+use super::{CatalogChange, CatalogLoadError, CatalogQuery, CatalogRelations, CatalogSql, CatalogUpdateHost};
 use crate::connections::{CatalogUpdateScope, JsonObject, RelationName, Timestamp, DEFAULT_DATABASE_NAME};
 use crate::hyper::{attached_databases, AttachedDatabase, HyperProtocol};
 use crate::query::QueryType;
@@ -301,7 +298,7 @@ impl HyperCatalogUpdate {
     }
 
     /// Read the databases at the same time, then the functions of a full refresh
-    async fn read_catalog(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogChange, CatalogLoadError> {
+    pub async fn read(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogChange, CatalogLoadError> {
         if self.functions_only {
             return Ok(CatalogChange { functions: Some(self.read_functions(host).await?), ..CatalogChange::default() });
         }
@@ -343,7 +340,7 @@ impl HyperCatalogUpdate {
     /// The functions of the connection. They are all functions of the engine: `pg_proc` or the bundled functions, which
     /// are those of the `pg_proc` of the embedded Hyper (`scripts/update_hyper_functions.mjs`), with the temporary
     /// functions of its session, e.g. those of an installed extension.
-    async fn read_functions(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogFunctions, CatalogLoadError> {
+    async fn read_functions(&self, host: &dyn CatalogUpdateHost) -> Result<CatalogSql, CatalogLoadError> {
         if !self.live_functions {
             // pg_proc has no types of the parameters of a temporary function of the embedded Hyper, they are declared
             // by their names. That they have no signature is no news, so no warning.
@@ -355,7 +352,7 @@ impl HyperCatalogUpdate {
                 text.push_str(&session);
                 text.push('\n');
             }
-            return Ok(CatalogFunctions { text, require_functions: true, functions_complete: true });
+            return Ok(CatalogSql { text, require_functions: true, functions_complete: true });
         }
         let query = pg_proc_query(self.functions_database.as_deref(), None);
         let batches = host.run_query(query).await.map_err(CatalogLoadError::Failed)?;
@@ -363,19 +360,10 @@ impl HyperCatalogUpdate {
         for skipped in &functions.skipped {
             host.warn(&format!("Skipping unsupported PostgreSQL function signature: {skipped}, declared by its name"));
         }
-        Ok(CatalogFunctions {
+        Ok(CatalogSql {
             text: format!("{}{}", function_script_header(HYPER_PG_PROC_SOURCE, self.updated_at), functions.sql),
             require_functions: false,
             functions_complete: true,
         })
-    }
-}
-
-impl ConnectorCatalogUpdate for HyperCatalogUpdate {
-    fn read<'a>(
-        &'a self,
-        host: &'a dyn CatalogUpdateHost,
-    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
-        Box::pin(self.read_catalog(host))
     }
 }

@@ -1,9 +1,10 @@
 //! The Trino connector, see `connections::connector`.
 
+use futures_util::future::LocalBoxFuture;
 use serde_json::{json, Value};
 
 use crate::catalog_loader::trino::TrinoCatalogUpdate;
-use crate::catalog_loader::{ConnectorCatalogUpdate, UnchangedCatalog};
+use crate::catalog_loader::{CatalogChange, CatalogLoadError, CatalogUpdateHost};
 use crate::connections::connector::Connector;
 use crate::connections::sharing::without;
 use crate::connections::{
@@ -82,19 +83,21 @@ impl Connector for TrinoConnector {
         }
     }
 
-    fn catalog_update(
-        &self,
+    fn read_catalog<'a>(
+        &'a self,
         details: &ConnectionDetails,
-        scope: CatalogUpdateScope,
+        scope: &CatalogUpdateScope,
+        host: &'a dyn CatalogUpdateHost,
         _now: Timestamp,
-    ) -> Box<dyn ConnectorCatalogUpdate> {
+    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
         let relations = match scope {
             CatalogUpdateScope::All => None,
-            CatalogUpdateScope::Relations(relations) => Some(relations),
+            CatalogUpdateScope::Relations(relations) => Some(relations.clone()),
             // Trino reports no functions
-            CatalogUpdateScope::Functions => return Box::new(UnchangedCatalog),
+            CatalogUpdateScope::Functions => return Box::pin(async { Ok(CatalogChange::default()) }),
         };
         let setup_params = details.setup_params.clone().unwrap_or_default();
-        Box::new(TrinoCatalogUpdate::new(&setup_params, relations))
+        let update = TrinoCatalogUpdate::new(&setup_params, relations);
+        Box::pin(async move { update.read(host).await })
     }
 }

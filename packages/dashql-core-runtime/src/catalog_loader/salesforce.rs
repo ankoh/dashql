@@ -6,14 +6,11 @@
 //! and reads the responses, a request that failed is a warning as long as one succeeded. The relations stay as they
 //! were whichever step fails, the functions are published first.
 
-use futures_util::future::LocalBoxFuture;
 use serde_json::Value;
 
 use super::prefetched_hyper_functions::PREFETCHED_HYPER_FUNCTIONS_SQL;
 use super::tables::{catalog_tables_of_schema, CatalogTable, ColumnMetadata, Groups};
-use super::{
-    CatalogChange, CatalogFunctions, CatalogLoadError, CatalogRelations, CatalogUpdateHost, ConnectorCatalogUpdate,
-};
+use super::{CatalogChange, CatalogLoadError, CatalogRelations, CatalogSql, CatalogUpdateHost};
 use crate::connections::{ConnectionChannel, SALESFORCE_CATALOG_DATABASE, SALESFORCE_CATALOG_SCHEMA};
 use crate::salesforce::api::{
     get_salesforce_data_space, read_salesforce_metadata_response, salesforce_metadata_requests,
@@ -65,32 +62,22 @@ fn salesforce_channel(channel: Option<&ConnectionChannel>) -> Result<&SharedSale
     Ok(channel)
 }
 
-/// An update of the catalog of a Salesforce Data Cloud connection
-#[derive(Debug)]
-pub struct SalesforceCatalogUpdate;
-
-impl ConnectorCatalogUpdate for SalesforceCatalogUpdate {
-    fn read<'a>(
-        &'a self,
-        host: &'a dyn CatalogUpdateHost,
-    ) -> LocalBoxFuture<'a, Result<CatalogChange, CatalogLoadError>> {
-        Box::pin(async move {
-            let channel = host.fresh_channel().await.map_err(CatalogLoadError::Failed)?;
-            let tokens = salesforce_channel(channel.as_ref())?.tokens();
-            let tables = catalog_tables_from_salesforce_metadata(&read_metadata(host, &tokens).await?)?;
-            let functions = CatalogFunctions {
-                text: PREFETCHED_HYPER_FUNCTIONS_SQL.to_string(),
-                require_functions: true,
-                // Data 360 runs a Hyper of its own, the functions of the embedded Hyper are not all of its functions
-                functions_complete: false,
-            };
-            Ok(CatalogChange {
-                functions: Some(functions),
-                relations: Some(CatalogRelations::All(tables)),
-                partial_error: None,
-            })
-        })
-    }
+/// Read the catalog of a Salesforce Data Cloud connection
+pub async fn read_salesforce_catalog(host: &dyn CatalogUpdateHost) -> Result<CatalogChange, CatalogLoadError> {
+    let channel = host.fresh_channel().await.map_err(CatalogLoadError::Failed)?;
+    let tokens = salesforce_channel(channel.as_ref())?.tokens();
+    let tables = catalog_tables_from_salesforce_metadata(&read_metadata(host, &tokens).await?)?;
+    let functions = CatalogSql {
+        text: PREFETCHED_HYPER_FUNCTIONS_SQL.to_string(),
+        require_functions: true,
+        // Data 360 runs a Hyper of its own, the functions of the embedded Hyper are not all of its functions
+        functions_complete: false,
+    };
+    Ok(CatalogChange {
+        functions: Some(functions),
+        relations: Some(CatalogRelations::All(tables)),
+        partial_error: None,
+    })
 }
 
 /// The entities of the metadata of the data space of the tokens, one request per entity type, all sent at once. A

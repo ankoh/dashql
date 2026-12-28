@@ -3,12 +3,12 @@
 //! The host reads the files (`load_catalog_files`), `apply_catalog_files` publishes them into the catalog of the
 //! connection and names the files to write after the restore.
 
-use dashql_core::catalog::CatalogLayer;
+use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer};
 use dashql_core::touched_relations::touched_relations;
 
 use super::RestoreHost;
-use dashql_core_runtime::catalog_loader::batch::{publish_catalog_batch_sync, CatalogBatch, CatalogBatchEntry};
 use dashql_core_runtime::catalog_loader::tables::{key_of_relation, CatalogStateFile};
+use dashql_core_runtime::catalog_loader::{CatalogLoadError, CatalogSql};
 use dashql_core_runtime::connections::{merge_relation_names, read_relation_name, ConnectionState, ConnectorType};
 use dashql_core_runtime::host::HostError;
 
@@ -56,6 +56,16 @@ fn not_blank(text: &Option<String>) -> Option<&str> {
     text.as_deref().filter(|text| !text.trim().is_empty())
 }
 
+/// Publish the SQL of files under their entries, nothing if one of them doesn't parse
+fn publish_files(catalog: &mut Catalog, entries: &[(CatalogEntryId, &str)]) -> Result<(), CatalogLoadError> {
+    let parse = |text: &str| CatalogSql { text: text.to_string(), ..Default::default() }.descriptor(&[]);
+    let descriptors = entries.iter().map(|(_, text)| parse(text)).collect::<Result<Vec<_>, _>>()?;
+    for ((entry, _), descriptor) in entries.iter().zip(descriptors) {
+        catalog.replace_descriptor(*entry, CatalogLayer::CONNECTION, descriptor)?;
+    }
+    Ok(())
+}
+
 /// Restore the catalog of a connection from the files of the connection.
 ///
 /// The relations of a connection whose database doesn't outlive the app describe a database that is gone, they are
@@ -75,32 +85,16 @@ pub fn apply_catalog_files(state: &mut ConnectionState, files: &CatalogFiles) ->
     let functions = not_blank(&files.functions);
     let mut entries = Vec::new();
     if let Some(relations) = relations {
-        // The batch reads the file once, the catalog keeps the descriptor and not the text
-        entries.push(CatalogBatchEntry {
-            entry_id: state.relation_entry_id(),
-            text: relations.to_string(),
-            require_functions: false,
-            functions_complete: false,
-            described_functions: Vec::new(),
-        });
+        // The file is read once, the catalog keeps the descriptor and not the text
+        entries.push((state.relation_entry_id(), relations));
     }
     let function_entry = state.function_script().map(|script| script.catalog_entry_id());
     if let (Some(functions), Some(entry_id)) = (functions, function_entry) {
         // The file doesn't say whether the functions are complete, a refresh of the connection marks them again
-        entries.push(CatalogBatchEntry {
-            entry_id,
-            text: functions.to_string(),
-            require_functions: false,
-            functions_complete: false,
-            described_functions: Vec::new(),
-        });
+        entries.push((entry_id, functions));
     }
     if !entries.is_empty() {
-        let published = {
-            let mut catalog = state.catalog().borrow_mut();
-            publish_catalog_batch_sync(&mut catalog, &CatalogBatch::new(entries))
-        };
-        if let Err(error) = published {
+        if let Err(error) = publish_files(&mut state.catalog().borrow_mut(), &entries) {
             out.error = Some(error.message().to_string());
             return out;
         }
