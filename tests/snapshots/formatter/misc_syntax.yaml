@@ -394,4 +394,4 @@ formatter-snapshots:
             width: 40
             expected: |-
               select 'ääääääääää', 'öööööööööö';
-        validation:
+        validation: {}

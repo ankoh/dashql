@@ -97,7 +97,7 @@ formatter-snapshots:
           - mode: pretty
             expected: |-
               select 1e10, 1.5e-3, .5, 5., 0.000, 9223372036854775807, 1E+3, -0.5e2;
-        validation:
+        validation: {}
 
   - name: coverage_literal_bit_and_hex_strings
     input: |-
@@ -130,7 +130,7 @@ formatter-snapshots:
           - mode: pretty
             expected: |-
               select $$a 'quoted' text$$, $tag$ with $$ inside $tag$, $q$$q$;
-        validation:
+        validation: {}
 
   - name: coverage_literal_bool_null_spelling
     input: |-
@@ -147,7 +147,7 @@ formatter-snapshots:
           - mode: pretty
             expected: |-
               select TRUE, False, NULL, Null, not FALSE;
-        validation:
+        validation: {}
 
   - name: coverage_identifier_quoted
     input: |-

@@ -5,7 +5,7 @@
 //! - profiles/trino/plans: recorded Trino plans, with the statement polls on top, laid out top-down or left-to-right
 //!   (`layout`)
 
-use super::{plain, Map};
+use super::Map;
 use crate::ryml::Node;
 use crate::SNAPSHOT_ROOT;
 use dashql_buffers::profile as fb;
@@ -60,7 +60,7 @@ fn kind_name(kind: fb::ProfileOperatorKind) -> String {
 fn encode_operator(vm: &fb::QueryProfile, oid: u32) -> Node {
     let op = vm.operators().unwrap().get(oid as usize);
     let mut out = Map::new();
-    out.plain("id", &oid.to_string());
+    out.insert("id", Node::auto(oid.to_string()));
     if let Some(engine_id) = string(vm, op.engine_id()) {
         out.plain("engine-id", engine_id);
     }
@@ -80,13 +80,13 @@ fn encode_operator(vm: &fb::QueryProfile, oid: u32) -> Node {
         out.plain("loc", &format!("{}..{}", loc.offset(), loc.offset() + loc.length()));
     }
     if op.parent() != u32::MAX {
-        out.plain("parent", &op.parent().to_string());
+        out.insert("parent", Node::auto(op.parent().to_string()));
     }
     if !op.estimated_rows().is_nan() {
-        out.plain("estimated-rows", &op.estimated_rows().to_string());
+        out.insert("estimated-rows", Node::auto(op.estimated_rows().to_string()));
     }
     let rect = op.layout_rect();
-    out.insert("position", Node::flow_seq(vec![plain(&to_string(rect.x())), plain(&to_string(rect.y()))]));
+    out.insert("position", Node::flow_seq(vec![Node::auto(to_string(rect.x())), Node::auto(to_string(rect.y()))]));
     if op.children_count() > 0 {
         let children = (0..op.children_count()).map(|i| encode_operator(vm, op.children_begin() + i)).collect();
         out.insert("children", Node::seq(children));
@@ -111,21 +111,21 @@ fn encode_query_profile(buffer: &[u8]) -> Map {
     let mut out_fragments = Vec::new();
     for (f, fragment) in vm.fragments().unwrap().iter().enumerate() {
         let mut out = Map::new();
-        out.plain("id", &f.to_string());
+        out.insert("id", Node::auto(f.to_string()));
         if let Some(engine_id) = string(&vm, fragment.engine_id()) {
             out.plain("engine-id", engine_id);
         }
         if fragment.parent_fragment() != u32::MAX {
-            out.plain("parent", &fragment.parent_fragment().to_string());
+            out.insert("parent", Node::auto(fragment.parent_fragment().to_string()));
         }
         if fragment.root_operator() != u32::MAX {
-            out.plain("root", &fragment.root_operator().to_string());
+            out.insert("root", Node::auto(fragment.root_operator().to_string()));
         }
         if fragment.hidden() != 0 {
             out.boolean("hidden", true);
         }
         let operators = (0..fragment.operator_count())
-            .map(|i| plain(&fragment_operators.get((fragment.operators_begin() + i) as usize).to_string()))
+            .map(|i| Node::auto(fragment_operators.get((fragment.operators_begin() + i) as usize).to_string()))
             .collect();
         out.insert("operators", Node::flow_seq(operators));
         out_fragments.push(out.into_node());
@@ -136,12 +136,12 @@ fn encode_query_profile(buffer: &[u8]) -> Map {
     let mut out_edges = Vec::new();
     for edge in vm.operator_edges().unwrap() {
         let mut out = Map::new();
-        out.plain("child", &edge.child().to_string());
-        out.plain("parent", &edge.parent().to_string());
-        out.plain("port-index", &edge.port_index().to_string());
-        out.plain("port-count", &edge.port_count().to_string());
+        out.insert("child", Node::auto(edge.child().to_string()));
+        out.insert("parent", Node::auto(edge.parent().to_string()));
+        out.insert("port-index", Node::auto(edge.port_index().to_string()));
+        out.insert("port-count", Node::auto(edge.port_count().to_string()));
         if edge.slot() != u32::MAX {
-            out.plain("slot", &edge.slot().to_string());
+            out.insert("slot", Node::auto(edge.slot().to_string()));
         }
         out_edges.push(out.into_node());
     }
@@ -150,19 +150,19 @@ fn encode_query_profile(buffer: &[u8]) -> Map {
     let mut out_pipelines = Vec::new();
     for (p, pipeline) in vm.pipelines().unwrap().iter().enumerate() {
         let mut out = Map::new();
-        out.plain("id", &p.to_string());
+        out.insert("id", Node::auto(p.to_string()));
         if let Some(engine_id) = string(&vm, pipeline.engine_id()) {
             out.plain("engine-id", engine_id);
         }
         if pipeline.fragment() != u32::MAX {
-            out.plain("fragment", &pipeline.fragment().to_string());
+            out.insert("fragment", Node::auto(pipeline.fragment().to_string()));
         }
         let mut out_slots = Vec::new();
         for s in pipeline.slots_begin()..pipeline.slots_begin() + pipeline.slot_count() {
             let slot = slots.get(s as usize);
             let mut out_slot = Map::new();
-            out_slot.plain("slot", &s.to_string());
-            out_slot.plain("operator", &slot.operator().to_string());
+            out_slot.insert("slot", Node::auto(s.to_string()));
+            out_slot.insert("operator", Node::auto(slot.operator().to_string()));
             out_slot.plain("role", &role_name(slot.role()));
             out_slots.push(out_slot.into_node());
         }
@@ -299,10 +299,10 @@ fn encode_profile_events(buffer: &[u8]) -> Node {
     let mut out = Vec::new();
     for event in events.events().unwrap() {
         let mut entry = Map::new();
-        entry.plain("time", &event.event_time().to_string());
+        entry.insert("time", Node::auto(event.event_time().to_string()));
         entry.plain("entity", &event.entity().variant_name().unwrap_or("UNKNOWN").to_lowercase());
         if event.entity() != fb::ProfileEntity::QUERY {
-            entry.plain("index", &event.index().to_string());
+            entry.insert("index", Node::auto(event.index().to_string()));
         }
         if event.status() != fb::ProfileExecutionStatus::UNKNOWN {
             entry.plain("status", &event.status().variant_name().unwrap_or("UNKNOWN").to_lowercase());
@@ -325,7 +325,7 @@ fn encode_profile_events(buffer: &[u8]) -> Node {
         ];
         for (bit, (name, value)) in STATS_FIELDS.iter().zip(values).enumerate() {
             if stats.reported() & (1 << bit) != 0 {
-                entry.plain(name, &value.to_string());
+                entry.insert(name, Node::auto(value.to_string()));
             }
         }
         out.push(entry.into_node());

@@ -42,11 +42,7 @@ formatter-snapshots:
           setup: |-
 
   - name: script_trailing_semicolons_and_whitespace
-    input: |-
-      select 1;
-
-      ;;
-      	
+    input: "select 1;   \n\n;;  \n	"
     dialects:
       hyper:
         formatted:

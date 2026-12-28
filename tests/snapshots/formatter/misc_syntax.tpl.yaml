@@ -150,4 +150,4 @@ formatter-snapshots:
             width: 40
           - mode: pretty
             width: 40
-        validation:
+        validation: {}

@@ -258,7 +258,7 @@ formatter-snapshots:
                   (1, 'a'),
                   (2, 'b')
               ) v(x, y);
-        validation:
+        validation: {}
 
   - name: case_simple_and_searched
     input: |-

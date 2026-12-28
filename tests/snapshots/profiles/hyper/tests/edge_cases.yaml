@@ -30,7 +30,7 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 0
-        engine-id: 7
+        engine-id: "7"
         path: input
         type: tablescan
         kind: scan
@@ -44,7 +44,7 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         type: tablescan
         kind: scan
         position: [57.250000,32.000000]
@@ -61,7 +61,7 @@ profile-snapshots:
         operators: [0]
     operators:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [82.750000,32.000000]
     operator-edges: []
@@ -76,7 +76,7 @@ profile-snapshots:
         operators: [0]
     operators:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         type: federate
         position: [53.000000,32.000000]
     operator-edges: []
@@ -88,27 +88,27 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 1
-        engine-id: 4
+        engine-id: "4"
         path: '[2]'
         type: select
         kind: filter
         position: [44.500000,32.000000]
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         path: '[1]'
         type: map
         kind: project
         position: [166.250000,32.000000]
         children:
           - id: 0
-            engine-id: 3
+            engine-id: "3"
             path: input
             type: tablescan
             kind: scan
             parent: 2
             position: [166.250000,96.000000]
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         path: '[0]'
         type: tablescan
         kind: scan
@@ -134,26 +134,26 @@ profile-snapshots:
         operators: [2,1]
     operators:
       - id: 2
-        engine-id: 3
+        engine-id: "3"
         path: '[1]'
         type: executiontarget
         position: [82.750000,32.000000]
         children:
           - id: 1
-            engine-id: 4
+            engine-id: "4"
             path: input
             type: tablescan
             kind: scan
             parent: 2
             position: [82.750000,96.000000]
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         path: '[0]'
         type: executiontarget
         position: [268.250000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: tablescan
             kind: scan
@@ -176,20 +176,20 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 2
-        engine-id: 1
+        engine-id: "1"
         type: map
         kind: project
         position: [82.750000,32.000000]
         children:
           - id: 1
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: executiontarget
             parent: 2
             position: [82.750000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: tablescan
                 kind: scan
@@ -224,12 +224,12 @@ profile-snapshots:
         operators: [3,1]
     operators:
       - id: 5
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [124.500000,32.000000]
         children:
           - id: 4
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: join
             kind: join
@@ -237,28 +237,28 @@ profile-snapshots:
             position: [124.500000,96.000000]
             children:
               - id: 2
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: federate
                 parent: 4
                 position: [57.250000,160.000000]
                 children:
                   - id: 0
-                    engine-id: 4
+                    engine-id: "4"
                     path: 'inputs[0]'
                     type: tablescan
                     kind: scan
                     parent: 2
                     position: [57.250000,224.000000]
               - id: 3
-                engine-id: 5
+                engine-id: "5"
                 path: right
                 type: federate
                 parent: 4
                 position: [191.750000,160.000000]
                 children:
                   - id: 1
-                    engine-id: 6
+                    engine-id: "6"
                     path: 'inputs[0]'
                     type: tablescan
                     kind: scan
@@ -297,40 +297,40 @@ profile-snapshots:
         operators: [5,4,3,2,0,1]
     operators:
       - id: 5
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [105.375000,32.000000]
         children:
           - id: 4
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: fancynewoperator
             parent: 5
             position: [105.375000,96.000000]
             children:
               - id: 3
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: earlyprobe
                 parent: 4
                 position: [105.375000,160.000000]
                 children:
                   - id: 2
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: leftsinglejoin
                     parent: 3
                     position: [105.375000,224.000000]
                     children:
                       - id: 0
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: tablescan
                         kind: scan
                         parent: 2
                         position: [57.250000,288.000000]
                       - id: 1
-                        engine-id: 6
+                        engine-id: "6"
                         path: right
                         type: ''
                         parent: 2
@@ -364,13 +364,13 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 9
-        engine-id: 1
+        engine-id: "1"
         type: Union
         kind: union
         position: [490.187500,32.000000]
         children:
           - id: 6
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: Left-Outer-Join
             kind: left-outer-join
@@ -378,21 +378,21 @@ profile-snapshots:
             position: [147.875000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: PARQUET-SCAN
                 kind: scan
                 parent: 6
                 position: [70.000000,160.000000]
               - id: 1
-                engine-id: 4
+                engine-id: "4"
                 path: right
                 type: parquetscan
                 kind: scan
                 parent: 6
                 position: [225.750000,160.000000]
           - id: 7
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[1]'
             type: intersect
             kind: intersect
@@ -400,21 +400,21 @@ profile-snapshots:
             position: [472.125000,96.000000]
             children:
               - id: 2
-                engine-id: 6
+                engine-id: "6"
                 path: 'inputs[0]'
                 type: virtualtable
                 kind: virtual-table
                 parent: 7
                 position: [381.500000,160.000000]
               - id: 3
-                engine-id: 7
+                engine-id: "7"
                 path: 'inputs[1]'
                 type: tableconstruction
                 kind: table-construction
                 parent: 7
                 position: [562.750000,160.000000]
           - id: 8
-            engine-id: 8
+            engine-id: "8"
             path: 'inputs[2]'
             type: except
             kind: except
@@ -422,14 +422,14 @@ profile-snapshots:
             position: [832.500000,96.000000]
             children:
               - id: 4
-                engine-id: 9
+                engine-id: "9"
                 path: 'inputs[0]'
                 type: tablefunction
                 kind: table-function
                 parent: 8
                 position: [748.250000,160.000000]
               - id: 5
-                engine-id: 10
+                engine-id: "10"
                 path: 'inputs[1]'
                 type: explicit-scan
                 kind: explicit-scan
@@ -480,13 +480,13 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 6
-        engine-id: 1
+        engine-id: "1"
         type: fullouterjoin
         kind: full-outer-join
         position: [174.000000,32.000000]
         children:
           - id: 4
-            engine-id: 2
+            engine-id: "2"
             path: left
             type: rightmarkjoin
             kind: right-mark-join
@@ -494,21 +494,21 @@ profile-snapshots:
             position: [82.000000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: scan
                 kind: scan
                 parent: 4
                 position: [36.000000,160.000000]
               - id: 1
-                engine-id: 4
+                engine-id: "4"
                 path: right
                 type: scan
                 kind: scan
                 parent: 4
                 position: [128.000000,160.000000]
           - id: 5
-            engine-id: 5
+            engine-id: "5"
             path: right
             type: rightsemijoin
             kind: right-semi-join
@@ -516,14 +516,14 @@ profile-snapshots:
             position: [266.000000,96.000000]
             children:
               - id: 2
-                engine-id: 6
+                engine-id: "6"
                 path: left
                 type: scan
                 kind: scan
                 parent: 5
                 position: [220.000000,160.000000]
               - id: 3
-                engine-id: 7
+                engine-id: "7"
                 path: right
                 type: scan
                 kind: scan
@@ -562,20 +562,20 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 2
-        engine-id: 1
+        engine-id: "1"
         type: join
         kind: join
         position: [124.500000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: 'left.wrapper.items[1]'
             type: tablescan
             kind: scan
             parent: 2
             position: [57.250000,96.000000]
           - id: 1
-            engine-id: 3
+            engine-id: "3"
             path: 'right[0][0]'
             type: tablescan
             kind: scan
@@ -598,7 +598,7 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 4
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         position: [259.000000,32.000000]
@@ -622,7 +622,7 @@ profile-snapshots:
             parent: 4
             position: [326.250000,96.000000]
           - id: 3
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[3]'
             type: tablescan
             kind: scan
@@ -653,13 +653,13 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 4
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         position: [286.625000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: tablescan
             kind: scan
@@ -667,7 +667,7 @@ profile-snapshots:
             parent: 4
             position: [44.500000,96.000000]
           - id: 1
-            engine-id: 3
+            engine-id: "3"
             path: 'inputs[1]'
             type: tablescan
             kind: scan
@@ -675,14 +675,14 @@ profile-snapshots:
             parent: 4
             position: [213.000000,96.000000]
           - id: 2
-            engine-id: 4
+            engine-id: "4"
             path: 'inputs[2]'
             type: tablescan
             kind: scan
             parent: 4
             position: [394.250000,96.000000]
           - id: 3
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[3]'
             type: tablescan
             kind: scan
@@ -713,27 +713,27 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 4
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         position: [231.375000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: tablescan
             kind: scan
             parent: 4
             position: [57.250000,96.000000]
           - id: 1
-            engine-id: 3
+            engine-id: "3"
             path: 'inputs[1]'
             type: tablescan
             kind: scan
             parent: 4
             position: [191.750000,96.000000]
           - id: 2
-            engine-id: 4
+            engine-id: "4"
             path: 'inputs[2]'
             type: scan
             kind: scan
@@ -741,7 +741,7 @@ profile-snapshots:
             parent: 4
             position: [305.000000,96.000000]
           - id: 3
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[3]'
             type: tablescan
             kind: scan
@@ -773,13 +773,13 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 5
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         position: [275.250000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: scan
             kind: scan
@@ -787,28 +787,28 @@ profile-snapshots:
             parent: 5
             position: [53.000000,96.000000]
           - id: 1
-            engine-id: 3
+            engine-id: "3"
             path: 'inputs[1]'
             type: scan
             kind: scan
             parent: 5
             position: [162.000000,96.000000]
           - id: 2
-            engine-id: 4
+            engine-id: "4"
             path: 'inputs[2]'
             type: scan
             kind: scan
             parent: 5
             position: [254.000000,96.000000]
           - id: 3
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[3]'
             type: tablescan
             kind: scan
             parent: 5
             position: [367.250000,96.000000]
           - id: 4
-            engine-id: 6
+            engine-id: "6"
             path: 'inputs[4]'
             type: scan
             kind: scan
@@ -844,35 +844,35 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 4
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         loc: 10..20
         position: [259.000000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: tablescan
             kind: scan
             parent: 4
             position: [57.250000,96.000000]
           - id: 1
-            engine-id: 3
+            engine-id: "3"
             path: 'inputs[1]'
             type: tablescan
             kind: scan
             parent: 4
             position: [191.750000,96.000000]
           - id: 2
-            engine-id: 4
+            engine-id: "4"
             path: 'inputs[2]'
             type: tablescan
             kind: scan
             parent: 4
             position: [326.250000,96.000000]
           - id: 3
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[3]'
             type: tablescan
             kind: scan
@@ -904,13 +904,13 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 4
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         position: [259.000000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: tablescan
             kind: scan
@@ -918,14 +918,14 @@ profile-snapshots:
             parent: 4
             position: [57.250000,96.000000]
           - id: 1
-            engine-id: 3
+            engine-id: "3"
             path: 'inputs[1]'
             type: tablescan
             kind: scan
             parent: 4
             position: [191.750000,96.000000]
           - id: 2
-            engine-id: 4
+            engine-id: "4"
             path: 'inputs[2]'
             type: tablescan
             kind: scan
@@ -933,7 +933,7 @@ profile-snapshots:
             parent: 4
             position: [326.250000,96.000000]
           - id: 3
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[3]'
             type: tablescan
             kind: scan
@@ -964,14 +964,14 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 6
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         estimated-rows: 0
         position: [393.500000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: tablescan
             kind: scan
@@ -979,7 +979,7 @@ profile-snapshots:
             estimated-rows: 12.5
             position: [57.250000,96.000000]
           - id: 1
-            engine-id: 3
+            engine-id: "3"
             path: 'inputs[1]'
             type: tablescan
             kind: scan
@@ -987,7 +987,7 @@ profile-snapshots:
             estimated-rows: 3
             position: [191.750000,96.000000]
           - id: 2
-            engine-id: 4
+            engine-id: "4"
             path: 'inputs[2]'
             type: tablescan
             kind: scan
@@ -995,21 +995,21 @@ profile-snapshots:
             estimated-rows: 4.8375
             position: [326.250000,96.000000]
           - id: 3
-            engine-id: 5
+            engine-id: "5"
             path: 'inputs[3]'
             type: tablescan
             kind: scan
             parent: 6
             position: [460.750000,96.000000]
           - id: 4
-            engine-id: 6
+            engine-id: "6"
             path: 'inputs[4]'
             type: tablescan
             kind: scan
             parent: 6
             position: [595.250000,96.000000]
           - id: 5
-            engine-id: 7
+            engine-id: "7"
             path: 'inputs[5]'
             type: tablescan
             kind: scan
@@ -1052,12 +1052,12 @@ profile-snapshots:
         operators: [11,10,0,1,2,3,4,5,6,7,8,9]
     operators:
       - id: 11
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [662.500000,32.000000]
         children:
           - id: 10
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: unionall
             kind: union-all
@@ -1065,70 +1065,70 @@ profile-snapshots:
             position: [662.500000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: 'inputs[0]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [57.250000,160.000000]
               - id: 1
-                engine-id: 4
+                engine-id: "4"
                 path: 'inputs[1]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [191.750000,160.000000]
               - id: 2
-                engine-id: 5
+                engine-id: "5"
                 path: 'inputs[2]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [326.250000,160.000000]
               - id: 3
-                engine-id: 6
+                engine-id: "6"
                 path: 'inputs[3]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [460.750000,160.000000]
               - id: 4
-                engine-id: 7
+                engine-id: "7"
                 path: 'inputs[4]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [595.250000,160.000000]
               - id: 5
-                engine-id: 8
+                engine-id: "8"
                 path: 'inputs[5]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [729.750000,160.000000]
               - id: 6
-                engine-id: 9
+                engine-id: "9"
                 path: 'inputs[6]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [864.250000,160.000000]
               - id: 7
-                engine-id: 10
+                engine-id: "10"
                 path: 'inputs[7]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [998.750000,160.000000]
               - id: 8
-                engine-id: 11
+                engine-id: "11"
                 path: 'inputs[8]'
                 type: tablescan
                 kind: scan
                 parent: 10
                 position: [1133.250000,160.000000]
               - id: 9
-                engine-id: 12
+                engine-id: "12"
                 path: 'inputs[9]'
                 type: tablescan
                 kind: scan
@@ -1191,12 +1191,12 @@ profile-snapshots:
         operators: [12,11,10,9,8,7,6,5,4,3,2,1,0]
     operators:
       - id: 12
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [82.750000,32.000000]
         children:
           - id: 11
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -1204,7 +1204,7 @@ profile-snapshots:
             position: [82.750000,96.000000]
             children:
               - id: 10
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: map
                 kind: project
@@ -1212,7 +1212,7 @@ profile-snapshots:
                 position: [82.750000,160.000000]
                 children:
                   - id: 9
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: select
                     kind: filter
@@ -1220,7 +1220,7 @@ profile-snapshots:
                     position: [82.750000,224.000000]
                     children:
                       - id: 8
-                        engine-id: 5
+                        engine-id: "5"
                         path: input
                         type: groupby
                         kind: aggregate
@@ -1228,7 +1228,7 @@ profile-snapshots:
                         position: [82.750000,288.000000]
                         children:
                           - id: 7
-                            engine-id: 6
+                            engine-id: "6"
                             path: input
                             type: map
                             kind: project
@@ -1236,7 +1236,7 @@ profile-snapshots:
                             position: [82.750000,352.000000]
                             children:
                               - id: 6
-                                engine-id: 7
+                                engine-id: "7"
                                 path: input
                                 type: select
                                 kind: filter
@@ -1244,7 +1244,7 @@ profile-snapshots:
                                 position: [82.750000,416.000000]
                                 children:
                                   - id: 5
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: input
                                     type: window
                                     kind: window
@@ -1252,7 +1252,7 @@ profile-snapshots:
                                     position: [82.750000,480.000000]
                                     children:
                                       - id: 4
-                                        engine-id: 9
+                                        engine-id: "9"
                                         path: input
                                         type: map
                                         kind: project
@@ -1260,7 +1260,7 @@ profile-snapshots:
                                         position: [82.750000,544.000000]
                                         children:
                                           - id: 3
-                                            engine-id: 10
+                                            engine-id: "10"
                                             path: input
                                             type: select
                                             kind: filter
@@ -1268,7 +1268,7 @@ profile-snapshots:
                                             position: [82.750000,608.000000]
                                             children:
                                               - id: 2
-                                                engine-id: 11
+                                                engine-id: "11"
                                                 path: input
                                                 type: map
                                                 kind: project
@@ -1276,7 +1276,7 @@ profile-snapshots:
                                                 position: [82.750000,672.000000]
                                                 children:
                                                   - id: 1
-                                                    engine-id: 12
+                                                    engine-id: "12"
                                                     path: input
                                                     type: select
                                                     kind: filter
@@ -1284,7 +1284,7 @@ profile-snapshots:
                                                     position: [82.750000,736.000000]
                                                     children:
                                                       - id: 0
-                                                        engine-id: 13
+                                                        engine-id: "13"
                                                         path: input
                                                         type: tablescan
                                                         kind: scan
@@ -1347,13 +1347,13 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 15
-        engine-id: 1
+        engine-id: "1"
         type: unionall
         kind: union-all
         position: [305.000000,32.000000]
         children:
           - id: 12
-            engine-id: 2
+            engine-id: "2"
             path: 'inputs[0]'
             type: join
             kind: join
@@ -1361,7 +1361,7 @@ profile-snapshots:
             position: [170.500000,96.000000]
             children:
               - id: 4
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: join
                 kind: join
@@ -1369,14 +1369,14 @@ profile-snapshots:
                 position: [113.875000,160.000000]
                 children:
                   - id: 2
-                    engine-id: 4
+                    engine-id: "4"
                     path: left
                     type: tablescan
                     kind: scan
                     parent: 4
                     position: [57.250000,224.000000]
                   - id: 3
-                    engine-id: 5
+                    engine-id: "5"
                     path: right
                     type: join
                     kind: join
@@ -1384,35 +1384,35 @@ profile-snapshots:
                     position: [170.500000,224.000000]
                     children:
                       - id: 0
-                        engine-id: 6
+                        engine-id: "6"
                         path: left
                         type: tablescan
                         kind: scan
                         parent: 3
                         position: [103.250000,288.000000]
                       - id: 1
-                        engine-id: 7
+                        engine-id: "7"
                         path: right
                         type: tablescan
                         kind: scan
                         parent: 3
                         position: [237.750000,288.000000]
               - id: 5
-                engine-id: 8
+                engine-id: "8"
                 path: right
                 type: tablescan
                 kind: scan
                 parent: 12
                 position: [227.125000,160.000000]
           - id: 13
-            engine-id: 9
+            engine-id: "9"
             path: 'inputs[1]'
             type: tablescan
             kind: scan
             parent: 15
             position: [305.000000,96.000000]
           - id: 14
-            engine-id: 10
+            engine-id: "10"
             path: 'inputs[2]'
             type: join
             kind: join
@@ -1420,14 +1420,14 @@ profile-snapshots:
             position: [439.500000,96.000000]
             children:
               - id: 10
-                engine-id: 11
+                engine-id: "11"
                 path: left
                 type: tablescan
                 kind: scan
                 parent: 14
                 position: [382.875000,160.000000]
               - id: 11
-                engine-id: 12
+                engine-id: "12"
                 path: right
                 type: join
                 kind: join
@@ -1435,7 +1435,7 @@ profile-snapshots:
                 position: [496.125000,160.000000]
                 children:
                   - id: 8
-                    engine-id: 13
+                    engine-id: "13"
                     path: left
                     type: join
                     kind: join
@@ -1443,21 +1443,21 @@ profile-snapshots:
                     position: [439.500000,224.000000]
                     children:
                       - id: 6
-                        engine-id: 14
+                        engine-id: "14"
                         path: left
                         type: tablescan
                         kind: scan
                         parent: 8
                         position: [372.250000,288.000000]
                       - id: 7
-                        engine-id: 15
+                        engine-id: "15"
                         path: right
                         type: tablescan
                         kind: scan
                         parent: 8
                         position: [506.750000,288.000000]
                   - id: 9
-                    engine-id: 16
+                    engine-id: "16"
                     path: right
                     type: tablescan
                     kind: scan
@@ -1536,12 +1536,12 @@ profile-snapshots:
         operators: [3,2,0,1]
     operators:
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [124.500000,32.000000]
         children:
           - id: 2
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: join
             kind: join
@@ -1549,14 +1549,14 @@ profile-snapshots:
             position: [124.500000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: tablescan
                 kind: scan
                 parent: 2
                 position: [57.250000,160.000000]
               - id: 1
-                engine-id: 4
+                engine-id: "4"
                 path: right
                 type: tablescan
                 kind: scan
@@ -1580,7 +1580,7 @@ profile-snapshots:
         slot: 3
     pipelines:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         fragment: 0
         slots:
           - slot: 0
@@ -1590,7 +1590,7 @@ profile-snapshots:
             operator: 2
             role: sink
       - id: 1
-        engine-id: 2
+        engine-id: "2"
         fragment: 0
         slots:
           - slot: 2
@@ -1609,10 +1609,10 @@ profile-snapshots:
             operator: 3
             role: source
       - id: 3
-        engine-id: 3
+        engine-id: "3"
         slots: []
       - id: 4
-        engine-id: 4
+        engine-id: "4"
         slots: []
 
   - name: pipelines_without_fragments
@@ -1621,13 +1621,13 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         type: map
         kind: project
         position: [57.250000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: tablescan
             kind: scan
@@ -1641,7 +1641,7 @@ profile-snapshots:
         slot: 1
     pipelines:
       - id: 0
-        engine-id: 7
+        engine-id: "7"
         slots:
           - slot: 0
             operator: 1
@@ -1660,12 +1660,12 @@ profile-snapshots:
         operators: [1,0]
     operators:
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [82.750000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: tablescan
             kind: scan
@@ -1688,12 +1688,12 @@ profile-snapshots:
         operators: [3,2,0,1]
     operators:
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [124.500000,32.000000]
         children:
           - id: 2
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: join
             kind: join
@@ -1701,14 +1701,14 @@ profile-snapshots:
             position: [124.500000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: tablescan
                 kind: scan
                 parent: 2
                 position: [57.250000,160.000000]
               - id: 1
-                engine-id: 3
+                engine-id: "3"
                 path: right
                 type: tablescan
                 kind: scan
@@ -1731,7 +1731,7 @@ profile-snapshots:
         slot: 1
     pipelines:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         fragment: 0
         slots:
           - slot: 0
@@ -1750,7 +1750,7 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         type: tablescan
         kind: scan
         position: [57.250000,32.000000]
@@ -1774,12 +1774,12 @@ profile-snapshots:
         operators: [2,1,0]
     operators:
       - id: 2
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [82.750000,32.000000]
         children:
           - id: 1
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: select
             kind: filter
@@ -1787,7 +1787,7 @@ profile-snapshots:
             position: [82.750000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: tablescan
                 kind: scan
@@ -1839,12 +1839,12 @@ profile-snapshots:
         operators: [3,2,0,1]
     operators:
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [124.500000,32.000000]
         children:
           - id: 2
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: join
             kind: join
@@ -1852,14 +1852,14 @@ profile-snapshots:
             position: [124.500000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: tablescan
                 kind: scan
                 parent: 2
                 position: [57.250000,160.000000]
               - id: 1
-                engine-id: 4
+                engine-id: "4"
                 path: right
                 type: tablescan
                 kind: scan
@@ -1904,7 +1904,7 @@ profile-snapshots:
     fragments: []
     operators:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         type: tablescan
         kind: scan
         position: [57.250000,32.000000]
@@ -1926,12 +1926,12 @@ profile-snapshots:
         operators: [1,0]
     operators:
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [82.750000,32.000000]
         children:
           - id: 0
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: tablescan
             kind: scan
@@ -1958,12 +1958,12 @@ profile-snapshots:
         operators: [1,0]
     operators:
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [82.750000,32.000000]
         children:
           - id: 2
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: groupby
             kind: aggregate
@@ -1971,14 +1971,14 @@ profile-snapshots:
             position: [82.750000,96.000000]
             children:
               - id: 1
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: federate
                 parent: 2
                 position: [82.750000,160.000000]
                 children:
                   - id: 0
-                    engine-id: 4
+                    engine-id: "4"
                     path: 'inputs[0]'
                     type: tablescan
                     kind: scan
@@ -2044,12 +2044,12 @@ profile-snapshots:
         operators: [3,2,0,1]
     operators:
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         position: [124.500000,32.000000]
         children:
           - id: 2
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: join
             kind: join
@@ -2057,14 +2057,14 @@ profile-snapshots:
             position: [124.500000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: left
                 type: tablescan
                 kind: scan
                 parent: 2
                 position: [57.250000,160.000000]
               - id: 1
-                engine-id: 4
+                engine-id: "4"
                 path: right
                 type: tablescan
                 kind: scan
@@ -2088,7 +2088,7 @@ profile-snapshots:
         slot: 3
     pipelines:
       - id: 0
-        engine-id: 1
+        engine-id: "1"
         fragment: 0
         slots:
           - slot: 0
@@ -2098,7 +2098,7 @@ profile-snapshots:
             operator: 2
             role: sink
       - id: 1
-        engine-id: 2
+        engine-id: "2"
         fragment: 0
         slots:
           - slot: 2

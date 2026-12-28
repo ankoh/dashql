@@ -250,7 +250,7 @@ formatter-snapshots:
             expected: |-
               select *
               from generate_series(1, 3) g(n);
-        validation:
+        validation: {}
 
   - name: fn_coalesce_family
     input: |-

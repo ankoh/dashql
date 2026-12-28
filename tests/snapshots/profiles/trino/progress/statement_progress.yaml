@@ -4,7 +4,7 @@ trino-progress-snapshots:
     recording: select_one
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
     updates:
       - time: 36
@@ -97,18 +97,18 @@ trino-progress-snapshots:
     recording: aggregate_lineitem_sf1
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         operators: []
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 1
         operators: []
       - id: 3
-        engine-id: 3
+        engine-id: "3"
         parent: 2
         operators: []
     updates:
@@ -302,14 +302,14 @@ trino-progress-snapshots:
     recording: tpch_q3_sf1
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         operators: []
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 1
         operators: []
     updates:
@@ -474,10 +474,10 @@ trino-progress-snapshots:
     recording: cancelled_sf10
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         operators: []
     updates:
@@ -602,7 +602,7 @@ trino-progress-snapshots:
     recording: failed_cast
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
     updates:
       - time: 1
@@ -663,18 +663,18 @@ trino-progress-snapshots:
     recording: handwritten_stage_states
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         operators: []
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 0
         operators: []
       - id: 3
-        engine-id: 3
+        engine-id: "3"
         parent: 1
         operators: []
     updates:
@@ -755,14 +755,14 @@ trino-progress-snapshots:
     recording: handwritten_irregular_polls
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         operators: []
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 0
         operators: []
     updates:
@@ -847,10 +847,10 @@ trino-progress-snapshots:
     recording: handwritten_operator_summaries
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         operators: []
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         operators: []
     updates:

@@ -415,7 +415,7 @@ formatter-snapshots:
           - mode: pretty
             expected: |-
               select 2 ^ 3 ^ 2, 2 ^ 3 ^ 2, 2 ^ (3 ^ 2), -2 ^ 2, -2 ^ 2;
-        validation:
+        validation: {}
 
   - name: prec_double_negation
     input: |-

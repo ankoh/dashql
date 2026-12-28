@@ -10,13 +10,13 @@ profile-snapshots:
         operators: [11,10,9,8,6,4,2,1,0,3,5,7]
     operators:
       - id: 11
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 100
         position: [235.625000,32.000000]
         children:
           - id: 10
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -26,7 +26,7 @@ profile-snapshots:
             position: [235.625000,96.000000]
             children:
               - id: 9
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -36,7 +36,7 @@ profile-snapshots:
                 position: [235.625000,160.000000]
                 children:
                   - id: 8
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: join
                     kind: join
@@ -45,7 +45,7 @@ profile-snapshots:
                     position: [235.625000,224.000000]
                     children:
                       - id: 6
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: join
                         kind: join
@@ -54,7 +54,7 @@ profile-snapshots:
                         position: [181.125000,288.000000]
                         children:
                           - id: 4
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: rightsemijoin
                             kind: right-semi-join
@@ -63,7 +63,7 @@ profile-snapshots:
                             position: [107.500000,352.000000]
                             children:
                               - id: 2
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: select
                                 kind: filter
@@ -72,7 +72,7 @@ profile-snapshots:
                                 position: [53.000000,416.000000]
                                 children:
                                   - id: 1
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: input
                                     type: groupby
                                     kind: aggregate
@@ -82,7 +82,7 @@ profile-snapshots:
                                     position: [53.000000,480.000000]
                                     children:
                                       - id: 0
-                                        engine-id: 9
+                                        engine-id: "9"
                                         path: input
                                         type: tablescan
                                         kind: scan
@@ -92,7 +92,7 @@ profile-snapshots:
                                         estimated-rows: 572
                                         position: [53.000000,544.000000]
                               - id: 3
-                                engine-id: 10
+                                engine-id: "10"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -102,7 +102,7 @@ profile-snapshots:
                                 estimated-rows: 128
                                 position: [162.000000,416.000000]
                           - id: 5
-                            engine-id: 11
+                            engine-id: "11"
                             path: right
                             type: tablescan
                             kind: scan
@@ -112,7 +112,7 @@ profile-snapshots:
                             estimated-rows: 129
                             position: [254.750000,352.000000]
                       - id: 7
-                        engine-id: 12
+                        engine-id: "12"
                         path: right
                         type: tablescan
                         kind: scan
@@ -178,13 +178,13 @@ profile-snapshots:
         operators: [14,13,12,11,10,8,6,4,2,0,1,3,5,7,9]
     operators:
       - id: 14
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 162.047
         position: [278.750000,32.000000]
         children:
           - id: 13
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -194,7 +194,7 @@ profile-snapshots:
             position: [278.750000,96.000000]
             children:
               - id: 12
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -204,7 +204,7 @@ profile-snapshots:
                 position: [278.750000,160.000000]
                 children:
                   - id: 11
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: map
                     kind: project
@@ -214,7 +214,7 @@ profile-snapshots:
                     position: [278.750000,224.000000]
                     children:
                       - id: 10
-                        engine-id: 5
+                        engine-id: "5"
                         path: input
                         type: join
                         kind: join
@@ -223,7 +223,7 @@ profile-snapshots:
                         position: [278.750000,288.000000]
                         children:
                           - id: 8
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: join
                             kind: join
@@ -232,7 +232,7 @@ profile-snapshots:
                             position: [224.250000,352.000000]
                             children:
                               - id: 6
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: join
                                 kind: join
@@ -241,7 +241,7 @@ profile-snapshots:
                                 position: [169.750000,416.000000]
                                 children:
                                   - id: 4
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: left
                                     type: join
                                     kind: join
@@ -250,7 +250,7 @@ profile-snapshots:
                                     position: [119.500000,480.000000]
                                     children:
                                       - id: 2
-                                        engine-id: 9
+                                        engine-id: "9"
                                         path: left
                                         type: join
                                         kind: join
@@ -259,7 +259,7 @@ profile-snapshots:
                                         position: [65.000000,544.000000]
                                         children:
                                           - id: 0
-                                            engine-id: 10
+                                            engine-id: "10"
                                             path: left
                                             type: tablescan
                                             kind: scan
@@ -269,7 +269,7 @@ profile-snapshots:
                                             estimated-rows: 25
                                             position: [27.500000,608.000000]
                                           - id: 1
-                                            engine-id: 11
+                                            engine-id: "11"
                                             path: right
                                             type: tablescan
                                             kind: scan
@@ -279,7 +279,7 @@ profile-snapshots:
                                             estimated-rows: 25
                                             position: [102.500000,608.000000]
                                       - id: 3
-                                        engine-id: 12
+                                        engine-id: "12"
                                         path: right
                                         type: tablescan
                                         kind: scan
@@ -289,7 +289,7 @@ profile-snapshots:
                                         estimated-rows: 129
                                         position: [174.000000,544.000000]
                                   - id: 5
-                                    engine-id: 13
+                                    engine-id: "13"
                                     path: right
                                     type: tablescan
                                     kind: scan
@@ -299,7 +299,7 @@ profile-snapshots:
                                     estimated-rows: 128
                                     position: [220.000000,480.000000]
                               - id: 7
-                                engine-id: 14
+                                engine-id: "14"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -309,7 +309,7 @@ profile-snapshots:
                                 estimated-rows: 241
                                 position: [278.750000,416.000000]
                           - id: 9
-                            engine-id: 15
+                            engine-id: "15"
                             path: right
                             type: tablescan
                             kind: scan
@@ -387,13 +387,13 @@ profile-snapshots:
         operators: [2,1,0]
     operators:
       - id: 2
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [82.750000,32.000000]
         children:
           - id: 1
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: groupby
             kind: aggregate
@@ -403,7 +403,7 @@ profile-snapshots:
             position: [82.750000,96.000000]
             children:
               - id: 0
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: tablescan
                 kind: scan
@@ -433,13 +433,13 @@ profile-snapshots:
         operators: [4,3,2,0,1]
     operators:
       - id: 4
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [107.500000,32.000000]
         children:
           - id: 3
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: groupby
             kind: aggregate
@@ -449,7 +449,7 @@ profile-snapshots:
             position: [107.500000,96.000000]
             children:
               - id: 2
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: join
                 kind: join
@@ -458,7 +458,7 @@ profile-snapshots:
                 position: [107.500000,160.000000]
                 children:
                   - id: 0
-                    engine-id: 4
+                    engine-id: "4"
                     path: left
                     type: tablescan
                     kind: scan
@@ -468,7 +468,7 @@ profile-snapshots:
                     estimated-rows: 23
                     position: [53.000000,224.000000]
                   - id: 1
-                    engine-id: 5
+                    engine-id: "5"
                     path: right
                     type: tablescan
                     kind: scan
@@ -506,13 +506,13 @@ profile-snapshots:
         operators: [5,4,3,2,0,1]
     operators:
       - id: 5
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 4.46938
         position: [103.250000,32.000000]
         children:
           - id: 4
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -522,7 +522,7 @@ profile-snapshots:
             position: [103.250000,96.000000]
             children:
               - id: 3
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -532,7 +532,7 @@ profile-snapshots:
                 position: [103.250000,160.000000]
                 children:
                   - id: 2
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: leftsemijoin
                     kind: left-semi-join
@@ -541,7 +541,7 @@ profile-snapshots:
                     position: [103.250000,224.000000]
                     children:
                       - id: 0
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: tablescan
                         kind: scan
@@ -551,7 +551,7 @@ profile-snapshots:
                         estimated-rows: 5
                         position: [44.500000,288.000000]
                       - id: 1
-                        engine-id: 6
+                        engine-id: "6"
                         path: right
                         type: tablescan
                         kind: scan
@@ -593,13 +593,13 @@ profile-snapshots:
         operators: [13,12,11,10,8,6,4,2,0,1,3,5,7,9]
     operators:
       - id: 13
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 5
         position: [312.750000,32.000000]
         children:
           - id: 12
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -609,7 +609,7 @@ profile-snapshots:
             position: [312.750000,96.000000]
             children:
               - id: 11
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -619,7 +619,7 @@ profile-snapshots:
                 position: [312.750000,160.000000]
                 children:
                   - id: 10
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: join
                     kind: join
@@ -628,7 +628,7 @@ profile-snapshots:
                     position: [312.750000,224.000000]
                     children:
                       - id: 8
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: join
                         kind: join
@@ -637,7 +637,7 @@ profile-snapshots:
                         position: [258.250000,288.000000]
                         children:
                           - id: 6
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: join
                             kind: join
@@ -646,7 +646,7 @@ profile-snapshots:
                             position: [203.750000,352.000000]
                             children:
                               - id: 4
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: join
                                 kind: join
@@ -655,7 +655,7 @@ profile-snapshots:
                                 position: [153.500000,416.000000]
                                 children:
                                   - id: 2
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: left
                                     type: join
                                     kind: join
@@ -664,7 +664,7 @@ profile-snapshots:
                                     position: [99.000000,480.000000]
                                     children:
                                       - id: 0
-                                        engine-id: 9
+                                        engine-id: "9"
                                         path: left
                                         type: tablescan
                                         kind: scan
@@ -674,7 +674,7 @@ profile-snapshots:
                                         estimated-rows: 1
                                         position: [44.500000,544.000000]
                                       - id: 1
-                                        engine-id: 10
+                                        engine-id: "10"
                                         path: right
                                         type: tablescan
                                         kind: scan
@@ -684,7 +684,7 @@ profile-snapshots:
                                         estimated-rows: 25
                                         position: [153.500000,544.000000]
                                   - id: 3
-                                    engine-id: 11
+                                    engine-id: "11"
                                     path: right
                                     type: tablescan
                                     kind: scan
@@ -694,7 +694,7 @@ profile-snapshots:
                                     estimated-rows: 129
                                     position: [208.000000,480.000000]
                               - id: 5
-                                engine-id: 12
+                                engine-id: "12"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -704,7 +704,7 @@ profile-snapshots:
                                 estimated-rows: 39
                                 position: [254.000000,416.000000]
                           - id: 7
-                            engine-id: 13
+                            engine-id: "13"
                             path: right
                             type: tablescan
                             kind: scan
@@ -714,7 +714,7 @@ profile-snapshots:
                             estimated-rows: 572
                             position: [312.750000,352.000000]
                       - id: 9
-                        engine-id: 14
+                        engine-id: "14"
                         path: right
                         type: tablescan
                         kind: scan
@@ -788,13 +788,13 @@ profile-snapshots:
         operators: [9,8,7,6,5,3,0,4,1,2]
     operators:
       - id: 9
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 6.26608
         position: [145.375000,32.000000]
         children:
           - id: 8
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -804,7 +804,7 @@ profile-snapshots:
             position: [145.375000,96.000000]
             children:
               - id: 7
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -814,7 +814,7 @@ profile-snapshots:
                 position: [145.375000,160.000000]
                 children:
                   - id: 6
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: map
                     kind: project
@@ -824,7 +824,7 @@ profile-snapshots:
                     position: [145.375000,224.000000]
                     children:
                       - id: 5
-                        engine-id: 5
+                        engine-id: "5"
                         path: input
                         type: join
                         kind: join
@@ -833,7 +833,7 @@ profile-snapshots:
                         position: [145.375000,288.000000]
                         children:
                           - id: 3
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: groupby
                             kind: aggregate
@@ -843,7 +843,7 @@ profile-snapshots:
                             position: [53.000000,352.000000]
                             children:
                               - id: 0
-                                engine-id: 7
+                                engine-id: "7"
                                 path: input
                                 type: tablescan
                                 kind: scan
@@ -853,7 +853,7 @@ profile-snapshots:
                                 estimated-rows: 37
                                 position: [53.000000,416.000000]
                           - id: 4
-                            engine-id: 8
+                            engine-id: "8"
                             path: right
                             type: leftantijoin
                             kind: left-anti-join
@@ -862,7 +862,7 @@ profile-snapshots:
                             position: [237.750000,352.000000]
                             children:
                               - id: 1
-                                engine-id: 9
+                                engine-id: "9"
                                 path: left
                                 type: tablescan
                                 kind: scan
@@ -872,7 +872,7 @@ profile-snapshots:
                                 estimated-rows: 38
                                 position: [179.000000,416.000000]
                               - id: 2
-                                engine-id: 10
+                                engine-id: "10"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -930,13 +930,13 @@ profile-snapshots:
         operators: [3,2,1,0]
     operators:
       - id: 3
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 4
         position: [82.750000,32.000000]
         children:
           - id: 2
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -946,7 +946,7 @@ profile-snapshots:
             position: [82.750000,96.000000]
             children:
               - id: 1
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -956,7 +956,7 @@ profile-snapshots:
                 position: [82.750000,160.000000]
                 children:
                   - id: 0
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: tablescan
                     kind: scan
@@ -990,13 +990,13 @@ profile-snapshots:
         operators: [13,12,11,10,8,6,4,2,0,1,3,5,7,9]
     operators:
       - id: 13
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [295.750000,32.000000]
         children:
           - id: 12
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -1006,7 +1006,7 @@ profile-snapshots:
             position: [295.750000,96.000000]
             children:
               - id: 11
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -1016,7 +1016,7 @@ profile-snapshots:
                 position: [295.750000,160.000000]
                 children:
                   - id: 10
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: leftsemijoin
                     kind: left-semi-join
@@ -1025,7 +1025,7 @@ profile-snapshots:
                     position: [295.750000,224.000000]
                     children:
                       - id: 8
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: leftantijoin
                         kind: left-anti-join
@@ -1034,7 +1034,7 @@ profile-snapshots:
                         position: [237.000000,288.000000]
                         children:
                           - id: 6
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: join
                             kind: join
@@ -1043,7 +1043,7 @@ profile-snapshots:
                             position: [195.250000,352.000000]
                             children:
                               - id: 4
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: join
                                 kind: join
@@ -1052,7 +1052,7 @@ profile-snapshots:
                                 position: [145.000000,416.000000]
                                 children:
                                   - id: 2
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: left
                                     type: join
                                     kind: join
@@ -1061,7 +1061,7 @@ profile-snapshots:
                                     position: [103.250000,480.000000]
                                     children:
                                       - id: 0
-                                        engine-id: 9
+                                        engine-id: "9"
                                         path: left
                                         type: tablescan
                                         kind: scan
@@ -1071,7 +1071,7 @@ profile-snapshots:
                                         estimated-rows: 1
                                         position: [44.500000,544.000000]
                                       - id: 1
-                                        engine-id: 10
+                                        engine-id: "10"
                                         path: right
                                         type: tablescan
                                         kind: scan
@@ -1081,7 +1081,7 @@ profile-snapshots:
                                         estimated-rows: 518
                                         position: [162.000000,544.000000]
                                   - id: 3
-                                    engine-id: 11
+                                    engine-id: "11"
                                     path: right
                                     type: tablescan
                                     kind: scan
@@ -1091,7 +1091,7 @@ profile-snapshots:
                                     estimated-rows: 286
                                     position: [186.750000,480.000000]
                               - id: 5
-                                engine-id: 12
+                                engine-id: "12"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -1101,7 +1101,7 @@ profile-snapshots:
                                 estimated-rows: 73
                                 position: [245.500000,416.000000]
                           - id: 7
-                            engine-id: 13
+                            engine-id: "13"
                             path: right
                             type: tablescan
                             kind: scan
@@ -1111,7 +1111,7 @@ profile-snapshots:
                             estimated-rows: 286
                             position: [278.750000,352.000000]
                       - id: 9
-                        engine-id: 14
+                        engine-id: "14"
                         path: right
                         type: tablescan
                         kind: scan
@@ -1185,13 +1185,13 @@ profile-snapshots:
         operators: [19,18,17,15,6,0,1,7,4,2,3,5,16,14,12,10,8,9,11,13]
     operators:
       - id: 19
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1.2
         position: [365.125000,32.000000]
         children:
           - id: 18
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -1201,7 +1201,7 @@ profile-snapshots:
             position: [365.125000,96.000000]
             children:
               - id: 17
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: join
                 kind: join
@@ -1210,7 +1210,7 @@ profile-snapshots:
                 position: [365.125000,160.000000]
                 children:
                   - id: 15
-                    engine-id: 4
+                    engine-id: "4"
                     path: left
                     type: join
                     kind: join
@@ -1219,7 +1219,7 @@ profile-snapshots:
                     position: [203.750000,224.000000]
                     children:
                       - id: 6
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: join
                         kind: join
@@ -1228,7 +1228,7 @@ profile-snapshots:
                         position: [99.000000,288.000000]
                         children:
                           - id: 0
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: tablescan
                             kind: scan
@@ -1238,7 +1238,7 @@ profile-snapshots:
                             estimated-rows: 1
                             position: [44.500000,352.000000]
                           - id: 1
-                            engine-id: 7
+                            engine-id: "7"
                             path: right
                             type: tablescan
                             kind: scan
@@ -1248,7 +1248,7 @@ profile-snapshots:
                             estimated-rows: 25
                             position: [153.500000,352.000000]
                       - id: 7
-                        engine-id: 8
+                        engine-id: "8"
                         path: right
                         type: join
                         kind: join
@@ -1257,7 +1257,7 @@ profile-snapshots:
                         position: [308.500000,288.000000]
                         children:
                           - id: 4
-                            engine-id: 9
+                            engine-id: "9"
                             path: left
                             type: join
                             kind: join
@@ -1266,7 +1266,7 @@ profile-snapshots:
                             position: [254.000000,352.000000]
                             children:
                               - id: 2
-                                engine-id: 10
+                                engine-id: "10"
                                 path: left
                                 type: tablescan
                                 kind: scan
@@ -1276,7 +1276,7 @@ profile-snapshots:
                                 estimated-rows: 6
                                 position: [199.500000,416.000000]
                               - id: 3
-                                engine-id: 11
+                                engine-id: "11"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -1286,7 +1286,7 @@ profile-snapshots:
                                 estimated-rows: 537
                                 position: [308.500000,416.000000]
                           - id: 5
-                            engine-id: 12
+                            engine-id: "12"
                             path: right
                             type: tablescan
                             kind: scan
@@ -1296,7 +1296,7 @@ profile-snapshots:
                             estimated-rows: 518
                             position: [363.000000,352.000000]
                   - id: 16
-                    engine-id: 13
+                    engine-id: "13"
                     path: right
                     type: groupby
                     kind: aggregate
@@ -1306,7 +1306,7 @@ profile-snapshots:
                     position: [526.500000,224.000000]
                     children:
                       - id: 14
-                        engine-id: 14
+                        engine-id: "14"
                         path: input
                         type: join
                         kind: join
@@ -1315,7 +1315,7 @@ profile-snapshots:
                         position: [526.500000,288.000000]
                         children:
                           - id: 12
-                            engine-id: 15
+                            engine-id: "15"
                             path: left
                             type: join
                             kind: join
@@ -1324,7 +1324,7 @@ profile-snapshots:
                             position: [472.000000,352.000000]
                             children:
                               - id: 10
-                                engine-id: 16
+                                engine-id: "16"
                                 path: left
                                 type: join
                                 kind: join
@@ -1333,7 +1333,7 @@ profile-snapshots:
                                 position: [417.500000,416.000000]
                                 children:
                                   - id: 8
-                                    engine-id: 17
+                                    engine-id: "17"
                                     path: left
                                     type: tablescan
                                     kind: scan
@@ -1343,7 +1343,7 @@ profile-snapshots:
                                     estimated-rows: 1
                                     position: [363.000000,480.000000]
                                   - id: 9
-                                    engine-id: 18
+                                    engine-id: "18"
                                     path: right
                                     type: tablescan
                                     kind: scan
@@ -1353,7 +1353,7 @@ profile-snapshots:
                                     estimated-rows: 25
                                     position: [472.000000,480.000000]
                               - id: 11
-                                engine-id: 19
+                                engine-id: "19"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -1363,7 +1363,7 @@ profile-snapshots:
                                 estimated-rows: 518
                                 position: [526.500000,416.000000]
                           - id: 13
-                            engine-id: 20
+                            engine-id: "20"
                             path: right
                             type: tablescan
                             kind: scan
@@ -1461,13 +1461,13 @@ profile-snapshots:
         operators: [7,6,5,4,2,0,1,3]
     operators:
       - id: 7
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 10
         position: [166.250000,32.000000]
         children:
           - id: 6
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -1477,7 +1477,7 @@ profile-snapshots:
             position: [166.250000,96.000000]
             children:
               - id: 5
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -1487,7 +1487,7 @@ profile-snapshots:
                 position: [166.250000,160.000000]
                 children:
                   - id: 4
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: join
                     kind: join
@@ -1496,7 +1496,7 @@ profile-snapshots:
                     position: [166.250000,224.000000]
                     children:
                       - id: 2
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: join
                         kind: join
@@ -1505,7 +1505,7 @@ profile-snapshots:
                         position: [111.750000,288.000000]
                         children:
                           - id: 0
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: tablescan
                             kind: scan
@@ -1515,7 +1515,7 @@ profile-snapshots:
                             estimated-rows: 29
                             position: [53.000000,352.000000]
                           - id: 1
-                            engine-id: 7
+                            engine-id: "7"
                             path: right
                             type: tablescan
                             kind: scan
@@ -1525,7 +1525,7 @@ profile-snapshots:
                             estimated-rows: 75
                             position: [170.500000,352.000000]
                       - id: 3
-                        engine-id: 8
+                        engine-id: "8"
                         path: right
                         type: tablescan
                         kind: scan
@@ -1575,13 +1575,13 @@ profile-snapshots:
         operators: [12,11,10,8,9,6,4,0,1,5,3,2,7]
     operators:
       - id: 12
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [180.750000,32.000000]
         children:
           - id: 11
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -1591,7 +1591,7 @@ profile-snapshots:
             position: [180.750000,96.000000]
             children:
               - id: 10
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: join
                 kind: join
@@ -1600,7 +1600,7 @@ profile-snapshots:
                 position: [180.750000,160.000000]
                 children:
                   - id: 8
-                    engine-id: 4
+                    engine-id: "4"
                     path: left
                     type: tablescan
                     kind: scan
@@ -1610,7 +1610,7 @@ profile-snapshots:
                     estimated-rows: 1
                     position: [111.375000,224.000000]
                   - id: 9
-                    engine-id: 5
+                    engine-id: "5"
                     path: right
                     type: rightsemijoin
                     kind: right-semi-join
@@ -1619,7 +1619,7 @@ profile-snapshots:
                     position: [250.125000,224.000000]
                     children:
                       - id: 6
-                        engine-id: 6
+                        engine-id: "6"
                         path: left
                         type: leftsemijoin
                         kind: left-semi-join
@@ -1628,7 +1628,7 @@ profile-snapshots:
                         position: [178.625000,288.000000]
                         children:
                           - id: 4
-                            engine-id: 7
+                            engine-id: "7"
                             path: left
                             type: rightsemijoin
                             kind: right-semi-join
@@ -1637,7 +1637,7 @@ profile-snapshots:
                             position: [90.500000,352.000000]
                             children:
                               - id: 0
-                                engine-id: 8
+                                engine-id: "8"
                                 path: left
                                 type: tablescan
                                 kind: scan
@@ -1647,7 +1647,7 @@ profile-snapshots:
                                 estimated-rows: 4
                                 position: [36.000000,416.000000]
                               - id: 1
-                                engine-id: 9
+                                engine-id: "9"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -1657,7 +1657,7 @@ profile-snapshots:
                                 estimated-rows: 537
                                 position: [145.000000,416.000000]
                           - id: 5
-                            engine-id: 10
+                            engine-id: "10"
                             path: right
                             type: map
                             kind: project
@@ -1667,7 +1667,7 @@ profile-snapshots:
                             position: [266.750000,352.000000]
                             children:
                               - id: 3
-                                engine-id: 11
+                                engine-id: "11"
                                 path: input
                                 type: groupby
                                 kind: aggregate
@@ -1677,7 +1677,7 @@ profile-snapshots:
                                 position: [266.750000,416.000000]
                                 children:
                                   - id: 2
-                                    engine-id: 12
+                                    engine-id: "12"
                                     path: input
                                     type: tablescan
                                     kind: scan
@@ -1687,7 +1687,7 @@ profile-snapshots:
                                     estimated-rows: 150
                                     position: [266.750000,480.000000]
                       - id: 7
-                        engine-id: 13
+                        engine-id: "13"
                         path: right
                         type: tablescan
                         kind: scan
@@ -1757,13 +1757,13 @@ profile-snapshots:
         operators: [15,14,13,11,5,4,2,0,1,3,12,10,8,6,7,9]
     operators:
       - id: 15
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 10.74
         position: [300.375000,32.000000]
         children:
           - id: 14
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -1773,7 +1773,7 @@ profile-snapshots:
             position: [300.375000,96.000000]
             children:
               - id: 13
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: join
                 kind: join
@@ -1782,7 +1782,7 @@ profile-snapshots:
                 position: [300.375000,160.000000]
                 children:
                   - id: 11
-                    engine-id: 4
+                    engine-id: "4"
                     path: left
                     type: map
                     kind: project
@@ -1792,7 +1792,7 @@ profile-snapshots:
                     position: [157.750000,224.000000]
                     children:
                       - id: 5
-                        engine-id: 5
+                        engine-id: "5"
                         path: input
                         type: groupby
                         kind: aggregate
@@ -1802,7 +1802,7 @@ profile-snapshots:
                         position: [157.750000,288.000000]
                         children:
                           - id: 4
-                            engine-id: 6
+                            engine-id: "6"
                             path: input
                             type: join
                             kind: join
@@ -1811,7 +1811,7 @@ profile-snapshots:
                             position: [157.750000,352.000000]
                             children:
                               - id: 2
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: join
                                 kind: join
@@ -1820,7 +1820,7 @@ profile-snapshots:
                                 position: [103.250000,416.000000]
                                 children:
                                   - id: 0
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: left
                                     type: tablescan
                                     kind: scan
@@ -1830,7 +1830,7 @@ profile-snapshots:
                                     estimated-rows: 1
                                     position: [44.500000,480.000000]
                                   - id: 1
-                                    engine-id: 9
+                                    engine-id: "9"
                                     path: right
                                     type: tablescan
                                     kind: scan
@@ -1840,7 +1840,7 @@ profile-snapshots:
                                     estimated-rows: 518
                                     position: [162.000000,480.000000]
                               - id: 3
-                                engine-id: 10
+                                engine-id: "10"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -1850,7 +1850,7 @@ profile-snapshots:
                                 estimated-rows: 537
                                 position: [212.250000,416.000000]
                   - id: 12
-                    engine-id: 11
+                    engine-id: "11"
                     path: right
                     type: groupby
                     kind: aggregate
@@ -1860,7 +1860,7 @@ profile-snapshots:
                     position: [443.000000,224.000000]
                     children:
                       - id: 10
-                        engine-id: 12
+                        engine-id: "12"
                         path: input
                         type: join
                         kind: join
@@ -1869,7 +1869,7 @@ profile-snapshots:
                         position: [443.000000,288.000000]
                         children:
                           - id: 8
-                            engine-id: 13
+                            engine-id: "13"
                             path: left
                             type: join
                             kind: join
@@ -1878,7 +1878,7 @@ profile-snapshots:
                             position: [388.500000,352.000000]
                             children:
                               - id: 6
-                                engine-id: 14
+                                engine-id: "14"
                                 path: left
                                 type: tablescan
                                 kind: scan
@@ -1888,7 +1888,7 @@ profile-snapshots:
                                 estimated-rows: 1
                                 position: [329.750000,416.000000]
                               - id: 7
-                                engine-id: 15
+                                engine-id: "15"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -1898,7 +1898,7 @@ profile-snapshots:
                                 estimated-rows: 518
                                 position: [447.250000,416.000000]
                           - id: 9
-                            engine-id: 16
+                            engine-id: "16"
                             path: right
                             type: tablescan
                             kind: scan
@@ -1980,13 +1980,13 @@ profile-snapshots:
         operators: [9,8,7,6,4,2,0,1,3,5]
     operators:
       - id: 9
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 9.61875
         position: [208.000000,32.000000]
         children:
           - id: 8
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -1996,7 +1996,7 @@ profile-snapshots:
             position: [208.000000,96.000000]
             children:
               - id: 7
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -2006,7 +2006,7 @@ profile-snapshots:
                 position: [208.000000,160.000000]
                 children:
                   - id: 6
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: join
                     kind: join
@@ -2015,7 +2015,7 @@ profile-snapshots:
                     position: [208.000000,224.000000]
                     children:
                       - id: 4
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: join
                         kind: join
@@ -2024,7 +2024,7 @@ profile-snapshots:
                         position: [153.500000,288.000000]
                         children:
                           - id: 2
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: join
                             kind: join
@@ -2033,7 +2033,7 @@ profile-snapshots:
                             position: [103.250000,352.000000]
                             children:
                               - id: 0
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: tablescan
                                 kind: scan
@@ -2043,7 +2043,7 @@ profile-snapshots:
                                 estimated-rows: 9
                                 position: [44.500000,416.000000]
                               - id: 1
-                                engine-id: 8
+                                engine-id: "8"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -2053,7 +2053,7 @@ profile-snapshots:
                                 estimated-rows: 129
                                 position: [162.000000,416.000000]
                           - id: 3
-                            engine-id: 9
+                            engine-id: "9"
                             path: right
                             type: tablescan
                             kind: scan
@@ -2063,7 +2063,7 @@ profile-snapshots:
                             estimated-rows: 25
                             position: [203.750000,352.000000]
                       - id: 5
-                        engine-id: 10
+                        engine-id: "10"
                         path: right
                         type: tablescan
                         kind: scan
@@ -2121,13 +2121,13 @@ profile-snapshots:
         operators: [5,4,3,2,0,1]
     operators:
       - id: 5
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 7
         position: [111.750000,32.000000]
         children:
           - id: 4
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -2137,7 +2137,7 @@ profile-snapshots:
             position: [111.750000,96.000000]
             children:
               - id: 3
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -2147,7 +2147,7 @@ profile-snapshots:
                 position: [111.750000,160.000000]
                 children:
                   - id: 2
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: join
                     kind: join
@@ -2156,7 +2156,7 @@ profile-snapshots:
                     position: [111.750000,224.000000]
                     children:
                       - id: 0
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: tablescan
                         kind: scan
@@ -2166,7 +2166,7 @@ profile-snapshots:
                         estimated-rows: 26.25
                         position: [53.000000,288.000000]
                       - id: 1
-                        engine-id: 6
+                        engine-id: "6"
                         path: right
                         type: tablescan
                         kind: scan
@@ -2208,13 +2208,13 @@ profile-snapshots:
         operators: [6,5,4,3,2,0,1]
     operators:
       - id: 6
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 116.1
         position: [103.250000,32.000000]
         children:
           - id: 5
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -2224,7 +2224,7 @@ profile-snapshots:
             position: [103.250000,96.000000]
             children:
               - id: 4
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -2234,7 +2234,7 @@ profile-snapshots:
                 position: [103.250000,160.000000]
                 children:
                   - id: 3
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: groupby
                     kind: aggregate
@@ -2244,7 +2244,7 @@ profile-snapshots:
                     position: [103.250000,224.000000]
                     children:
                       - id: 2
-                        engine-id: 5
+                        engine-id: "5"
                         path: input
                         type: rightouterjoin
                         kind: right-outer-join
@@ -2253,7 +2253,7 @@ profile-snapshots:
                         position: [103.250000,288.000000]
                         children:
                           - id: 0
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: tablescan
                             kind: scan
@@ -2263,7 +2263,7 @@ profile-snapshots:
                             estimated-rows: 128
                             position: [44.500000,352.000000]
                           - id: 1
-                            engine-id: 7
+                            engine-id: "7"
                             path: right
                             type: tablescan
                             kind: scan
@@ -2309,13 +2309,13 @@ profile-snapshots:
         operators: [9,8,7,6,4,2,3,1,0,5]
     operators:
       - id: 9
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [134.375000,32.000000]
         children:
           - id: 8
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: map
             kind: project
@@ -2325,7 +2325,7 @@ profile-snapshots:
             position: [134.375000,96.000000]
             children:
               - id: 7
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -2335,7 +2335,7 @@ profile-snapshots:
                 position: [134.375000,160.000000]
                 children:
                   - id: 6
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: join
                     kind: join
@@ -2344,7 +2344,7 @@ profile-snapshots:
                     position: [134.375000,224.000000]
                     children:
                       - id: 4
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: join
                         kind: join
@@ -2353,7 +2353,7 @@ profile-snapshots:
                         position: [79.875000,288.000000]
                         children:
                           - id: 2
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: tablescan
                             kind: scan
@@ -2363,7 +2363,7 @@ profile-snapshots:
                             estimated-rows: 3
                             position: [36.000000,352.000000]
                           - id: 3
-                            engine-id: 7
+                            engine-id: "7"
                             path: right
                             type: map
                             kind: project
@@ -2373,7 +2373,7 @@ profile-snapshots:
                             position: [123.750000,352.000000]
                             children:
                               - id: 1
-                                engine-id: 8
+                                engine-id: "8"
                                 path: input
                                 type: groupby
                                 kind: aggregate
@@ -2383,7 +2383,7 @@ profile-snapshots:
                                 position: [123.750000,416.000000]
                                 children:
                                   - id: 0
-                                    engine-id: 9
+                                    engine-id: "9"
                                     path: input
                                     type: tablescan
                                     kind: scan
@@ -2393,7 +2393,7 @@ profile-snapshots:
                                     estimated-rows: 572
                                     position: [123.750000,480.000000]
                       - id: 5
-                        engine-id: 10
+                        engine-id: "10"
                         path: right
                         type: tablescan
                         kind: scan
@@ -2451,13 +2451,13 @@ profile-snapshots:
         operators: [19,18,17,16,15,14,12,10,8,9,6,4,2,0,1,3,5,7,11,13]
     operators:
       - id: 19
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [283.000000,32.000000]
         children:
           - id: 18
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -2467,7 +2467,7 @@ profile-snapshots:
             position: [283.000000,96.000000]
             children:
               - id: 17
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: map
                 kind: project
@@ -2477,7 +2477,7 @@ profile-snapshots:
                 position: [283.000000,160.000000]
                 children:
                   - id: 16
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: groupby
                     kind: aggregate
@@ -2487,7 +2487,7 @@ profile-snapshots:
                     position: [283.000000,224.000000]
                     children:
                       - id: 15
-                        engine-id: 5
+                        engine-id: "5"
                         path: input
                         type: map
                         kind: project
@@ -2497,7 +2497,7 @@ profile-snapshots:
                         position: [283.000000,288.000000]
                         children:
                           - id: 14
-                            engine-id: 6
+                            engine-id: "6"
                             path: input
                             type: join
                             kind: join
@@ -2506,7 +2506,7 @@ profile-snapshots:
                             position: [283.000000,352.000000]
                             children:
                               - id: 12
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: join
                                 kind: join
@@ -2515,7 +2515,7 @@ profile-snapshots:
                                 position: [241.250000,416.000000]
                                 children:
                                   - id: 10
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: left
                                     type: join
                                     kind: join
@@ -2524,7 +2524,7 @@ profile-snapshots:
                                     position: [186.750000,480.000000]
                                     children:
                                       - id: 8
-                                        engine-id: 9
+                                        engine-id: "9"
                                         path: left
                                         type: tablescan
                                         kind: scan
@@ -2534,7 +2534,7 @@ profile-snapshots:
                                         estimated-rows: 1
                                         position: [136.500000,544.000000]
                                       - id: 9
-                                        engine-id: 10
+                                        engine-id: "10"
                                         path: right
                                         type: join
                                         kind: join
@@ -2543,7 +2543,7 @@ profile-snapshots:
                                         position: [237.000000,544.000000]
                                         children:
                                           - id: 6
-                                            engine-id: 11
+                                            engine-id: "11"
                                             path: left
                                             type: join
                                             kind: join
@@ -2552,7 +2552,7 @@ profile-snapshots:
                                             position: [195.250000,608.000000]
                                             children:
                                               - id: 4
-                                                engine-id: 12
+                                                engine-id: "12"
                                                 path: left
                                                 type: join
                                                 kind: join
@@ -2561,7 +2561,7 @@ profile-snapshots:
                                                 position: [140.750000,672.000000]
                                                 children:
                                                   - id: 2
-                                                    engine-id: 13
+                                                    engine-id: "13"
                                                     path: left
                                                     type: join
                                                     kind: join
@@ -2570,7 +2570,7 @@ profile-snapshots:
                                                     position: [90.500000,736.000000]
                                                     children:
                                                       - id: 0
-                                                        engine-id: 14
+                                                        engine-id: "14"
                                                         path: left
                                                         type: tablescan
                                                         kind: scan
@@ -2580,7 +2580,7 @@ profile-snapshots:
                                                         estimated-rows: 3
                                                         position: [36.000000,800.000000]
                                                       - id: 1
-                                                        engine-id: 15
+                                                        engine-id: "15"
                                                         path: right
                                                         type: tablescan
                                                         kind: scan
@@ -2590,7 +2590,7 @@ profile-snapshots:
                                                         estimated-rows: 572
                                                         position: [145.000000,800.000000]
                                                   - id: 3
-                                                    engine-id: 16
+                                                    engine-id: "16"
                                                     path: right
                                                     type: tablescan
                                                     kind: scan
@@ -2600,7 +2600,7 @@ profile-snapshots:
                                                     estimated-rows: 47
                                                     position: [191.000000,736.000000]
                                               - id: 5
-                                                engine-id: 17
+                                                engine-id: "17"
                                                 path: right
                                                 type: tablescan
                                                 kind: scan
@@ -2610,7 +2610,7 @@ profile-snapshots:
                                                 estimated-rows: 129
                                                 position: [249.750000,672.000000]
                                           - id: 7
-                                            engine-id: 18
+                                            engine-id: "18"
                                             path: right
                                             type: tablescan
                                             kind: scan
@@ -2620,7 +2620,7 @@ profile-snapshots:
                                             estimated-rows: 25
                                             position: [278.750000,608.000000]
                                   - id: 11
-                                    engine-id: 19
+                                    engine-id: "19"
                                     path: right
                                     type: tablescan
                                     kind: scan
@@ -2630,7 +2630,7 @@ profile-snapshots:
                                     estimated-rows: 518
                                     position: [295.750000,480.000000]
                               - id: 13
-                                engine-id: 20
+                                engine-id: "20"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -2728,13 +2728,13 @@ profile-snapshots:
         operators: [14,13,12,11,10,8,6,4,5,2,0,1,3,7,9]
     operators:
       - id: 14
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 27.0439
         position: [199.500000,32.000000]
         children:
           - id: 13
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -2744,7 +2744,7 @@ profile-snapshots:
             position: [199.500000,96.000000]
             children:
               - id: 12
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -2754,7 +2754,7 @@ profile-snapshots:
                 position: [199.500000,160.000000]
                 children:
                   - id: 11
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: map
                     kind: project
@@ -2764,7 +2764,7 @@ profile-snapshots:
                     position: [199.500000,224.000000]
                     children:
                       - id: 10
-                        engine-id: 5
+                        engine-id: "5"
                         path: input
                         type: join
                         kind: join
@@ -2773,7 +2773,7 @@ profile-snapshots:
                         position: [199.500000,288.000000]
                         children:
                           - id: 8
-                            engine-id: 6
+                            engine-id: "6"
                             path: left
                             type: join
                             kind: join
@@ -2782,7 +2782,7 @@ profile-snapshots:
                             position: [149.250000,352.000000]
                             children:
                               - id: 6
-                                engine-id: 7
+                                engine-id: "7"
                                 path: left
                                 type: join
                                 kind: join
@@ -2791,7 +2791,7 @@ profile-snapshots:
                                 position: [94.750000,416.000000]
                                 children:
                                   - id: 4
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: left
                                     type: tablescan
                                     kind: scan
@@ -2801,7 +2801,7 @@ profile-snapshots:
                                     estimated-rows: 25
                                     position: [44.500000,480.000000]
                                   - id: 5
-                                    engine-id: 9
+                                    engine-id: "9"
                                     path: right
                                     type: join
                                     kind: join
@@ -2810,7 +2810,7 @@ profile-snapshots:
                                     position: [145.000000,480.000000]
                                     children:
                                       - id: 2
-                                        engine-id: 10
+                                        engine-id: "10"
                                         path: left
                                         type: join
                                         kind: join
@@ -2819,7 +2819,7 @@ profile-snapshots:
                                         position: [90.500000,544.000000]
                                         children:
                                           - id: 0
-                                            engine-id: 11
+                                            engine-id: "11"
                                             path: left
                                             type: tablescan
                                             kind: scan
@@ -2829,7 +2829,7 @@ profile-snapshots:
                                             estimated-rows: 28
                                             position: [36.000000,608.000000]
                                           - id: 1
-                                            engine-id: 12
+                                            engine-id: "12"
                                             path: right
                                             type: tablescan
                                             kind: scan
@@ -2839,7 +2839,7 @@ profile-snapshots:
                                             estimated-rows: 537
                                             position: [145.000000,608.000000]
                                       - id: 3
-                                        engine-id: 13
+                                        engine-id: "13"
                                         path: right
                                         type: tablescan
                                         kind: scan
@@ -2849,7 +2849,7 @@ profile-snapshots:
                                         estimated-rows: 518
                                         position: [199.500000,544.000000]
                               - id: 7
-                                engine-id: 14
+                                engine-id: "14"
                                 path: right
                                 type: tablescan
                                 kind: scan
@@ -2859,7 +2859,7 @@ profile-snapshots:
                                 estimated-rows: 572
                                 position: [203.750000,416.000000]
                           - id: 9
-                            engine-id: 15
+                            engine-id: "15"
                             path: right
                             type: tablescan
                             kind: scan
@@ -2937,13 +2937,13 @@ profile-snapshots:
         operators: [7,6,5,4,2,3,0,1]
     operators:
       - id: 7
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 81
         position: [107.500000,32.000000]
         children:
           - id: 6
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -2953,7 +2953,7 @@ profile-snapshots:
             position: [107.500000,96.000000]
             children:
               - id: 5
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -2963,7 +2963,7 @@ profile-snapshots:
                 position: [107.500000,160.000000]
                 children:
                   - id: 4
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: rightantijoin
                     kind: right-anti-join
@@ -2972,7 +2972,7 @@ profile-snapshots:
                     position: [107.500000,224.000000]
                     children:
                       - id: 2
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: tablescan
                         kind: scan
@@ -2982,7 +2982,7 @@ profile-snapshots:
                         estimated-rows: 1
                         position: [53.000000,288.000000]
                       - id: 3
-                        engine-id: 6
+                        engine-id: "6"
                         path: right
                         type: join
                         kind: join
@@ -2991,7 +2991,7 @@ profile-snapshots:
                         position: [162.000000,288.000000]
                         children:
                           - id: 0
-                            engine-id: 7
+                            engine-id: "7"
                             path: left
                             type: tablescan
                             kind: scan
@@ -3001,7 +3001,7 @@ profile-snapshots:
                             estimated-rows: 81
                             position: [107.500000,352.000000]
                           - id: 1
-                            engine-id: 8
+                            engine-id: "8"
                             path: right
                             type: tablescan
                             kind: scan
@@ -3051,13 +3051,13 @@ profile-snapshots:
         operators: [5,4,3,2,0,1]
     operators:
       - id: 5
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [107.500000,32.000000]
         children:
           - id: 4
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: map
             kind: project
@@ -3067,7 +3067,7 @@ profile-snapshots:
             position: [107.500000,96.000000]
             children:
               - id: 3
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: groupby
                 kind: aggregate
@@ -3077,7 +3077,7 @@ profile-snapshots:
                 position: [107.500000,160.000000]
                 children:
                   - id: 2
-                    engine-id: 4
+                    engine-id: "4"
                     path: input
                     type: join
                     kind: join
@@ -3086,7 +3086,7 @@ profile-snapshots:
                     position: [107.500000,224.000000]
                     children:
                       - id: 0
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: tablescan
                         kind: scan
@@ -3096,7 +3096,7 @@ profile-snapshots:
                         estimated-rows: 11
                         position: [53.000000,288.000000]
                       - id: 1
-                        engine-id: 6
+                        engine-id: "6"
                         path: right
                         type: tablescan
                         kind: scan
@@ -3138,13 +3138,13 @@ profile-snapshots:
         operators: [9,8,7,5,3,2,1,0,4,6]
     operators:
       - id: 9
-        engine-id: 1
+        engine-id: "1"
         type: executiontarget
         estimated-rows: 1
         position: [193.875000,32.000000]
         children:
           - id: 8
-            engine-id: 2
+            engine-id: "2"
             path: input
             type: sort
             kind: sort
@@ -3154,7 +3154,7 @@ profile-snapshots:
             position: [193.875000,96.000000]
             children:
               - id: 7
-                engine-id: 3
+                engine-id: "3"
                 path: input
                 type: join
                 kind: join
@@ -3163,7 +3163,7 @@ profile-snapshots:
                 position: [193.875000,160.000000]
                 children:
                   - id: 5
-                    engine-id: 4
+                    engine-id: "4"
                     path: left
                     type: join
                     kind: join
@@ -3172,7 +3172,7 @@ profile-snapshots:
                     position: [139.375000,224.000000]
                     children:
                       - id: 3
-                        engine-id: 5
+                        engine-id: "5"
                         path: left
                         type: groupby
                         kind: aggregate
@@ -3182,7 +3182,7 @@ profile-snapshots:
                         position: [70.000000,288.000000]
                         children:
                           - id: 2
-                            engine-id: 6
+                            engine-id: "6"
                             path: input
                             type: explicitscan
                             kind: explicit-scan
@@ -3191,7 +3191,7 @@ profile-snapshots:
                             position: [70.000000,352.000000]
                             children:
                               - id: 1
-                                engine-id: 7
+                                engine-id: "7"
                                 path: input
                                 type: groupby
                                 kind: aggregate
@@ -3201,7 +3201,7 @@ profile-snapshots:
                                 position: [70.000000,416.000000]
                                 children:
                                   - id: 0
-                                    engine-id: 8
+                                    engine-id: "8"
                                     path: input
                                     type: tablescan
                                     kind: scan
@@ -3211,7 +3211,7 @@ profile-snapshots:
                                     estimated-rows: 50
                                     position: [70.000000,480.000000]
                       - id: 4
-                        engine-id: 9
+                        engine-id: "9"
                         path: right
                         type: explicitscan
                         kind: explicit-scan
@@ -3219,7 +3219,7 @@ profile-snapshots:
                         estimated-rows: 50
                         position: [208.750000,288.000000]
                   - id: 6
-                    engine-id: 10
+                    engine-id: "10"
                     path: right
                     type: tablescan
                     kind: scan

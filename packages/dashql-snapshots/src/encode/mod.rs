@@ -77,7 +77,12 @@ pub fn object_id_text(origin: CatalogEntryId, object: u32) -> String {
 
 /// A scalar in the style the emitter chooses: plain, unless it has to be quoted
 pub fn plain(value: &str) -> Node {
-    Node::auto(value)
+    match Yaml::from_str(value) {
+        Yaml::String(_) => Node::auto(value),
+        Yaml::Null if value.is_empty() => Node::auto(value),
+        // Without quotes the text would be a number, a boolean or null
+        _ => Node::dquo(value),
+    }
 }
 
 /// The text of a location: in full if short, otherwise as prefix..suffix

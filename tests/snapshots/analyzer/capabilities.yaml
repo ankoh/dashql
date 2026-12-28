@@ -28,7 +28,7 @@ analyzer-snapshots:
       parameters:
         - {kind: table, name: source, text: ":source"}
         - {kind: scalar, name: min, text: ":min"}
-        - {kind: scalar, name: 1, text: "$1"}
+        - {kind: scalar, name: "1", text: "$1"}
         - {kind: scalar, text: "?"}
 
   - name: capabilities_vis_board

@@ -5,19 +5,19 @@ trino-profile-snapshots:
     source: explain
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 1
         operators: [0,1]
     operators:
       - id: 1
-        engine-id: 5
+        engine-id: "5"
         type: Output
         kind: output
         estimated-rows: 1
         position: [44.500000,32.000000]
         children:
           - id: 0
-            engine-id: 0
+            engine-id: "0"
             path: 'children[0]'
             type: Values
             kind: virtual-table
@@ -32,7 +32,7 @@ trino-profile-snapshots:
         slot: 0
     pipelines:
       - id: 0
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 0
@@ -227,34 +227,34 @@ trino-profile-snapshots:
     source: explain
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 9
         operators: [8,9]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 7
         operators: [5,6,7]
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 1
         root: 4
         operators: [2,3,4]
       - id: 3
-        engine-id: 3
+        engine-id: "3"
         parent: 2
         root: 1
         operators: [0,1]
     operators:
       - id: 9
-        engine-id: 12
+        engine-id: "12"
         type: Output
         kind: output
         estimated-rows: 6
         position: [74.250000,32.000000]
         children:
           - id: 8
-            engine-id: 146
+            engine-id: "146"
             path: 'children[0]'
             type: RemoteMerge
             kind: remote-exchange
@@ -262,7 +262,7 @@ trino-profile-snapshots:
             position: [74.250000,96.000000]
             children:
               - id: 7
-                engine-id: 191
+                engine-id: "191"
                 path: fragment 1
                 type: LocalMerge
                 kind: sort
@@ -271,7 +271,7 @@ trino-profile-snapshots:
                 position: [74.250000,160.000000]
                 children:
                   - id: 6
-                    engine-id: 147
+                    engine-id: "147"
                     path: 'children[0]'
                     type: PartialSort
                     kind: sort
@@ -280,7 +280,7 @@ trino-profile-snapshots:
                     position: [74.250000,224.000000]
                     children:
                       - id: 5
-                        engine-id: 145
+                        engine-id: "145"
                         path: 'children[0]'
                         type: RemoteSource
                         kind: remote-exchange
@@ -288,7 +288,7 @@ trino-profile-snapshots:
                         position: [74.250000,288.000000]
                         children:
                           - id: 4
-                            engine-id: 4
+                            engine-id: "4"
                             path: fragment 2
                             type: Aggregate
                             kind: aggregate
@@ -297,7 +297,7 @@ trino-profile-snapshots:
                             position: [74.250000,352.000000]
                             children:
                               - id: 3
-                                engine-id: 213
+                                engine-id: "213"
                                 path: 'children[0]'
                                 type: LocalExchange
                                 kind: repartition-exchange
@@ -306,7 +306,7 @@ trino-profile-snapshots:
                                 position: [74.250000,416.000000]
                                 children:
                                   - id: 2
-                                    engine-id: 219
+                                    engine-id: "219"
                                     path: 'children[0]'
                                     type: RemoteSource
                                     kind: remote-exchange
@@ -314,7 +314,7 @@ trino-profile-snapshots:
                                     position: [74.250000,480.000000]
                                     children:
                                       - id: 1
-                                        engine-id: 217
+                                        engine-id: "217"
                                         path: fragment 3
                                         type: Aggregate
                                         kind: aggregate
@@ -323,7 +323,7 @@ trino-profile-snapshots:
                                         position: [74.250000,544.000000]
                                         children:
                                           - id: 0
-                                            engine-id: 0
+                                            engine-id: "0"
                                             path: 'children[0]'
                                             type: TableScan
                                             kind: scan
@@ -376,7 +376,7 @@ trino-profile-snapshots:
         slot: 6
     pipelines:
       - id: 0
-        engine-id: 2.0
+        engine-id: "2.0"
         fragment: 2
         slots:
           - slot: 0
@@ -386,7 +386,7 @@ trino-profile-snapshots:
             operator: 3
             role: sink
       - id: 1
-        engine-id: 2.1
+        engine-id: "2.1"
         fragment: 2
         slots:
           - slot: 2
@@ -396,7 +396,7 @@ trino-profile-snapshots:
             operator: 4
             role: sink
       - id: 2
-        engine-id: 3.0
+        engine-id: "3.0"
         fragment: 3
         slots:
           - slot: 4
@@ -406,7 +406,7 @@ trino-profile-snapshots:
             operator: 1
             role: sink
       - id: 3
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 6
@@ -416,7 +416,7 @@ trino-profile-snapshots:
             operator: 9
             role: sink
       - id: 4
-        engine-id: 1.0
+        engine-id: "1.0"
         fragment: 1
         slots:
           - slot: 8
@@ -429,7 +429,7 @@ trino-profile-snapshots:
             operator: 7
             role: sink
       - id: 5
-        engine-id: 1.1
+        engine-id: "1.1"
         fragment: 1
         slots:
           - slot: 11
@@ -1076,33 +1076,33 @@ trino-profile-snapshots:
     source: query-info
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 9
         operators: [8,9]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 7
         operators: [5,6,7]
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 1
         root: 4
         operators: [2,3,4]
       - id: 3
-        engine-id: 3
+        engine-id: "3"
         parent: 2
         root: 1
         operators: [0,1]
     operators:
       - id: 9
-        engine-id: 12
+        engine-id: "12"
         type: Output
         kind: output
         position: [74.250000,32.000000]
         children:
           - id: 8
-            engine-id: 146
+            engine-id: "146"
             path: 'children[0]'
             type: RemoteMerge
             kind: remote-exchange
@@ -1110,7 +1110,7 @@ trino-profile-snapshots:
             position: [74.250000,96.000000]
             children:
               - id: 7
-                engine-id: 191
+                engine-id: "191"
                 path: fragment 1
                 type: LocalMerge
                 kind: sort
@@ -1118,7 +1118,7 @@ trino-profile-snapshots:
                 position: [74.250000,160.000000]
                 children:
                   - id: 6
-                    engine-id: 147
+                    engine-id: "147"
                     path: 'children[0]'
                     type: PartialSort
                     kind: sort
@@ -1126,7 +1126,7 @@ trino-profile-snapshots:
                     position: [74.250000,224.000000]
                     children:
                       - id: 5
-                        engine-id: 145
+                        engine-id: "145"
                         path: 'children[0]'
                         type: RemoteSource
                         kind: remote-exchange
@@ -1134,7 +1134,7 @@ trino-profile-snapshots:
                         position: [74.250000,288.000000]
                         children:
                           - id: 4
-                            engine-id: 4
+                            engine-id: "4"
                             path: fragment 2
                             type: Aggregate
                             kind: aggregate
@@ -1142,7 +1142,7 @@ trino-profile-snapshots:
                             position: [74.250000,352.000000]
                             children:
                               - id: 3
-                                engine-id: 213
+                                engine-id: "213"
                                 path: 'children[0]'
                                 type: LocalExchange
                                 kind: gather-exchange
@@ -1150,7 +1150,7 @@ trino-profile-snapshots:
                                 position: [74.250000,416.000000]
                                 children:
                                   - id: 2
-                                    engine-id: 219
+                                    engine-id: "219"
                                     path: 'children[0]'
                                     type: RemoteSource
                                     kind: remote-exchange
@@ -1158,7 +1158,7 @@ trino-profile-snapshots:
                                     position: [74.250000,480.000000]
                                     children:
                                       - id: 1
-                                        engine-id: 217
+                                        engine-id: "217"
                                         path: fragment 3
                                         type: Aggregate
                                         kind: aggregate
@@ -1166,7 +1166,7 @@ trino-profile-snapshots:
                                         position: [74.250000,544.000000]
                                         children:
                                           - id: 0
-                                            engine-id: 0
+                                            engine-id: "0"
                                             path: 'children[0]'
                                             type: TableScan
                                             kind: scan
@@ -1218,7 +1218,7 @@ trino-profile-snapshots:
         slot: 6
     pipelines:
       - id: 0
-        engine-id: 2.0
+        engine-id: "2.0"
         fragment: 2
         slots:
           - slot: 0
@@ -1228,7 +1228,7 @@ trino-profile-snapshots:
             operator: 3
             role: sink
       - id: 1
-        engine-id: 2.1
+        engine-id: "2.1"
         fragment: 2
         slots:
           - slot: 2
@@ -1238,7 +1238,7 @@ trino-profile-snapshots:
             operator: 4
             role: sink
       - id: 2
-        engine-id: 3.0
+        engine-id: "3.0"
         fragment: 3
         slots:
           - slot: 4
@@ -1248,7 +1248,7 @@ trino-profile-snapshots:
             operator: 1
             role: sink
       - id: 3
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 6
@@ -1258,7 +1258,7 @@ trino-profile-snapshots:
             operator: 9
             role: sink
       - id: 4
-        engine-id: 1.0
+        engine-id: "1.0"
         fragment: 1
         slots:
           - slot: 8
@@ -1271,7 +1271,7 @@ trino-profile-snapshots:
             operator: 7
             role: sink
       - id: 5
-        engine-id: 1.1
+        engine-id: "1.1"
         fragment: 1
         slots:
           - slot: 11
@@ -1918,29 +1918,29 @@ trino-profile-snapshots:
     source: explain
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 18
         operators: [15,16,17,18]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 14
         operators: [1,2,3,4,5,6,7,8,9,10,11,12,13,14]
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 1
         root: 0
         operators: [0]
     operators:
       - id: 18
-        engine-id: 18
+        engine-id: "18"
         type: Output
         kind: output
         estimated-rows: 10
         position: [126.625000,32.000000]
         children:
           - id: 17
-            engine-id: 477
+            engine-id: "477"
             path: 'children[0]'
             type: TopN
             kind: sort
@@ -1949,7 +1949,7 @@ trino-profile-snapshots:
             position: [126.625000,96.000000]
             children:
               - id: 16
-                engine-id: 699
+                engine-id: "699"
                 path: 'children[0]'
                 type: LocalExchange
                 kind: gather-exchange
@@ -1958,7 +1958,7 @@ trino-profile-snapshots:
                 position: [126.625000,160.000000]
                 children:
                   - id: 15
-                    engine-id: 551
+                    engine-id: "551"
                     path: 'children[0]'
                     type: RemoteSource
                     kind: remote-exchange
@@ -1966,7 +1966,7 @@ trino-profile-snapshots:
                     position: [126.625000,224.000000]
                     children:
                       - id: 14
-                        engine-id: 721
+                        engine-id: "721"
                         path: fragment 1
                         type: TopNPartial
                         kind: sort
@@ -1975,7 +1975,7 @@ trino-profile-snapshots:
                         position: [126.625000,288.000000]
                         children:
                           - id: 13
-                            engine-id: 722
+                            engine-id: "722"
                             path: 'children[0]'
                             type: LocalExchange
                             kind: gather-exchange
@@ -1984,7 +1984,7 @@ trino-profile-snapshots:
                             position: [126.625000,352.000000]
                             children:
                               - id: 12
-                                engine-id: 719
+                                engine-id: "719"
                                 path: 'children[0]'
                                 type: TopNPartial
                                 kind: sort
@@ -1993,7 +1993,7 @@ trino-profile-snapshots:
                                 position: [126.625000,416.000000]
                                 children:
                                   - id: 11
-                                    engine-id: 720
+                                    engine-id: "720"
                                     path: 'children[0]'
                                     type: LocalExchange
                                     kind: repartition-exchange
@@ -2002,7 +2002,7 @@ trino-profile-snapshots:
                                     position: [126.625000,480.000000]
                                     children:
                                       - id: 10
-                                        engine-id: 476
+                                        engine-id: "476"
                                         path: 'children[0]'
                                         type: TopNPartial
                                         kind: sort
@@ -2011,7 +2011,7 @@ trino-profile-snapshots:
                                         position: [126.625000,544.000000]
                                         children:
                                           - id: 9
-                                            engine-id: 9
+                                            engine-id: "9"
                                             path: 'children[0]'
                                             type: Aggregate
                                             kind: aggregate
@@ -2020,7 +2020,7 @@ trino-profile-snapshots:
                                             position: [126.625000,608.000000]
                                             children:
                                               - id: 8
-                                                engine-id: 58
+                                                engine-id: "58"
                                                 path: 'children[0]'
                                                 type: Project
                                                 kind: project
@@ -2029,7 +2029,7 @@ trino-profile-snapshots:
                                                 position: [126.625000,672.000000]
                                                 children:
                                                   - id: 7
-                                                    engine-id: 452
+                                                    engine-id: "452"
                                                     path: 'children[0]'
                                                     type: InnerJoin
                                                     kind: join
@@ -2038,7 +2038,7 @@ trino-profile-snapshots:
                                                     position: [126.625000,736.000000]
                                                     children:
                                                       - id: 5
-                                                        engine-id: 627
+                                                        engine-id: "627"
                                                         path: 'children[0]'
                                                         type: ScanFilterProject
                                                         kind: scan
@@ -2047,7 +2047,7 @@ trino-profile-snapshots:
                                                         estimated-rows: 6001215
                                                         position: [53.000000,800.000000]
                                                       - id: 6
-                                                        engine-id: 698
+                                                        engine-id: "698"
                                                         path: 'children[1]'
                                                         type: LocalExchange
                                                         kind: repartition-exchange
@@ -2056,7 +2056,7 @@ trino-profile-snapshots:
                                                         position: [200.250000,800.000000]
                                                         children:
                                                           - id: 4
-                                                            engine-id: 451
+                                                            engine-id: "451"
                                                             path: 'children[0]'
                                                             type: InnerJoin
                                                             kind: join
@@ -2065,7 +2065,7 @@ trino-profile-snapshots:
                                                             position: [200.250000,864.000000]
                                                             children:
                                                               - id: 2
-                                                                engine-id: 622
+                                                                engine-id: "622"
                                                                 path: 'children[0]'
                                                                 type: ScanFilter
                                                                 kind: scan
@@ -2074,7 +2074,7 @@ trino-profile-snapshots:
                                                                 estimated-rows: 1500000
                                                                 position: [130.875000,928.000000]
                                                               - id: 3
-                                                                engine-id: 697
+                                                                engine-id: "697"
                                                                 path: 'children[1]'
                                                                 type: LocalExchange
                                                                 kind: gather-exchange
@@ -2083,7 +2083,7 @@ trino-profile-snapshots:
                                                                 position: [269.625000,928.000000]
                                                                 children:
                                                                   - id: 1
-                                                                    engine-id: 550
+                                                                    engine-id: "550"
                                                                     path: 'children[0]'
                                                                     type: RemoteSource
                                                                     kind: remote-exchange
@@ -2091,7 +2091,7 @@ trino-profile-snapshots:
                                                                     position: [269.625000,992.000000]
                                                                     children:
                                                                       - id: 0
-                                                                        engine-id: 236
+                                                                        engine-id: "236"
                                                                         path: fragment 2
                                                                         type: ScanFilterProject
                                                                         kind: scan
@@ -2190,14 +2190,14 @@ trino-profile-snapshots:
         slot: 4
     pipelines:
       - id: 0
-        engine-id: 2.0
+        engine-id: "2.0"
         fragment: 2
         slots:
           - slot: 0
             operator: 0
             role: source
       - id: 1
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 1
@@ -2207,7 +2207,7 @@ trino-profile-snapshots:
             operator: 16
             role: sink
       - id: 2
-        engine-id: 0.1
+        engine-id: "0.1"
         fragment: 0
         slots:
           - slot: 3
@@ -2220,7 +2220,7 @@ trino-profile-snapshots:
             operator: 18
             role: sink
       - id: 3
-        engine-id: 1.0
+        engine-id: "1.0"
         fragment: 1
         slots:
           - slot: 6
@@ -2230,7 +2230,7 @@ trino-profile-snapshots:
             operator: 3
             role: sink
       - id: 4
-        engine-id: 1.1
+        engine-id: "1.1"
         fragment: 1
         slots:
           - slot: 8
@@ -2240,7 +2240,7 @@ trino-profile-snapshots:
             operator: 4
             role: sink
       - id: 5
-        engine-id: 1.2
+        engine-id: "1.2"
         fragment: 1
         slots:
           - slot: 10
@@ -2253,7 +2253,7 @@ trino-profile-snapshots:
             operator: 6
             role: sink
       - id: 6
-        engine-id: 1.3
+        engine-id: "1.3"
         fragment: 1
         slots:
           - slot: 13
@@ -2263,7 +2263,7 @@ trino-profile-snapshots:
             operator: 7
             role: sink
       - id: 7
-        engine-id: 1.4
+        engine-id: "1.4"
         fragment: 1
         slots:
           - slot: 15
@@ -2285,7 +2285,7 @@ trino-profile-snapshots:
             operator: 11
             role: sink
       - id: 8
-        engine-id: 1.5
+        engine-id: "1.5"
         fragment: 1
         slots:
           - slot: 21
@@ -2298,7 +2298,7 @@ trino-profile-snapshots:
             operator: 13
             role: sink
       - id: 9
-        engine-id: 1.6
+        engine-id: "1.6"
         fragment: 1
         slots:
           - slot: 24
@@ -3258,29 +3258,29 @@ trino-profile-snapshots:
     layout: left-to-right
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 18
         operators: [15,16,17,18]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 14
         operators: [1,2,3,4,5,6,7,8,9,10,11,12,13,14]
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 1
         root: 0
         operators: [0]
     operators:
       - id: 18
-        engine-id: 18
+        engine-id: "18"
         type: Output
         kind: output
         estimated-rows: 10
         position: [44.500000,16.000000]
         children:
           - id: 17
-            engine-id: 477
+            engine-id: "477"
             path: 'children[0]'
             type: TopN
             kind: sort
@@ -3289,7 +3289,7 @@ trino-profile-snapshots:
             position: [145.000000,16.000000]
             children:
               - id: 16
-                engine-id: 699
+                engine-id: "699"
                 path: 'children[0]'
                 type: LocalExchange
                 kind: gather-exchange
@@ -3298,7 +3298,7 @@ trino-profile-snapshots:
                 position: [275.250000,16.000000]
                 children:
                   - id: 15
-                    engine-id: 551
+                    engine-id: "551"
                     path: 'children[0]'
                     type: RemoteSource
                     kind: remote-exchange
@@ -3306,7 +3306,7 @@ trino-profile-snapshots:
                     position: [439.500000,16.000000]
                     children:
                       - id: 14
-                        engine-id: 721
+                        engine-id: "721"
                         path: fragment 1
                         type: TopNPartial
                         kind: sort
@@ -3315,7 +3315,7 @@ trino-profile-snapshots:
                         position: [595.250000,16.000000]
                         children:
                           - id: 13
-                            engine-id: 722
+                            engine-id: "722"
                             path: 'children[0]'
                             type: LocalExchange
                             kind: gather-exchange
@@ -3324,7 +3324,7 @@ trino-profile-snapshots:
                             position: [755.250000,16.000000]
                             children:
                               - id: 12
-                                engine-id: 719
+                                engine-id: "719"
                                 path: 'children[0]'
                                 type: TopNPartial
                                 kind: sort
@@ -3333,7 +3333,7 @@ trino-profile-snapshots:
                                 position: [915.250000,16.000000]
                                 children:
                                   - id: 11
-                                    engine-id: 720
+                                    engine-id: "720"
                                     path: 'children[0]'
                                     type: LocalExchange
                                     kind: repartition-exchange
@@ -3342,7 +3342,7 @@ trino-profile-snapshots:
                                     position: [1075.250000,16.000000]
                                     children:
                                       - id: 10
-                                        engine-id: 476
+                                        engine-id: "476"
                                         path: 'children[0]'
                                         type: TopNPartial
                                         kind: sort
@@ -3351,7 +3351,7 @@ trino-profile-snapshots:
                                         position: [1235.250000,16.000000]
                                         children:
                                           - id: 9
-                                            engine-id: 9
+                                            engine-id: "9"
                                             path: 'children[0]'
                                             type: Aggregate
                                             kind: aggregate
@@ -3360,7 +3360,7 @@ trino-profile-snapshots:
                                             position: [1378.250000,16.000000]
                                             children:
                                               - id: 8
-                                                engine-id: 58
+                                                engine-id: "58"
                                                 path: 'children[0]'
                                                 type: Project
                                                 kind: project
@@ -3369,7 +3369,7 @@ trino-profile-snapshots:
                                                 position: [1504.250000,16.000000]
                                                 children:
                                                   - id: 7
-                                                    engine-id: 452
+                                                    engine-id: "452"
                                                     path: 'children[0]'
                                                     type: InnerJoin
                                                     kind: join
@@ -3378,7 +3378,7 @@ trino-profile-snapshots:
                                                     position: [1630.250000,16.000000]
                                                     children:
                                                       - id: 5
-                                                        engine-id: 627
+                                                        engine-id: "627"
                                                         path: 'children[0]'
                                                         type: ScanFilterProject
                                                         kind: scan
@@ -3387,7 +3387,7 @@ trino-profile-snapshots:
                                                         estimated-rows: 6001215
                                                         position: [1760.500000,16.000000]
                                                       - id: 6
-                                                        engine-id: 698
+                                                        engine-id: "698"
                                                         path: 'children[1]'
                                                         type: LocalExchange
                                                         kind: repartition-exchange
@@ -3396,7 +3396,7 @@ trino-profile-snapshots:
                                                         position: [1781.750000,60.000000]
                                                         children:
                                                           - id: 4
-                                                            engine-id: 451
+                                                            engine-id: "451"
                                                             path: 'children[0]'
                                                             type: InnerJoin
                                                             kind: join
@@ -3405,7 +3405,7 @@ trino-profile-snapshots:
                                                             position: [1933.250000,60.000000]
                                                             children:
                                                               - id: 2
-                                                                engine-id: 622
+                                                                engine-id: "622"
                                                                 path: 'children[0]'
                                                                 type: ScanFilter
                                                                 kind: scan
@@ -3414,7 +3414,7 @@ trino-profile-snapshots:
                                                                 estimated-rows: 1500000
                                                                 position: [2055.000000,60.000000]
                                                               - id: 3
-                                                                engine-id: 697
+                                                                engine-id: "697"
                                                                 path: 'children[1]'
                                                                 type: LocalExchange
                                                                 kind: gather-exchange
@@ -3423,7 +3423,7 @@ trino-profile-snapshots:
                                                                 position: [2084.750000,104.000000]
                                                                 children:
                                                                   - id: 1
-                                                                    engine-id: 550
+                                                                    engine-id: "550"
                                                                     path: 'children[0]'
                                                                     type: RemoteSource
                                                                     kind: remote-exchange
@@ -3431,7 +3431,7 @@ trino-profile-snapshots:
                                                                     position: [2249.000000,104.000000]
                                                                     children:
                                                                       - id: 0
-                                                                        engine-id: 236
+                                                                        engine-id: "236"
                                                                         path: fragment 2
                                                                         type: ScanFilterProject
                                                                         kind: scan
@@ -3530,14 +3530,14 @@ trino-profile-snapshots:
         slot: 4
     pipelines:
       - id: 0
-        engine-id: 2.0
+        engine-id: "2.0"
         fragment: 2
         slots:
           - slot: 0
             operator: 0
             role: source
       - id: 1
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 1
@@ -3547,7 +3547,7 @@ trino-profile-snapshots:
             operator: 16
             role: sink
       - id: 2
-        engine-id: 0.1
+        engine-id: "0.1"
         fragment: 0
         slots:
           - slot: 3
@@ -3560,7 +3560,7 @@ trino-profile-snapshots:
             operator: 18
             role: sink
       - id: 3
-        engine-id: 1.0
+        engine-id: "1.0"
         fragment: 1
         slots:
           - slot: 6
@@ -3570,7 +3570,7 @@ trino-profile-snapshots:
             operator: 3
             role: sink
       - id: 4
-        engine-id: 1.1
+        engine-id: "1.1"
         fragment: 1
         slots:
           - slot: 8
@@ -3580,7 +3580,7 @@ trino-profile-snapshots:
             operator: 4
             role: sink
       - id: 5
-        engine-id: 1.2
+        engine-id: "1.2"
         fragment: 1
         slots:
           - slot: 10
@@ -3593,7 +3593,7 @@ trino-profile-snapshots:
             operator: 6
             role: sink
       - id: 6
-        engine-id: 1.3
+        engine-id: "1.3"
         fragment: 1
         slots:
           - slot: 13
@@ -3603,7 +3603,7 @@ trino-profile-snapshots:
             operator: 7
             role: sink
       - id: 7
-        engine-id: 1.4
+        engine-id: "1.4"
         fragment: 1
         slots:
           - slot: 15
@@ -3625,7 +3625,7 @@ trino-profile-snapshots:
             operator: 11
             role: sink
       - id: 8
-        engine-id: 1.5
+        engine-id: "1.5"
         fragment: 1
         slots:
           - slot: 21
@@ -3638,7 +3638,7 @@ trino-profile-snapshots:
             operator: 13
             role: sink
       - id: 9
-        engine-id: 1.6
+        engine-id: "1.6"
         fragment: 1
         slots:
           - slot: 24
@@ -4597,23 +4597,23 @@ trino-profile-snapshots:
     source: query-info
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 5
         operators: [2,3,4,5]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 1
         operators: [0,1]
     operators:
       - id: 5
-        engine-id: 9
+        engine-id: "9"
         type: Output
         kind: output
         position: [74.250000,32.000000]
         children:
           - id: 4
-            engine-id: 4
+            engine-id: "4"
             path: 'children[0]'
             type: Aggregate
             kind: aggregate
@@ -4621,7 +4621,7 @@ trino-profile-snapshots:
             position: [74.250000,96.000000]
             children:
               - id: 3
-                engine-id: 140
+                engine-id: "140"
                 path: 'children[0]'
                 type: LocalExchange
                 kind: gather-exchange
@@ -4629,7 +4629,7 @@ trino-profile-snapshots:
                 position: [74.250000,160.000000]
                 children:
                   - id: 2
-                    engine-id: 146
+                    engine-id: "146"
                     path: 'children[0]'
                     type: RemoteSource
                     kind: remote-exchange
@@ -4637,7 +4637,7 @@ trino-profile-snapshots:
                     position: [74.250000,224.000000]
                     children:
                       - id: 1
-                        engine-id: 144
+                        engine-id: "144"
                         path: fragment 1
                         type: Aggregate
                         kind: aggregate
@@ -4645,7 +4645,7 @@ trino-profile-snapshots:
                         position: [74.250000,288.000000]
                         children:
                           - id: 0
-                            engine-id: 0
+                            engine-id: "0"
                             path: 'children[0]'
                             type: TableScan
                             kind: scan
@@ -4797,18 +4797,18 @@ trino-profile-snapshots:
     source: query-info
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 1
         operators: [0,1]
     operators:
       - id: 1
-        engine-id: 5
+        engine-id: "5"
         type: Output
         kind: output
         position: [44.500000,32.000000]
         children:
           - id: 0
-            engine-id: 16
+            engine-id: "16"
             path: 'children[0]'
             type: ScanProject
             kind: scan
@@ -4823,7 +4823,7 @@ trino-profile-snapshots:
         slot: 0
     pipelines:
       - id: 0
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 0
@@ -4986,31 +4986,31 @@ trino-profile-snapshots:
     source: explain
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 29
         operators: [23,24,25,29]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 7
         operators: [0,1,2,3,4,5,6,7]
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 0
         root: 22
         operators: [8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]
       - id: 3
-        engine-id: 3
+        engine-id: "3"
         root: 28
         operators: [26,27,28]
     operators:
       - id: 28
-        engine-id: 50
+        engine-id: "50"
         type: SomeFutureNode
         position: [103.250000,32.000000]
         children:
           - id: 26
-            engine-id: 51
+            engine-id: "51"
             path: 'children[0]'
             type: Unknown
             parent: 28
@@ -5022,13 +5022,13 @@ trino-profile-snapshots:
             parent: 28
             position: [157.750000,96.000000]
       - id: 29
-        engine-id: 10
+        engine-id: "10"
         type: Output
         kind: output
         position: [854.125000,32.000000]
         children:
           - id: 25
-            engine-id: 11
+            engine-id: "11"
             path: 'children[0]'
             type: FullJoin
             kind: full-outer-join
@@ -5037,7 +5037,7 @@ trino-profile-snapshots:
             position: [854.125000,96.000000]
             children:
               - id: 23
-                engine-id: 12
+                engine-id: "12"
                 path: 'children[0]'
                 type: RemoteSource
                 kind: remote-exchange
@@ -5045,7 +5045,7 @@ trino-profile-snapshots:
                 position: [458.250000,160.000000]
                 children:
                   - id: 7
-                    engine-id: 20
+                    engine-id: "20"
                     path: fragment 1
                     type: Intersect
                     kind: intersect
@@ -5053,7 +5053,7 @@ trino-profile-snapshots:
                     position: [458.250000,224.000000]
                     children:
                       - id: 4
-                        engine-id: 21
+                        engine-id: "21"
                         path: 'children[0]'
                         type: LocalExchange
                         kind: gather-exchange
@@ -5061,7 +5061,7 @@ trino-profile-snapshots:
                         position: [292.250000,288.000000]
                         children:
                           - id: 0
-                            engine-id: 22
+                            engine-id: "22"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
@@ -5069,7 +5069,7 @@ trino-profile-snapshots:
                             estimated-rows: 3
                             position: [292.250000,352.000000]
                       - id: 5
-                        engine-id: 23
+                        engine-id: "23"
                         path: 'children[1]'
                         type: LocalExchange
                         kind: broadcast-exchange
@@ -5077,7 +5077,7 @@ trino-profile-snapshots:
                         position: [460.750000,288.000000]
                         children:
                           - id: 1
-                            engine-id: 24
+                            engine-id: "24"
                             path: 'children[0]'
                             type: ScanFilterProject
                             kind: scan
@@ -5086,7 +5086,7 @@ trino-profile-snapshots:
                             estimated-rows: 1500000
                             position: [460.750000,352.000000]
                       - id: 6
-                        engine-id: 25
+                        engine-id: "25"
                         path: 'children[2]'
                         type: Intersect
                         kind: intersect-all
@@ -5094,21 +5094,21 @@ trino-profile-snapshots:
                         position: [624.250000,288.000000]
                         children:
                           - id: 2
-                            engine-id: 26
+                            engine-id: "26"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 6
                             position: [569.750000,352.000000]
                           - id: 3
-                            engine-id: 27
+                            engine-id: "27"
                             path: 'children[1]'
                             type: Values
                             kind: virtual-table
                             parent: 6
                             position: [678.750000,352.000000]
               - id: 24
-                engine-id: 13
+                engine-id: "13"
                 path: 'children[1]'
                 type: RemoteMerge
                 kind: remote-exchange
@@ -5116,7 +5116,7 @@ trino-profile-snapshots:
                 position: [1250.000000,160.000000]
                 children:
                   - id: 22
-                    engine-id: 30
+                    engine-id: "30"
                     path: fragment 2
                     type: Except
                     kind: except
@@ -5124,7 +5124,7 @@ trino-profile-snapshots:
                     position: [1250.000000,224.000000]
                     children:
                       - id: 16
-                        engine-id: 31
+                        engine-id: "31"
                         path: 'children[0]'
                         type: LocalExchange
                         kind: exchange
@@ -5132,7 +5132,7 @@ trino-profile-snapshots:
                         position: [796.250000,288.000000]
                         children:
                           - id: 8
-                            engine-id: 32
+                            engine-id: "32"
                             path: 'children[0]'
                             type: TableScan
                             kind: scan
@@ -5140,7 +5140,7 @@ trino-profile-snapshots:
                             parent: 16
                             position: [796.250000,352.000000]
                       - id: 17
-                        engine-id: 33
+                        engine-id: "33"
                         path: 'children[1]'
                         type: LocalExchange
                         kind: repartition-exchange
@@ -5148,14 +5148,14 @@ trino-profile-snapshots:
                         position: [964.750000,288.000000]
                         children:
                           - id: 9
-                            engine-id: 34
+                            engine-id: "34"
                             path: 'children[0]'
                             type: RemoteSource
                             kind: remote-exchange
                             parent: 17
                             position: [964.750000,352.000000]
                       - id: 18
-                        engine-id: 35
+                        engine-id: "35"
                         path: 'children[2]'
                         type: Except
                         kind: except
@@ -5163,21 +5163,21 @@ trino-profile-snapshots:
                         position: [1153.750000,288.000000]
                         children:
                           - id: 10
-                            engine-id: 36
+                            engine-id: "36"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 18
                             position: [1099.250000,352.000000]
                           - id: 11
-                            engine-id: 37
+                            engine-id: "37"
                             path: 'children[1]'
                             type: Values
                             kind: virtual-table
                             parent: 18
                             position: [1208.250000,352.000000]
                       - id: 19
-                        engine-id: 38
+                        engine-id: "38"
                         path: 'children[3]'
                         type: Except
                         kind: except-all
@@ -5185,21 +5185,21 @@ trino-profile-snapshots:
                         position: [1371.750000,288.000000]
                         children:
                           - id: 12
-                            engine-id: 39
+                            engine-id: "39"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 19
                             position: [1317.250000,352.000000]
                           - id: 13
-                            engine-id: 40
+                            engine-id: "40"
                             path: 'children[1]'
                             type: Values
                             kind: virtual-table
                             parent: 19
                             position: [1426.250000,352.000000]
                       - id: 20
-                        engine-id: 41
+                        engine-id: "41"
                         path: 'children[4]'
                         type: LocalExchange
                         kind: exchange
@@ -5207,14 +5207,14 @@ trino-profile-snapshots:
                         position: [1535.250000,288.000000]
                         children:
                           - id: 14
-                            engine-id: 42
+                            engine-id: "42"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 20
                             position: [1535.250000,352.000000]
                       - id: 21
-                        engine-id: 43
+                        engine-id: "43"
                         path: 'children[5]'
                         type: LocalExchange
                         kind: gather-exchange
@@ -5222,7 +5222,7 @@ trino-profile-snapshots:
                         position: [1703.750000,288.000000]
                         children:
                           - id: 15
-                            engine-id: 44
+                            engine-id: "44"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
@@ -5350,31 +5350,31 @@ trino-profile-snapshots:
     layout: left-to-right
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 29
         operators: [23,24,25,29]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 7
         operators: [0,1,2,3,4,5,6,7]
       - id: 2
-        engine-id: 2
+        engine-id: "2"
         parent: 0
         root: 22
         operators: [8,9,10,11,12,13,14,15,16,17,18,19,20,21,22]
       - id: 3
-        engine-id: 3
+        engine-id: "3"
         root: 28
         operators: [26,27,28]
     operators:
       - id: 28
-        engine-id: 50
+        engine-id: "50"
         type: SomeFutureNode
         position: [78.500000,16.000000]
         children:
           - id: 26
-            engine-id: 51
+            engine-id: "51"
             path: 'children[0]'
             type: Unknown
             parent: 28
@@ -5386,13 +5386,13 @@ trino-profile-snapshots:
             parent: 28
             position: [217.250000,60.000000]
       - id: 29
-        engine-id: 10
+        engine-id: "10"
         type: Output
         kind: output
         position: [44.500000,104.000000]
         children:
           - id: 25
-            engine-id: 11
+            engine-id: "11"
             path: 'children[0]'
             type: FullJoin
             kind: full-outer-join
@@ -5401,7 +5401,7 @@ trino-profile-snapshots:
             position: [230.000000,104.000000]
             children:
               - id: 23
-                engine-id: 12
+                engine-id: "12"
                 path: 'children[0]'
                 type: RemoteSource
                 kind: remote-exchange
@@ -5409,7 +5409,7 @@ trino-profile-snapshots:
                 position: [373.000000,104.000000]
                 children:
                   - id: 7
-                    engine-id: 20
+                    engine-id: "20"
                     path: fragment 1
                     type: Intersect
                     kind: intersect
@@ -5417,7 +5417,7 @@ trino-profile-snapshots:
                     position: [520.250000,104.000000]
                     children:
                       - id: 4
-                        engine-id: 21
+                        engine-id: "21"
                         path: 'children[0]'
                         type: LocalExchange
                         kind: gather-exchange
@@ -5425,7 +5425,7 @@ trino-profile-snapshots:
                         position: [671.750000,104.000000]
                         children:
                           - id: 0
-                            engine-id: 22
+                            engine-id: "22"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
@@ -5433,7 +5433,7 @@ trino-profile-snapshots:
                             estimated-rows: 3
                             position: [810.500000,104.000000]
                       - id: 5
-                        engine-id: 23
+                        engine-id: "23"
                         path: 'children[1]'
                         type: LocalExchange
                         kind: broadcast-exchange
@@ -5441,7 +5441,7 @@ trino-profile-snapshots:
                         position: [671.750000,148.000000]
                         children:
                           - id: 1
-                            engine-id: 24
+                            engine-id: "24"
                             path: 'children[0]'
                             type: ScanFilterProject
                             kind: scan
@@ -5450,7 +5450,7 @@ trino-profile-snapshots:
                             estimated-rows: 1500000
                             position: [810.500000,148.000000]
                       - id: 6
-                        engine-id: 25
+                        engine-id: "25"
                         path: 'children[2]'
                         type: Intersect
                         kind: intersect-all
@@ -5458,21 +5458,21 @@ trino-profile-snapshots:
                         position: [654.750000,192.000000]
                         children:
                           - id: 2
-                            engine-id: 26
+                            engine-id: "26"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 6
                             position: [810.500000,192.000000]
                           - id: 3
-                            engine-id: 27
+                            engine-id: "27"
                             path: 'children[1]'
                             type: Values
                             kind: virtual-table
                             parent: 6
                             position: [810.500000,236.000000]
               - id: 24
-                engine-id: 13
+                engine-id: "13"
                 path: 'children[1]'
                 type: RemoteMerge
                 kind: remote-exchange
@@ -5480,7 +5480,7 @@ trino-profile-snapshots:
                 position: [368.750000,280.000000]
                 children:
                   - id: 22
-                    engine-id: 30
+                    engine-id: "30"
                     path: fragment 2
                     type: Except
                     kind: except
@@ -5488,7 +5488,7 @@ trino-profile-snapshots:
                     position: [507.500000,280.000000]
                     children:
                       - id: 16
-                        engine-id: 31
+                        engine-id: "31"
                         path: 'children[0]'
                         type: LocalExchange
                         kind: exchange
@@ -5496,7 +5496,7 @@ trino-profile-snapshots:
                         position: [671.750000,280.000000]
                         children:
                           - id: 8
-                            engine-id: 32
+                            engine-id: "32"
                             path: 'children[0]'
                             type: TableScan
                             kind: scan
@@ -5504,7 +5504,7 @@ trino-profile-snapshots:
                             parent: 16
                             position: [819.000000,280.000000]
                       - id: 17
-                        engine-id: 33
+                        engine-id: "33"
                         path: 'children[1]'
                         type: LocalExchange
                         kind: repartition-exchange
@@ -5512,14 +5512,14 @@ trino-profile-snapshots:
                         position: [671.750000,324.000000]
                         children:
                           - id: 9
-                            engine-id: 34
+                            engine-id: "34"
                             path: 'children[0]'
                             type: RemoteSource
                             kind: remote-exchange
                             parent: 17
                             position: [836.000000,324.000000]
                       - id: 18
-                        engine-id: 35
+                        engine-id: "35"
                         path: 'children[2]'
                         type: Except
                         kind: except
@@ -5527,21 +5527,21 @@ trino-profile-snapshots:
                         position: [642.000000,368.000000]
                         children:
                           - id: 10
-                            engine-id: 36
+                            engine-id: "36"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 18
                             position: [810.500000,368.000000]
                           - id: 11
-                            engine-id: 37
+                            engine-id: "37"
                             path: 'children[1]'
                             type: Values
                             kind: virtual-table
                             parent: 18
                             position: [810.500000,412.000000]
                       - id: 19
-                        engine-id: 38
+                        engine-id: "38"
                         path: 'children[3]'
                         type: Except
                         kind: except-all
@@ -5549,21 +5549,21 @@ trino-profile-snapshots:
                         position: [642.000000,456.000000]
                         children:
                           - id: 12
-                            engine-id: 39
+                            engine-id: "39"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 19
                             position: [810.500000,456.000000]
                           - id: 13
-                            engine-id: 40
+                            engine-id: "40"
                             path: 'children[1]'
                             type: Values
                             kind: virtual-table
                             parent: 19
                             position: [810.500000,500.000000]
                       - id: 20
-                        engine-id: 41
+                        engine-id: "41"
                         path: 'children[4]'
                         type: LocalExchange
                         kind: exchange
@@ -5571,14 +5571,14 @@ trino-profile-snapshots:
                         position: [671.750000,544.000000]
                         children:
                           - id: 14
-                            engine-id: 42
+                            engine-id: "42"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
                             parent: 20
                             position: [810.500000,544.000000]
                       - id: 21
-                        engine-id: 43
+                        engine-id: "43"
                         path: 'children[5]'
                         type: LocalExchange
                         kind: gather-exchange
@@ -5586,7 +5586,7 @@ trino-profile-snapshots:
                         position: [671.750000,588.000000]
                         children:
                           - id: 15
-                            engine-id: 44
+                            engine-id: "44"
                             path: 'children[0]'
                             type: Values
                             kind: virtual-table
@@ -5713,24 +5713,24 @@ trino-profile-snapshots:
     source: explain
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 3
         operators: [2,3]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 1
         operators: [0,1]
     operators:
       - id: 3
-        engine-id: 5
+        engine-id: "5"
         type: Output
         kind: output
         estimated-rows: 5
         position: [70.000000,32.000000]
         children:
           - id: 2
-            engine-id: 6
+            engine-id: "6"
             path: 'children[0]'
             type: RemoteSource
             kind: remote-exchange
@@ -5738,7 +5738,7 @@ trino-profile-snapshots:
             position: [70.000000,96.000000]
             children:
               - id: 1
-                engine-id: 3
+                engine-id: "3"
                 path: fragment 1
                 type: Aggregate
                 kind: aggregate
@@ -5747,7 +5747,7 @@ trino-profile-snapshots:
                 position: [70.000000,160.000000]
                 children:
                   - id: 0
-                    engine-id: 2
+                    engine-id: "2"
                     path: 'children[0]'
                     type: ScanFilterProject
                     kind: scan
@@ -5772,7 +5772,7 @@ trino-profile-snapshots:
         slot: 3
     pipelines:
       - id: 0
-        engine-id: 1.0
+        engine-id: "1.0"
         fragment: 1
         slots:
           - slot: 0
@@ -5782,14 +5782,14 @@ trino-profile-snapshots:
             operator: 1
             role: sink
       - id: 1
-        engine-id: 1.1
+        engine-id: "1.1"
         fragment: 1
         slots:
           - slot: 2
             operator: 1
             role: source
       - id: 2
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 3
@@ -5968,24 +5968,24 @@ trino-profile-snapshots:
     source: query-info
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 3
         operators: [2,3]
       - id: 1
-        engine-id: 1
+        engine-id: "1"
         parent: 0
         root: 1
         operators: [0,1]
     operators:
       - id: 3
-        engine-id: 5
+        engine-id: "5"
         type: Output
         kind: output
         estimated-rows: 5
         position: [70.000000,32.000000]
         children:
           - id: 2
-            engine-id: 6
+            engine-id: "6"
             path: 'children[0]'
             type: RemoteSource
             kind: remote-exchange
@@ -5993,7 +5993,7 @@ trino-profile-snapshots:
             position: [70.000000,96.000000]
             children:
               - id: 1
-                engine-id: 3
+                engine-id: "3"
                 path: fragment 1
                 type: Aggregate
                 kind: aggregate
@@ -6002,7 +6002,7 @@ trino-profile-snapshots:
                 position: [70.000000,160.000000]
                 children:
                   - id: 0
-                    engine-id: 2
+                    engine-id: "2"
                     path: 'children[0]'
                     type: ScanFilterProject
                     kind: scan
@@ -6027,7 +6027,7 @@ trino-profile-snapshots:
         slot: 3
     pipelines:
       - id: 0
-        engine-id: 1.0
+        engine-id: "1.0"
         fragment: 1
         slots:
           - slot: 0
@@ -6037,14 +6037,14 @@ trino-profile-snapshots:
             operator: 1
             role: sink
       - id: 1
-        engine-id: 1.1
+        engine-id: "1.1"
         fragment: 1
         slots:
           - slot: 2
             operator: 1
             role: source
       - id: 2
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 3
@@ -6223,18 +6223,18 @@ trino-profile-snapshots:
     source: query-info
     fragments:
       - id: 0
-        engine-id: 0
+        engine-id: "0"
         root: 1
         operators: [0,1]
     operators:
       - id: 1
-        engine-id: 5
+        engine-id: "5"
         type: Output
         kind: output
         position: [44.500000,32.000000]
         children:
           - id: 0
-            engine-id: 0
+            engine-id: "0"
             path: 'children[0]'
             type: Values
             kind: virtual-table
@@ -6248,7 +6248,7 @@ trino-profile-snapshots:
         slot: 0
     pipelines:
       - id: 0
-        engine-id: 0.0
+        engine-id: "0.0"
         fragment: 0
         slots:
           - slot: 0

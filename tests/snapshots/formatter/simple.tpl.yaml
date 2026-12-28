@@ -46,4 +46,4 @@ formatter-snapshots:
     input: with source(id, tag) as (values (1, 'test-order-1'), (2, 'test-order-2')) select * from source
     dialects:
       hyper:
-        validation:
+        validation: {}

@@ -203,7 +203,7 @@ completion-snapshots:
           location: ""
           location-qualified: ""
           objects: []
-        - value: null
+        - value: "null"
           location: ""
           location-qualified: ""
           objects: []

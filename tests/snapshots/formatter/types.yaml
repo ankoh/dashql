@@ -21,7 +21,7 @@ formatter-snapshots:
                 interval '4' hour,
                 interval '5' minute,
                 interval '6' second;
-        validation:
+        validation: {}
 
   - name: type_interval_ranges
     input: |-
@@ -78,7 +78,7 @@ formatter-snapshots:
           - mode: pretty
             expected: |-
               select interval(3) '1.5', interval(2) '1 day';
-        validation:
+        validation: {}
 
   - name: type_numeric_casts
     input: |-

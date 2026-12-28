@@ -158,4 +158,4 @@ formatter-snapshots:
                 end as numeric_precision
               from pg_catalog.pg_attribute a
               where a.attnum > 0 and not a.attisdropped;
-        validation:
+        validation: {}

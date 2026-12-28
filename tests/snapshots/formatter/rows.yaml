@@ -15,7 +15,7 @@ formatter-snapshots:
           - mode: pretty
             expected: |-
               select row(1, 'a'), (1, 'a'), row(1), row();
-        validation:
+        validation: {}
 
   - name: row_comparison
     input: |-
@@ -154,7 +154,7 @@ formatter-snapshots:
           - mode: pretty
             expected: |-
               select cast(row(1, 'a') as row(x integer, y TEXT)), (row(1, 'a')::row(x integer, y TEXT)).y;
-        validation:
+        validation: {}
 
   - name: row_type_array_cast
     input: |-
@@ -288,7 +288,7 @@ formatter-snapshots:
                   fourth_field_name row(nested_field TEXT)
                 )
               );
-        validation:
+        validation: {}
 
   - name: row_overlaps
     input: |-

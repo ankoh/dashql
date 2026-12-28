@@ -87,7 +87,7 @@ formatter-snapshots:
     input: select * from (values (1, 'a'), (2, 'b')) as v(x, y)
     dialects:
       hyper:
-        validation:
+        validation: {}
 
   # Case expressions
   - name: case_simple_and_searched

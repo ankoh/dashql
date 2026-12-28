@@ -96,7 +96,7 @@ formatter-snapshots:
     input: select * from generate_series(1, 3) as g(n)
     dialects:
       hyper:
-        validation:
+        validation: {}
 
   # Coalesce family
   - name: fn_coalesce_family

@@ -233,7 +233,7 @@ completion-snapshots:
           location: "n"
           location-qualified: "n"
           objects: []
-        - value: null
+        - value: "null"
           candidate-tags: [PREFIX_MATCH,SUBSTRING_MATCH]
           location: "n"
           location-qualified: "n"
@@ -249,7 +249,7 @@ completion-snapshots:
           location: "n"
           location-qualified: "n"
           objects: []
-        - value: false
+        - value: "false"
           location: "n"
           location-qualified: "n"
           objects: []

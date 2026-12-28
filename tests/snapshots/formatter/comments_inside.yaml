@@ -249,7 +249,7 @@ formatter-snapshots:
                 /* the label */ b text not null,
                 c integer
               ); -- the last
-        validation:
+        validation: {}
 
   - name: comment_after_respelled_type
     input: |-
@@ -277,7 +277,7 @@ formatter-snapshots:
                 -- the key
                 b text
               );
-        validation:
+        validation: {}
 
   - name: comment_in_where_chain
     input: |-

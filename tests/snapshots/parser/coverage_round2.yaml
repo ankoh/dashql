@@ -259,7 +259,7 @@ parser-snapshots:
                             children:
                               - key: SQL_JSON_BEHAVIOR_KIND
                                 type: ENUM_SQL_JSON_BEHAVIOR
-                                value: TRUE
+                                value: "TRUE"
                   - type: OBJECT_SQL_RESULT_TARGET
                     text: "json_exist.. on error)"
                     children:
@@ -290,7 +290,7 @@ parser-snapshots:
                             children:
                               - key: SQL_JSON_BEHAVIOR_KIND
                                 type: ENUM_SQL_JSON_BEHAVIOR
-                                value: FALSE
+                                value: "FALSE"
                   - type: OBJECT_SQL_RESULT_TARGET
                     text: "json_exist..(j, '$.c')"
                     children:

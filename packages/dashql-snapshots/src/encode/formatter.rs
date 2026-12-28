@@ -46,7 +46,9 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
     let coverage = case.text("name").starts_with("coverage_");
     let parsed = parse(Arc::new(scan(&input, 0, 1)));
     let mut formatter = Formatter::new(&parsed);
-    case.set("input", Node::literal(input.as_str()));
+    // A block literal would lose spaces at the end of a line
+    let trailing = input.lines().any(|line| line.ends_with(' '));
+    case.set("input", if trailing { Node::dquo(input.as_str()) } else { Node::literal(input.as_str()) });
     let dialects = case.get_mut("dialects").and_then(Node::entries_mut).ok_or("a case needs dialects")?;
     for (dialect, node) in dialects {
         let mut entries = Vec::new();
@@ -62,7 +64,7 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
                     return Ok(default as u32);
                 };
                 if value != default.to_string() {
-                    entry.plain(key, value);
+                    entry.insert(key, Node::auto(value));
                 }
                 value.parse().map_err(|e| format!("{name} {key}: {e}"))
             };
@@ -90,7 +92,7 @@ pub fn complete(case: &mut Node) -> Result<(), String> {
                 map.insert("setup", Node::literal(setup));
                 map.into_node()
             });
-            out.insert("validation", setup.unwrap_or(Node::null()));
+            out.insert("validation", setup.unwrap_or(Node::map()));
         }
         *node = out.into_node();
     }

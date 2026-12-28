@@ -1261,7 +1261,7 @@ completion-snapshots:
           location-qualified: "wi"
           objects: []
         - value: or
-          keyword-continuation: null
+          keyword-continuation: "null"
           location: "wi"
           location-qualified: "wi"
           objects: []

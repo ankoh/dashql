@@ -5,7 +5,7 @@ formatter-snapshots:
     input: select interval '1' year, interval '2' month, interval '3' day, interval '4' hour, interval '5' minute, interval '6' second
     dialects:
       hyper:
-        validation:
+        validation: {}
 
   # Interval types spanning two fields
   - name: type_interval_ranges
@@ -24,7 +24,7 @@ formatter-snapshots:
     input: select interval(3) '1.5', interval (2) '1 day'
     dialects:
       hyper:
-        validation:
+        validation: {}
 
 
   # Integer and floating point types

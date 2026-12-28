@@ -26,8 +26,8 @@ analyzer-snapshots:
         - {kind: scalar, name: a, text: ":a"}
         - {kind: scalar, name: b, text: ":\"b\""}
         - {kind: scalar, name: c, text: ":'c'"}
-        - {kind: scalar, name: 0, text: "$0"}
-        - {kind: scalar, name: 1, text: "$1"}
+        - {kind: scalar, name: "0", text: "$0"}
+        - {kind: scalar, name: "1", text: "$1"}
         - {kind: scalar, text: "?"}
         - {kind: scalar, text: "?"}
         - {kind: scalar, text: "?"}
@@ -57,9 +57,9 @@ analyzer-snapshots:
       parameters:
         - {kind: table, name: target, statement-id: 0, text: ":target"}
         - {kind: table, name: source, statement-id: 0, text: ":source"}
-        - {kind: table, name: 0, statement-id: 0, text: "$0"}
+        - {kind: table, name: "0", statement-id: 0, text: "$0"}
         - {kind: scalar, name: y, statement-id: 0, text: ":y"}
-        - {kind: table, name: 1, statement-id: 1, text: "$1"}
+        - {kind: table, name: "1", statement-id: 1, text: "$1"}
         - {kind: scalar, statement-id: 1, text: "?"}
       name-scopes:
         - scope-id: 1
@@ -196,7 +196,7 @@ analyzer-snapshots:
       parameters:
         - {kind: scalar, name: x, text: ":x"}
         - {kind: scalar, name: n, text: ":n"}
-        - {kind: scalar, name: 1, text: "$1"}
+        - {kind: scalar, name: "1", text: "$1"}
       name-scopes:
         - scope-id: 0
           sources:
@@ -224,7 +224,7 @@ analyzer-snapshots:
       parameters:
         - {kind: table, name: src, text: ":src"}
         - {kind: scalar, name: k, text: ":k"}
-        - {kind: table, name: 1, text: "$1"}
+        - {kind: table, name: "1", text: "$1"}
       name-scopes:
         - scope-id: 1
           parent: 2
