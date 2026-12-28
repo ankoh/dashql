@@ -1,6 +1,5 @@
-// The catalog loader as a service on a fake host: an executor of a single thread, a clock that only the test advances,
-// metadata queries that the test answers and connections that the host changes like the registry of the app. The
-// semantics follow packages/dashql/src/runtime/connections/catalog/catalog_loader_service.test.ts.
+// The catalog loader on a fake host: an executor of a single thread, a clock that only the test advances,
+// metadata queries that the test answers and connections that the host changes like the registry of the app.
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap, VecDeque};
@@ -13,12 +12,10 @@ use std::task::{Context, Poll, Waker};
 use arrow_array::{ArrayRef, Int32Array, RecordBatch, StringArray};
 use serde_json::{json, Value};
 
-use dashql_core_runtime::catalog_loader::scheduler::TOUCHED_RETRY_DELAY_MS;
-use dashql_core_runtime::catalog_loader::service::{BUSY_RETRY_MS, SUPERSEDED_MESSAGE};
+use dashql_core_runtime::catalog_loader::next_update::TOUCHED_RETRY_DELAY_MS;
 use dashql_core_runtime::catalog_loader::tables::relations_file_of_entry;
-use dashql_core_runtime::catalog_loader::{
-    CatalogLoaderHost, CatalogLoaderService, CatalogQuery, CatalogUpdateOutcome, FollowedConnection,
-};
+use dashql_core_runtime::catalog_loader::{CatalogLoader, CatalogLoaderHost, CatalogQuery, CatalogUpdateOutcome};
+use dashql_core_runtime::connections::registry::RegisteredConnection;
 use dashql_core_runtime::connections::*;
 use dashql_core_runtime::host::signal::{oneshot, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
@@ -74,19 +71,22 @@ impl Drop for Sleep {
 
 /// A metadata query that waits for its answer
 struct PendingQuery {
+    /// The update that runs when the query starts
     task_id: u32,
     query: CatalogQuery,
     answer: Option<Sender<Result<Vec<RecordBatch>, HostError>>>,
     token: CancellationToken,
 }
 
-type Service = CatalogLoaderService<FakeHost>;
+type Loader = CatalogLoader<FakeHost>;
 
 #[derive(Default)]
 struct State {
     /// What happened, without the logs
     events: Vec<String>,
     logs: Vec<(LogLevel, String)>,
+    /// The errors of the updates
+    errors: Vec<String>,
     queries: Vec<PendingQuery>,
     /// The answers of the HTTP server
     responses: VecDeque<HttpResponse>,
@@ -97,8 +97,8 @@ struct FakeHost {
     executor: Rc<Executor>,
     clock: Rc<Clock>,
     state: RefCell<State>,
-    connections: RefCell<HashMap<String, FollowedConnection>>,
-    service: RefCell<Option<Service>>,
+    connections: RefCell<HashMap<String, RegisteredConnection>>,
+    loader: RefCell<Option<Loader>>,
 }
 
 impl FakeHost {
@@ -108,14 +108,14 @@ impl FakeHost {
             clock: Rc::default(),
             state: RefCell::default(),
             connections: RefCell::default(),
-            service: RefCell::new(None),
+            loader: RefCell::new(None),
         });
         host.clock.now.set(NOW as u64);
         host
     }
 
-    fn service(&self) -> Service {
-        self.service.borrow().clone().unwrap()
+    fn loader(&self) -> Loader {
+        self.loader.borrow().clone().unwrap()
     }
 
     /// Advance the clock, firing the timers on the way
@@ -218,8 +218,8 @@ impl FakeHost {
     fn apply(&self, connection_id: &str, action: ConnectionAction) {
         let connection = self.connections.borrow().get(connection_id).cloned().expect("a connection");
         let outcome = connection.state.borrow_mut().apply(action, self.clock.now.get() as f64).unwrap();
-        for (task_id, reason) in outcome.cancelled_updates {
-            self.service().cancel(task_id, reason);
+        if let Some((task_id, reason)) = outcome.cancelled_update {
+            self.loader().cancel(task_id, reason);
         }
     }
 
@@ -230,17 +230,19 @@ impl FakeHost {
         self.apply("database", ConnectionAction::Setup { token, event });
     }
 
-    /// Hand the loader the connections, like the runtime does whenever the registry changed
+    /// Tell the loader that the connections changed, like the runtime does
     fn observe(&self) {
-        let service = self.service();
-        let mut connections: Vec<(String, FollowedConnection)> =
-            self.connections.borrow().iter().map(|(id, connection)| (id.clone(), connection.clone())).collect();
-        connections.sort_by(|(a, _), (b, _)| a.cmp(b));
-        service.observe(&connections);
+        self.loader().look_later();
         self.run();
     }
 
-    fn connection(&self, connection_id: &str) -> FollowedConnection {
+    /// Request a refresh of the connection `database`, like the runtime does
+    fn refresh(&self, force: bool) {
+        self.apply("database", ConnectionAction::RefreshCatalog { force });
+        self.loader().look_later();
+    }
+
+    fn connection(&self, connection_id: &str) -> RegisteredConnection {
         self.connections.borrow().get(connection_id).cloned().unwrap()
     }
 
@@ -296,18 +298,23 @@ impl HttpHost for FakeHost {
 }
 
 impl CatalogLoaderHost for FakeHost {
+    fn connections(&self) -> Vec<(String, RegisteredConnection)> {
+        self.connections.borrow().iter().map(|(id, connection)| (id.clone(), connection.clone())).collect()
+    }
+
     fn update_started(&self, connection_id: &str, task: &CatalogUpdateTask) {
-        let variant = match task.variant {
-            CatalogUpdateVariant::FullCatalogRefresh => "full",
-            CatalogUpdateVariant::RelationRefresh => "relations",
-            CatalogUpdateVariant::FunctionRefresh => "functions",
+        let scope = match task.scope {
+            CatalogUpdateScope::All => "full",
+            CatalogUpdateScope::Relations(_) => "relations",
+            CatalogUpdateScope::Functions => "functions",
         };
-        self.event(format!("started {} {variant}", task.task_id));
+        self.event(format!("started {} {scope}", task.task_id));
         self.apply(connection_id, ConnectionAction::UpdateCatalog(task.clone()));
     }
 
     fn update_finished(&self, connection_id: &str, task_id: u32, outcome: &CatalogUpdateOutcome) {
         self.event(format!("finished {task_id} {:?}", outcome.status));
+        self.state.borrow_mut().errors.extend(outcome.error.clone());
         self.apply(connection_id, outcome.connection_action(task_id));
         if outcome.announces() {
             self.event(format!("announced {connection_id}"));
@@ -316,12 +323,12 @@ impl CatalogLoaderHost for FakeHost {
 
     fn run_query(
         &self,
-        _connection_id: &str,
-        task_id: u32,
+        connection_id: &str,
         query: &CatalogQuery,
         cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<Vec<RecordBatch>, HostError>> + 'static {
         let (sender, receiver) = oneshot();
+        let task_id = self.updates(connection_id).running.expect("a running update").task_id;
         self.state.borrow_mut().queries.push(PendingQuery {
             task_id,
             query: query.clone(),
@@ -352,15 +359,15 @@ fn object(value: Value) -> JsonObject {
 /// A loader on a host that follows a connection
 fn setup(connector: ConnectorType, params: Value) -> Rc<FakeHost> {
     let host = FakeHost::new();
-    *host.service.borrow_mut() = Some(CatalogLoaderService::new(host.clone()));
+    *host.loader.borrow_mut() = Some(CatalogLoader::new(host.clone()));
     add(&host, "database", connector, params);
-    host.service().start();
+    host.loader().start();
     host
 }
 
 fn add(host: &FakeHost, connection_id: &str, connector: ConnectorType, params: Value) {
     let state = ConnectionState::from_params(connection_id, ConnectionParams::new(connector, object(params)), NOW);
-    let connection = FollowedConnection {
+    let connection = RegisteredConnection {
         state: Rc::new(RefCell::new(state)),
         queries: Rc::new(RefCell::new(QueryExecutionHistory::new())),
     };
@@ -408,27 +415,7 @@ fn relations_text(host: &FakeHost) -> String {
     relations_file_of_entry(&catalog, state.relation_entry_id()).unwrap_or_default()
 }
 
-// The queue of refreshes
-
-#[test]
-fn a_forced_refresh_of_a_busy_connection_waits_for_it() {
-    let host = setup(ConnectorType::Hyper, http());
-    host.observe();
-    // A requested refresh runs once the connection is online
-    host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
-    let connection = host.connection("database");
-    {
-        // An action borrows the connection while the loader schedules
-        let _busy = connection.state.borrow_mut();
-        host.service().enqueue("database", true);
-        host.run();
-        assert_eq!(host.query_count(), 0);
-    }
-    // The loader looks again shortly and starts the refresh
-    host.advance(BUSY_RETRY_MS as u64);
-    assert_eq!(host.query_count(), 1);
-    assert_eq!(host.events(), ["started 1 full"]);
-}
+// Requested refreshes
 
 #[test]
 fn a_forced_refresh_aborts_the_running_update_once_and_runs_after_it() {
@@ -436,14 +423,14 @@ fn a_forced_refresh_aborts_the_running_update_once_and_runs_after_it() {
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
     host.observe();
-    host.service().enqueue("database", false);
+    host.refresh(false);
     host.run();
     assert_eq!(host.query_count(), 1);
     assert_eq!(host.events(), ["started 1 full"]);
 
-    host.service().enqueue("database", true);
+    host.refresh(true);
     // A request that isn't forced doesn't take the force back
-    host.service().enqueue("database", false);
+    host.refresh(false);
     host.run();
     assert!(host.query_cancelled(0));
     let events = host.events();
@@ -452,10 +439,7 @@ fn a_forced_refresh_aborts_the_running_update_once_and_runs_after_it() {
     assert!(events.contains(&"finished 1 Cancelled".to_string()), "{events:?}");
     assert_eq!(host.query_count(), 2);
     assert!(!host.query_cancelled(1));
-    assert_eq!(
-        host.updates("database").last_finished.as_ref().unwrap().error.as_ref().unwrap().message,
-        SUPERSEDED_MESSAGE
-    );
+    assert_eq!(host.state.borrow().errors, [SUPERSEDED_MESSAGE]);
 
     host.observe();
     assert_eq!(host.query_count(), 2);
@@ -487,9 +471,9 @@ fn an_update_that_failed_is_tried_once_more_without_another_request() {
     host.observe();
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
-    host.service().enqueue("database", false);
+    host.refresh(false);
     host.run();
     assert_eq!(host.query_count(), 1);
     host.answer(0, Err("metadata unavailable"));
@@ -510,15 +494,15 @@ fn a_request_after_a_refresh_that_described_the_connection_is_consumed() {
     host.observe();
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
-    host.service().enqueue("database", false);
+    host.refresh(false);
     host.run();
     host.finish_update(pg_rows("orders"));
     let queries = host.query_count();
     host.observe();
     assert_eq!(host.query_count(), queries);
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
     assert!(host.query_count() > queries);
     assert!(!host.query_cancelled(queries));
@@ -530,7 +514,7 @@ fn a_database_com_connection_reads_the_hyper_cloud_database_it_attaches() {
     host.observe();
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
     let texts = host.query_texts();
     assert_eq!(texts.len(), 1);
@@ -619,7 +603,7 @@ fn the_relations_wait_for_a_running_refresh_that_may_have_read_them_too_early() 
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
     host.observe();
-    host.service().enqueue("database", false);
+    host.refresh(false);
     host.run();
     assert_eq!(host.query_count(), 1);
     touch(&host);
@@ -653,19 +637,11 @@ fn the_relations_are_not_asked_about_once_the_attempts_are_used_up() {
     let host = setup(ConnectorType::Hyper, http());
     touch(&host);
     for task_id in 101..101 + MAX_TOUCHED_ATTEMPTS {
-        let task = CatalogUpdateTask {
-            touched_relations: vec![orders()],
-            ..CatalogUpdateTask::new(task_id, CatalogUpdateVariant::RelationRefresh, NOW)
-        };
+        let scope = CatalogUpdateScope::Relations(vec![orders()]);
+        let task = CatalogUpdateTask { task_id, scope, touched_functions: false };
         host.apply("database", ConnectionAction::UpdateCatalog(task));
-        host.apply(
-            "database",
-            ConnectionAction::CatalogUpdateFinished {
-                task_id,
-                status: CatalogUpdateTaskStatus::Failed,
-                error: Some(DetailedError::new("down")),
-            },
-        );
+        let status = CatalogUpdateTaskStatus::Failed;
+        host.apply("database", ConnectionAction::CatalogUpdateFinished { task_id, status });
     }
     host.observe();
     host.advance(60_000);
@@ -678,7 +654,7 @@ fn a_forced_refresh_runs_ahead_of_a_lookup_that_keeps_coming_back() {
     touch(&host);
     host.observe();
     assert_eq!(host.query_count(), 1);
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
     assert!(host.query_cancelled(0));
     // The refresh runs, the lookup gave its relation back and follows it
@@ -695,7 +671,7 @@ fn a_reset_cancels_the_update_and_nothing_is_published() {
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
     host.observe();
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
     host.apply("database", ConnectionAction::Reset);
     host.run();
@@ -715,7 +691,7 @@ fn a_running_update_logs_that_it_still_runs() {
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
     host.observe();
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
     host.advance(RuntimeSettings::default().catalog_heartbeat_ms as u64);
     assert!(host.logged("Catalog update in progress"));
@@ -766,7 +742,7 @@ fn salesforce_fetches_its_metadata_from_the_instance() {
     host.observe();
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
     assert!(host.events().contains(&"finished 1 Succeeded".to_string()), "{:?}", host.events());
     let sent: Vec<String> = host.state.borrow().sent.iter().map(|request| request.url.clone()).collect();
@@ -789,7 +765,7 @@ fn salesforce_without_a_login_fails_its_update() {
     // A requested refresh runs once the connection is online
     host.setup(SetupEvent::Reached(ConnectionStatus::HealthCheckSucceeded));
     host.observe();
-    host.service().enqueue("database", true);
+    host.refresh(true);
     host.run();
     assert!(host.events().contains(&"finished 1 Failed".to_string()), "{:?}", host.events());
 }

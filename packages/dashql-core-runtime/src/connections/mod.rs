@@ -30,9 +30,9 @@ use dashql_core::error::{Error, Result};
 use dashql_core::script::Script;
 
 pub use catalog_updates::{
-    merge_relation_names, read_relation_name, CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus,
-    CatalogUpdateVariant, CatalogUpdates, FunctionDescription, ParameterDescription, RelationName,
-    MAX_TOUCHED_ATTEMPTS,
+    merge_relation_names, read_relation_name, CatalogRefreshRequest, CatalogUpdateScope, CatalogUpdateTask,
+    CatalogUpdateTaskStatus, CatalogUpdates, FunctionDescription, ParameterDescription, RelationName,
+    MAX_TOUCHED_ATTEMPTS, SUPERSEDED_MESSAGE,
 };
 pub use details::{
     CatalogNameDefaults, ChannelId, ConnectionChannel, ConnectionDetails, DetailedError, OAuthPkceChallenge, Timestamp,
@@ -76,13 +76,13 @@ pub enum ConnectionAction {
     /// The functions of the connection changed, e.g. an extension installed some, the catalog loader reads them. The
     /// host describes all functions that it created and that are still there.
     FunctionsTouched(Vec<FunctionDescription>),
+    /// A refresh of the catalog is requested, the catalog loader runs it once the connection is online. A forced one
+    /// supersedes the running update, another one runs only if nothing describes the connection.
+    RefreshCatalog { force: bool },
     /// A catalog update started
     UpdateCatalog(CatalogUpdateTask),
-    /// A catalog update started a query
-    CatalogUpdateRegisterQuery { task_id: u32, query_id: u32 },
     /// A catalog update finished: it succeeded, partially succeeded (some databases failed), failed or was cancelled.
-    /// The error is that of an update that didn't succeed.
-    CatalogUpdateFinished { task_id: u32, status: CatalogUpdateTaskStatus, error: Option<DetailedError> },
+    CatalogUpdateFinished { task_id: u32, status: CatalogUpdateTaskStatus },
 
     /// An event of the setup with a token (`begin_setup`). An event of a setup that a later one, a reset or a delete
     /// replaced changes nothing, the channel of a ready one is closed.
@@ -115,8 +115,9 @@ pub struct ConnectionOutcome {
     pub stopped: bool,
     /// The setup that ran when the connection stopped, the host cancels it
     pub cancelled_setup: Option<CancellationToken>,
-    /// The catalog updates that ran when the connection stopped with the reason why they are cancelled
-    pub cancelled_updates: Vec<(u32, &'static str)>,
+    /// The catalog update that the host cancels, with the reason: the connection stopped or a forced refresh
+    /// supersedes it
+    pub cancelled_update: Option<(u32, &'static str)>,
 }
 
 /// The optional properties of a new connection
@@ -406,15 +407,17 @@ impl ConnectionState {
             ConnectionAction::FunctionsTouched(described) => {
                 outcome.changed = self.catalog_updates.touch_functions(described);
             }
+            ConnectionAction::RefreshCatalog { force } => {
+                let request = if force { CatalogRefreshRequest::Forced } else { CatalogRefreshRequest::Missing };
+                self.catalog_updates.request(request);
+                self.supersede_update(&mut outcome);
+            }
             ConnectionAction::UpdateCatalog(task) => {
                 self.catalog_updates.start(task);
                 outcome.changed = true;
             }
-            ConnectionAction::CatalogUpdateRegisterQuery { task_id, query_id } => {
-                outcome.changed = self.catalog_updates.register_query(task_id, query_id);
-            }
-            ConnectionAction::CatalogUpdateFinished { task_id, status, error } => {
-                outcome.changed = self.catalog_updates.finish(task_id, status, error, now);
+            ConnectionAction::CatalogUpdateFinished { task_id, status } => {
+                outcome.changed = self.catalog_updates.finish(task_id, status, now);
             }
             ConnectionAction::Setup { token, event } if self.setup.as_ref() == Some(&token) => {
                 self.apply_setup(event, &mut outcome);
@@ -461,13 +464,21 @@ impl ConnectionState {
         Ok(())
     }
 
+    /// A forced refresh of a connection that is online cancels the running update and starts once it ended
+    fn supersede_update(&self, outcome: &mut ConnectionOutcome) {
+        let updates = &self.catalog_updates;
+        if self.health() == ConnectionHealth::Online && updates.requested == Some(CatalogRefreshRequest::Forced) {
+            outcome.cancelled_update = updates.running.as_ref().map(|task| (task.task_id, SUPERSEDED_MESSAGE));
+        }
+    }
+
     /// Stop a connection that is reset or deleted: cancel the setup, the catalog updates and the queries, close the
     /// channel.
     fn stop(&mut self, reason: &'static str, outcome: &mut ConnectionOutcome) {
         outcome.stopped = true;
         outcome.cancelled_setup = self.setup.take();
         let updates = std::mem::take(&mut self.catalog_updates);
-        outcome.cancelled_updates = updates.tasks_running.keys().map(|task_id| (*task_id, reason)).collect();
+        outcome.cancelled_update = updates.running.map(|task| (task.task_id, reason));
         self.status = ConnectionStatus::NotStarted;
         self.details.reset(&mut outcome.effects);
     }

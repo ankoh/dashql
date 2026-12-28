@@ -3,25 +3,14 @@
 //!
 //! The catalog loader runs the updates, the connection keeps their state.
 
-use std::collections::BTreeMap;
-
 use dashql_buffers::analyzer::QualifiedTableNameT;
 
-use super::details::{DetailedError, Timestamp};
+use super::details::Timestamp;
 
 /// The attempts to answer the relations of executed statements before the catalog counts as out of date
 pub const MAX_TOUCHED_ATTEMPTS: u32 = 3;
-
-/// What a catalog update does
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CatalogUpdateVariant {
-    /// Load the whole catalog of the connection
-    FullCatalogRefresh,
-    /// Ask the connection about the relations that executed statements touched
-    RelationRefresh,
-    /// Ask the connection about its functions, e.g. after an extension installed some
-    FunctionRefresh,
-}
+/// The reason of an update that a forced refresh cancelled
+pub const SUPERSEDED_MESSAGE: &str = "Superseded by forced catalog refresh";
 
 /// What an update reads of the catalog of a connection
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -34,10 +23,18 @@ pub enum CatalogUpdateScope {
     Functions,
 }
 
-/// How far a catalog update got
+/// The refresh of the whole catalog that a connection asks for
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum CatalogRefreshRequest {
+    /// Only if nothing described the connection until the refresh starts
+    Missing,
+    /// In any case, it supersedes a running update
+    Forced,
+}
+
+/// How a catalog update ended
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CatalogUpdateTaskStatus {
-    Started,
     Succeeded,
     Failed,
     Cancelled,
@@ -90,45 +87,16 @@ pub fn merge_relation_names(into: &[RelationName], names: &[RelationName]) -> Ve
     out
 }
 
-/// A catalog update
-#[derive(Debug, Clone, PartialEq)]
+/// A running catalog update
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogUpdateTask {
     /// The id of the task
     pub task_id: u32,
-    /// What the update does
-    pub variant: CatalogUpdateVariant,
-    /// How far the update got
-    pub status: CatalogUpdateTaskStatus,
-    /// The queries of the update
-    pub queries: Vec<u32>,
-    /// The error of an update that didn't succeed
-    pub error: Option<DetailedError>,
-    /// When the update started
-    pub started_at: Option<Timestamp>,
-    /// When the update finished
-    pub finished_at: Option<Timestamp>,
-    /// The relations of executed statements that the update answers
-    pub touched_relations: Vec<RelationName>,
+    /// What the update reads, the relations are pending until it succeeded
+    pub scope: CatalogUpdateScope,
     /// Does the update answer that the functions changed? A full refresh and a lookup of the functions read them and
     /// take it when they start.
     pub touched_functions: bool,
-}
-
-impl CatalogUpdateTask {
-    /// A started update
-    pub fn new(task_id: u32, variant: CatalogUpdateVariant, started_at: Timestamp) -> Self {
-        Self {
-            task_id,
-            variant,
-            status: CatalogUpdateTaskStatus::Started,
-            queries: Vec::new(),
-            error: None,
-            started_at: Some(started_at),
-            finished_at: None,
-            touched_relations: Vec::new(),
-            touched_functions: false,
-        }
-    }
 }
 
 /// What the host knows of a function that it created on a connection, e.g. from the manifest of an extension: `pg_proc`
@@ -155,19 +123,18 @@ pub struct ParameterDescription {
     pub description: String,
 }
 
-/// The catalog updates of a connection
+/// The catalog updates of a connection: the running one and what the connection asks for
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct CatalogUpdates {
-    /// The running updates by task id
-    pub tasks_running: BTreeMap<u32, CatalogUpdateTask>,
-    /// The update that finished last. Older ones aren't kept, a connection runs an update after every statement that
-    /// touches relations.
-    pub last_finished: Option<CatalogUpdateTask>,
+    /// The update that runs, one at a time
+    pub running: Option<CatalogUpdateTask>,
+    /// The refresh that the user or the connect requested and that didn't start yet
+    pub requested: Option<CatalogRefreshRequest>,
+    /// When the last update ended, a lookup that failed waits from then on
+    pub last_finished_at: Timestamp,
     /// Does the catalog describe the connection, from a restored file or a full refresh that succeeded? Until then a
     /// connection is described when it comes online, and nothing is saved: a few relations aren't a catalog.
     pub described: bool,
-    /// The id of the running or most recently started full refresh
-    pub current_full_refresh: Option<u32>,
     /// The relations that executed statements created or dropped and that no update has answered yet
     pub touched_relations: Vec<RelationName>,
     /// Did the functions change since an update read them, e.g. an extension installed some? Pending like the
@@ -188,16 +155,20 @@ impl CatalogUpdates {
 
     /// Is a full refresh running?
     pub fn is_refresh_running(&self) -> bool {
-        self.current_full_refresh.is_some_and(|id| self.tasks_running.contains_key(&id))
+        self.running.as_ref().is_some_and(|task| task.scope == CatalogUpdateScope::All)
     }
 
-    /// The relations that nothing has answered about yet, also those of a running update
+    /// The relations that nothing has answered about yet, also those of the running update
     pub fn pending_relations(&self) -> Vec<RelationName> {
-        let mut pending = self.touched_relations.clone();
-        for task in self.tasks_running.values() {
-            pending = merge_relation_names(&pending, &task.touched_relations);
+        match self.running.as_ref().map(|task| &task.scope) {
+            Some(CatalogUpdateScope::Relations(asked)) => merge_relation_names(&self.touched_relations, asked),
+            _ => self.touched_relations.clone(),
         }
-        pending
+    }
+
+    /// Request a refresh, a request that isn't forced doesn't take the force back
+    pub(crate) fn request(&mut self, request: CatalogRefreshRequest) {
+        self.requested = self.requested.max(Some(request));
     }
 
     /// Record the relations that executed statements touched, false if nothing changed
@@ -220,63 +191,47 @@ impl CatalogUpdates {
 
     /// Is there nothing that an update still has to answer: no update runs, no relation and no function is pending?
     pub fn is_up_to_date(&self) -> bool {
-        self.touched_relations.is_empty() && !self.functions_touched && self.tasks_running.is_empty()
+        self.touched_relations.is_empty() && !self.functions_touched && self.running.is_none()
     }
 
-    /// Start an update. It takes the relations and the functions it answers, a statement may have touched others
-    /// meanwhile.
+    /// Start an update. It takes what it answers, a statement may have touched other relations meanwhile.
     pub(crate) fn start(&mut self, mut task: CatalogUpdateTask) {
-        if task.variant != CatalogUpdateVariant::RelationRefresh {
-            task.touched_functions = std::mem::take(&mut self.functions_touched);
-        }
-        if task.variant == CatalogUpdateVariant::FullCatalogRefresh {
-            self.current_full_refresh = Some(task.task_id);
-        }
-        // A full refresh leaves the other relations, only the answer about a relation can say that it is gone
-        self.touched_relations.retain(|relation| !task.touched_relations.contains(relation));
-        self.tasks_running.insert(task.task_id, task);
-    }
-
-    /// Register a query of a running update, false for an update that isn't running
-    pub(crate) fn register_query(&mut self, task_id: u32, query_id: u32) -> bool {
-        let Some(task) = self.tasks_running.get_mut(&task_id) else {
-            return false;
-        };
-        task.queries.push(query_id);
-        true
-    }
-
-    /// Finish a running update, false for an update that isn't running
-    pub(crate) fn finish(
-        &mut self,
-        task_id: u32,
-        status: CatalogUpdateTaskStatus,
-        error: Option<DetailedError>,
-        now: Timestamp,
-    ) -> bool {
-        let Some(mut task) = self.tasks_running.remove(&task_id) else {
-            return false;
-        };
-        let succeeded = status == CatalogUpdateTaskStatus::Succeeded;
-        if succeeded && task.variant == CatalogUpdateVariant::FullCatalogRefresh {
-            self.described = true;
-        }
-        if succeeded {
-            self.touched_failures = 0;
-        } else {
-            // A cancelled update was superseded or its connection stopped, that is no failure of the connection. A
-            // database that failed in a partial update didn't answer about its relations.
-            self.touched_relations = merge_relation_names(&self.touched_relations, &task.touched_relations);
-            self.functions_touched |= task.touched_functions;
-            let lookup = !task.touched_relations.is_empty() || task.variant == CatalogUpdateVariant::FunctionRefresh;
-            if status != CatalogUpdateTaskStatus::Cancelled && lookup {
-                self.touched_failures = self.touched_failures.saturating_add(1);
+        match &task.scope {
+            // A full refresh leaves the relations, only the answer about a relation can say that it is gone
+            CatalogUpdateScope::All => {
+                self.requested = None;
+                task.touched_functions = std::mem::take(&mut self.functions_touched);
+            }
+            CatalogUpdateScope::Relations(asked) => {
+                self.touched_relations.retain(|relation| !asked.contains(relation));
+            }
+            CatalogUpdateScope::Functions => {
+                task.touched_functions = std::mem::take(&mut self.functions_touched);
             }
         }
-        task.status = status;
-        task.error = if succeeded { None } else { error };
-        task.finished_at = Some(now);
-        self.last_finished = Some(task);
+        self.running = Some(task);
+    }
+
+    /// Finish the running update, false for another one
+    pub(crate) fn finish(&mut self, task_id: u32, status: CatalogUpdateTaskStatus, now: Timestamp) -> bool {
+        let Some(task) = self.running.take_if(|task| task.task_id == task_id) else {
+            return false;
+        };
+        self.last_finished_at = now;
+        if status == CatalogUpdateTaskStatus::Succeeded {
+            self.described |= task.scope == CatalogUpdateScope::All;
+            self.touched_failures = 0;
+            return true;
+        }
+        // A cancelled update was superseded or its connection stopped, that is no failure of the connection. A
+        // database that failed in a partial update didn't answer about its relations.
+        self.functions_touched |= task.touched_functions;
+        if let CatalogUpdateScope::Relations(asked) = &task.scope {
+            self.touched_relations = merge_relation_names(&self.touched_relations, asked);
+        }
+        if status != CatalogUpdateTaskStatus::Cancelled && task.scope != CatalogUpdateScope::All {
+            self.touched_failures = self.touched_failures.saturating_add(1);
+        }
         true
     }
 }

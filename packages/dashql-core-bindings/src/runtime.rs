@@ -1323,7 +1323,9 @@ impl Runtime {
     #[wasm_bindgen(js_name = refreshCatalog)]
     pub fn refresh_catalog(&self, connection_id: &str, force: bool) {
         if let Some(loader) = self.connections.loader() {
-            loader.enqueue(connection_id, force);
+            // A connection that is gone has no catalog to refresh
+            let _ = self.connections.apply(connection_id, ConnectionAction::RefreshCatalog { force }, None);
+            loader.look_later();
         }
     }
 

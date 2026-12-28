@@ -13,12 +13,18 @@ use dashql_core::error::{Error, Result};
 
 use super::label::is_hyper_wasm_connection;
 use super::{ConnectionAction, ConnectionState, ConnectorType, Timestamp};
-use crate::catalog_loader::FollowedConnection;
 use crate::handles::HandleEffect;
 use crate::http::CancellationToken;
 use crate::query::{
     QueryExecutionHistory, QueryExecutionOutcome, QueryExecutionState, QueryId, INTERNAL_QUERY_HISTORY_LIMIT,
 };
+
+/// A connection of the registry: its state and the history of its queries
+#[derive(Clone)]
+pub struct RegisteredConnection {
+    pub state: Rc<RefCell<ConnectionState>>,
+    pub queries: Rc<RefCell<QueryExecutionHistory>>,
+}
 
 /// What an action of the registry did
 #[derive(Debug, Default)]
@@ -31,8 +37,8 @@ pub struct RegistryOutcome {
     pub stopped: Vec<QueryId>,
     /// The setup of a connection that was reset or deleted, the host cancels it
     pub cancelled_setup: Option<CancellationToken>,
-    /// The catalog updates that the catalog loader cancels, with the reason
-    pub cancelled_updates: Vec<(u32, &'static str)>,
+    /// The catalog update that the catalog loader cancels, with the reason
+    pub cancelled_update: Option<(u32, &'static str)>,
     /// The queries whose results a later result of their owner superseded, the host drops their computations
     pub superseded: Vec<QueryId>,
     /// Was the connection deleted?
@@ -158,7 +164,7 @@ pub struct ConnectionUsage {
 /// own code.
 pub struct ConnectionRegistry {
     /// The connections in the order of registration
-    connections: Vec<(String, FollowedConnection)>,
+    connections: Vec<(String, RegisteredConnection)>,
     /// The last query id
     last_query_id: QueryId,
     /// The workbooks that use a connection, in the order of the host
@@ -180,12 +186,12 @@ impl ConnectionRegistry {
     }
 
     /// Register a connection under its id
-    pub fn insert(&mut self, state: ConnectionState) -> Result<FollowedConnection> {
+    pub fn insert(&mut self, state: ConnectionState) -> Result<RegisteredConnection> {
         let connection_id = state.connection_id().to_string();
         if self.get(&connection_id).is_some() {
             return Err(Error::invalid_argument(format!("the connection {connection_id} exists already")));
         }
-        let connection = FollowedConnection {
+        let connection = RegisteredConnection {
             state: Rc::new(RefCell::new(state)),
             queries: Rc::new(RefCell::new(QueryExecutionHistory::with_internal_limit(self.history_limit))),
         };
@@ -194,12 +200,12 @@ impl ConnectionRegistry {
     }
 
     /// A connection by id
-    pub fn get(&self, connection_id: &str) -> Option<&FollowedConnection> {
+    pub fn get(&self, connection_id: &str) -> Option<&RegisteredConnection> {
         self.connections.iter().find(|(id, _)| id == connection_id).map(|(_, connection)| connection)
     }
 
     /// The connections in the order of registration
-    pub fn connections(&self) -> impl Iterator<Item = (&str, &FollowedConnection)> {
+    pub fn connections(&self) -> impl Iterator<Item = (&str, &RegisteredConnection)> {
         self.connections.iter().map(|(id, connection)| (id.as_str(), connection))
     }
 
@@ -286,7 +292,7 @@ impl ConnectionRegistry {
         let mut outcome = RegistryOutcome {
             changed: applied.changed,
             cancelled_setup: applied.cancelled_setup,
-            cancelled_updates: applied.cancelled_updates,
+            cancelled_update: applied.cancelled_update,
             deleted,
             ..Default::default()
         };
@@ -361,7 +367,7 @@ impl ConnectionRegistry {
     /// Do the workbooks fall back to a connection? It is the only one to the embedded Hyper, another one can go.
     fn is_fallback(&self, connection_id: &str) -> bool {
         // A state that is in use may be the embedded Hyper, that never frees a connection to be deleted
-        let embedded = |connection: &FollowedConnection, busy: bool| {
+        let embedded = |connection: &RegisteredConnection, busy: bool| {
             connection.state.try_borrow().map_or(busy, |state| is_hyper_wasm_connection(&state))
         };
         self.get(connection_id).is_some_and(|connection| embedded(connection, true))

@@ -16,14 +16,13 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::{Rc, Weak};
 
 use dashql_core::error::{Error, Result};
-use dashql_core_runtime::catalog_loader::CatalogLoaderService;
 use dashql_core_runtime::compute::service::ComputeService;
 use dashql_core_runtime::compute::types::TableId;
 use dashql_core_runtime::compute::ComputationOutcome;
 use dashql_core_runtime::connections::registry::{ConnectionRegistry, RegistryOutcome};
 use dashql_core_runtime::connections::{
-    CatalogUpdateVariant, ConnectionAction, ConnectionDetails, ConnectionParams, ConnectionState,
-    ConnectionStateOptions, ConnectorType, JsonObject,
+    CatalogUpdateScope, ConnectionAction, ConnectionDetails, ConnectionParams, ConnectionState, ConnectionStateOptions,
+    ConnectorType, JsonObject,
 };
 use dashql_core_runtime::executor::QueryExecutor;
 use dashql_core_runtime::host::{Host, LogLevel};
@@ -128,7 +127,7 @@ impl Connections {
         let executor = QueryExecutor::new(Rc::new(host));
         *connections.executor.borrow_mut() = Some(executor);
         // The loader schedules from the start, the host may stop it
-        let loader = CatalogLoaderService::new(Rc::new(LoaderHost::new(Rc::downgrade(&connections), platform)));
+        let loader = CatalogLoader::new(Rc::new(LoaderHost::new(Rc::downgrade(&connections), platform)));
         loader.start();
         *connections.loader.borrow_mut() = Some(loader);
         connections
@@ -184,8 +183,8 @@ impl Connections {
             setup.cancel();
         }
         if let Some(loader) = self.loader() {
-            for (task_id, reason) in &outcome.cancelled_updates {
-                loader.cancel(*task_id, reason);
+            if let Some((task_id, reason)) = outcome.cancelled_update {
+                loader.cancel(task_id, reason);
             }
         }
         if outcome.changed || !outcome.effects.is_empty() {
@@ -306,14 +305,23 @@ impl Connections {
     ) -> Result<RegistryOutcome> {
         let connection = self.registry.borrow().get(connection_id).cloned();
         let prev = connection.as_ref().map(|connection| PersistedConnection::of_state(&connection.state.borrow()));
-        let finished_task = match &action {
-            ConnectionAction::CatalogUpdateFinished { task_id, status, .. } => Some((*task_id, *status)),
-            _ => None,
-        };
         let change = match &action {
             ConnectionAction::Delete => ConnectionChange::Deleted,
             ConnectionAction::CommitParams(_) => ConnectionChange::ParamsCommitted,
             ConnectionAction::RelationsTouched(_) => ConnectionChange::RelationsTouched,
+            ConnectionAction::CatalogUpdateFinished { task_id, status } => {
+                // A lookup of relations writes only what changed
+                let lookup = connection.as_ref().is_some_and(|connection| {
+                    connection.state.borrow().catalog_updates().running.as_ref().is_some_and(|task| {
+                        task.task_id == *task_id && matches!(task.scope, CatalogUpdateScope::Relations(_))
+                    })
+                });
+                ConnectionChange::CatalogUpdateFinished {
+                    status: *status,
+                    refreshed: !lookup,
+                    changed: catalog_changed,
+                }
+            }
             _ => ConnectionChange::Other,
         };
         let now = self.now();
@@ -353,14 +361,6 @@ impl Connections {
         // The decisions of the persistence on the connection after the change
         let writes = {
             let state = connection.state.borrow();
-            let change = match finished_task {
-                Some((task_id, status)) => {
-                    let task = state.catalog_updates().last_finished.as_ref().filter(|task| task.task_id == task_id);
-                    let refreshed = task.is_none_or(|task| task.variant != CatalogUpdateVariant::RelationRefresh);
-                    ConnectionChange::CatalogUpdateFinished { status, refreshed, changed: catalog_changed }
-                }
-                None => change,
-            };
             let workbooks = self.registry.borrow().workbooks_of(connection_id).to_vec();
             connection_writes(connection_id, &prev, &state, &change, &workbooks)
         };

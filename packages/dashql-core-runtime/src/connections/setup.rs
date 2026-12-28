@@ -8,7 +8,7 @@ use std::fmt;
 use super::details::{replace_channel, ConnectionChannel, DetailedError};
 use super::label::is_hyper_wasm_connection;
 use super::params::{ConnectionParams, JsonObject};
-use super::{ConnectionOutcome, ConnectionState};
+use super::{CatalogRefreshRequest, ConnectionOutcome, ConnectionState};
 
 /// How far the setup of a connection got
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -133,9 +133,20 @@ impl ConnectionState {
         self.status.health()
     }
 
+    /// A connection that comes online is described if nothing describes it yet, and always if its database doesn't
+    /// outlive the app
+    fn request_catalog(&mut self) {
+        if !self.params.connector.connector().catalog_is_durable(&self.params.params) {
+            self.catalog_updates.request(CatalogRefreshRequest::Forced);
+        } else if !self.catalog_updates.described {
+            self.catalog_updates.request(CatalogRefreshRequest::Missing);
+        }
+    }
+
     /// Apply an event of the setup. A setup that brings the connection online makes its params the params of the
     /// connection.
     pub(super) fn apply_setup(&mut self, event: SetupEvent, outcome: &mut ConnectionOutcome) {
+        let was_online = self.health() == ConnectionHealth::Online;
         if let Some(status) = event.status() {
             self.status = status;
         }
@@ -180,6 +191,10 @@ impl ConnectionState {
             }
             // A connection becomes active the first time it is online
             self.active = true;
+            if !was_online {
+                self.request_catalog();
+                self.supersede_update(outcome);
+            }
         }
         outcome.changed = true;
     }

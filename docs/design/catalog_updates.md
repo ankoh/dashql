@@ -42,8 +42,8 @@ columns keep the order of the connection.
    changes relations. The default of the connection names the database, without one a statement can't have touched
    anything.
 3. **The catalog loader asks the connection** once it is online, no other update runs or is requested and it has room for
-   another query (`CatalogUpdateVariant::RelationRefresh`, `catalog_loader/service.rs`). The loader is a service of the
-   runtime, it runs its metadata queries as queries of the connection on the executor of the runtime. A refresh that
+   another query (`next_update` in `catalog_loader/next_update.rs`). The loader is a service of the
+   runtime (`catalog_loader/service.rs`), it runs its metadata queries as queries of the connection on the executor of the runtime. A refresh that
    runs may have read the relations too early, the update follows it, and only that answer can say that a relation is
    gone. The names of a run are merged.
 4. **The answer updates the catalog** (`Catalog::replace_tables`): a relation with rows has a new table in the place of the
@@ -85,7 +85,7 @@ The host can say that the functions of a connection changed (`ConnectionAction::
 `functionsTouched` of a connection): the shell does after `\extension install` and `\extension drop`, which create and
 drop temporary functions of its session. The functions are pending like the touched relations
 (`CatalogUpdates.functions_touched`): the loader reads them with an update of the functions alone
-(`CatalogUpdateVariant::FunctionRefresh`, `CatalogUpdateScope::Functions`) after the lookup of the relations, a full
+(`CatalogUpdateScope::Functions`) after the lookup of the relations, a full
 refresh answers them as well, a failed update leaves them pending, and `waitForCatalog` waits for them. A Hyper reads
 its functions as a full refresh does, without the relations; Trino and Data 360 have nothing to read.
 

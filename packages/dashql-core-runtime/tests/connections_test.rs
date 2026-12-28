@@ -63,9 +63,14 @@ fn error(message: &str) -> DetailedError {
     DetailedError::new(message)
 }
 
-/// A catalog update
-fn task(task_id: u32, variant: CatalogUpdateVariant, touched: &[RelationName]) -> CatalogUpdateTask {
-    CatalogUpdateTask { touched_relations: touched.to_vec(), ..CatalogUpdateTask::new(task_id, variant, NOW) }
+/// Start a catalog update
+fn update(connection: &mut ConnectionState, task_id: u32, scope: CatalogUpdateScope) {
+    apply(connection, ConnectionAction::UpdateCatalog(CatalogUpdateTask { task_id, scope, touched_functions: false }));
+}
+
+/// Finish a catalog update, false if it doesn't run
+fn finish(connection: &mut ConnectionState, task_id: u32, status: CatalogUpdateTaskStatus) -> bool {
+    connection.apply(ConnectionAction::CatalogUpdateFinished { task_id, status }, NOW).unwrap().changed
 }
 
 /// Publish a descriptor with the declarations of a script into the catalog of a connection
@@ -85,34 +90,23 @@ fn function_entry_id(connection: &ConnectionState) -> CatalogEntryId {
 // The descriptors of the catalog of a connection
 
 #[test]
-fn stopping_aborts_the_pending_publishers_and_clears_the_running_tasks() {
+fn stopping_cancels_the_running_update_and_forgets_it() {
     for (stop, reason) in
         [(ConnectionAction::Reset, "Connection was reset"), (ConnectionAction::Delete, "Connection was deleted")]
     {
         let mut database = hyper();
         publish_descriptor(&database, database.relation_entry_id(), "CREATE TABLE stored(id int);");
-        for task_id in [0, 1, 2] {
-            apply(
-                &mut database,
-                ConnectionAction::UpdateCatalog(task(task_id, CatalogUpdateVariant::FullCatalogRefresh, &[])),
-            );
-        }
-        apply(
-            &mut database,
-            ConnectionAction::CatalogUpdateFinished {
-                task_id: 2,
-                status: CatalogUpdateTaskStatus::Succeeded,
-                error: None,
-            },
-        );
+        update(&mut database, 1, CatalogUpdateScope::All);
+        apply(&mut database, ConnectionAction::RefreshCatalog { force: true });
         let revision = database.revision();
         let outcome = database.apply(stop.clone(), NOW).unwrap();
-        // The host stops the setup, the queries and the tasks right after the action, before anything else runs
+        // The host stops the setup, the queries and the update right after the action, before anything else runs
         assert!(outcome.stopped, "{stop:?}");
-        assert_eq!(outcome.cancelled_updates, [(0, reason), (1, reason)], "{stop:?}");
+        assert_eq!(outcome.cancelled_update, Some((1, reason)), "{stop:?}");
         assert!(outcome.effects.is_empty(), "{stop:?}");
-        assert!(database.catalog_updates().tasks_running.is_empty());
-        assert_eq!(database.catalog_updates().current_full_refresh, None);
+        assert_eq!(database.catalog_updates(), &CatalogUpdates::default());
+        // The update ends late and changes nothing
+        assert!(!finish(&mut database, 1, CatalogUpdateTaskStatus::Cancelled));
         assert!(database.catalog().borrow().descriptor(database.relation_entry_id()).is_none());
         assert_eq!(database.status(), ConnectionStatus::NotStarted);
         assert_eq!(database.health(), ConnectionHealth::NotStarted);
@@ -172,9 +166,9 @@ fn touch(database: &mut ConnectionState, names: Vec<QualifiedTableNameT>) {
 }
 
 /// Start an update of the relations that the connection holds as touched
-fn start(database: &mut ConnectionState, task_id: u32, variant: CatalogUpdateVariant) {
+fn start(database: &mut ConnectionState, task_id: u32) {
     let touched = database.catalog_updates().touched_relations.clone();
-    apply(database, ConnectionAction::UpdateCatalog(task(task_id, variant, &touched)));
+    update(database, task_id, CatalogUpdateScope::Relations(touched));
 }
 
 fn a() -> RelationName {
@@ -193,15 +187,12 @@ fn touched_relations_leave_the_schema_to_the_connection_and_name_every_relation_
 fn touched_relations_are_taken_by_a_catalog_update_that_succeeds() {
     let mut database = hyper();
     touch(&mut database, vec![name(None, "a")]);
-    start(&mut database, 1, CatalogUpdateVariant::RelationRefresh);
+    start(&mut database, 1);
     assert!(database.catalog_updates().touched_relations.is_empty());
     assert_eq!(database.catalog_updates().pending_relations(), vec![a()]);
     // An update of relations is no full refresh
-    assert_eq!(database.catalog_updates().current_full_refresh, None);
-    apply(
-        &mut database,
-        ConnectionAction::CatalogUpdateFinished { task_id: 1, status: CatalogUpdateTaskStatus::Succeeded, error: None },
-    );
+    assert!(!database.catalog_updates().is_refresh_running());
+    assert!(finish(&mut database, 1, CatalogUpdateTaskStatus::Succeeded));
     assert!(database.catalog_updates().touched_relations.is_empty());
     assert!(!database.catalog_updates().described);
 }
@@ -222,15 +213,8 @@ fn touched_relations_come_back_when_the_update_fails_until_the_catalog_is_out_of
     touch(&mut database, vec![name(None, "a")]);
     for attempt in 1..=MAX_TOUCHED_ATTEMPTS {
         assert!(!database.catalog_updates().is_out_of_date());
-        start(&mut database, attempt, CatalogUpdateVariant::RelationRefresh);
-        apply(
-            &mut database,
-            ConnectionAction::CatalogUpdateFinished {
-                task_id: attempt,
-                status: CatalogUpdateTaskStatus::Failed,
-                error: Some(error("down")),
-            },
-        );
+        start(&mut database, attempt);
+        assert!(finish(&mut database, attempt, CatalogUpdateTaskStatus::Failed));
         assert_eq!(database.catalog_updates().touched_relations, vec![a()]);
         assert_eq!(database.catalog_updates().touched_failures, attempt);
     }
@@ -244,15 +228,8 @@ fn touched_relations_come_back_when_the_update_fails_until_the_catalog_is_out_of
 fn touched_relations_come_back_without_a_failure_when_the_update_is_cancelled() {
     let mut database = hyper();
     touch(&mut database, vec![name(None, "a")]);
-    start(&mut database, 1, CatalogUpdateVariant::RelationRefresh);
-    apply(
-        &mut database,
-        ConnectionAction::CatalogUpdateFinished {
-            task_id: 1,
-            status: CatalogUpdateTaskStatus::Cancelled,
-            error: Some(error("cancelled")),
-        },
-    );
+    start(&mut database, 1);
+    assert!(finish(&mut database, 1, CatalogUpdateTaskStatus::Cancelled));
     assert_eq!(database.catalog_updates().touched_relations, vec![a()]);
     assert_eq!(database.catalog_updates().touched_failures, 0);
 }
@@ -327,18 +304,19 @@ fn keeps_the_connector_of_a_connection_with_a_draft() {
 // Catalog updates
 
 #[test]
-fn a_refresh_is_running_only_while_the_current_full_refresh_runs() {
+fn a_refresh_is_running_only_while_an_update_reads_all_of_the_catalog() {
     let mut connection = hyper();
     assert!(!connection.catalog_updates().is_refresh_running());
-    apply(&mut connection, ConnectionAction::UpdateCatalog(task(7, CatalogUpdateVariant::FullCatalogRefresh, &[])));
+    update(&mut connection, 7, CatalogUpdateScope::All);
     assert!(connection.catalog_updates().is_refresh_running());
-    // Other running tasks don't count
-    apply(&mut connection, ConnectionAction::UpdateCatalog(task(8, CatalogUpdateVariant::RelationRefresh, &[])));
-    apply(
-        &mut connection,
-        ConnectionAction::CatalogUpdateFinished { task_id: 7, status: CatalogUpdateTaskStatus::Succeeded, error: None },
-    );
-    assert_eq!(connection.catalog_updates().current_full_refresh, Some(7));
+    // The end of another update changes nothing
+    assert!(!finish(&mut connection, 9, CatalogUpdateTaskStatus::Succeeded));
+    assert!(connection.catalog_updates().is_refresh_running());
+    assert!(finish(&mut connection, 7, CatalogUpdateTaskStatus::Succeeded));
+    assert!(!connection.catalog_updates().is_refresh_running());
+    // The other updates don't count
+    update(&mut connection, 8, CatalogUpdateScope::Functions);
+    assert!(connection.catalog_updates().running.is_some());
     assert!(!connection.catalog_updates().is_refresh_running());
 }
 
@@ -351,126 +329,46 @@ fn a_catalog_can_be_refreshed_only_online_without_a_running_full_refresh() {
     report(&mut connection, ready(1));
     assert_eq!(connection.health(), ConnectionHealth::Online);
     assert!(connection.can_refresh_catalog());
-    apply(&mut connection, ConnectionAction::UpdateCatalog(task(7, CatalogUpdateVariant::FullCatalogRefresh, &[])));
+    update(&mut connection, 7, CatalogUpdateScope::All);
     assert!(!connection.can_refresh_catalog());
-    apply(
-        &mut connection,
-        ConnectionAction::CatalogUpdateFinished { task_id: 7, status: CatalogUpdateTaskStatus::Succeeded, error: None },
-    );
+    assert!(finish(&mut connection, 7, CatalogUpdateTaskStatus::Succeeded));
     assert!(connection.can_refresh_catalog());
 }
 
 #[test]
-fn a_finished_refresh_keeps_a_superseding_refresh() {
-    let terminals = [
-        ConnectionAction::CatalogUpdateFinished {
-            task_id: 7,
-            status: CatalogUpdateTaskStatus::Cancelled,
-            error: Some(error("cancelled")),
-        },
-        ConnectionAction::CatalogUpdateFinished {
-            task_id: 7,
-            status: CatalogUpdateTaskStatus::Failed,
-            error: Some(error("failed")),
-        },
-        ConnectionAction::CatalogUpdateFinished { task_id: 7, status: CatalogUpdateTaskStatus::Succeeded, error: None },
-        ConnectionAction::CatalogUpdateFinished {
-            task_id: 7,
-            status: CatalogUpdateTaskStatus::PartiallySucceeded,
-            error: Some(error("partial")),
-        },
-    ];
-    for terminal in terminals {
-        for newer_finished_first in [false, true] {
-            let mut connection = hyper();
-            apply(
-                &mut connection,
-                ConnectionAction::UpdateCatalog(task(7, CatalogUpdateVariant::FullCatalogRefresh, &[])),
-            );
-            apply(
-                &mut connection,
-                ConnectionAction::UpdateCatalog(task(8, CatalogUpdateVariant::FullCatalogRefresh, &[])),
-            );
-            if newer_finished_first {
-                apply(
-                    &mut connection,
-                    ConnectionAction::CatalogUpdateFinished {
-                        task_id: 8,
-                        status: CatalogUpdateTaskStatus::Succeeded,
-                        error: None,
-                    },
-                );
-            }
-            apply(&mut connection, terminal.clone());
-            let updates = connection.catalog_updates();
-            assert!(!updates.tasks_running.contains_key(&7));
-            assert_eq!(updates.last_finished.as_ref().map(|task| task.task_id), Some(7));
-            assert_eq!(updates.current_full_refresh, Some(8));
-            assert_eq!(updates.is_refresh_running(), !newer_finished_first, "{terminal:?}");
-            if !newer_finished_first {
-                apply(
-                    &mut connection,
-                    ConnectionAction::CatalogUpdateFinished {
-                        task_id: 8,
-                        status: CatalogUpdateTaskStatus::Succeeded,
-                        error: None,
-                    },
-                );
-            }
-            let updates = connection.catalog_updates();
-            assert_eq!(updates.current_full_refresh, Some(8));
-            assert!(updates.described);
-            assert!(!updates.is_refresh_running());
-        }
-    }
+fn a_forced_refresh_cancels_the_running_update_of_a_connection_that_is_online() {
+    let mut connection = hyper();
+    update(&mut connection, 7, CatalogUpdateScope::All);
+    let refresh = |connection: &mut ConnectionState, force: bool| {
+        connection.apply(ConnectionAction::RefreshCatalog { force }, NOW).unwrap().cancelled_update
+    };
+    // It waits for the connection, coming online cancels the update
+    assert_eq!(refresh(&mut connection, true), None);
+    let token = begin(&mut connection);
+    let event = ready(1);
+    let outcome = connection.apply(ConnectionAction::Setup { token, event }, NOW).unwrap();
+    assert_eq!(outcome.cancelled_update, Some((7, SUPERSEDED_MESSAGE)));
+    // The force stays until a refresh starts
+    assert_eq!(refresh(&mut connection, false), Some((7, SUPERSEDED_MESSAGE)));
+    assert_eq!(connection.catalog_updates().requested, Some(CatalogRefreshRequest::Forced));
+    finish(&mut connection, 7, CatalogUpdateTaskStatus::Cancelled);
+    update(&mut connection, 8, CatalogUpdateScope::All);
+    assert_eq!(connection.catalog_updates().requested, None);
+    assert_eq!(refresh(&mut connection, false), None);
+    assert!(connection.catalog_updates().is_refresh_running());
 }
 
 #[test]
-fn finishes_a_partially_successful_refresh() {
+fn a_partially_successful_refresh_does_not_describe_the_connection() {
     let mut connection = hyper();
-    apply(&mut connection, ConnectionAction::UpdateCatalog(task(7, CatalogUpdateVariant::FullCatalogRefresh, &[])));
-    let failure = error("second: unavailable");
-    apply(
-        &mut connection,
-        ConnectionAction::CatalogUpdateFinished {
-            task_id: 7,
-            status: CatalogUpdateTaskStatus::PartiallySucceeded,
-            error: Some(failure.clone()),
-        },
-    );
+    update(&mut connection, 7, CatalogUpdateScope::All);
+    assert!(finish(&mut connection, 7, CatalogUpdateTaskStatus::PartiallySucceeded));
     let updates = connection.catalog_updates();
-    let finished = updates.last_finished.as_ref().unwrap();
-    assert_eq!(finished.task_id, 7);
-    assert_eq!(finished.status, CatalogUpdateTaskStatus::PartiallySucceeded);
-    assert_eq!(finished.error, Some(failure));
-    assert_eq!(finished.finished_at, Some(NOW));
-    assert!(!updates.tasks_running.contains_key(&7));
-    // A partial catalog doesn't describe the connection
+    assert_eq!((updates.running.as_ref(), updates.last_finished_at), (None, NOW));
     assert!(!updates.described);
-}
-
-#[test]
-fn registers_the_queries_of_running_updates_only() {
-    let mut connection = hyper();
-    apply(&mut connection, ConnectionAction::UpdateCatalog(task(7, CatalogUpdateVariant::FullCatalogRefresh, &[])));
-    apply(&mut connection, ConnectionAction::CatalogUpdateRegisterQuery { task_id: 7, query_id: 3 });
-    assert_eq!(connection.catalog_updates().tasks_running[&7].queries, vec![3]);
-    let outcome =
-        connection.apply(ConnectionAction::CatalogUpdateRegisterQuery { task_id: 9, query_id: 4 }, NOW).unwrap();
-    assert!(!outcome.changed);
-    assert!(
-        !connection
-            .apply(
-                ConnectionAction::CatalogUpdateFinished {
-                    task_id: 9,
-                    status: CatalogUpdateTaskStatus::Succeeded,
-                    error: None
-                },
-                NOW
-            )
-            .unwrap()
-            .changed
-    );
+    update(&mut connection, 8, CatalogUpdateScope::All);
+    assert!(finish(&mut connection, 8, CatalogUpdateTaskStatus::Succeeded));
+    assert!(connection.catalog_updates().described);
 }
 
 // Drafts and the params of a setup

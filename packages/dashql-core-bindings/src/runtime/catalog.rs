@@ -1,8 +1,7 @@
-//! The catalog loader of the runtime (docs/design/dashql_core.md, docs/design/catalog_updates.md): the service of the
+//! The catalog loader of the runtime (docs/design/dashql_core.md, docs/design/catalog_updates.md): the loader of the
 //! crate (`dashql_core_runtime::catalog_loader::service`) on the connections and the executor of the runtime.
 //!
-//! The loader follows the registry of the connections, a change of the registry asks it to follow again at the end of
-//! the task. The start and the end of an update are actions of the connection, the metadata queries are queries of the
+//! A change of the registry of the connections asks the loader to look at them at the end of the task. The start and the end of an update are actions of the connection, the metadata queries are queries of the
 //! connection that the runtime runs itself (`run_internal`), a reset or a delete of the connection cancels its updates.
 //! A new catalog is announced in the view of the connection (`catalogVersion`): the workbooks analyze the scripts that
 //! use the connection again.
@@ -10,11 +9,10 @@
 use std::future::Future;
 use std::rc::{Rc, Weak};
 
-use dashql_core_runtime::catalog_loader::service::LOG_TARGET;
 use dashql_core_runtime::catalog_loader::CATALOG_QUERY_ISSUER;
-use dashql_core_runtime::catalog_loader::{
-    CatalogLoaderHost, CatalogLoaderService, CatalogQuery, CatalogUpdateOutcome, FollowedConnection, QueryBatches,
-};
+use dashql_core_runtime::catalog_loader::{self, service::LOG_TARGET};
+use dashql_core_runtime::catalog_loader::{CatalogLoaderHost, CatalogQuery, CatalogUpdateOutcome, QueryBatches};
+use dashql_core_runtime::connections::registry::RegisteredConnection;
 use dashql_core_runtime::connections::{CatalogUpdateTask, CatalogUpdateTaskStatus, ConnectionAction};
 use dashql_core_runtime::executor::ipc;
 use dashql_core_runtime::host::{Host, HostError, LogLevel, OnHost};
@@ -25,7 +23,7 @@ use super::connections::Connections;
 use crate::host::JsPlatform;
 
 /// The catalog loader of a runtime
-pub(crate) type CatalogLoader = CatalogLoaderService<LoaderHost>;
+pub(crate) type CatalogLoader = catalog_loader::CatalogLoader<LoaderHost>;
 
 /// The host of the catalog loader: the connections of the runtime, weakly, and the platform
 pub(crate) struct LoaderHost {
@@ -38,7 +36,7 @@ impl LoaderHost {
         Self { connections, platform }
     }
 
-    fn connections(&self) -> Result<Rc<Connections>, HostError> {
+    fn runtime(&self) -> Result<Rc<Connections>, HostError> {
         self.connections.upgrade().ok_or_else(|| HostError::new("the runtime was destroyed"))
     }
 
@@ -81,6 +79,12 @@ impl HttpHost for LoaderHost {
 }
 
 impl CatalogLoaderHost for LoaderHost {
+    fn connections(&self) -> Vec<(String, RegisteredConnection)> {
+        let Some(connections) = self.connections.upgrade() else { return Vec::new() };
+        let registry = connections.registry.borrow();
+        registry.connections().map(|(id, connection)| (id.to_string(), connection.clone())).collect()
+    }
+
     fn update_started(&self, connection_id: &str, task: &CatalogUpdateTask) {
         self.apply(connection_id, ConnectionAction::UpdateCatalog(task.clone()), None);
     }
@@ -99,7 +103,6 @@ impl CatalogLoaderHost for LoaderHost {
     fn run_query(
         &self,
         connection_id: &str,
-        task_id: u32,
         query: &CatalogQuery,
         cancellation: &CancellationToken,
     ) -> impl Future<Output = Result<QueryBatches, HostError>> + 'static {
@@ -109,18 +112,9 @@ impl CatalogLoaderHost for LoaderHost {
             user_provided: false,
             ..QueryMetadata::new(query.query_type)
         };
-        let started = self.connections().map(|connections| {
-            let (query_id, done) = {
-                let read_timeout_ms = query.read_timeout.then(|| self.platform.settings().catalog_query_timeout_ms);
-                connections.run_internal(connection_id, &query.sql, metadata, read_timeout_ms, true, cancellation)
-            };
-            let registered = u32::try_from(query_id)
-                .ok()
-                .map(|query_id| ConnectionAction::CatalogUpdateRegisterQuery { task_id, query_id });
-            if let Some(registered) = registered {
-                self.apply(connection_id, registered, None);
-            }
-            done
+        let started = self.runtime().map(|connections| {
+            let read_timeout_ms = query.read_timeout.then(|| self.platform.settings().catalog_query_timeout_ms);
+            connections.run_internal(connection_id, &query.sql, metadata, read_timeout_ms, true, cancellation).1
         });
         async move {
             let table = started?.await.map_err(|failure| HostError::new(failure.message))?;
@@ -154,18 +148,15 @@ impl Connections {
         }));
     }
 
-    /// Let the catalog loader and the runs follow the connections of the registry in their order
+    /// Let the catalog loader and the runs follow the connections of the registry
     pub(crate) fn follow(&self) {
         // Dropped connections, workbooks that are gone, changes of inputs that wait for connections
         if let Some(runs) = self.workbook_runs() {
             runs.follow();
         }
-        let Some(loader) = self.loader() else { return };
-        let followed: Vec<(String, FollowedConnection)> = {
-            let registry = self.registry.borrow();
-            registry.connections().map(|(id, connection)| (id.to_string(), connection.clone())).collect()
-        };
-        loader.observe(&followed);
+        if let Some(loader) = self.loader() {
+            loader.look_later();
+        }
     }
 
     /// Announce a new catalog of a connection in its view

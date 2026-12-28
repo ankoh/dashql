@@ -311,15 +311,17 @@ See [vegalite_crossfilter.md](vegalite_crossfilter.md).
 
 ### The catalog loader
 
-The loader (`catalog_loader/service.rs`, scheduled by `CatalogLoader` of `scheduler.rs`) follows the connections of the
-runtime, schedules the updates of their catalogs and runs them as tasks: metadata queries on the executor, the batches
-parsed in the module (`CatalogBatch::prepare`), published into the catalog of the connection while the connection still
-runs the update. The connector reads the catalog (`ConnectorCatalogUpdate::read`, an async function) over a
+A connection keeps what its catalog asks for (`CatalogUpdates`): a requested refresh, touched relations, changed
+functions, and the update that runs. `next_update` (`catalog_loader/next_update.rs`) decides from that whether an update
+starts, waits or isn't needed. The loader (`CatalogLoader` in `catalog_loader/service.rs`) asks it for every connection
+whenever the connections changed and runs the updates as tasks: metadata queries on the executor, the batches parsed
+in the module (`CatalogBatch::prepare`), published into the catalog of the connection while the connection still runs
+the update. The connector reads the catalog (`ConnectorCatalogUpdate::read`, an async function) over a
 `CatalogUpdateHost` and returns a `CatalogChange`, `CatalogUpdate::run` publishes it and knows no connector. The loader
 answers the host with queries, a refreshed channel (`ConnectionChannel::fresh`) and the HTTP requests that an update
-asks for, e.g. the Data Cloud metadata of Salesforce, the tests of the loader with a fake. A busy connection keeps its
-requested refreshes and is looked at again after 10 ms, a connection that is not online keeps them until it comes
-online. `refreshCatalog(id, force)` requests a refresh, `runCatalogLoader(false)` stops the loader. See
+asks for, e.g. the Data Cloud metadata of Salesforce, the tests of the loader with a fake. A connection that is not
+online keeps its requested refresh until it comes online. `refreshCatalog(id, force)` requests a refresh
+(`ConnectionAction::RefreshCatalog`), `runCatalogLoader(false)` stops the loader. See
 [catalog_updates.md](catalog_updates.md) and [catalog_batching.md](catalog_batching.md).
 
 ### Runs of workbooks
@@ -435,7 +437,7 @@ follows from it with every call of the other host, only the log may differ. A se
 | `storage::StorageHost`, `restore::RestoreHost` (`dashql_core_storage`) | The operations of the storage backend, the reads of the restore |
 | `connection_setup::OAuthHost`, `SetupHost` | The OAuth flows, PKCE and random ids; connecting and closing channels, the token of a Hyper link, the probe of a health check |
 | `executor::ExecutorHost` | The run of a query (`ExecutorHost::Run`) that every call gets: the events of a query, the parts of its result, the stored results of the workbook, the analysis of a result, host channels, time zones |
-| `catalog_loader::CatalogLoaderHost` | The start and end of updates, metadata queries |
+| `catalog_loader::CatalogLoaderHost` | The connections, the start and end of updates, metadata queries |
 | `workbook_run::RunHost` | Statements, stored results, the files of a run and their pins, the workbook |
 | `compute::host::ComputeHost` | The compute database by handle |
 | `workbook_format` (`dashql_core_storage`): `FolderHost`, `StorageRootHost` | Folders and the storage root |
@@ -493,7 +495,7 @@ The module runs on one thread and a panic kills it. The runtime crates follow th
   `CancellationToken::run`, instead of a check per step; what has to outlive it runs in a task of its own
   (`Host::spawn`). A `Future` is implemented by hand only for the primitives of `host::signal` and the token. Tests run
   the functions on a `TestHost` (`dashql_snapshots::executor`), whose time they advance. Deciding what to do stays a
-  plain function on plain state: the scheduler of the catalog loader, the planner, the tasks of the computations.
+  plain function on plain state: the next update of a catalog, the planner, the tasks of the computations.
 - **No borrow across an await or a call into JavaScript.** A service keeps its state behind a `RefCell`. A task reads
   it, awaits the host without holding a borrow, then applies the result. No borrow of the state is held while a call
   into JavaScript runs: a member of the platform (`JsPlatform`, which is also every `Host` method of the services, the

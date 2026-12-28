@@ -4,19 +4,19 @@
 //! The connector of the connection reads the catalog (`Connector::catalog_update`, `ConnectorCatalogUpdate::read`): an
 //! async function that runs queries, asks for a fresh channel and sends HTTP requests over a `CatalogUpdateHost` and
 //! returns what to publish, a `CatalogChange`. `CatalogUpdate::run` publishes it into the catalog and knows no
-//! connector. The host of an update is the service of the loader over its host, or a fake of the tests. The scheduler (`CatalogLoader`) decides when a catalog is described, refreshed or
-//! asked about the relations of executed statements and hands out the updates to start. The connection keeps the state
-//! of the updates (`connections::CatalogUpdates`), the host reports every step as a `ConnectionAction`.
+//! connector. The host of an update is the loader (`service`) over its host, or a fake of the tests. `next_update` decides
+//! which update a connection asks for next. The connection keeps the running update and what it asks for
+//! (`connections::CatalogUpdates`), the host reports the start and the end of an update as a `ConnectionAction`.
 
 pub mod batch;
 mod columns;
 pub mod hyper;
 pub mod information_schema;
+pub mod next_update;
 pub mod pg_attribute;
 pub mod pg_proc;
 pub mod prefetched_hyper_functions;
 pub mod salesforce;
-pub mod scheduler;
 pub mod service;
 pub mod sql;
 pub mod tables;
@@ -32,16 +32,16 @@ use futures_util::future::LocalBoxFuture;
 use self::batch::publish_prepared;
 use self::tables::{descriptor_of_tables, key_of_relation, pack_catalog_table, CatalogTable};
 use crate::connections::{
-    CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus, CatalogUpdateVariant, ConnectionAction,
-    ConnectionChannel, ConnectionState, DetailedError, FunctionDescription, RelationName, Timestamp,
+    CatalogUpdateScope, CatalogUpdateTask, CatalogUpdateTaskStatus, ConnectionAction, ConnectionChannel,
+    ConnectionState, FunctionDescription, RelationName, Timestamp,
 };
 use crate::http::{HttpRequest, HttpResponse};
 use crate::query::QueryType;
 use crate::workbook::CatalogHandle;
 
 pub use batch::{CatalogBatch, CatalogBatchEntry};
-pub use scheduler::{CatalogLoader, CatalogLoaderCommand, CatalogLoaderConnection, CatalogSchedule};
-pub use service::{CatalogLoaderHost, CatalogLoaderService, FollowedConnection, QueryBatches};
+pub use next_update::{next_update, NextUpdate};
+pub use service::{CatalogLoader, CatalogLoaderHost, QueryBatches};
 
 /// The reason of an update whose connection is gone or got another catalog, or that was cancelled
 pub const STALE_MESSAGE: &str = "Catalog refresh was cancelled or superseded";
@@ -95,8 +95,7 @@ impl From<ArrowError> for CatalogLoadError {
     }
 }
 
-/// A metadata query of a catalog update. The host runs it on the connection as a query of the app and registers it
-/// with the update (`ConnectionAction::CatalogUpdateRegisterQuery`).
+/// A metadata query of a catalog update. The host runs it on the connection as a query of the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogQuery {
     /// The SQL
@@ -143,8 +142,7 @@ impl CatalogUpdateOutcome {
 
     /// The action that finishes the update on its connection
     pub fn connection_action(&self, task_id: u32) -> ConnectionAction {
-        let error = self.error.as_deref().map(DetailedError::new);
-        ConnectionAction::CatalogUpdateFinished { task_id, status: self.status, error }
+        ConnectionAction::CatalogUpdateFinished { task_id, status: self.status }
     }
 
     /// Is the new catalog announced, so that scripts that read it are analyzed again?
@@ -246,18 +244,14 @@ impl CatalogUpdate {
     ) -> Result<Self, CatalogLoadError> {
         let version_before =
             connection.catalog().try_borrow().map_err(|_| CatalogLoadError::failed("the catalog is in use"))?.version();
-        let (variant, relations) = match &scope {
-            CatalogUpdateScope::All => (CatalogUpdateVariant::FullCatalogRefresh, Vec::new()),
-            CatalogUpdateScope::Relations(relations) => (CatalogUpdateVariant::RelationRefresh, relations.clone()),
-            CatalogUpdateScope::Functions => (CatalogUpdateVariant::FunctionRefresh, Vec::new()),
-        };
-        let task = CatalogUpdateTask { touched_relations: relations, ..CatalogUpdateTask::new(task_id, variant, now) };
         let entries = CatalogEntries {
             relations: connection.relation_entry_id(),
             functions: connection.function_script().map(|script| script.catalog_entry_id()),
         };
-        let connector = connection.connector_type().connector().catalog_update(connection.details(), scope, now);
+        let connector =
+            connection.connector_type().connector().catalog_update(connection.details(), scope.clone(), now);
         let described_functions = connection.catalog_updates().described_functions.clone();
+        let task = CatalogUpdateTask { task_id, scope, touched_functions: false };
         Ok(Self { task, version_before, entries, described_functions, connector })
     }
 

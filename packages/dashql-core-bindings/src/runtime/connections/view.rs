@@ -365,7 +365,7 @@ impl ConnectionView {
             params: params_object(state.params()),
             params_draft: state.params_draft().map(params_object),
             catalog_updates: ConnectionCatalogUpdates {
-                running: !updates.tasks_running.is_empty(),
+                running: updates.running.is_some(),
                 refresh_running: updates.is_refresh_running(),
                 out_of_date: updates.is_out_of_date(),
             },

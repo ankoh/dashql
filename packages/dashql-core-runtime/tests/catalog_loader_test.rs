@@ -13,6 +13,7 @@ use dashql_core_runtime::catalog_loader::hyper::{catalog_tables_from_hyper_cloud
 use dashql_core_runtime::catalog_loader::information_schema::{
     information_schema_columns_query, InformationSchemaScope,
 };
+use dashql_core_runtime::catalog_loader::next_update::{next_update, NextUpdate, TOUCHED_RETRY_DELAY_MS};
 use dashql_core_runtime::catalog_loader::pg_attribute::{
     catalog_tables_from_pg_attribute, pg_attribute_query_sql, PgAttributeScope,
 };
@@ -21,7 +22,6 @@ use dashql_core_runtime::catalog_loader::prefetched_hyper_functions::{
     bundled_hyper_functions, PREFETCHED_HYPER_FUNCTIONS_SQL,
 };
 use dashql_core_runtime::catalog_loader::salesforce::catalog_tables_from_salesforce_metadata;
-use dashql_core_runtime::catalog_loader::scheduler::TOUCHED_RETRY_DELAY_MS;
 use dashql_core_runtime::catalog_loader::sql::{
     qualified_table_name, quote_data_type, quote_identifier, relation_filter,
 };
@@ -34,8 +34,7 @@ use dashql_core_runtime::catalog_loader::trino::{
     parse_trino_catalog_entry, trino_catalog_entries, trino_catalog_scopes, TrinoCatalogEntry, TRINO_CATALOGS_QUERY,
 };
 use dashql_core_runtime::catalog_loader::{
-    CatalogLoadError, CatalogLoader, CatalogLoaderCommand, CatalogLoaderConnection, CatalogQuery, CatalogUpdate,
-    CatalogUpdateHost, CatalogUpdateOutcome, QueryAnswer,
+    CatalogLoadError, CatalogQuery, CatalogUpdate, CatalogUpdateHost, CatalogUpdateOutcome, QueryAnswer,
 };
 use dashql_core_runtime::connections::*;
 use dashql_core_runtime::http::{CancellationToken, HttpRequest, HttpResponse};
@@ -1221,10 +1220,8 @@ fn an_update_of_the_functions_reads_only_the_functions() {
     assert!(functions.unwrap().contains("CREATE FUNCTION \"hyper\".\"pg_temp\".\"tpch_nation\"() RETURNS any;"));
     assert_eq!(hyper.function_count(), bundled_function_count() + 1);
     assert_eq!(hyper.relations_text(), relations);
-    let updates = hyper.connection.catalog_updates();
-    assert_eq!(updates.last_finished.as_ref().unwrap().variant, CatalogUpdateVariant::FunctionRefresh);
     // It describes nothing, only a full refresh does
-    assert!(updates.described);
+    assert!(hyper.connection.catalog_updates().described);
 
     // Trino has no functions to read
     let mut trino = trino(json!({}));
@@ -1698,19 +1695,18 @@ fn only_the_catalog_of_the_embedded_hyper_does_not_outlive_the_app() {
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The scheduler
+// The next update of a connection
 
 const ORDERS: (&str, &str, &str) = ("hyper", "", "orders");
 
-/// A connection of the scheduler tests and the queries that run on it
+/// A connection, the queries that run on it and its updates
 struct Registry {
-    loader: CatalogLoader,
     connection: ConnectionState,
     active_queries: usize,
-    /// The running updates, with the reason of their cancellation
-    running: Vec<(CatalogUpdate, Option<String>)>,
-    /// The aborted task ids
-    aborted: Vec<u32>,
+    /// The running update, with the reason of its cancellation
+    running: Option<(CatalogUpdate, Option<&'static str>)>,
+    /// The cancelled task ids
+    cancelled: Vec<u32>,
     /// The scopes of the updates that started
     started: Vec<CatalogUpdateScope>,
     now: Timestamp,
@@ -1720,15 +1716,7 @@ impl Registry {
     fn new(params: Value) -> Self {
         let connection =
             ConnectionState::from_params("database", ConnectionParams::new(ConnectorType::Hyper, object(params)), NOW);
-        Self {
-            loader: CatalogLoader::new(),
-            connection,
-            active_queries: 0,
-            running: Vec::new(),
-            aborted: Vec::new(),
-            started: Vec::new(),
-            now: NOW,
-        }
+        Self { connection, active_queries: 0, running: None, cancelled: Vec::new(), started: Vec::new(), now: NOW }
     }
 
     fn durable() -> Self {
@@ -1736,7 +1724,14 @@ impl Registry {
     }
 
     fn apply(&mut self, action: ConnectionAction) {
-        self.connection.apply(action, self.now).unwrap();
+        let outcome = self.connection.apply(action, self.now).unwrap();
+        if let Some((task_id, reason)) = outcome.cancelled_update {
+            let (update, cancelled) = self.running.as_mut().unwrap();
+            assert_eq!(update.task.task_id, task_id);
+            if cancelled.replace(reason).is_none() {
+                self.cancelled.push(task_id);
+            }
+        }
     }
 
     fn reach(&mut self, status: ConnectionStatus) {
@@ -1762,52 +1757,43 @@ impl Registry {
 
     /// Mark the connection described, as a restored catalog or a refresh that succeeded does
     fn describe(&mut self) {
-        self.apply(ConnectionAction::UpdateCatalog(CatalogUpdateTask::new(
-            999,
-            CatalogUpdateVariant::FullCatalogRefresh,
-            self.now,
-        )));
+        let task = CatalogUpdateTask { task_id: 999, scope: FULL, touched_functions: false };
+        self.apply(ConnectionAction::UpdateCatalog(task));
         self.apply(ConnectionAction::CatalogUpdateFinished {
             task_id: 999,
             status: CatalogUpdateTaskStatus::Succeeded,
-            error: None,
         });
     }
 
-    /// Hand the loader the connection and run the commands of a scheduling pass
+    /// Start the next update that the connection asks for, returns when it asks again without a change
     fn schedule(&mut self) -> Option<Timestamp> {
-        let view = [CatalogLoaderConnection::of(&self.connection, self.active_queries)];
-        self.loader.observe(&view, &[]);
-        let schedule = self.loader.schedule(&view, &[], self.now);
-        for command in schedule.commands {
-            match command {
-                CatalogLoaderCommand::Abort { task_id } => {
-                    self.aborted.push(task_id);
-                    if let Some((_, cancel)) =
-                        self.running.iter_mut().find(|(update, _)| update.task.task_id == task_id)
-                    {
-                        *cancel = Some("Superseded by forced catalog refresh".to_string());
-                    }
-                }
-                CatalogLoaderCommand::Start { task_id, scope, .. } => {
-                    let update = CatalogUpdate::start(&self.connection, task_id, scope.clone(), self.now).unwrap();
-                    self.apply(ConnectionAction::UpdateCatalog(update.task.clone()));
-                    self.started.push(scope);
-                    self.running.push((update, None));
-                }
+        match next_update(&self.connection, self.active_queries, self.now) {
+            NextUpdate::Nothing => None,
+            NextUpdate::WaitUntil(at) => Some(at),
+            NextUpdate::Start(scope) => {
+                let task_id = self.started.len() as u32 + 1;
+                let update = CatalogUpdate::start(&self.connection, task_id, scope.clone(), self.now).unwrap();
+                self.apply(ConnectionAction::UpdateCatalog(update.task.clone()));
+                self.started.push(scope);
+                self.running = Some((update, None));
+                None
             }
         }
-        schedule.wake_at
     }
 
-    fn enqueue(&mut self, force: bool) {
-        self.loader.enqueue("database", force);
+    /// Request a refresh
+    fn refresh(&mut self, force: bool) {
+        self.apply(ConnectionAction::RefreshCatalog { force });
         self.schedule();
     }
 
-    /// Settle the oldest running update: it succeeds unless it was cancelled, or fails
-    fn settle(&mut self, succeed: bool) -> CatalogUpdateOutcome {
-        let (update, cancel) = self.running.remove(0);
+    fn requested(&self) -> Option<CatalogRefreshRequest> {
+        self.connection.catalog_updates().requested
+    }
+
+    /// Run the update to its end: it succeeds unless it was cancelled, or fails
+    fn finish(&mut self, succeed: bool) -> CatalogUpdateOutcome {
+        let (update, cancelled) = self.running.take().unwrap();
         let task_id = update.task.task_id;
         let catalog = self.connection.catalog().clone();
         let host = Host::new(|query| {
@@ -1817,12 +1803,11 @@ impl Registry {
                 Err("down".to_string())
             }
         });
-        if cancel.is_some() {
+        if cancelled.is_some() {
             host.token.cancel();
         }
         let outcome = host.drive(update, &catalog);
         self.apply(outcome.connection_action(task_id));
-        self.loader.finished("database", self.now);
         self.schedule();
         outcome
     }
@@ -1845,31 +1830,31 @@ fn orders_lookup() -> CatalogUpdateScope {
 const FULL: CatalogUpdateScope = CatalogUpdateScope::All;
 
 #[test]
-fn a_forced_refresh_aborts_a_running_one_once_and_starts_after_it_settled() {
+fn a_forced_refresh_cancels_a_running_one_once_and_starts_after_it_ended() {
     let mut registry = Registry::durable();
     registry.schedule();
     // A requested refresh runs once the connection is online
     registry.online();
-    registry.enqueue(false);
+    registry.refresh(false);
     assert_eq!(registry.started.len(), 1);
-    let first = registry.running[0].0.task.task_id;
+    let first = registry.running.as_ref().unwrap().0.task.task_id;
 
-    registry.enqueue(true);
-    assert_eq!(registry.aborted, [first]);
+    registry.refresh(true);
+    assert_eq!(registry.cancelled, [first]);
     assert_eq!(registry.started.len(), 1);
     // An auto request can't downgrade the forced one while the cancellation is pending
-    registry.enqueue(false);
+    registry.refresh(false);
     registry.schedule();
-    assert_eq!(registry.aborted, [first]);
+    assert_eq!(registry.cancelled, [first]);
     assert_eq!(registry.started.len(), 1);
 
-    let outcome = registry.settle(true);
+    let outcome = registry.finish(true);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Cancelled);
     assert_eq!(registry.started, [FULL, FULL]);
     registry.schedule();
     assert_eq!(registry.started.len(), 2);
-    assert_eq!(registry.aborted, [first]);
-    let outcome = registry.settle(true);
+    assert_eq!(registry.cancelled, [first]);
+    let outcome = registry.finish(true);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Succeeded);
     assert!(outcome.announces());
     assert!(registry.connection.catalog_updates().described);
@@ -1887,18 +1872,15 @@ fn the_relations_of_statements_are_asked_about_once_the_connection_has_room() {
     registry.active_queries = 0;
     registry.schedule();
     assert_eq!(registry.started, [orders_lookup()]);
-    assert_eq!(
-        registry.connection.catalog_updates().tasks_running.values().next().unwrap().variant,
-        CatalogUpdateVariant::RelationRefresh
-    );
-    registry.settle(true);
+    assert_eq!(registry.connection.catalog_updates().pending_relations(), orders().unwrap());
+    registry.finish(true);
     assert!(registry.touched().is_empty());
     // The embedded Hyper runs one query at a time
     let mut embedded = Registry::new(json!({ "protocol": "WASM" }));
     embedded.describe();
     embedded.online();
     embedded.schedule();
-    embedded.settle(true);
+    embedded.finish(true);
     embedded.touch();
     embedded.active_queries = 1;
     embedded.schedule();
@@ -1911,15 +1893,15 @@ fn the_relations_of_statements_wait_for_a_running_refresh() {
     registry.schedule();
     // A requested refresh runs once the connection is online
     registry.online();
-    registry.enqueue(false);
+    registry.refresh(false);
     assert_eq!(registry.started, [FULL]);
     registry.online();
     registry.touch();
     registry.schedule();
     assert_eq!(registry.started.len(), 1);
-    registry.settle(true);
+    registry.finish(true);
     assert_eq!(registry.started, [FULL, orders_lookup()]);
-    registry.settle(true);
+    registry.finish(true);
 }
 
 #[test]
@@ -1933,15 +1915,14 @@ fn changed_functions_are_read_after_the_relations_of_statements() {
     registry.schedule();
     // One update at a time, the relations first
     assert_eq!(registry.started, [orders_lookup()]);
-    registry.settle(true);
+    registry.finish(true);
     assert_eq!(registry.started, [orders_lookup(), CatalogUpdateScope::Functions]);
-    // The running update took them, the catalog settles once it finished
+    // The running update took them, the catalog is up to date once it finished
     assert!(!registry.connection.catalog_updates().functions_touched);
     assert!(!registry.connection.catalog_updates().is_up_to_date());
-    registry.settle(true);
+    registry.finish(true);
     let updates = registry.connection.catalog_updates();
     assert!(updates.is_up_to_date());
-    assert_eq!(updates.last_finished.as_ref().unwrap().variant, CatalogUpdateVariant::FunctionRefresh);
     registry.schedule();
     assert_eq!(registry.started.len(), 2);
 }
@@ -1954,21 +1935,21 @@ fn changed_functions_stay_pending_after_a_failure_and_a_refresh_answers_them() {
     registry.apply(ConnectionAction::FunctionsTouched(Vec::new()));
     registry.schedule();
     assert_eq!(registry.started, [CatalogUpdateScope::Functions]);
-    registry.settle(false);
+    registry.finish(false);
     assert!(registry.connection.catalog_updates().functions_touched);
     assert_eq!(registry.connection.catalog_updates().touched_failures, 1);
 
     // A full refresh reads the functions as well
-    registry.enqueue(true);
+    registry.refresh(true);
     assert_eq!(registry.started, [CatalogUpdateScope::Functions, FULL]);
     assert!(!registry.connection.catalog_updates().functions_touched);
-    registry.settle(true);
+    registry.finish(true);
     assert!(registry.connection.catalog_updates().is_up_to_date());
     assert_eq!(registry.connection.catalog_updates().touched_failures, 0);
 
     // A failed refresh leaves no functions pending that weren't before it
-    registry.enqueue(true);
-    registry.settle(false);
+    registry.refresh(true);
+    registry.finish(false);
     assert!(!registry.connection.catalog_updates().functions_touched);
     assert_eq!(registry.connection.catalog_updates().touched_failures, 0);
 }
@@ -1981,7 +1962,7 @@ fn the_relations_of_statements_are_asked_about_again_after_a_wait_when_the_updat
     registry.touch();
     registry.schedule();
     assert_eq!(registry.started.len(), 1);
-    registry.settle(false);
+    registry.finish(false);
     assert_eq!(registry.touched(), orders().unwrap());
     assert_eq!(registry.connection.catalog_updates().touched_failures, 1);
     // Not right away
@@ -1991,7 +1972,7 @@ fn the_relations_of_statements_are_asked_about_again_after_a_wait_when_the_updat
     registry.now = NOW + TOUCHED_RETRY_DELAY_MS;
     registry.schedule();
     assert_eq!(registry.started, [orders_lookup(), orders_lookup()]);
-    registry.settle(true);
+    registry.finish(true);
     assert_eq!(registry.connection.catalog_updates().touched_failures, 0);
 }
 
@@ -2005,7 +1986,7 @@ fn the_relations_of_statements_stop_being_asked_about_when_the_attempts_are_used
         registry.now += 10_000.0;
         registry.schedule();
         assert_eq!(registry.started.len(), attempt as usize);
-        registry.settle(false);
+        registry.finish(false);
     }
     assert!(registry.connection.catalog_updates().is_out_of_date());
     registry.now += 100_000.0;
@@ -2023,15 +2004,15 @@ fn an_auto_request_runs_once_more_after_a_failure() {
     registry.schedule();
     // A requested refresh runs once the connection is online
     registry.online();
-    registry.enqueue(true);
-    registry.enqueue(false);
-    assert!(registry.aborted.is_empty());
+    registry.refresh(true);
+    registry.refresh(false);
+    assert!(registry.cancelled.is_empty());
     assert_eq!(registry.started.len(), 1);
-    let outcome = registry.settle(false);
+    let outcome = registry.finish(false);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Failed);
     assert!(!outcome.announces());
     assert_eq!(registry.started.len(), 2);
-    registry.settle(true);
+    registry.finish(true);
     registry.schedule();
     assert_eq!(registry.started.len(), 2);
 }
@@ -2046,16 +2027,16 @@ fn a_forced_refresh_runs_ahead_of_a_lookup_that_keeps_coming_back() {
     assert_eq!(registry.started, [orders_lookup()]);
 
     // The forced refresh cancels the lookup, which gives its relation back
-    registry.enqueue(true);
-    assert_eq!(registry.aborted.len(), 1);
-    let outcome = registry.settle(true);
+    registry.refresh(true);
+    assert_eq!(registry.cancelled.len(), 1);
+    let outcome = registry.finish(true);
     assert_eq!(outcome.status, CatalogUpdateTaskStatus::Cancelled);
     assert_eq!(registry.started, [orders_lookup(), FULL]);
 
     // The lookup follows the refresh
-    registry.settle(true);
+    registry.finish(true);
     assert_eq!(registry.started, [orders_lookup(), FULL, orders_lookup()]);
-    registry.settle(true);
+    registry.finish(true);
     assert!(registry.touched().is_empty());
 }
 
@@ -2065,17 +2046,17 @@ fn a_queued_auto_request_is_consumed_by_a_successful_refresh() {
     registry.schedule();
     // A requested refresh runs once the connection is online
     registry.online();
-    registry.enqueue(true);
-    registry.enqueue(false);
-    registry.settle(true);
+    registry.refresh(true);
+    registry.refresh(false);
+    registry.finish(true);
     assert_eq!(registry.started.len(), 1);
     registry.schedule();
     assert_eq!(registry.started.len(), 1);
 
-    registry.enqueue(true);
+    registry.refresh(true);
     assert_eq!(registry.started.len(), 2);
-    assert!(registry.aborted.is_empty());
-    registry.settle(true);
+    assert!(registry.cancelled.is_empty());
+    registry.finish(true);
 }
 
 #[test]
@@ -2084,7 +2065,7 @@ fn the_catalog_of_an_embedded_database_is_refreshed_whenever_it_comes_online() {
     registry.online();
     registry.schedule();
     assert_eq!(registry.started, [FULL]);
-    registry.settle(true);
+    registry.finish(true);
     registry.schedule();
     assert_eq!(registry.started.len(), 1);
 
@@ -2116,7 +2097,7 @@ fn a_restored_catalog_is_asked_only_about_what_it_has_not_answered_once_online()
     registry.online();
     registry.schedule();
     assert_eq!(registry.started, [orders_lookup()]);
-    registry.settle(true);
+    registry.finish(true);
 }
 
 #[test]
@@ -2130,24 +2111,14 @@ fn a_durable_connection_without_a_catalog_is_described_when_it_comes_online() {
 }
 
 #[test]
-fn a_request_for_a_connection_that_is_gone_is_dropped() {
-    let mut loader = CatalogLoader::new();
-    loader.enqueue("gone", true);
-    assert!(loader.is_queued("gone"));
-    let schedule = loader.schedule(&[], &[], NOW);
-    assert!(schedule.commands.is_empty());
-    assert!(!loader.is_queued("gone"));
-}
-
-#[test]
 fn a_requested_refresh_waits_until_the_connection_is_online() {
     let mut registry = Registry::durable();
     registry.describe();
-    registry.enqueue(true);
+    registry.refresh(true);
     assert!(registry.started.is_empty(), "no refresh of a connection that is not online");
-    assert!(registry.loader.is_queued("database"));
+    assert_eq!(registry.requested(), Some(CatalogRefreshRequest::Forced));
     registry.online();
     registry.schedule();
     assert_eq!(registry.started, [FULL]);
-    assert!(!registry.loader.is_queued("database"));
+    assert_eq!(registry.requested(), None);
 }

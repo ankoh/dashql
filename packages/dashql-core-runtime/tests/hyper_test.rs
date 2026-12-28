@@ -1275,19 +1275,11 @@ fn the_catalog_refreshes_only_online_without_a_running_refresh() {
     let ready = SetupEvent::ChannelReady(ConnectionChannel::Host(1));
     connection.apply(ConnectionAction::Setup { token: token.clone(), event: ready }, 0.0).unwrap();
     assert!(connection.can_refresh_catalog());
-    let refresh = CatalogUpdateTask::new(7, CatalogUpdateVariant::FullCatalogRefresh, 0.0);
+    let refresh = CatalogUpdateTask { task_id: 7, scope: CatalogUpdateScope::All, touched_functions: false };
     connection.apply(ConnectionAction::UpdateCatalog(refresh), 0.0).unwrap();
     assert!(!connection.can_refresh_catalog());
-    connection
-        .apply(
-            ConnectionAction::CatalogUpdateFinished {
-                task_id: 7,
-                status: CatalogUpdateTaskStatus::Succeeded,
-                error: None,
-            },
-            0.0,
-        )
-        .unwrap();
+    let finished = ConnectionAction::CatalogUpdateFinished { task_id: 7, status: CatalogUpdateTaskStatus::Succeeded };
+    connection.apply(finished, 0.0).unwrap();
     assert!(connection.can_refresh_catalog());
     let failed =
         SetupEvent::Ended { status: ConnectionStatus::HealthCheckFailed, error: Some(DetailedError::new("down")) };
