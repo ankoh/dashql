@@ -6,10 +6,9 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type MockIn
 
 import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
-import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
-import { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { NativeStorageBackend } from '@akohn/dashql/platform/storage/native_storage_backend';
-import { WorkbookTestRegistry, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import { STORAGE_ATTACHMENTS_FOLDER, STORAGE_SCRIPTS_FOLDER, STORAGE_WORKBOOK_FILE, StorageBackendType, type WorkbookData } from '@akohn/dashql/platform/storage/storage_backend';
 import { StorageProvider } from '../../storage/storage_provider.js';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
@@ -63,8 +62,7 @@ describe('NativeWorkbookSync', () => {
     let container: HTMLDivElement;
     let root: Root | null;
     let api: Api;
-    let registry: WorkbookTestRegistry;
-    let backend: CompositeStorageBackend;
+    let backend: TestAppStorage;
     let confirm: MockInstance<(message?: string) => boolean>;
 
     beforeAll(async () => { dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
@@ -76,8 +74,7 @@ describe('NativeWorkbookSync', () => {
         container = document.createElement('div');
         document.body.appendChild(container);
         root = createRoot(container);
-        registry = new WorkbookTestRegistry(dql);
-        backend = new CompositeStorageBackend(dql, registry, new TestLogger());
+        backend = new TestAppStorage(dql);
         await backend.initialize();
     });
     afterEach(() => {
@@ -98,7 +95,7 @@ describe('NativeWorkbookSync', () => {
     });
     async function seedFolder(): Promise<void> {
         const native = new NativeStorageBackend(DIR, NATIVE_FILE_SYSTEM, dql);
-        await native.saveWorkbookManifest(WORKBOOK_ID, workbookFile());
+        await native.saveWorkbook(WORKBOOK_ID, workbookFile());
         await native.saveScript(WORKBOOK_ID, 'query.sql', 'select app');
         await backend.upsertWorkbookEntry({ path: WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: DIR });
     }
@@ -106,7 +103,7 @@ describe('NativeWorkbookSync', () => {
     /// Restore and render the app, resolves once the first check of the workbook compared the folder with what the
     /// restore read
     async function renderApp(options: { waitForFirstCheck?: boolean; afterRestore?: () => void } = {}): Promise<void> {
-        const folder = backend.nativeWorkbookFolder(WORKBOOK_ID);
+        const folder = backend.workbookFolder(WORKBOOK_ID);
         const stamped = folder == null ? null : vi.spyOn(folder, 'stampFolder');
         // The restore stamps the folder as well, the first check stamps it once more
         let stampsOfRestore = 0;
@@ -182,7 +179,7 @@ describe('NativeWorkbookSync', () => {
 
         it('is retried on the next focus when it failed', async () => {
             await seedFolder();
-            const folder = backend.nativeWorkbookFolder(WORKBOOK_ID)!;
+            const folder = backend.workbookFolder(WORKBOOK_ID)!;
             const stamp = vi.spyOn(folder, 'stampFolder');
             // The restoration reads the stamps as well, only the check fails
             await renderApp({
@@ -206,7 +203,7 @@ describe('NativeWorkbookSync', () => {
         it('does not read the files while their stamps are unchanged', async () => {
             await seedFolder();
             await renderApp();
-            const stamp = vi.spyOn(backend.nativeWorkbookFolder(WORKBOOK_ID)!, 'stampFolder');
+            const stamp = vi.spyOn(backend.workbookFolder(WORKBOOK_ID)!, 'stampFolder');
             const load = vi.spyOn(backend, 'loadScripts');
             await focusWindow();
             await vi.waitFor(() => expect(stamp).toHaveBeenCalled());
@@ -398,7 +395,7 @@ describe('NativeWorkbookSync', () => {
             await vi.waitFor(() => expect(api.connections.has(TRINO_ID)).toBe(true));
             await vi.waitFor(() => expect(scriptText('remote.sql')).toBe('select remote'));
             await flush();
-            expect(registry.connections?.map(entry => entry.id)).toContain(TRINO_ID);
+            expect(backend.connections?.map(entry => entry.id)).toContain(TRINO_ID);
         });
 
         it('stays out of the app when the user declines', async () => {
@@ -409,7 +406,7 @@ describe('NativeWorkbookSync', () => {
             await checkFolder();
             expect(api.connections.has(TRINO_ID)).toBe(false);
             await flush();
-            expect(registry.connections?.map(entry => entry.id) ?? []).not.toContain(TRINO_ID);
+            expect(backend.connections?.map(entry => entry.id) ?? []).not.toContain(TRINO_ID);
         });
     });
 
@@ -466,7 +463,7 @@ describe('NativeWorkbookSync', () => {
             await seedFolder();
             await renderApp();
             const warn = vi.spyOn(api.logger, 'warn');
-            vi.spyOn(backend.nativeWorkbookFolder(WORKBOOK_ID)!, 'stampFolder').mockRejectedValueOnce(new Error('folder is gone'));
+            vi.spyOn(backend.workbookFolder(WORKBOOK_ID)!, 'stampFolder').mockRejectedValueOnce(new Error('folder is gone'));
             await focusWindow();
             await vi.waitFor(() => expect(warn).toHaveBeenCalledWith(
                 expect.any(String),
@@ -479,7 +476,7 @@ describe('NativeWorkbookSync', () => {
 
     describe('what it leaves alone', () => {
         it('does not hold the writes of a workbook in the app', async () => {
-            await backend.saveWorkbookManifest(WORKBOOK_ID, workbookFile());
+            await backend.saveWorkbook(WORKBOOK_ID, workbookFile());
             await backend.saveScript(WORKBOOK_ID, 'query.sql', 'select app');
             await renderApp();
             await vi.waitFor(() => expect(api.workbooks.has(WORKBOOK_ID)).toBe(true));
@@ -493,7 +490,7 @@ describe('NativeWorkbookSync', () => {
         it('stops checking when it unmounts', async () => {
             await seedFolder();
             await renderApp();
-            const stamp = vi.spyOn(backend.nativeWorkbookFolder(WORKBOOK_ID)!, 'stampFolder');
+            const stamp = vi.spyOn(backend.workbookFolder(WORKBOOK_ID)!, 'stampFolder');
             const check = vi.spyOn(api.runtime, 'checkWorkbookFolders');
             act(() => root!.unmount());
             root = null;

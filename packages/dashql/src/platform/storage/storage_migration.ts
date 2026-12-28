@@ -3,8 +3,8 @@ import type { Logger } from '../logger/logger.js';
 import { claimWorkbookFolder, NATIVE_FILE_SYSTEM } from '../native_fs.js';
 import { getOPFSRoot } from '../opfs_root.js';
 import { createStorageRoot } from './storage_root.js';
-import { NativeStorageBackend } from './native_storage_backend.js';
-import { OPFS_MANIFEST_LOCK, withLock } from './opfs_storage_backend.js';
+import { NativeWorkbookFolder } from './native_workbook_folder.js';
+import { OPFS_MANIFEST_LOCK, withLock } from './storage_locks.js';
 
 // The migrations of the storage are steps of the core (`workbook_format::storage_migration`), see
 // docs/design/storage_layout.md. The platform gives them the origin private file system and the native workbook folders
@@ -17,7 +17,7 @@ export type StorageMigrationSummary = core.StorageMigrationOutcome;
 /// missing folder.
 async function nativeWorkbookFolder(nativePath: string, instance: core.DashQL): Promise<core.RuntimeFolder | null> {
     if (!(await claimWorkbookFolder(nativePath))) return null;
-    return new NativeStorageBackend(nativePath, NATIVE_FILE_SYSTEM, instance);
+    return new NativeWorkbookFolder(nativePath, NATIVE_FILE_SYSTEM, instance);
 }
 
 /// Bring the storage of a page to the current version.

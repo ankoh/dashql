@@ -1,7 +1,7 @@
 import type * as core from '../../core/index.js';
 import { isNotFound } from './directory_files.js';
 import { STORAGE_MANIFEST_FILE } from './storage_backend.js';
-import { OPFS_MANIFEST_LOCK, withLock } from './opfs_storage_backend.js';
+import { OPFS_MANIFEST_LOCK, withLock } from './storage_locks.js';
 
 // The handoff of the storage root from the Electron app to the Tauri app (docs/wip/tauri_migration.md, phase 3).
 // Electron keeps the root in the origin private file system of Chromium, which WebKit can't read: the Electron app copies

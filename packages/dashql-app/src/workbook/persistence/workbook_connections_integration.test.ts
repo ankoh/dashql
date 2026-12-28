@@ -1,17 +1,15 @@
 import * as core from '@akohn/dashql';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info';
-import { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
-import { WorkbookTestBackend, WorkbookTestRegistry } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
+import { WorkbookTestBackend } from '@akohn/dashql/platform/testing/workbook_test_backend';
 import type { ConnectionEntry, WorkbookData } from '@akohn/dashql/platform/storage/storage_backend';
 import { makeFsMock, resetFsStore } from '@akohn/dashql/platform/testing/test_fs_mock';
 import type { ScriptData, WorkbookScripts } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { createTestHyperDB } from '../../tests/hyperdb_test_client.js';
 import type { HyperDB } from '@akohn/dashql/platform/hyperdb/hyperdb_wasm';
 import type { Runtime } from '@akohn/dashql/runtime';
-import type { StorageBackend } from '@akohn/dashql/platform/storage/storage_backend';
 import { createTestRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -23,9 +21,6 @@ declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 /// core, the storage writer and the loader through the round trips that touch that mapping:
 /// restoring, changing the connection of a script, reloading, exporting and importing. Every restore starts a new
 /// runtime on the storage.
-
-/// A storage backend that owns a workbook registry, the backend of the composite storage
-class Registry extends WorkbookTestRegistry {}
 
 const WORKBOOK_ID = '11111111-2222-4333-8444-555555555555';
 /// The embedded database of the workbook
@@ -42,10 +37,10 @@ type SeedScript = [string, string, string];
 let formatVersion = 0;
 
 /// Store a workbook with both connections in the manifest
-async function seedWorkbook(backend: WorkbookTestBackend, scripts: SeedScript[], connectionIds: string[] = [HYPER_ID, TRINO_ID]): Promise<void> {
+async function seedWorkbook(backend: WorkbookTestBackend | TestAppStorage, scripts: SeedScript[], connectionIds: string[] = [HYPER_ID, TRINO_ID]): Promise<void> {
     const params = new Map([[HYPER_ID, HYPER_PARAMS], [TRINO_ID, TRINO_PARAMS]]);
     backend.connections = [HYPER_ID, TRINO_ID].map(id => ({ id, params: params.get(id)! } as ConnectionEntry));
-    await backend.saveWorkbookManifest(WORKBOOK_ID, {
+    await backend.saveWorkbook(WORKBOOK_ID, {
         formatVersion: formatVersion as WorkbookData['formatVersion'],
         workbookId: WORKBOOK_ID,
         name: 'Connections',
@@ -72,7 +67,7 @@ describe('Workbook connections', () => {
     interface RestoredApp {
         runtime: Runtime;
     }
-    const restore = async (backend: StorageBackend): Promise<RestoredApp> => {
+    const restore = async (backend: core.RuntimeStorage): Promise<RestoredApp> => {
         const testRuntime = await createTestRuntime({ storage: backend });
         await testRuntime.restore();
         return { runtime: testRuntime };
@@ -280,20 +275,17 @@ describe('Workbook connections', () => {
     });
 
     describe('sharing', () => {
-        let registry: Registry;
-        let backend: CompositeStorageBackend;
+        let backend: TestAppStorage;
 
         beforeEach(async () => {
             resetFsStore();
             globalThis.dashqlHost = { fs: makeFsMock() } as unknown as DashQLHostBridge;
-            registry = new Registry(dql);
-            backend = new CompositeStorageBackend(dql, registry, new TestLogger());
+            backend = new TestAppStorage(dql);
             await backend.initialize();
-            await seedWorkbook(registry, [
+            await seedWorkbook(backend, [
                 ['define.sql', HYPER_ID, 'create table items (id int)'],
                 ['remote.sql', TRINO_ID, 'select 42'],
             ]);
-            await backend.refreshLocations();
         });
 
         afterEach(() => {
@@ -356,7 +348,7 @@ describe('Workbook connections', () => {
                 { kind: 'link' as const, connectionId: question.candidates[0].id },
             ]));
             const { workbookId: importedId } = await runtime.commitImport(preview.importId, { connections, restore: false });
-            expect(registry.workbooks.get(importedId)!.scripts).toEqual([
+            expect(backend.workbooks.get(importedId)!.scripts).toEqual([
                 { name: 'define.sql', connectionId: HYPER_ID },
                 { name: 'remote.sql', connectionId: TRINO_ID },
             ]);

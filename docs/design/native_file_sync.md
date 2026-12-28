@@ -19,7 +19,7 @@ overwrites a script, which is the moment an external change would be lost.
 - Preserve active connection state, query history, focus, and script identity where possible.
 - Never overwrite an external change of a script without asking.
 - Avoid silently discarding local debounced edits.
-- Keep native concepts out of generic storage backends and the workbook of the runtime.
+- Keep native concepts out of the generic storage and the workbook of the runtime.
 
 ## Non-Goals
 
@@ -70,7 +70,7 @@ or checked in may carry the catalogs of its connections in `connections/<id>/`. 
 connections that are new to the app when the folder is imported and are ignored afterwards.
 
 The runtime asks the storage of the platform for the folder of a workbook (`storage.workbookFolder`): only the
-workbooks that a `NativeStorageBackend` keeps have one, and only those are checked.
+workbooks in a native folder (`NativeWorkbookFolder`) have one, and only those are checked.
 
 ## Architecture
 
@@ -79,7 +79,7 @@ flowchart TD
     F[Window focus] --> RC[Checks of the runtime]
     W[StorageWriter holds a script write] --> RC
     RC --> NB[FolderStamps of the runtime]
-    RC --> SB[StorageBackend snapshot reads]
+    RC --> SB[RuntimeStorage snapshot reads]
     RC --> NS[Workbook scripts reconciliation]
     NS --> UI[Live application state]
 ```
@@ -103,7 +103,7 @@ the workbook file it writes. Every write of a file is atomic and synced: the bri
 syncs it and renames it over the file, a reader never sees a part of it.
 
 Once the folder is acknowledged, a write of a script or of the workbook file passes the stamp it expects to
-`NativeStorageBackend` (`saveScript`, `deleteScript`, `renameScript`, `saveWorkbookManifest`), which takes the stamp of
+`NativeWorkbookFolder` (`saveScript`, `deleteScript`, `renameScript`, `saveWorkbook`), which takes the stamp of
 the target file before touching it: one `fileStamp` call. A rename checks its source and its destination, so it neither
 moves an external version nor replaces an external file; a rename that only changes the case or the Unicode form of a
 name moves the file onto itself and checks its source only. When the stamp differs the operation fails with
@@ -124,7 +124,7 @@ storage writer view of the app offers to discard it.
 The checks are a service of the runtime of the core (`packages/dashql-core-bindings/src/runtime/external.rs`):
 `checkWorkbookFolders(workbookIds)` queues checks, they run one at a time and a request for a workbook that is queued
 already is dropped. The storage of the platform names the folder of a workbook (`storage.workbookFolder`, the
-`NativeStorageBackend` of a native workbook) with its stamps. The runtime resolves the scripts of a folder that changed
+`NativeWorkbookFolder` of a native workbook) with its stamps. The runtime resolves the scripts of a folder that changed
 against its connections (`resolve_workbook_scripts` of the crate): a connection that only the workbook file names joins
 the runtime from its copy and leaves it again unless the reload is applied. When the scripts differ from the app, the
 `storage` view asks the question (`externalChanges`: the workbook, the number of the question, whether the app holds
@@ -314,7 +314,7 @@ bazel build //packages/dashql-native:compile
 ## Implementation References
 
 - Checks: `packages/dashql-core-bindings/src/runtime/external.rs`, the dialogs: `packages/dashql-app/src/workbook/persistence/native_workbook_sync_react.tsx`
-- Stamps: `packages/dashql-core-storage/src/storage/stamps.rs`, refused writes: `packages/dashql/src/platform/storage/native_storage_backend.ts`
+- Stamps: `packages/dashql-core-storage/src/storage/stamps.rs`, refused writes: `packages/dashql/src/platform/storage/native_workbook_folder.ts`
 - Holds, held and failed writes: `packages/dashql-core-storage/src/storage/writer.rs`
 - Workbook scripts reconciliation: `resolve_workbook_scripts` of `packages/dashql-core-storage/src/workbook_format/script_connections.rs`, `Workbook::replace_from_storage` of `packages/dashql-core-runtime/src/workbook.rs`
 - Electron filesystem bridge: `packages/dashql-native/src/main.ts` and `src/preload.cjs`

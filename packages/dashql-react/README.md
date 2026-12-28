@@ -55,6 +55,7 @@ import coreWasm from '@akohn/dashql/wasm?url';
 import { BufferLogger } from '@akohn/dashql/platform/logger/logger';
 import { setupWebHyperDB } from '@akohn/dashql/platform/hyperdb/hyperdb_web';
 import { migrateStorage } from '@akohn/dashql/platform/storage/storage_migration';
+import type { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import { openPageStorage } from '@akohn/dashql/platform/storage/page_storage';
 import { createWorkbookResultFiles } from '@akohn/dashql/platform/workbook/workbook_result_files';
 import { WebHttpClient } from '@akohn/dashql/platform/web_http_client';
@@ -90,7 +91,7 @@ function Console() {
     const setupCore = useDashQLCoreSetup();
     const core = useDashQLCore();
     // Migrate the storage before anything reads it, a fresh one too, then open it
-    const [storage, setStorage] = React.useState<Awaited<ReturnType<typeof openPageStorage>> | null>(null);
+    const [storage, setStorage] = React.useState<AppStorage | null>(null);
     React.useEffect(() => {
         void migrateStorage(logger, setupCore).then(async () => setStorage(await openPageStorage(await setupCore('storage'), logger)));
     }, [setupCore]);
@@ -98,7 +99,7 @@ function Console() {
     return <ConsoleRuntime core={core} storage={storage} />;
 }
 
-function ConsoleRuntime(props: { core: DashQL; storage: StorageBackend }) {
+function ConsoleRuntime(props: { core: DashQL; storage: AppStorage }) {
     // Null only outside of an EmbeddedDatabaseProvider
     const database = useEmbeddedDatabaseSetup()!;
     const runtime = usePageRuntime(() => createRuntime({

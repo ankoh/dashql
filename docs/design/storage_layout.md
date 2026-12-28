@@ -40,10 +40,10 @@ startup (see Versions and migrations).
 
 | Path | Written by | Lifetime | Part of workbook bundles |
 |------|------------|----------|-------------------------|
-| `dashql-manifest.json` | `OPFSStorageBackend` | persistent | no |
-| `workbooktree/` | `OPFSStorageBackend` | persistent | no |
-| `workbooks/<id>/` | `OPFSStorageBackend`, the results by `createWorkbookResultFiles` | until the workbook is deleted | yes, without `results/`; `.dashql` files carry the results on request, as result tables (`workbook_results.md`, `workbook_tables.md`) |
-| `connections/<id>/` | `OPFSStorageBackend` | until the connection is deleted | catalog files only |
+| `dashql-manifest.json` | `AppStorage` | persistent | no |
+| `workbooktree/` | `AppStorage` | persistent | no |
+| `workbooks/<id>/` | `AppStorage`, the results by `createWorkbookResultFiles` | until the workbook is deleted | yes, without `results/`; `.dashql` files carry the results on request, as result tables (`workbook_results.md`, `workbook_tables.md`) |
+| `connections/<id>/` | `AppStorage` | until the connection is deleted | catalog files only |
 | `shell/` | `SalesforceLoginHistoryStore` | persistent | no |
 | `telemetry/` | the runtime of each instance, through `createRuntimeTelemetry` | 90 days after an instance started, the oldest segments first while the folder is above 16 MiB | no |
 | `instances/<id>/` | `createHyperDBOPFSInstance` | one app window | no |
@@ -52,6 +52,13 @@ startup (see Versions and migrations).
 "Clear all data" removes `workbooktree/`, resets the manifest, and removes `workbooks/` with the results of the scripts,
 `connections/`, `shell/` and `clouds/`, where earlier versions kept the databases of local clouds. It keeps
 `instances/`, because the running window owns its instance, and `telemetry/`, which cleans itself up.
+
+The runtime reads and writes through `AppStorage` (`platform/storage/app_storage.ts` of `@akohn/dashql`), which
+implements `RuntimeStorage` of the core module: it keeps the workbook tree, the manifest and the files of the
+connections. The files of a workbook come from one of two places with the same methods (`WorkbookFiles`): its folder in
+the origin private file system (`OPFSWorkbookFiles`), or the native folder that the tree records for it
+(`NativeWorkbookFolder`, see `native_file_sync.md`). `NativeStorageBackend` is the storage of a runtime over a single
+native folder, without a workbook tree and connections, e.g. in Node.
 
 ### The manifest
 
@@ -77,8 +84,8 @@ folder, the directory name is the folder name, and holds a `dashql-folder.json` 
 folder before its workbooks, in the natural order of their names. The core reads the tree of the folder files and
 decides how a change of its workbooks rewrites them (`workbook_format/tree.rs`, `readWorkbookTree` and
 `changeWorkbookTree` of the core), and it decides the names of folders (`folderNameError`, `freeFolderName`); the
-storage backends of `@akohn/dashql` (`platform/storage/opfs_storage_backend.ts`, `composite_storage_backend.ts`) list
-the directories and write the files.
+storage of the app (`OPFSWorkbookTree` of `platform/storage/opfs_workbook_tree.ts` in `@akohn/dashql`) lists
+the directories and writes the files.
 
 A storage without a workbook tree starts with the folder `My Workbooks`, an ordinary folder that the user may rename or
 delete. The tree is only created once, a deleted `My Workbooks` folder is not created again. A new workbook is
@@ -96,10 +103,10 @@ menu of a folder; later writes leave the tree alone.
 Writers hold the Web Lock `dashql-workbook-tree`, which all tabs of the app share. The cleanup holds it together with
 the lock of the manifest.
 
-The composite backend holds the tree in memory, and the sidebars of a tab listen to it (`subscribeWorkbookTree`,
+`AppStorage` holds the tree in memory, and the sidebars of a tab listen to it (`subscribeWorkbookTree`,
 `useWorkbookTree` of `storage/storage_provider.tsx`): a change that one sidebar writes, e.g. the one of the drawer, or a
 deleted workbook shows in the other one too. A moved workbook shows right away, the other changes once they are written,
-and once no change of the tree is being written the backend reads the tree again as it is stored.
+and once no change of the tree is being written the storage reads the tree again as it is stored.
 
 ### Workbooks
 
@@ -299,7 +306,7 @@ with its writes and removals in their order. The test runs the steps that ran on
 changes nothing. Since steps and fallbacks are never removed, the cases are only added and regenerated
 (`bazel run //tests/snapshots/migration:update`), a new storage version gets a file of its own.
 
-The migration runs before the storage backend is set up, without a runtime, over the storage root of the platform
+The migration runs before the storage of the app is set up, without a runtime, over the storage root of the platform
 (`createStorageRoot` of `storage/storage_root.ts`: the files and directories of the OPFS root by path, and the native
 folders of the desktop app). The storage provider instantiates the core first and holds the lock of the manifest
 meanwhile. It shows the setup page with the step "Apply Migrations", which is skipped when there was nothing to

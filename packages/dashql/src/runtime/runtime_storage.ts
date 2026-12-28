@@ -1,15 +1,10 @@
 import type * as core from '../core/index.js';
 
 import { stringifyError } from '../platform/logger/logger.js';
-import type { ConnectionEntry, StorageBackend, WorkbookData, WorkbookEntry, WorkbookRegistryBackend } from '../platform/storage/storage_backend.js';
-import { isWorkbookRegistryBackend } from '../platform/storage/storage_backend.js';
-import { NativeStorageBackend } from '../platform/storage/native_storage_backend.js';
-import type { AttachmentMounts } from '../platform/workbook/attachment_mounts.js';
 
-/// The storage of the runtime: `storage` of the platform of the module over a storage backend, and the commands of the
-/// storage writer of the runtime (`packages/dashql-core-storage/src/storage`, docs/design/dashql_runtime.md). The
-/// writer decides what to write and when: the keys and their chains, debouncing, coalescing, pausing, flushing and the
-/// statistics. The workbooks and the connections of the runtime write through it.
+/// The commands of the storage writer of the runtime (`packages/dashql-core-storage/src/storage`,
+/// docs/design/dashql_runtime.md). The writer decides what to write and when: the keys and their chains, debouncing,
+/// coalescing, pausing, flushing and the statistics. The workbooks and the connections of the runtime write through it.
 
 /// The outcome of a write
 export type StorageWriteResult =
@@ -30,69 +25,6 @@ export function writeResultOf(outcome: core.StorageWriteOutcome): StorageWriteRe
     if (outcome.status !== 'failed') return { status: outcome.status };
     const error = outcome.unavailableWorkbook != null ? new Error(`workbook ${outcome.unavailableWorkbook} is not available: ${stringifyError(outcome.error)}`) : outcome.error;
     return { status: 'failed', error };
-}
-
-/// A storage that registers native workbook folders in place, the storage of the desktop app
-export interface NativeWorkbookRegistry {
-    /// Register a native workbook folder under an id: add it to the workbook tree. The catalogs of the folder were
-    /// seeded before, the runtime migrates the folder and reconciles its file lists with its files after.
-    registerNativeWorkbook(dir: string, workbookId: string): Promise<void>;
-    /// The folder of a workbook that lives in a native folder, null for other workbooks
-    nativeWorkbookFolder(workbookId: string): NativeStorageBackend | null;
-    /// A native folder that the workbook tree doesn't route to, e.g. the folder that a workbook moves to
-    nativeFolder(dir: string): NativeStorageBackend;
-}
-
-/// `storage` of the platform over a storage backend: the reads and writes of the storage writer and of the restore
-export function createRuntimeStorage(backend: StorageBackend, attachments: AttachmentMounts): core.RuntimeStorage {
-    // The storage of the app owns the registry of the workbooks and the connections, and registers native workbook
-    // folders; a storage of a single folder does neither
-    const owner = isWorkbookRegistryBackend(backend) ? backend : null;
-    const registry = (): WorkbookRegistryBackend => {
-        if (owner == null) throw new Error('the storage backend does not own a workbook registry');
-        return owner;
-    };
-    const native = backend as Partial<NativeWorkbookRegistry>;
-    return {
-        loadWorkbook: async workbookId => backend.loadWorkbook(workbookId),
-        // The runtime passes the stamps that the writes expect and records the stamps they return
-        saveWorkbook: async (workbookId, workbook, expected) => backend.saveWorkbookManifest(workbookId, workbook as WorkbookData, expected),
-        saveScript: async (workbookId, fileName, text, expected) => backend.saveScript(workbookId, fileName, text, expected),
-        deleteScript: async (workbookId, fileName, expected) => backend.deleteScript(workbookId, fileName, expected),
-        renameScript: async (workbookId, from, to, expectedFrom, expectedTo) => backend.renameScript(workbookId, from, to, expectedFrom, expectedTo),
-        loadGitignore: async workbookId => await backend.loadGitignore?.(workbookId) ?? null,
-        saveGitignore: async (workbookId, text) => await backend.saveGitignore?.(workbookId, text),
-        listAttachments: async workbookId => (await backend.listDataFiles(workbookId)).map(file => file.name),
-        updateConnections: async update => registry().updateConnections(connections => update(connections ?? null) as ConnectionEntry[] | null),
-        saveConnectionFile: async (connectionId, fileName, text) => registry().saveConnectionFile(connectionId, fileName, text),
-        deleteConnectionFiles: async connectionId => registry().deleteConnectionFiles(connectionId),
-        deleteWorkbook: async workbookId => backend.deleteWorkbook(workbookId),
-        ownsConnections: () => owner != null,
-        listWorkbooks: async () => backend.listWorkbooks(),
-        loadManifestConnections: async () => (await owner?.loadManifest())?.connections ?? null,
-        loadScripts: async workbookId => (await backend.loadScripts(workbookId)).map(script => ({ name: script.name, sql: script.sql })),
-        listDataFiles: async workbookId => backend.listDataFiles(workbookId),
-        loadConnectionFile: async (connectionId, fileName) => owner == null ? null : owner.loadConnectionFile(connectionId, fileName),
-        loadDataFile: async (workbookId, name) => backend.loadDataFile(workbookId, name),
-        saveDataFile: async (workbookId, name, file) => backend.saveDataFile(workbookId, name, file),
-        renameDataFile: async (workbookId, from, to) => backend.renameDataFile(workbookId, from, to),
-        deleteDataFile: async (workbookId, name) => backend.deleteDataFile(workbookId, name),
-        upsertWorkbookEntry: async entry => registry().upsertWorkbookEntry(entry as WorkbookEntry),
-        deleteWorkbookFiles: async workbookId => registry().deleteWorkbookFiles(workbookId),
-        registerNativeWorkbook: async (dir, workbookId) => {
-            if (typeof native.registerNativeWorkbook !== 'function') throw new Error('the storage registers no native workbook folders');
-            await native.registerNativeWorkbook(dir, workbookId);
-        },
-        // A storage of a single folder is that folder, the storage of the desktop app keeps native workbooks in theirs
-        workbookFolder: workbookId => backend instanceof NativeStorageBackend
-            ? backend
-            : native.nativeWorkbookFolder?.(workbookId) ?? null,
-        folderStorage: dir => {
-            if (typeof native.nativeFolder !== 'function') throw new Error('the storage keeps no native workbook folders');
-            return createRuntimeStorage(native.nativeFolder(dir), attachments);
-        },
-        attachmentsChanged: workbookId => attachments.changed(workbookId),
-    };
 }
 
 /// The commands of the storage writer of the runtime over the module (`StorageWriter` of

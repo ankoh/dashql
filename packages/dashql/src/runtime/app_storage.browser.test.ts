@@ -4,11 +4,13 @@ import { createRuntime } from './runtime.js';
 import { TASK_UPDATE_SCHEDULER } from './store/update_scheduler.js';
 
 import { TestLogger } from '../platform/testing/test_logger.js';
-import { CompositeStorageBackend } from '../platform/storage/composite_storage_backend.js';
+import { AppStorage } from '../platform/storage/app_storage.js';
 import { NativeStorageBackend } from '../platform/storage/native_storage_backend.js';
-import { OPFSStorageBackend } from '../platform/storage/opfs_storage_backend.js';
+import { OPFSWorkbookFiles } from '../platform/storage/opfs_workbook_files.js';
+import { OPFSWorkbookTree } from '../platform/storage/opfs_workbook_tree.js';
 import { StorageBackendType } from '../platform/storage/storage_backend.js';
-import { WorkbookTestRegistry, TEST_WORKBOOK_ID, testWorkbook } from '../platform/testing/workbook_test_backend.js';
+import { TestAppStorage } from '../platform/testing/test_app_storage.js';
+import { TEST_WORKBOOK_ID, testWorkbook } from '../platform/testing/workbook_test_backend.js';
 import { fsStore, makeFsMock, resetFsStore } from '../platform/testing/test_fs_mock.js';
 import { getOPFSRoot } from '../platform/opfs_root.js';
 import { OPFSDirectoryMock } from '../platform/testing/opfs_mock.js';
@@ -16,7 +18,7 @@ import { NATIVE_FILE_SYSTEM } from '../platform/native_fs.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
-/// The core that the backends ask about the names of attachments and the changes of the workbook tree
+/// The core that the storage asks about the names of attachments and the changes of the workbook tree
 let dql: core.DashQL;
 beforeAll(async () => { dql = await core.DashQL.create({ wasmBinary: await DASHQL_PRECOMPILED }); });
 
@@ -26,7 +28,7 @@ const electron = globalThis as { dashqlHost?: unknown };
 const OTHER_WORKBOOK_ID = '22222222-3333-4444-8555-666666666666';
 
 /// Run a runtime over a storage of the test
-async function withRuntime(storage: CompositeStorageBackend, run: (runtime: ReturnType<typeof createRuntime>) => Promise<void>): Promise<void> {
+async function withRuntime(storage: AppStorage, run: (runtime: ReturnType<typeof createRuntime>) => Promise<void>): Promise<void> {
     const runtime = createRuntime({ logger: new TestLogger(), scheduler: TASK_UPDATE_SCHEDULER, core: dql, storage });
     try {
         await run(runtime);
@@ -35,104 +37,106 @@ async function withRuntime(storage: CompositeStorageBackend, run: (runtime: Retu
     }
 }
 
-describe('CompositeStorageBackend V2 flat routing', () => {
-    let registry: WorkbookTestRegistry;
-    let backend: CompositeStorageBackend;
+describe('AppStorage with native workbook folders', () => {
+    let backend: TestAppStorage;
+    /// The files of the workbooks in the origin private file system, of a native workbook the mirror of its attachments
+    let opfs: OPFSWorkbookFiles;
 
     beforeEach(async () => {
         resetFsStore();
         electron.dashqlHost = { fs: makeFsMock() };
-        registry = new WorkbookTestRegistry(dql);
-        backend = new CompositeStorageBackend(dql, registry, new TestLogger());
+        backend = new TestAppStorage(dql);
+        opfs = new OPFSWorkbookFiles(dql, new OPFSDirectoryMock('', backend.opfsFiles, backend.opfsDirs) as unknown as FileSystemDirectoryHandle);
         await backend.initialize();
     });
 
     afterEach(() => {
+        vi.restoreAllMocks();
         delete electron.dashqlHost;
     });
 
-    it('routes unknown and OPFS workbooks to the registry backend', async () => {
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+    it('keeps unknown workbooks in the origin private file system', async () => {
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
         expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '01_query.sql', sql: 'SELECT 1' }]);
-        expect(registry.manifest).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.OPFS }]);
+        expect(await backend.listWorkbooks()).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.OPFS }]);
         expect(fsStore.files.size).toBe(0);
     });
 
     it('mirrors native attachment bytes into the OPFS UUID namespace before returning a workbook', async () => {
-        const opfs = new OPFSStorageBackend(dql);
-        const composite = new CompositeStorageBackend(dql, opfs, new TestLogger());
-        await composite.initialize();
+        const root = await getOPFSRoot();
+        const opfs = new OPFSWorkbookFiles(dql, root);
+        const pageStorage = new AppStorage(dql, root, new TestLogger());
+        await pageStorage.initialize();
         const native = new NativeStorageBackend('/tmp/native-attachments', NATIVE_FILE_SYSTEM, dql);
         const bytes = new Uint8Array([0, 128, 255, 10]);
-        await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await native.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveDataFile(TEST_WORKBOOK_ID, 'data.parquet', bytes);
         try {
-            await composite.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.getDir() });
-            await composite.loadWorkbook(TEST_WORKBOOK_ID);
+            await pageStorage.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.dir });
+            await pageStorage.loadWorkbook(TEST_WORKBOOK_ID);
             await expect(opfs.loadDataFile(TEST_WORKBOOK_ID, 'data.parquet')).resolves.toEqual(bytes);
-            const root = await getOPFSRoot();
             const workbooks = await root.getDirectoryHandle('workbooks');
             const workbook = await workbooks.getDirectoryHandle(TEST_WORKBOOK_ID);
             const attachments = await workbook.getDirectoryHandle('attachments');
             const file = await attachments.getFileHandle('data.parquet');
             expect(new Uint8Array(await (await file.getFile()).arrayBuffer())).toEqual(bytes);
         } finally {
-            await opfs.deleteWorkbook(TEST_WORKBOOK_ID);
+            await pageStorage.deleteWorkbook(TEST_WORKBOOK_ID);
         }
     });
 
     it('refreshes the complete native attachment mirror and removes stale files without native writes', async () => {
         const native = new NativeStorageBackend('/tmp/native-refresh', NATIVE_FILE_SYSTEM, dql);
-        await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await native.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveDataFile(TEST_WORKBOOK_ID, 'first.parquet', new Uint8Array([1]));
         await native.saveDataFile(TEST_WORKBOOK_ID, 'second.parquet', new Uint8Array([2]));
-        await registry.saveDataFile(TEST_WORKBOOK_ID, 'first.parquet', new Uint8Array([0]));
-        await registry.saveDataFile(TEST_WORKBOOK_ID, 'stale.parquet', new Uint8Array([3]));
-        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.getDir() });
+        await opfs.saveDataFile(TEST_WORKBOOK_ID, 'first.parquet', new Uint8Array([0]));
+        await opfs.saveDataFile(TEST_WORKBOOK_ID, 'stale.parquet', new Uint8Array([3]));
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.dir });
         const before = { files: new Map(fsStore.files), bytes: new Map(fsStore.binFiles), dirs: new Set(fsStore.dirs), mtimes: new Map(fsStore.mtimes) };
         await backend.loadWorkbook(TEST_WORKBOOK_ID);
-        expect((await registry.listDataFiles(TEST_WORKBOOK_ID)).map(({ name, sizeBytes }) => ({ name, sizeBytes }))).toEqual([{ name: 'first.parquet', sizeBytes: 1 }, { name: 'second.parquet', sizeBytes: 1 }]);
-        expect(await registry.loadDataFile(TEST_WORKBOOK_ID, 'first.parquet')).toEqual(new Uint8Array([1]));
-        expect(await registry.loadDataFile(TEST_WORKBOOK_ID, 'second.parquet')).toEqual(new Uint8Array([2]));
+        expect((await opfs.listDataFiles(TEST_WORKBOOK_ID)).map(({ name, sizeBytes }) => ({ name, sizeBytes }))).toEqual([{ name: 'first.parquet', sizeBytes: 1 }, { name: 'second.parquet', sizeBytes: 1 }]);
+        expect(await opfs.loadDataFile(TEST_WORKBOOK_ID, 'first.parquet')).toEqual(new Uint8Array([1]));
+        expect(await opfs.loadDataFile(TEST_WORKBOOK_ID, 'second.parquet')).toEqual(new Uint8Array([2]));
         expect({ files: fsStore.files, bytes: fsStore.binFiles, dirs: fsStore.dirs, mtimes: fsStore.mtimes }).toEqual(before);
         await native.deleteDataFile(TEST_WORKBOOK_ID, 'first.parquet');
         await native.deleteDataFile(TEST_WORKBOOK_ID, 'second.parquet');
         await backend.loadWorkbook(TEST_WORKBOOK_ID);
-        expect(await registry.listDataFiles(TEST_WORKBOOK_ID)).toEqual([]);
+        expect(await opfs.listDataFiles(TEST_WORKBOOK_ID)).toEqual([]);
     });
 
     it('copies only the native attachments that changed since they were mirrored', async () => {
         const native = new NativeStorageBackend('/tmp/native-unchanged', NATIVE_FILE_SYSTEM, dql);
-        await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await native.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveDataFile(TEST_WORKBOOK_ID, 'first.parquet', new Uint8Array([1]));
         await native.saveDataFile(TEST_WORKBOOK_ID, 'second.parquet', new Uint8Array([2]));
-        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.getDir() });
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.dir });
         await backend.loadWorkbook(TEST_WORKBOOK_ID);
-        const copies = vi.spyOn(registry, 'saveDataFile');
+        const copies = vi.spyOn(OPFSWorkbookFiles.prototype, 'saveDataFile');
         await backend.loadWorkbook(TEST_WORKBOOK_ID);
         expect(copies).not.toHaveBeenCalled();
         await native.saveDataFile(TEST_WORKBOOK_ID, 'second.parquet', new Uint8Array([3]));
         await backend.loadWorkbook(TEST_WORKBOOK_ID);
         expect(copies.mock.calls.map(call => call[1])).toEqual(['second.parquet']);
-        expect(await registry.loadDataFile(TEST_WORKBOOK_ID, 'second.parquet')).toEqual(new Uint8Array([3]));
+        expect(await opfs.loadDataFile(TEST_WORKBOOK_ID, 'second.parquet')).toEqual(new Uint8Array([3]));
     });
 
-    it('mirrors native attachment saves through the composite backend', async () => {
+    it('mirrors native attachment saves through the storage', async () => {
         await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: '/tmp/native-save' });
         const bytes = new Uint8Array([0, 255]);
         await backend.saveDataFile(TEST_WORKBOOK_ID, 'saved.parquet', bytes);
-        await expect(registry.loadDataFile(TEST_WORKBOOK_ID, 'saved.parquet')).resolves.toEqual(bytes);
+        await expect(opfs.loadDataFile(TEST_WORKBOOK_ID, 'saved.parquet')).resolves.toEqual(bytes);
         expect(await backend.loadDataFile(TEST_WORKBOOK_ID, 'saved.parquet')).toEqual(bytes);
     });
 
-    it('mirrors native attachment deletes through the composite backend', async () => {
+    it('mirrors native attachment deletes through the storage', async () => {
         const native = new NativeStorageBackend('/tmp/native-delete', NATIVE_FILE_SYSTEM, dql);
         await native.saveDataFile(TEST_WORKBOOK_ID, 'deleted.parquet', new Uint8Array([1]));
-        await registry.saveDataFile(TEST_WORKBOOK_ID, 'deleted.parquet', new Uint8Array([1]));
-        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.getDir() });
+        await opfs.saveDataFile(TEST_WORKBOOK_ID, 'deleted.parquet', new Uint8Array([1]));
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.dir });
         await backend.deleteDataFile(TEST_WORKBOOK_ID, 'deleted.parquet');
-        expect(await registry.listDataFiles(TEST_WORKBOOK_ID)).toEqual([]);
+        expect(await opfs.listDataFiles(TEST_WORKBOOK_ID)).toEqual([]);
         expect(await native.listDataFiles(TEST_WORKBOOK_ID)).toEqual([]);
     });
 
@@ -140,39 +144,39 @@ describe('CompositeStorageBackend V2 flat routing', () => {
         const native = new NativeStorageBackend('/tmp/native-rename', NATIVE_FILE_SYSTEM, dql);
         const bytes = new Uint8Array([128, 255]);
         await native.saveDataFile(TEST_WORKBOOK_ID, 'old.parquet', bytes);
-        await registry.saveDataFile(TEST_WORKBOOK_ID, 'new.parquet', new Uint8Array([0]));
-        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.getDir() });
+        await opfs.saveDataFile(TEST_WORKBOOK_ID, 'new.parquet', new Uint8Array([0]));
+        await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: native.dir });
         await backend.renameDataFile(TEST_WORKBOOK_ID, 'old.parquet', 'new.parquet');
-        await expect(registry.loadDataFile(TEST_WORKBOOK_ID, 'new.parquet')).resolves.toEqual(bytes);
-        expect((await registry.listDataFiles(TEST_WORKBOOK_ID)).map(({ name, sizeBytes }) => ({ name, sizeBytes }))).toEqual([{ name: 'new.parquet', sizeBytes: 2 }]);
+        await expect(opfs.loadDataFile(TEST_WORKBOOK_ID, 'new.parquet')).resolves.toEqual(bytes);
+        expect((await opfs.listDataFiles(TEST_WORKBOOK_ID)).map(({ name, sizeBytes }) => ({ name, sizeBytes }))).toEqual([{ name: 'new.parquet', sizeBytes: 2 }]);
         expect((await native.listDataFiles(TEST_WORKBOOK_ID)).map(({ name, sizeBytes }) => ({ name, sizeBytes }))).toEqual([{ name: 'new.parquet', sizeBytes: 2 }]);
     });
 
     it('routes flat CRUD to a registered native directory and preserves files on unregister', async () => {
         const dir = '/tmp/native-v2';
         await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir });
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
         await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
         await backend.renameScript(TEST_WORKBOOK_ID, '01_query.sql', '02_renamed.sql');
         expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '02_renamed.sql', sql: 'SELECT 1' }]);
         expect(fsStore.files.get(`${dir}/scripts/02_renamed.sql`)).toBe('SELECT 1');
         const before = new Map(fsStore.files);
         await backend.deleteWorkbook(TEST_WORKBOOK_ID);
-        expect(registry.manifest).toEqual([]);
+        expect(await backend.listWorkbooks()).toEqual([]);
         expect(fsStore.files).toEqual(before);
     });
 
-    it('keeps the workbook order in step with the registry', async () => {
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
-        await backend.saveWorkbookManifest(OTHER_WORKBOOK_ID, testWorkbook({ workbookId: OTHER_WORKBOOK_ID }));
+    it('keeps the workbook order in step with the stored tree', async () => {
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveWorkbook(OTHER_WORKBOOK_ID, testWorkbook({ workbookId: OTHER_WORKBOOK_ID }));
         await backend.moveWorkbook(OTHER_WORKBOOK_ID, [], 0);
         expect(backend.getWorkbookOrder()).toEqual([OTHER_WORKBOOK_ID, TEST_WORKBOOK_ID]);
-        expect(registry.manifest.map(entry => entry.path)).toEqual([OTHER_WORKBOOK_ID, TEST_WORKBOOK_ID]);
+        expect((await backend.listWorkbooks()).map(entry => entry.path)).toEqual([OTHER_WORKBOOK_ID, TEST_WORKBOOK_ID]);
     });
 
     it('mirrors the folders of the workbook tree', async () => {
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
-        await backend.saveWorkbookManifest(OTHER_WORKBOOK_ID, testWorkbook({ workbookId: OTHER_WORKBOOK_ID }));
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveWorkbook(OTHER_WORKBOOK_ID, testWorkbook({ workbookId: OTHER_WORKBOOK_ID }));
         await backend.createFolder(['clients']);
         await backend.createFolder(['clients', 'acme']);
         await backend.moveWorkbook(TEST_WORKBOOK_ID, ['clients', 'acme'], 0);
@@ -188,15 +192,16 @@ describe('CompositeStorageBackend V2 flat routing', () => {
     });
 
     it('keeps the tree of a change that starts while the stored tree is read', async () => {
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
-        await backend.saveWorkbookManifest(OTHER_WORKBOOK_ID, testWorkbook({ workbookId: OTHER_WORKBOOK_ID }));
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveWorkbook(OTHER_WORKBOOK_ID, testWorkbook({ workbookId: OTHER_WORKBOOK_ID }));
         expect(backend.getWorkbookOrder()).toEqual([TEST_WORKBOOK_ID, OTHER_WORKBOOK_ID]);
 
         // The read after the first move takes the stored tree and returns it once the second move began
         let releaseRead = () => {};
         const read = new Promise<void>(resolve => { releaseRead = resolve; });
-        const load = vi.spyOn(registry, 'loadWorkbookTree').mockImplementationOnce(async () => {
-            const stored = structuredClone(registry.tree);
+        const loadTree = OPFSWorkbookTree.prototype.load;
+        const load = vi.spyOn(OPFSWorkbookTree.prototype, 'load').mockImplementationOnce(async function (this: OPFSWorkbookTree) {
+            const stored = await loadTree.call(this);
             await read;
             return stored;
         });
@@ -205,10 +210,10 @@ describe('CompositeStorageBackend V2 flat routing', () => {
 
         let releaseWrite = () => {};
         const write = new Promise<void>(resolve => { releaseWrite = resolve; });
-        const move = registry.moveWorkbook.bind(registry);
-        vi.spyOn(registry, 'moveWorkbook').mockImplementationOnce(async (...args) => {
+        const change = OPFSWorkbookTree.prototype.change;
+        vi.spyOn(OPFSWorkbookTree.prototype, 'change').mockImplementationOnce(async function (this: OPFSWorkbookTree, ...args) {
             await write;
-            await move(...args);
+            await change.apply(this, args);
         });
         const second = backend.moveWorkbook(TEST_WORKBOOK_ID, [], 0);
         expect(backend.getWorkbookOrder()).toEqual([TEST_WORKBOOK_ID, OTHER_WORKBOOK_ID]);
@@ -223,7 +228,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
     });
 
     it('settles a change of the tree like its write, also when the stored tree can not be read', async () => {
-        const load = vi.spyOn(registry, 'loadWorkbookTree');
+        const load = vi.spyOn(OPFSWorkbookTree.prototype, 'load');
         load.mockRejectedValueOnce(new Error('read failed'));
         await expect(backend.createFolder(['clients'])).resolves.toBeUndefined();
         expect(backend.getWorkbookTree().folders).toEqual([]);
@@ -237,7 +242,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
         const dir = '/tmp/nested';
         await backend.createFolder(['clients']);
         await backend.upsertWorkbookEntry({ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir }, ['clients']);
-        const fresh = new CompositeStorageBackend(dql, registry, new TestLogger());
+        const fresh = new TestAppStorage(dql, new TestLogger(), backend.opfsFiles, backend.opfsDirs);
         await fresh.initialize();
         expect(fresh.getWorkbookLocation(TEST_WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: dir });
         expect(fresh.getWorkbookTree().folders[0].workbooks).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir }]);
@@ -245,7 +250,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
 
     it('relocates an OPFS workbook into a native directory', async () => {
         const dir = '/tmp/relocated';
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
         await withRuntime(backend, async runtime => {
             await runtime.relocateWorkbook(TEST_WORKBOOK_ID, dir);
@@ -254,71 +259,63 @@ describe('CompositeStorageBackend V2 flat routing', () => {
 
         expect(fsStore.files.get(`${dir}/scripts/01_query.sql`)).toBe('SELECT 1');
         expect(JSON.parse(fsStore.files.get(`${dir}/dashql-workbook.json`)!)).toMatchObject({ workbookId: TEST_WORKBOOK_ID, scripts: [{ name: '01_query.sql' }] });
-        expect(registry.manifest).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir }]);
-        expect(registry.scripts.has(TEST_WORKBOOK_ID)).toBe(false);
+        expect(await backend.listWorkbooks()).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir }]);
+        expect(backend.scripts.has(TEST_WORKBOOK_ID)).toBe(false);
         expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '01_query.sql', sql: 'SELECT 1' }]);
     });
 
     it('keeps the results of a workbook that moves to a native folder in the origin private file system', async () => {
         const dir = '/tmp/relocated-results';
-        const files = new Map<string, string | ArrayBuffer>();
-        const dirs = new Set<string>();
-        const opfs = new OPFSStorageBackend(dql, async () => new OPFSDirectoryMock('', files, dirs) as unknown as FileSystemDirectoryHandle);
-        const composite = new CompositeStorageBackend(dql, opfs, new TestLogger());
-        await composite.initialize();
-        await composite.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
-        await composite.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
-        await composite.saveDataFile(TEST_WORKBOOK_ID, 'a.parquet', new Uint8Array([1, 2, 3]));
+        const files = backend.opfsFiles;
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
+        await backend.saveDataFile(TEST_WORKBOOK_ID, 'a.parquet', new Uint8Array([1, 2, 3]));
         const result = `workbooks/${TEST_WORKBOOK_ID}/results/01_query.${'0'.repeat(64)}.${'0'.repeat(20)}.parquet`;
-        dirs.add(`workbooks/${TEST_WORKBOOK_ID}/results`);
+        backend.opfsDirs.add(`workbooks/${TEST_WORKBOOK_ID}/results`);
         files.set(result, 'parquet');
 
-        await withRuntime(composite, runtime => runtime.relocateWorkbook(TEST_WORKBOOK_ID, dir));
+        await withRuntime(backend, runtime => runtime.relocateWorkbook(TEST_WORKBOOK_ID, dir));
 
         expect(fsStore.files.get(`${dir}/scripts/01_query.sql`)).toBe('SELECT 1');
         // The workbook file, the scripts and the attachments left the origin private file system, the results stay
         expect([...files.keys()].filter(path => path.startsWith(`workbooks/${TEST_WORKBOOK_ID}/`))).toEqual([result]);
-        expect(composite.getWorkbookLocation(TEST_WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: dir });
+        expect(backend.getWorkbookLocation(TEST_WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: dir });
     });
 
     it('keeps the results of an OPFS workbook that a native folder replaces', async () => {
         const dir = '/tmp/selected-results';
         const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, dql);
         await native.initialize();
-        await native.saveWorkbookManifest(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
+        await native.saveWorkbook(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
         await native.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 2');
-        const files = new Map<string, string | ArrayBuffer>();
-        const dirs = new Set<string>();
-        const opfs = new OPFSStorageBackend(dql, async () => new OPFSDirectoryMock('', files, dirs) as unknown as FileSystemDirectoryHandle);
-        const composite = new CompositeStorageBackend(dql, opfs, new TestLogger());
-        await composite.initialize();
-        await composite.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
-        await composite.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
+        const files = backend.opfsFiles;
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
         const result = `workbooks/${TEST_WORKBOOK_ID}/results/01_query.${'0'.repeat(64)}.${'0'.repeat(20)}.parquet`;
-        dirs.add(`workbooks/${TEST_WORKBOOK_ID}/results`);
+        backend.opfsDirs.add(`workbooks/${TEST_WORKBOOK_ID}/results`);
         files.set(result, 'parquet');
 
-        await composite.registerNativeWorkbook(dir, TEST_WORKBOOK_ID);
+        await backend.registerNativeWorkbook(dir, TEST_WORKBOOK_ID);
 
         // The files of the old workbook left the origin private file system, the results stay, their keys tell whether
         // they fit the scripts of the folder
         expect([...files.keys()].filter(path => path.startsWith(`workbooks/${TEST_WORKBOOK_ID}/`))).toEqual([result]);
-        expect(await composite.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '01_query.sql', sql: 'SELECT 2' }]);
+        expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '01_query.sql', sql: 'SELECT 2' }]);
     });
 
     it('registers a native folder in place of an OPFS workbook and drops the files of the old one', async () => {
         const dir = '/tmp/selected';
         const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, dql);
         await native.initialize();
-        await native.saveWorkbookManifest(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
+        await native.saveWorkbook(TEST_WORKBOOK_ID, { ...testWorkbook(), storageType: StorageBackendType.Native, nativePath: dir });
         await native.saveScript(TEST_WORKBOOK_ID, '02_native.sql', 'SELECT 2');
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
 
         await backend.registerNativeWorkbook(dir, TEST_WORKBOOK_ID);
 
-        expect(registry.manifest).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir }]);
-        expect(registry.scripts.has(TEST_WORKBOOK_ID)).toBe(false);
+        expect(await backend.listWorkbooks()).toEqual([{ path: TEST_WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: dir }]);
+        expect(backend.scripts.has(TEST_WORKBOOK_ID)).toBe(false);
         expect(backend.getWorkbookLocation(TEST_WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: dir });
         expect(await backend.loadScripts(TEST_WORKBOOK_ID)).toEqual([{ name: '02_native.sql', sql: 'SELECT 2' }]);
     });
@@ -348,7 +345,7 @@ describe('CompositeStorageBackend V2 flat routing', () => {
         const dir = '/tmp/folder';
         const native = new NativeStorageBackend(dir, NATIVE_FILE_SYSTEM, dql);
         await native.initialize();
-        await native.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await native.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await native.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
         await native.saveDataFile(TEST_WORKBOOK_ID, 'payload.parquet', new Uint8Array([1, 2, 3]));
 
@@ -362,6 +359,6 @@ describe('CompositeStorageBackend V2 flat routing', () => {
         expect(await missing.readText('dashql-workbook.json')).toBeNull();
         expect(fsStore.dirs.has('/tmp/missing')).toBe(false);
         // Nothing is registered by reading
-        expect(registry.manifest).toEqual([]);
+        expect(await backend.listWorkbooks()).toEqual([]);
     });
 });

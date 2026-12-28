@@ -8,7 +8,7 @@ import type { HttpClient } from '../../platform/http_client.js';
 import type { WorkbookResultFiles } from '../../platform/workbook/workbook_result_files.js';
 import { createRuntime, type Runtime, type RuntimeOptions } from '../runtime.js';
 import { TASK_UPDATE_SCHEDULER } from '../store/update_scheduler.js';
-import type { StorageBackend, WorkbookData } from '../../platform/storage/storage_backend.js';
+import type { WorkbookData } from '../../platform/storage/storage_backend.js';
 import type { ScriptDataMap, WorkbookScripts } from '../../platform/workbook/workbook_scripts.js';
 import { TestLogger } from '../../platform/testing/test_logger.js';
 import { WorkbookTestBackend } from '../../platform/testing/workbook_test_backend.js';
@@ -26,7 +26,7 @@ export function testCore(): Promise<dashql.DashQL> {
 
 export interface TestRuntimeOptions {
     /// Where the workbooks and connections are kept, a backend in memory by default, null for a runtime without storage
-    storage?: StorageBackend | null;
+    storage?: dashql.RuntimeStorage | null;
     /// The network, none by default
     http?: HttpClient;
     /// The database of the computations, none by default
@@ -87,7 +87,7 @@ export function testRuntime(dql: dashql.DashQL): Runtime {
 }
 
 /// A runtime of the module of a test with the core of the tests and a storage in memory, its catalog loader stopped
-export function testStorageRuntime(dql: dashql.DashQL, storage: StorageBackend = new WorkbookTestBackend(), logger = new TestLogger()): Runtime {
+export function testStorageRuntime(dql: dashql.DashQL, storage: dashql.RuntimeStorage = new WorkbookTestBackend(), logger = new TestLogger()): Runtime {
     return createRuntime({ logger, scheduler: TASK_UPDATE_SCHEDULER, core: dql, storage, catalogLoader: false });
 }
 
@@ -98,7 +98,7 @@ export type StoredTestScript = [fileName: string, text: string, connectionId: st
 /// params. Returns the id of the workbook.
 async function storeTestWorkbook(
     runtime: Runtime,
-    storage: StorageBackend,
+    storage: dashql.RuntimeStorage,
     scripts: readonly StoredTestScript[],
     options: { workbookId?: string; name?: string; pendingConnectionId?: string } = {},
 ): Promise<string> {
@@ -119,7 +119,7 @@ async function storeTestWorkbook(
         attachments: [],
         metadata: {},
     } as WorkbookData;
-    await storage.saveWorkbookManifest(workbookId, workbook);
+    await storage.saveWorkbook(workbookId, workbook);
     for (const [name, text] of scripts) await storage.saveScript(workbookId, name, text);
     return workbookId;
 }
@@ -129,7 +129,7 @@ async function storeTestWorkbook(
 /// store.
 export async function restoreTestWorkbook(
     runtime: Runtime,
-    storage: StorageBackend,
+    storage: dashql.RuntimeStorage,
     scripts: readonly StoredTestScript[],
     options: { workbookId?: string; name?: string; pendingConnectionId?: string } = {},
 ): Promise<WorkbookScripts> {

@@ -10,11 +10,11 @@ import type { Logger } from '@akohn/dashql/platform/logger/logger';
 import { MemoryRouter } from 'react-router-dom';
 import { LoggerProvider, useLogger } from '../../host/logger_provider.js';
 import { DashQLCoreProvider } from '../../host/core_provider.js';
-import { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
 import { NativeStorageBackend } from '@akohn/dashql/platform/storage/native_storage_backend';
-import { WorkbookTestBackend, WorkbookTestRegistry, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
-import { STORAGE_WORKBOOK_FILE, StorageBackendType, type StorageBackend, type WorkbookData } from '@akohn/dashql/platform/storage/storage_backend';
-import { StorageProvider } from '../../storage/storage_provider.js';
+import { WorkbookTestBackend, testWorkbook } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { STORAGE_WORKBOOK_FILE, StorageBackendType, type WorkbookData } from '@akohn/dashql/platform/storage/storage_backend';
+import { StorageProvider, type StorageBackend } from '../../storage/storage_provider.js';
 import type { StorageCommands } from '@akohn/dashql/runtime/runtime_storage';
 import { fsStore, makeFsMock, resetFsStore } from '@akohn/dashql/platform/testing/test_fs_mock';
 import { WorkbookImportProvider, importConflictOf, useWorkbookImport, type ConflictChoice, type WorkbookImportOptions } from './workbook_import_provider.js';
@@ -45,8 +45,8 @@ const NATIVE_DIR = '/Users/me/workbook';
 
 const CENTERED = { presentation: { mode: 'centered' as const } };
 
-/// A registry whose writes can fail
-class Registry extends WorkbookTestRegistry {
+/// A storage of the app whose writes can fail
+class FailingStorage extends TestAppStorage {
     failScriptWrites = false;
     /// The loads of workbook files that succeed before the loads fail, unlimited if null
     loadsBeforeFailure: number | null = null;
@@ -125,8 +125,7 @@ describe('WorkbookImportProvider', () => {
     let container: HTMLDivElement;
     let root: Root;
     let api: Api;
-    let registry: Registry;
-    let composite: CompositeStorageBackend;
+    let storage: FailingStorage;
     let reload: ReturnType<typeof vi.fn<() => void>>;
     let cancelQuery: ReturnType<typeof vi.fn<(queryId: number) => Promise<void>>>;
 
@@ -136,10 +135,9 @@ describe('WorkbookImportProvider', () => {
         root = createRoot(container);
         reload = vi.fn<() => void>();
         cancelQuery = vi.fn(async () => { });
-        registry = new Registry(dql);
         resetFsStore();
-        composite = new CompositeStorageBackend(dql, registry, { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as Logger);
-        await composite.initialize();
+        storage = new FailingStorage(dql, { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } as unknown as Logger);
+        await storage.initialize();
     });
     afterEach(() => {
         act(() => root.unmount());
@@ -148,7 +146,7 @@ describe('WorkbookImportProvider', () => {
         delete globalThis.dashqlHost;
     });
 
-    async function renderProvider(backend: StorageBackend = composite) {
+    async function renderProvider(backend: StorageBackend = storage) {
         const executor = { execute: vi.fn(), cancel: cancelQuery, watchProfile: () => () => { } };
         await act(async () => {
             root.render(
@@ -171,7 +169,7 @@ describe('WorkbookImportProvider', () => {
     /// Import a test workbook, asking what the import provider asks
     const importBundle = (bundle: TestBundle, options: WorkbookImportOptions) => api.importer.importWorkbook(sourceOf(bundle), options);
     /// Import a native folder
-    const importNative = (dir: string) => api.importer.importWorkbook({ folder: composite.importFolder(dir) }, CENTERED);
+    const importNative = (dir: string) => api.importer.importWorkbook({ folder: storage.importFolder(dir) }, CENTERED);
     /// Import a test workbook with a choice made before, e.g. on the card of a shared workbook
     const importWithChoice = async (bundle: TestBundle, choice: ConflictChoice): Promise<string | null> => {
         const prepared = await api.importer.prepareImport(await api.importer.readImport(sourceOf(bundle)));
@@ -186,18 +184,18 @@ describe('WorkbookImportProvider', () => {
 
     /// A workbook that is registered already
     async function registerWorkbook(sql = 'select old'): Promise<void> {
-        await composite.saveWorkbookManifest(WORKBOOK_ID, testWorkbook({
+        await storage.saveWorkbook(WORKBOOK_ID, testWorkbook({
             workbookId: WORKBOOK_ID,
             name: 'Existing',
             connections: [{ connectionId: HYPER_ID, params: HYPER_PARAMS }],
             scripts: [{ name: 'query.sql', connectionId: HYPER_ID }],
         }));
-        await composite.saveScript(WORKBOOK_ID, 'query.sql', sql);
+        await storage.saveScript(WORKBOOK_ID, 'query.sql', sql);
     }
 
     /// The connections of the app when a connection of the workbook may be one of them
     function knowTrinoConnection() {
-        registry.connections = [{ id: KNOWN_TRINO_ID, params: TRINO_PARAMS, name: 'Production' } as never];
+        storage.connections = [{ id: KNOWN_TRINO_ID, params: TRINO_PARAMS, name: 'Production' } as never];
     }
     const trinoSession = () => bundleOf({
         connections: [{ connectionId: TRINO_ID, params: TRINO_PARAMS }],
@@ -228,7 +226,7 @@ describe('WorkbookImportProvider', () => {
             await act(async () => { id = await importBundle(bundleOf(), CENTERED); });
             expect(id).toBe(WORKBOOK_ID);
             expect(reload).not.toHaveBeenCalled();
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
             await vi.waitFor(() => {
                 expect(api.workbooks.has(WORKBOOK_ID)).toBe(true);
                 expect(api.connections.has(HYPER_ID)).toBe(true);
@@ -249,7 +247,7 @@ describe('WorkbookImportProvider', () => {
             });
             await vi.waitFor(() => expect(api.workbooks.has(OTHER_WORKBOOK_ID)).toBe(true));
             expect(api.connections.has(OTHER_HYPER_ID)).toBe(false);
-            expect(registry.workbooks.get(OTHER_WORKBOOK_ID)?.connections.map(connection => connection.connectionId)).toEqual([HYPER_ID]);
+            expect(storage.workbooks.get(OTHER_WORKBOOK_ID)?.connections.map(connection => connection.connectionId)).toEqual([HYPER_ID]);
         });
 
         it('reloads after the write when asked to', async () => {
@@ -258,28 +256,28 @@ describe('WorkbookImportProvider', () => {
             await act(async () => { id = await importBundle(bundleOf(), { ...CENTERED, reloadAfterSuccess: true }); });
             expect(id).toBe(WORKBOOK_ID);
             expect(reload).toHaveBeenCalledOnce();
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
             // The reload restores the workbook
             expect(api.workbooks.has(WORKBOOK_ID)).toBe(false);
         });
 
         it('does not reload when the write fails', async () => {
             await renderProvider();
-            registry.failScriptWrites = true;
+            storage.failScriptWrites = true;
             await expect(importBundle(bundleOf(), { ...CENTERED, reloadAfterSuccess: true })).rejects.toThrow('disk full');
             expect(reload).not.toHaveBeenCalled();
             // A failed import leaves no workbook behind
-            expect(registry.manifest).toEqual([]);
+            expect(await storage.listWorkbooks()).toEqual([]);
         });
 
         it('removes a workbook again that cannot be restored', async () => {
             await renderProvider();
             // The verification of the write reads the workbook file, the restoration fails after it
-            registry.loadsBeforeFailure = 1;
+            storage.loadsBeforeFailure = 1;
             await expect(importBundle(bundleOf(), CENTERED)).rejects.toThrow();
-            registry.loadsBeforeFailure = null;
-            expect(registry.manifest).toEqual([]);
-            expect(registry.scripts.has(WORKBOOK_ID)).toBe(false);
+            storage.loadsBeforeFailure = null;
+            expect(await storage.listWorkbooks()).toEqual([]);
+            expect(storage.scripts.has(WORKBOOK_ID)).toBe(false);
             expect(api.workbooks.has(WORKBOOK_ID)).toBe(false);
         });
 
@@ -292,7 +290,7 @@ describe('WorkbookImportProvider', () => {
                 workbookId: WORKBOOK_ID,
                 files: expect.stringContaining(HYPER_ID),
             }), 'workbook_import');
-            expect(registry.connectionFiles.size).toBe(0);
+            expect([...storage.opfsFiles.keys()].filter(path => path.startsWith('connections/'))).toEqual([]);
         });
     });
 
@@ -306,11 +304,11 @@ describe('WorkbookImportProvider', () => {
             expect(document.body.textContent).toContain('Imported');
             expect(document.body.textContent).toContain('Use Production');
             // Nothing is written before the user decided
-            expect(registry.manifest).toEqual([]);
+            expect(await storage.listWorkbooks()).toEqual([]);
             await click(buttonWithText('Import'));
             expect(await result).toBe(WORKBOOK_ID);
-            expect(registry.workbooks.get(WORKBOOK_ID)?.connections.map(connection => connection.connectionId)).toEqual([KNOWN_TRINO_ID]);
-            expect(registry.workbooks.get(WORKBOOK_ID)?.scripts).toEqual([{ name: 'query.sql', connectionId: KNOWN_TRINO_ID }]);
+            expect(storage.workbooks.get(WORKBOOK_ID)?.connections.map(connection => connection.connectionId)).toEqual([KNOWN_TRINO_ID]);
+            expect(storage.workbooks.get(WORKBOOK_ID)?.scripts).toEqual([{ name: 'query.sql', connectionId: KNOWN_TRINO_ID }]);
             await vi.waitFor(() => expect(connectionQuestionIsOpen()).toBe(false));
         });
 
@@ -324,7 +322,7 @@ describe('WorkbookImportProvider', () => {
             await click(separate);
             await click(buttonWithText('Import'));
             expect(await result).toBe(WORKBOOK_ID);
-            expect(registry.workbooks.get(WORKBOOK_ID)?.connections.map(connection => connection.connectionId)).toEqual([TRINO_ID]);
+            expect(storage.workbooks.get(WORKBOOK_ID)?.connections.map(connection => connection.connectionId)).toEqual([TRINO_ID]);
         });
 
         it('cancels the import and writes nothing', async () => {
@@ -335,7 +333,7 @@ describe('WorkbookImportProvider', () => {
             await vi.waitFor(() => expect(connectionQuestionIsOpen()).toBe(true));
             await cancelQuestion();
             expect(await result).toBeNull();
-            expect(registry.manifest).toEqual([]);
+            expect(await storage.listWorkbooks()).toEqual([]);
             expect(reload).not.toHaveBeenCalled();
         });
 
@@ -359,7 +357,7 @@ describe('WorkbookImportProvider', () => {
 
         it('skips a stored connection of an unknown connector like the restoration does', async () => {
             // A tab of an older version may write the former key after the migration
-            registry.connections = [
+            storage.connections = [
                 { id: OTHER_HYPER_ID, params: { sidb: { instanceUrl: 'https://old.example' } }, name: 'Stale' } as never,
                 { id: KNOWN_TRINO_ID, params: TRINO_PARAMS, name: 'Production' } as never,
             ];
@@ -378,13 +376,13 @@ describe('WorkbookImportProvider', () => {
             let prepared: Awaited<ReturnType<Api['importer']['prepareImport']>> = null;
             await act(async () => { prepared = await api.importer.prepareImport(await api.importer.readImport(sourceOf(bundleOf()))); });
             expect(prepared!.conflict).toBeNull();
-            expect(registry.manifest).toEqual([]);
+            expect(await storage.listWorkbooks()).toEqual([]);
             const steps: string[] = [];
             let id: string | null = null;
             await act(async () => { id = await api.importer.commitImport(prepared!, null, { onProgress: progress => steps.push(progress.step) }); });
             expect(id).toBe(WORKBOOK_ID);
             expect(steps.at(-1)).toBe('open');
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
             // A second import of the same id knows the conflict before the user decides
             let again: Awaited<ReturnType<Api['importer']['prepareImport']>> = null;
             await act(async () => { again = await api.importer.prepareImport(await api.importer.readImport(sourceOf(bundleOf()))); });
@@ -394,7 +392,7 @@ describe('WorkbookImportProvider', () => {
 
         it('prefers the live params of a connection over the manifest, writes are debounced', async () => {
             // The manifest still has the old endpoint, only the live connection matches the workbook
-            registry.connections = [{ id: KNOWN_TRINO_ID, params: { trino: { endpoint: 'https://old.example' } }, name: 'Production' } as never];
+            storage.connections = [{ id: KNOWN_TRINO_ID, params: { trino: { endpoint: 'https://old.example' } }, name: 'Production' } as never];
             await renderProvider();
             await act(async () => { await addTestConnection(api.runtime, { connectionId: KNOWN_TRINO_ID, params: TRINO_PARAMS as never }); });
             let result!: Promise<string | null>;
@@ -437,7 +435,7 @@ describe('WorkbookImportProvider', () => {
             const { result } = await askConflict(() => importBundle(bundleOf(), CENTERED));
             await cancelQuestion();
             expect(await result).toBeNull();
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
             expect(reload).not.toHaveBeenCalled();
         });
 
@@ -460,9 +458,9 @@ describe('WorkbookImportProvider', () => {
             await click(byTestId('workbook-import-create-new'));
             const id = await result;
             expect(id).not.toBe(WORKBOOK_ID);
-            expect(registry.workbooks.get(id!)?.name).toBe('Imported (copy)');
-            expect(registry.scripts.get(id!)?.get('query.sql')).toBe('select 1');
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
+            expect(storage.workbooks.get(id!)?.name).toBe('Imported (copy)');
+            expect(storage.scripts.get(id!)?.get('query.sql')).toBe('select 1');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
             expect(reload).not.toHaveBeenCalled();
             await vi.waitFor(() => expect(api.workbooks.has(id!)).toBe(true));
             await vi.waitFor(() => expect(questionIsOpen()).toBe(false));
@@ -473,7 +471,7 @@ describe('WorkbookImportProvider', () => {
             const { result } = await askConflict(() => importBundle(bundleOf(), { ...CENTERED, reloadAfterSuccess: true }));
             await click(byTestId('workbook-import-create-new'));
             const id = await result;
-            expect(registry.workbooks.get(id!)?.name).toBe('Imported (copy)');
+            expect(storage.workbooks.get(id!)?.name).toBe('Imported (copy)');
             expect(reload).toHaveBeenCalledOnce();
         });
 
@@ -482,24 +480,24 @@ describe('WorkbookImportProvider', () => {
             const { result } = await askConflict(() => importBundle(bundleOf(), CENTERED));
             await click(byTestId('workbook-import-replace'));
             expect(await result).toBe(WORKBOOK_ID);
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
-            expect(registry.workbooks.get(WORKBOOK_ID)?.name).toBe('Imported');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
+            expect(storage.workbooks.get(WORKBOOK_ID)?.name).toBe('Imported');
             expect(reload).toHaveBeenCalledOnce();
             // The workbook of the runtime is the replaced version until the app reloads, its writes stay held
             expect(api.writer.isWorkbookHeld(WORKBOOK_ID)).toBe(true);
             // The staged copy is gone again
-            expect(registry.manifest.map(entry => entry.path)).toEqual([WORKBOOK_ID]);
+            expect((await storage.listWorkbooks()).map(entry => entry.path)).toEqual([WORKBOOK_ID]);
         });
 
         it('keeps the workbook and the question when the replacement fails', async () => {
             await renderProvider();
             const error = vi.spyOn(api.logger, 'error');
             const { result } = await askConflict(() => importBundle(bundleOf(), CENTERED));
-            registry.failScriptWrites = true;
+            storage.failScriptWrites = true;
             await click(byTestId('workbook-import-replace'));
             await vi.waitFor(() => expect(error).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ error: expect.stringContaining('disk full') }), 'workbook_import'));
             expect(reload).not.toHaveBeenCalled();
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
             // The user may try again or leave
             await vi.waitFor(() => expect(byTestId('workbook-import-replace')?.disabled).toBe(false));
             await cancelQuestion();
@@ -516,7 +514,7 @@ describe('WorkbookImportProvider', () => {
             expect(questionIsOpen()).toBe(false);
             await cancelQuestion();
             expect(await result).toBeNull();
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
             expect(reload).not.toHaveBeenCalled();
         });
     });
@@ -559,7 +557,7 @@ describe('WorkbookImportProvider', () => {
         });
 
         it('finds a workbook in a folder', async () => {
-            await composite.upsertWorkbookEntry({ path: WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: NATIVE_DIR });
+            await storage.upsertWorkbookEntry({ path: WORKBOOK_ID, storageType: StorageBackendType.Native, nativePath: NATIVE_DIR });
             await renderProvider();
             expect(await findConflict(bundleOf())).toEqual({
                 workbookId: WORKBOOK_ID,
@@ -585,8 +583,8 @@ describe('WorkbookImportProvider', () => {
             let id: string | null = null;
             await act(async () => { id = await importWithChoice(bundleOf(), 'create-new'); });
             expect(id).not.toBe(WORKBOOK_ID);
-            expect(registry.workbooks.get(id!)?.name).toBe('Imported (copy)');
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
+            expect(storage.workbooks.get(id!)?.name).toBe('Imported (copy)');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
         });
 
         it('replaces a registered workbook and reloads', async () => {
@@ -595,17 +593,17 @@ describe('WorkbookImportProvider', () => {
             let id: string | null = null;
             await act(async () => { id = await importWithChoice(bundleOf(), 'replace'); });
             expect(id).toBe(WORKBOOK_ID);
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select 1');
             expect(reload).toHaveBeenCalledOnce();
         });
 
         it('keeps the workbook when the replacement fails', async () => {
             await registerWorkbook();
             await renderProvider();
-            registry.failScriptWrites = true;
+            storage.failScriptWrites = true;
             await expect(importWithChoice(bundleOf(), 'replace')).rejects.toThrow('disk full');
             expect(reload).not.toHaveBeenCalled();
-            expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
+            expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
         });
 
         it('returns null when the connections are cancelled', async () => {
@@ -616,7 +614,7 @@ describe('WorkbookImportProvider', () => {
             await vi.waitFor(() => expect(connectionQuestionIsOpen()).toBe(true));
             await cancelQuestion();
             expect(await result).toBeNull();
-            expect(registry.manifest).toEqual([]);
+            expect(await storage.listWorkbooks()).toEqual([]);
         });
     });
 
@@ -624,7 +622,7 @@ describe('WorkbookImportProvider', () => {
         beforeEach(async () => {
             globalThis.dashqlHost = { fs: makeFsMock(), onFlush: () => () => { } } as unknown as DashQLHostBridge;
             const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
-            await native.saveWorkbookManifest(WORKBOOK_ID, bundleOf({ name: 'From folder' }).workbook);
+            await native.saveWorkbook(WORKBOOK_ID, bundleOf({ name: 'From folder' }).workbook);
             await native.saveScript(WORKBOOK_ID, 'query.sql', 'select folder');
         });
         const folderWorkbook = async () => JSON.parse(fsStore.files.get(`${NATIVE_DIR}/${STORAGE_WORKBOOK_FILE}`) ?? 'null');
@@ -636,7 +634,7 @@ describe('WorkbookImportProvider', () => {
             await act(async () => { id = await importNative(NATIVE_DIR); });
             expect(id).toBe(WORKBOOK_ID);
             expect(reload).toHaveBeenCalledOnce();
-            expect(composite.getWorkbookLocation(WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: NATIVE_DIR });
+            expect(storage.getWorkbookLocation(WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: NATIVE_DIR });
             expect((await folderWorkbook())?.connections).toEqual(before?.connections);
         });
 
@@ -644,20 +642,20 @@ describe('WorkbookImportProvider', () => {
             await renderProvider();
             await expect(importNative('/Users/me/empty')).rejects.toThrow();
             expect(reload).not.toHaveBeenCalled();
-            expect(registry.manifest).toEqual([]);
+            expect(await storage.listWorkbooks()).toEqual([]);
         });
 
         it('writes the consolidated connections into the folder', async () => {
             knowTrinoConnection();
             const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
-            await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
+            await native.saveWorkbook(WORKBOOK_ID, trinoSession().workbook);
             await renderProvider();
             let result!: Promise<string | null>;
             await act(async () => { result = importNative(NATIVE_DIR); });
             await vi.waitFor(() => expect(connectionQuestionIsOpen()).toBe(true));
             await click(buttonWithText('Import'));
             expect(await result).toBe(WORKBOOK_ID);
-            const stored = await composite.loadWorkbook(WORKBOOK_ID);
+            const stored = await storage.loadWorkbook(WORKBOOK_ID);
             expect(stored.connections.map(connection => connection.connectionId)).toEqual([KNOWN_TRINO_ID]);
             expect(stored.scripts).toEqual([{ name: 'query.sql', connectionId: KNOWN_TRINO_ID }]);
             expect(reload).toHaveBeenCalledOnce();
@@ -666,14 +664,14 @@ describe('WorkbookImportProvider', () => {
         it('imports nothing when the connections are cancelled', async () => {
             knowTrinoConnection();
             const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
-            await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
+            await native.saveWorkbook(WORKBOOK_ID, trinoSession().workbook);
             await renderProvider();
             let result!: Promise<string | null>;
             await act(async () => { result = importNative(NATIVE_DIR); });
             await vi.waitFor(() => expect(connectionQuestionIsOpen()).toBe(true));
             await cancelQuestion();
             expect(await result).toBeNull();
-            expect(registry.manifest).toEqual([]);
+            expect(await storage.listWorkbooks()).toEqual([]);
             expect(reload).not.toHaveBeenCalled();
         });
 
@@ -686,7 +684,7 @@ describe('WorkbookImportProvider', () => {
                 expect(document.body.textContent).toContain(`opfs://workbooks/${WORKBOOK_ID}`);
                 await cancelQuestion();
                 expect(await result).toBeNull();
-                expect(registry.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
+                expect(storage.scripts.get(WORKBOOK_ID)?.get('query.sql')).toBe('select old');
             });
 
             it('replaces the workbook with the folder and removes the copy in the app', async () => {
@@ -694,22 +692,22 @@ describe('WorkbookImportProvider', () => {
                 const { result } = await askConflict(() => importNative(NATIVE_DIR));
                 await click(byTestId('workbook-import-replace'));
                 expect(await result).toBe(WORKBOOK_ID);
-                expect(composite.getWorkbookLocation(WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: NATIVE_DIR });
-                expect(registry.scripts.has(WORKBOOK_ID)).toBe(false);
+                expect(storage.getWorkbookLocation(WORKBOOK_ID)).toEqual({ type: StorageBackendType.Native, nativePath: NATIVE_DIR });
+                expect(storage.scripts.has(WORKBOOK_ID)).toBe(false);
                 expect(reload).toHaveBeenCalledOnce();
             });
 
             it('writes the consolidated connections when it replaces the workbook', async () => {
                 knowTrinoConnection();
                 const native = new NativeStorageBackend(NATIVE_DIR, NATIVE_FILE_SYSTEM, dql);
-                await native.saveWorkbookManifest(WORKBOOK_ID, trinoSession().workbook);
+                await native.saveWorkbook(WORKBOOK_ID, trinoSession().workbook);
                 await renderProvider();
                 const { result } = await askConflict(() => importNative(NATIVE_DIR));
                 await click(byTestId('workbook-import-replace'));
                 await vi.waitFor(() => expect(connectionQuestionIsOpen()).toBe(true));
                 await click(buttonWithText('Import'));
                 expect(await result).toBe(WORKBOOK_ID);
-                expect((await composite.loadWorkbook(WORKBOOK_ID)).connections.map(connection => connection.connectionId)).toEqual([KNOWN_TRINO_ID]);
+                expect((await storage.loadWorkbook(WORKBOOK_ID)).connections.map(connection => connection.connectionId)).toEqual([KNOWN_TRINO_ID]);
             });
 
             it('copies the folder into the app for a new workbook and leaves the folder alone', async () => {
@@ -719,21 +717,21 @@ describe('WorkbookImportProvider', () => {
                 await click(byTestId('workbook-import-create-new'));
                 const id = await result;
                 expect(id).not.toBe(WORKBOOK_ID);
-                expect(registry.workbooks.get(id!)?.name).toBe('From folder (copy)');
-                expect(registry.scripts.get(id!)?.get('query.sql')).toBe('select folder');
-                expect(composite.getWorkbookLocation(id!).type).toBe(StorageBackendType.OPFS);
+                expect(storage.workbooks.get(id!)?.name).toBe('From folder (copy)');
+                expect(storage.scripts.get(id!)?.get('query.sql')).toBe('select folder');
+                expect(storage.getWorkbookLocation(id!).type).toBe(StorageBackendType.OPFS);
                 expect(await folderWorkbook()).toEqual(before);
                 expect(reload).toHaveBeenCalledOnce();
             });
         });
     });
 
-    describe('without composite storage', () => {
+    describe('without the storage of the app', () => {
         it('rejects every import', async () => {
             await renderProvider(new WorkbookTestBackend());
-            await expect(importBundle(bundleOf(), CENTERED)).rejects.toThrow('Workbook imports require composite storage');
-            await expect(findConflict(bundleOf())).rejects.toThrow('Workbook imports require composite storage');
-            await expect(importWithChoice(bundleOf(), 'replace')).rejects.toThrow('Workbook imports require composite storage');
+            await expect(importBundle(bundleOf(), CENTERED)).rejects.toThrow('Workbook imports require the storage of the app');
+            await expect(findConflict(bundleOf())).rejects.toThrow('Workbook imports require the storage of the app');
+            await expect(importWithChoice(bundleOf(), 'replace')).rejects.toThrow('Workbook imports require the storage of the app');
         });
     });
 });

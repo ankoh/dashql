@@ -1,7 +1,6 @@
 import * as core from '../../core/index.js';
 import type { Logger } from '../../platform/logger/logger.js';
 import type { RuntimeOptions } from '../runtime.js';
-import type { StorageBackend } from '../../platform/storage/storage_backend.js';
 import type { OAuthFlow } from '../../platform/oauth_flow.js';
 import { TASK_UPDATE_SCHEDULER } from '../store/update_scheduler.js';
 import { WebHttpClient } from '../../platform/web_http_client.js';
@@ -19,7 +18,7 @@ export interface NodePlatformOptions {
     logger: Logger;
     /// Where the workbooks are kept, e.g. a NativeStorageBackend over NODE_FILE_SYSTEM for a workbook folder; none for
     /// a runtime that keeps nothing
-    storage: StorageBackend | null;
+    storage: core.RuntimeStorage | null;
     /// The core, by default the one of the file next to the package
     core?: core.DashQL;
 }

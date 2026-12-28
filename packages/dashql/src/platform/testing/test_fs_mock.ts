@@ -1,6 +1,6 @@
 /// Shared in-memory filesystem backing the Electron filesystem mock used by the storage tests.
 ///
-/// `native_storage_backend.test.ts` and `composite_storage_backend.test.ts` both exercise the *real*
+/// `native_storage_backend.test.ts` and `runtime/app_storage.browser.test.ts` both exercise the *real*
 /// `NativeStorageBackend` against a mocked Electron bridge. Keeping the mock implementation here
 /// ensures both tests model the filesystem consistently. Each test file receives an isolated module
 /// instance, and resets its store in `beforeEach`.

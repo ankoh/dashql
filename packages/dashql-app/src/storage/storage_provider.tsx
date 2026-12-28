@@ -1,6 +1,7 @@
 import * as React from 'react';
-import { type StorageBackend, StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
-import { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
+import type * as core from '@akohn/dashql';
+import { StorageBackendType } from '@akohn/dashql/platform/storage/storage_backend';
+import { AppStorage } from '@akohn/dashql/platform/storage/app_storage';
 import { openPageStorage } from '@akohn/dashql/platform/storage/page_storage';
 import { migrateStorage } from '@akohn/dashql/platform/storage/storage_migration';
 import { importStorageHandoff } from '@akohn/dashql/platform/storage/storage_handoff';
@@ -14,12 +15,17 @@ import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator
 import { APP_SETUP_NOT_STARTED, AppSetupPage } from '../app/app_setup_page.js';
 import { useDashQLCoreSetup } from '../host/core_provider.js';
 
+/// The storage of the runtime with the settings of the app: an `AppStorage`, or the storage of a test
+export type StorageBackend = core.RuntimeStorage
+    & Pick<AppStorage, 'loadAppSettings' | 'saveAppSettings'>
+    & Partial<Pick<AppStorage, 'clearAllStorage'>>;
+
 // Storage context for reading
 export interface StorageReader {
     backend: StorageBackend;
-    /// The backend that routes workbooks between the app storage and native folders.
-    /// Null for a bare backend without per-workbook routing, e.g. an injected test backend.
-    workbookFolders: CompositeStorageBackend | null;
+    /// The storage of the app with its workbook tree and the native workbook folders. Null for a storage without them,
+    /// e.g. the one of a test.
+    workbookFolders: AppStorage | null;
     /// The physical location of a workbook's files (used by the UI for a display path).
     getWorkbookLocation(workbookId: string): WorkbookLocation;
     /// The user-facing workbook order (the order of the workbook tree), as workbook UUIDs. Empty for a
@@ -78,15 +84,14 @@ export const StorageProvider: React.FC<StorageProviderProps> = ({ backend: provi
             }
 
             logger.info("Initializing storage backend", {}, "storage_provider");
-            const composite = await openPageStorage(await setupCore('storage_provider'), logger);
+            const storage = await openPageStorage(await setupCore('storage_provider'), logger);
 
             const initDuration = performance.now() - initStartTime;
             logger.info("Storage backend initialized", {
-                backend: composite.getBackendType(),
                 durationMs: initDuration.toFixed(2)
             }, "storage_provider");
 
-            setBackend(composite);
+            setBackend(storage);
         };
 
         initialization.current = initBackend();
@@ -103,7 +108,7 @@ export const StorageProvider: React.FC<StorageProviderProps> = ({ backend: provi
     const reader = React.useMemo<StorageReader | null>(() => {
         if (!backend) return null;
 
-        const workbookFolders = backend instanceof CompositeStorageBackend ? backend : null;
+        const workbookFolders = backend instanceof AppStorage ? backend : null;
         return {
             backend,
             workbookFolders,
@@ -112,7 +117,7 @@ export const StorageProvider: React.FC<StorageProviderProps> = ({ backend: provi
                     return workbookFolders.getWorkbookLocation(workbookId);
                 }
                 // A bare backend (e.g. an injected test backend) has no per-workbook routing.
-                return { type: backend.getBackendType() === StorageBackendType.Native ? StorageBackendType.Native : StorageBackendType.OPFS };
+                return { type: StorageBackendType.OPFS };
             },
             getWorkbookOrder(): string[] {
                 // A bare backend has no workbook tree; the caller falls back to its own order.
@@ -147,7 +152,7 @@ const NO_SUBSCRIPTION = () => () => {};
 
 /// The workbook tree of the storage, the folders and workbooks of the sidebar: a change of the tree renders again, also
 /// one of another component. Empty for a bare backend without per-workbook routing.
-export function useWorkbookTree(workbookFolders: CompositeStorageBackend | null): WorkbookTreeFolder {
+export function useWorkbookTree(workbookFolders: AppStorage | null): WorkbookTreeFolder {
     const subscribe = React.useMemo(
         () => workbookFolders == null ? NO_SUBSCRIPTION : (listener: () => void) => workbookFolders.subscribeWorkbookTree(listener),
         [workbookFolders],

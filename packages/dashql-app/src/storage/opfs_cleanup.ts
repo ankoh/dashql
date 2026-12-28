@@ -8,7 +8,7 @@ import {
     STORAGE_SHELL_FOLDER,
     StorageBackendType,
 } from '@akohn/dashql/platform/storage/storage_backend';
-import { OPFS_MANIFEST_LOCK, OPFS_WORKBOOK_TREE_LOCK } from '@akohn/dashql/platform/storage/opfs_storage_backend';
+import { OPFS_MANIFEST_LOCK, OPFS_WORKBOOK_TREE_LOCK } from '@akohn/dashql/platform/storage/storage_locks';
 import { type WorkbookEntry, STORAGE_WORKBOOK_TREE_FOLDER, flattenWorkbookTree, readWorkbookTree } from '@akohn/dashql/platform/storage/workbook_tree';
 import type * as core from '@akohn/dashql';
 import {

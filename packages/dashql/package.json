@@ -267,20 +267,15 @@
       "types": "./dist/platform/query/query_progress.d.ts",
       "import": "./dist/platform/query/query_progress.js"
     },
-    "./platform/storage/composite_storage_backend": {
-      "@akohn/source": "./src/platform/storage/composite_storage_backend.ts",
-      "types": "./dist/platform/storage/composite_storage_backend.d.ts",
-      "import": "./dist/platform/storage/composite_storage_backend.js"
+    "./platform/storage/app_storage": {
+      "@akohn/source": "./src/platform/storage/app_storage.ts",
+      "types": "./dist/platform/storage/app_storage.d.ts",
+      "import": "./dist/platform/storage/app_storage.js"
     },
     "./platform/storage/native_storage_backend": {
       "@akohn/source": "./src/platform/storage/native_storage_backend.ts",
       "types": "./dist/platform/storage/native_storage_backend.d.ts",
       "import": "./dist/platform/storage/native_storage_backend.js"
-    },
-    "./platform/storage/opfs_storage_backend": {
-      "@akohn/source": "./src/platform/storage/opfs_storage_backend.ts",
-      "types": "./dist/platform/storage/opfs_storage_backend.d.ts",
-      "import": "./dist/platform/storage/opfs_storage_backend.js"
     },
     "./platform/storage/page_storage": {
       "@akohn/source": "./src/platform/storage/page_storage.ts",
@@ -291,6 +286,11 @@
       "@akohn/source": "./src/platform/storage/storage_backend.ts",
       "types": "./dist/platform/storage/storage_backend.d.ts",
       "import": "./dist/platform/storage/storage_backend.js"
+    },
+    "./platform/storage/storage_locks": {
+      "@akohn/source": "./src/platform/storage/storage_locks.ts",
+      "types": "./dist/platform/storage/storage_locks.d.ts",
+      "import": "./dist/platform/storage/storage_locks.js"
     },
     "./platform/storage/storage_migration": {
       "@akohn/source": "./src/platform/storage/storage_migration.ts",
@@ -326,6 +326,9 @@
     },
     "./platform/testing/opfs_mock": {
       "@akohn/source": "./src/platform/testing/opfs_mock.ts"
+    },
+    "./platform/testing/test_app_storage": {
+      "@akohn/source": "./src/platform/testing/test_app_storage.ts"
     },
     "./platform/testing/test_fs_mock": {
       "@akohn/source": "./src/platform/testing/test_fs_mock.ts"

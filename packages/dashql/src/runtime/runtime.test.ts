@@ -196,7 +196,7 @@ describe('the runtime', () => {
         // A storage that fails every write of a workbook file, the writer tries again after a second
         class FailingBackend extends WorkbookTestBackend {
             writes = 0;
-            override async saveWorkbookManifest(_workbookId: string, _data: WorkbookData): Promise<void> {
+            override async saveWorkbook(_workbookId: string, _data: WorkbookData): Promise<void> {
                 ++this.writes;
                 throw new Error('the disk is full');
             }
@@ -250,6 +250,25 @@ describe('the runtime', () => {
         const path = await runtime.attachmentMounts.mount(database, workbook.workbookId);
         runtime.deleteWorkbook(workbook.workbookId);
         await vi.waitFor(() => expect(removed).toEqual([path]));
+        await runtime.destroy();
+    });
+
+    it('refreshes the mount of the attachments once the storage says that they changed', async () => {
+        const refreshed: string[] = [];
+        const database = {
+            registerExternalDirectory: async () => { },
+            removeExternalDirectory: async () => { },
+            refreshExternalDirectory: async (path: string) => { refreshed.push(path); },
+        } as unknown as EmbeddedComputeDatabase;
+        const runtime = createRuntime({ ...testPlatform(new WorkbookTestBackend()), computeDatabase: async () => database });
+        const connection = runtime.createConnection(newDefaultHyperWasmConnection({ active: false }));
+        const workbook = runtime.createWorkbook(connection.connectionId, 'Mounted', false);
+        const path = await runtime.attachmentMounts.mount(database, workbook.workbookId);
+        await runtime.attachmentMounts.mount(database, workbook.workbookId);
+        expect(refreshed).toEqual([]);
+        await runtime.refreshAttachments(workbook.workbookId);
+        await runtime.attachmentMounts.mount(database, workbook.workbookId);
+        expect(refreshed).toEqual([path]);
         await runtime.destroy();
     });
 });

@@ -97,7 +97,7 @@ describe('WorkbookFileSaveOverlay', () => {
     beforeEach(async () => {
         root = createTestRoot();
         backend = new WorkbookTestBackend();
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook({ name: 'Orders' }));
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook({ name: 'Orders' }));
         download.mockReset().mockResolvedValue();
     });
     afterEach(() => {

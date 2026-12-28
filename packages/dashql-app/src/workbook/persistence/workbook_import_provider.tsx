@@ -171,7 +171,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<Props>) {
     const backend = reader.workbookFolders;
 
     const readImport = React.useCallback(async (source: ImportSource): Promise<core.ImportPreview> => {
-        if (backend == null) throw new Error('Workbook imports require composite storage');
+        if (backend == null) throw new Error('Workbook imports require the storage of the app');
         return await runtime.readImport(source);
     }, [backend, runtime]);
 
@@ -226,7 +226,7 @@ export function WorkbookImportProvider(props: React.PropsWithChildren<Props>) {
         choice: ConflictChoice | null,
         options: WorkbookCommitOptions = {},
     ): Promise<string> => {
-        if (backend == null) throw new Error('Workbook imports require composite storage');
+        if (backend == null) throw new Error('Workbook imports require the storage of the app');
         const { preview } = prepared;
         // The registered workbooks may have changed since the import was read, the runtime checks again
         const replaces = prepared.conflict != null && choice === 'replace';

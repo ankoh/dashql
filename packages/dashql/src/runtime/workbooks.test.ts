@@ -12,7 +12,7 @@ import { tableFromArrays } from '../platform/testing/arrow_fixtures.js';
 import { memoryWorkbookResultFiles } from '../platform/testing/memory_workbook_result_files.js';
 import type { WorkbookResultFiles } from '../platform/workbook/workbook_result_files.js';
 import { createTestRuntime, restoreTestWorkbook, testCore, type TestRuntime } from './testing/test_runtime.js';
-import { TEST_CONNECTION_ID, TEST_WORKBOOK_ID, WorkbookTestBackend, WorkbookTestRegistry, testWorkbook } from '../platform/testing/workbook_test_backend.js';
+import { TEST_CONNECTION_ID, TEST_WORKBOOK_ID, WorkbookTestBackend, testWorkbook } from '../platform/testing/workbook_test_backend.js';
 
 /// A Hyper server, its catalog outlives the app
 const HYPER = { hyper: { protocol: 'V3_GRPC', endpoint: 'http://hyper' } } as ConnectionParams;
@@ -28,9 +28,9 @@ describe('the workbooks of the runtime', () => {
 
     it('restores the stored workbooks with the connections of the app manifest', async () => {
         const dql = await testCore();
-        const storage = new WorkbookTestRegistry(dql);
+        const storage = new WorkbookTestBackend();
         storage.connections = [{ id: TEST_CONNECTION_ID, params: HYPER }];
-        await storage.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook({
+        await storage.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook({
             name: 'Sales',
             connections: [{ connectionId: TEST_CONNECTION_ID, params: HYPER }],
             scripts: [{ name: '2_query.sql', connectionId: TEST_CONNECTION_ID }, { name: '1_create.sql', connectionId: TEST_CONNECTION_ID }],
@@ -39,7 +39,7 @@ describe('the workbooks of the runtime', () => {
         await storage.saveScript(TEST_WORKBOOK_ID, '2_query.sql', 'select x from t;');
         // A workbook of a format that the app doesn't read is refused a load, it can only be deleted
         const invalid = '11111111-2222-4333-8444-666666666666';
-        await storage.saveWorkbookManifest(invalid, testWorkbook({ workbookId: invalid, formatVersion: (dql.storageVersions().formatVersion + 100) as WorkbookData['formatVersion'] }));
+        await storage.saveWorkbook(invalid, testWorkbook({ workbookId: invalid, formatVersion: (dql.storageVersions().formatVersion + 100) as WorkbookData['formatVersion'] }));
 
         const rt = runtime = await createTestRuntime({ storage });
         const progress: unknown[] = [];

@@ -40,7 +40,7 @@ afterEach(async () => {
 describe('a workbook folder on the file system of Node', () => {
     it('keeps what one backend writes for the next one', async () => {
         const writer = new NativeStorageBackend(dir, NODE_FILE_SYSTEM, dql);
-        await writer.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await writer.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await writer.saveScript(TEST_WORKBOOK_ID, '2_second.sql', 'select 2');
         await writer.saveScript(TEST_WORKBOOK_ID, '10_tenth.sql', 'select 10');
 

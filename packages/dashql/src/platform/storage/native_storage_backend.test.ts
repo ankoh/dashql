@@ -23,7 +23,7 @@ describe('NativeStorageBackend V2 flat storage', () => {
     });
 
     it('round-trips manifest and flat scripts', async () => {
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '10_last.sql', 'SELECT 10');
         await backend.saveScript(TEST_WORKBOOK_ID, '2_first.sql', 'SELECT 2');
 
@@ -78,7 +78,7 @@ describe('NativeStorageBackend V2 flat storage', () => {
     });
 
     it('leaves the user-owned directory intact on delete', async () => {
-        await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         await backend.saveScript(TEST_WORKBOOK_ID, '01_query.sql', 'SELECT 1');
         const before = new Map(fsStore.files);
         await backend.deleteWorkbook(TEST_WORKBOOK_ID);
@@ -138,7 +138,7 @@ describe('NativeStorageBackend writes that expect a stamp', () => {
     it('returns the stamp of what it wrote, the one of the listing', async () => {
         const written = await backend.saveScript(TEST_WORKBOOK_ID, 'a.sql', 'select 10');
         expect(await stampOf('a.sql')).toEqual({ name: 'a.sql', ...written });
-        const workbook = await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        const workbook = await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         expect((await backend.stampFolder()).workbook).toEqual(workbook);
     });
 
@@ -162,11 +162,11 @@ describe('NativeStorageBackend writes that expect a stamp', () => {
     });
 
     it('refuses to overwrite a workbook file that changed outside the app', async () => {
-        const mine = await backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook());
+        const mine = await backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook());
         // A git pull changes only the workbook file
         fsStore.files.set(`${DIR}/dashql-workbook.json`, JSON.stringify(testWorkbook({ name: 'pulled' })));
         fsStore.mtimes.set(`${DIR}/dashql-workbook.json`, ++fsStore.clock);
-        const refused = backend.saveWorkbookManifest(TEST_WORKBOOK_ID, testWorkbook({ name: 'mine again' }), mine);
+        const refused = backend.saveWorkbook(TEST_WORKBOOK_ID, testWorkbook({ name: 'mine again' }), mine);
         await expect(refused).rejects.toMatchObject({ name: 'ExternalScriptChangeError', fileName: 'dashql-workbook.json' });
         expect(JSON.parse(fsStore.files.get(`${DIR}/dashql-workbook.json`)!).name).toBe('pulled');
     });

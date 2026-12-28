@@ -22,9 +22,8 @@ import { createConnectionAction, type ConnectionState, type NewConnection } from
 import type { ConnectionParams } from '../platform/connections/connection_params.js';
 import type { OAuthFlow } from '../platform/oauth_flow.js';
 import { PlatformRequests } from './platform_requests.js';
-import { createRuntimeStorage, StorageCommands } from './runtime_storage.js';
+import { StorageCommands } from './runtime_storage.js';
 import { TelemetryCommands } from './runtime_telemetry.js';
-import type { StorageBackend } from '../platform/storage/storage_backend.js';
 import { ScriptProjection, WORKBOOK_PROJECTION, WorkbookDerivedProjection } from './workbook_projection.js';
 import type { ScriptData, WorkbookScripts } from '../platform/workbook/workbook_scripts.js';
 import { createRunMounts } from './run_mounts.js';
@@ -63,8 +62,9 @@ export interface RuntimeOptions {
     scheduler: UpdateScheduler;
     /// The core of the runtime
     core: core.DashQL;
-    /// Where the workbooks and connections are kept
-    storage?: StorageBackend | null;
+    /// Where the workbooks and connections are kept, e.g. an `AppStorage` or a `NativeStorageBackend`. The runtime sets
+    /// its `attachmentsChanged`, a storage serves one runtime at a time.
+    storage?: core.RuntimeStorage | null;
     /// The HTTP client, the query executor and the setups send their requests with it
     http?: HttpClient | null;
     /// How connectors authorize
@@ -232,6 +232,7 @@ export class Runtime {
         this.tables = createRuntimeTables(this.handles);
         const database = this.computeDatabase.available ? () => this.computeDatabase.get() : null;
         this.queries = new QueryChannels({ logger: this.logger, handles: this.handles, tables: this.tables, computeDatabase: database, results: options.results ?? null, pins: this.pins });
+        if (options.storage != null) options.storage.attachmentsChanged = workbookId => this.attachmentMounts.changed(workbookId);
         this.module = this.core.createRuntime(this.modulePlatform(database));
         // The progress shows the plan in short panels, it grows left-to-right
         this.module.setProgressLayout(createProgressLayoutConfig());
@@ -288,7 +289,7 @@ export class Runtime {
                 randomUuid: () => crypto.randomUUID(),
             },
             oauth: this.requests.oauth(),
-            storage: platform.storage == null ? null : createRuntimeStorage(platform.storage, this.attachmentMounts),
+            storage: platform.storage ?? null,
             archives: platform.archives?.(this.handles) ?? null,
             changed: urgent => this.store.changed(urgent),
             settings: platform.settings ?? undefined,

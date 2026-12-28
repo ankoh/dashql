@@ -1,3 +1,4 @@
+import type * as core from '../../core/index.js';
 import type {
     AppSettings,
     ConnectionEntry,
@@ -5,23 +6,11 @@ import type {
     DataFile,
     WorkbookData,
     WorkbookEntry,
-    WorkbookRegistryBackend,
     ScriptData,
-    StorageBackend,
-    StorageManifest,
 } from '../storage/storage_backend.js';
-import { StorageBackendType } from '../storage/storage_backend.js';
-import type * as core from '../../core/index.js';
-import {
-    type WorkbookTreeFolder,
-    emptyWorkbookTree,
-    flattenWorkbookTree,
-    applyWorkbookTreeChange,
-    folderAt,
-    isFolderPathWithin,
-} from '../storage/workbook_tree.js';
 
-export class WorkbookTestBackend implements StorageBackend {
+/// The storage of a runtime in memory, a test reads and seeds its maps
+export class WorkbookTestBackend implements core.RuntimeStorage {
     readonly workbooks = new Map<string, WorkbookData>();
     readonly scripts = new Map<string, Map<string, string>>();
     readonly data = new Map<string, Map<string, Uint8Array>>();
@@ -35,21 +24,15 @@ export class WorkbookTestBackend implements StorageBackend {
     /// The files of the connections, keyed by `<connectionId>/<fileName>`
     readonly connectionFiles = new Map<string, string>();
 
-    constructor(private readonly type = StorageBackendType.OPFS) {}
-
-    getBackendType(): StorageBackendType { return this.type; }
     async listWorkbooks(): Promise<WorkbookEntry[]> { return [...this.workbooks.keys()].map(path => ({ path })); }
     async loadAppSettings(): Promise<AppSettings | null> { return this.appSettings; }
     async saveAppSettings(settings: AppSettings): Promise<void> { this.appSettings = settings; }
-    async loadManifest(): Promise<StorageManifest> {
-        return {
-            ...(this.appSettings ? { appSettings: this.appSettings } : {}),
-            ...(this.connections ? { connections: structuredClone(this.connections) } : {}),
-        };
+    ownsConnections(): boolean { return true; }
+    async loadManifestConnections(): Promise<ConnectionEntry[] | null> {
+        return this.connections ? structuredClone(this.connections) : null;
     }
-    async updateConnections(update: (connections: ConnectionEntry[] | undefined) => ConnectionEntry[] | null): Promise<void> {
-        const current = this.connections;
-        const next = update(current ? structuredClone(current) : undefined);
+    async updateConnections(update: (connections: ConnectionEntry[] | null) => ConnectionEntry[] | null): Promise<void> {
+        const next = update(await this.loadManifestConnections());
         if (next != null) {
             this.calls.push('connections');
             this.connections = next;
@@ -72,7 +55,7 @@ export class WorkbookTestBackend implements StorageBackend {
         if (!workbook) throw new Error(`No workbook ${workbookId}`);
         return workbook;
     }
-    async saveWorkbookManifest(workbookId: string, data: WorkbookData): Promise<void> {
+    async saveWorkbook(workbookId: string, data: WorkbookData): Promise<void> {
         this.calls.push(`manifest:${workbookId}`);
         this.workbooks.set(workbookId, data);
     }
@@ -82,6 +65,11 @@ export class WorkbookTestBackend implements StorageBackend {
         this.scripts.delete(workbookId);
         this.data.delete(workbookId);
     }
+    async deleteWorkbookFiles(workbookId: string): Promise<void> { await this.deleteWorkbook(workbookId); }
+    async upsertWorkbookEntry(_entry: WorkbookEntry): Promise<void> { throw new Error('the storage in memory has no workbook tree'); }
+    async registerNativeWorkbook(_dir: string, _workbookId: string): Promise<void> { throw new Error('the storage in memory has no native workbooks'); }
+    async loadGitignore(_workbookId: string): Promise<string | null> { return null; }
+    async saveGitignore(_workbookId: string, _text: string): Promise<void> { }
     async loadScripts(workbookId: string): Promise<ScriptData[]> {
         return [...(this.scripts.get(workbookId) ?? new Map())]
             .map(([name, sql]) => ({ name, sql }))
@@ -105,6 +93,7 @@ export class WorkbookTestBackend implements StorageBackend {
         scripts.delete(oldScriptName);
         scripts.set(newScriptName, sql);
     }
+    async listAttachments(workbookId: string): Promise<string[]> { return (await this.listDataFiles(workbookId)).map(file => file.name); }
     async listDataFiles(workbookId: string): Promise<DataFile[]> {
         return [...(this.data.get(workbookId) ?? new Map<string, Uint8Array>())]
             .map(([name, bytes]) => ({ name, sizeBytes: bytes.byteLength, mtimeMs: this.dataModified.get(`${workbookId}/${name}`) ?? 0 }))
@@ -138,7 +127,7 @@ export const TEST_CONNECTION_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 export function testWorkbook(overrides: Partial<WorkbookData> = {}): WorkbookData {
     return {
-        // The current version of the schema of the workbook file, a test of the OPFS backend checks it against the core
+        // The current version of the schema of the workbook file, a test of the storage of the app checks it against the core
         formatVersion: 11,
         workbookId: TEST_WORKBOOK_ID,
         name: 'V2 Workbook',
@@ -150,77 +139,9 @@ export function testWorkbook(overrides: Partial<WorkbookData> = {}): WorkbookDat
     };
 }
 
-/// A test backend that owns a workbook registry in memory, the backend of the composite storage
-export class WorkbookTestRegistry extends WorkbookTestBackend implements WorkbookRegistryBackend {
-    tree: WorkbookTreeFolder = emptyWorkbookTree();
-
-    /// The core changes the tree like it changes the tree of the OPFS
-    constructor(private readonly core: core.DashQL) {
+/// The storage in memory under the name that `catalog_updates.integration.test.ts` creates it with
+export class WorkbookTestRegistry extends WorkbookTestBackend {
+    constructor(_core: core.DashQL) {
         super();
-    }
-
-    /// The registered workbooks in tree order
-    get manifest(): WorkbookEntry[] { return flattenWorkbookTree(this.tree); }
-
-    override async listWorkbooks(): Promise<WorkbookEntry[]> { return this.manifest; }
-    override async saveWorkbookManifest(id: string, data: WorkbookData): Promise<void> {
-        await super.saveWorkbookManifest(id, data);
-        await this.upsertWorkbookEntry({ path: id, storageType: StorageBackendType.OPFS });
-    }
-    async loadWorkbookTree(): Promise<WorkbookTreeFolder> { return structuredClone(this.tree); }
-    async upsertWorkbookEntry(entry: WorkbookEntry, folderPath?: readonly string[]): Promise<void> {
-        this.tree = applyWorkbookTreeChange(this.core, this.tree, { kind: 'upsert', entry, folderPath });
-    }
-    async removeWorkbookEntry(id: string): Promise<void> { this.tree = applyWorkbookTreeChange(this.core, this.tree, { kind: 'remove', workbookId: id }); }
-    async moveWorkbook(id: string, folderPath: string[], index: number): Promise<void> {
-        if (folderAt(this.tree, folderPath) == null) return;
-        this.tree = applyWorkbookTreeChange(this.core, this.tree, { kind: 'move', workbookId: id, folderPath, index });
-    }
-    async createFolder(path: string[]): Promise<void> {
-        const parent = folderAt(this.tree, path.slice(0, -1));
-        const name = path[path.length - 1];
-        if (parent == null || name == null) throw new Error('There is no parent folder');
-        const error = this.core.folderNameError(name, parent.folders.map(folder => folder.name));
-        if (error != null) throw new Error(error);
-        this.tree = this.mapFolder(path.slice(0, -1), folder => ({
-            ...folder,
-            folders: [...folder.folders, { name, path, folders: [], workbooks: [] }]
-                .sort((left, right) => left.name.localeCompare(right.name, undefined, { numeric: true })),
-        }));
-    }
-    async moveFolder(path: string[], parentPath: string[], name: string = path[path.length - 1] ?? ''): Promise<void> {
-        const folder = folderAt(this.tree, path);
-        if (folder == null || isFolderPathWithin(parentPath, path)) throw new Error('Cannot move the folder');
-        const rebase = (current: WorkbookTreeFolder, base: string[]): WorkbookTreeFolder => ({
-            ...current,
-            name: base[base.length - 1],
-            path: base,
-            folders: current.folders.map(child => rebase(child, [...base, child.name])),
-        });
-        this.tree = this.mapFolder(path.slice(0, -1), parent => ({ ...parent, folders: parent.folders.filter(child => child.name !== folder.name) }));
-        this.tree = this.mapFolder(parentPath, parent => ({ ...parent, folders: [...parent.folders, rebase(folder, [...parentPath, name])] }));
-    }
-    async deleteFolder(path: string[]): Promise<void> {
-        const folder = folderAt(this.tree, path);
-        if (folder == null || path.length === 0) throw new Error('There is no folder');
-        const moved = flattenWorkbookTree(folder);
-        this.tree = this.mapFolder(path.slice(0, -1), parent => ({
-            ...parent,
-            folders: parent.folders.filter(child => child.name !== folder.name),
-            workbooks: [...parent.workbooks, ...moved],
-        }));
-    }
-    async deleteWorkbookFiles(id: string): Promise<void> { await super.deleteWorkbook(id); }
-    /// Delete the files and the registry entry, like the OPFS backend
-    override async deleteWorkbook(id: string): Promise<void> {
-        await this.deleteWorkbookFiles(id);
-        await this.removeWorkbookEntry(id);
-    }
-
-    private mapFolder(path: string[], map: (folder: WorkbookTreeFolder) => WorkbookTreeFolder): WorkbookTreeFolder {
-        const visit = (folder: WorkbookTreeFolder, rest: string[]): WorkbookTreeFolder => rest.length === 0
-            ? map(folder)
-            : { ...folder, folders: folder.folders.map(child => child.name === rest[0] ? visit(child, rest.slice(1)) : child) };
-        return visit(this.tree, path);
     }
 }

@@ -81,7 +81,7 @@ describe('useReplaceConnections', () => {
         root = createRoot(container);
         api = null;
         backend = new WorkbookTestBackend();
-        await backend.saveWorkbookManifest(WORKBOOK_ID, testWorkbook({
+        await backend.saveWorkbook(WORKBOOK_ID, testWorkbook({
             workbookId: WORKBOOK_ID,
             connections: [{ connectionId: 'source', params: SOURCE_PARAMS }],
         }));

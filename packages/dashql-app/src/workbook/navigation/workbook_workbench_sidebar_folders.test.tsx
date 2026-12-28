@@ -2,9 +2,9 @@ import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as core from '@akohn/dashql';
 
-import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
-import { CompositeStorageBackend } from '@akohn/dashql/platform/storage/composite_storage_backend';
-import { WorkbookTestRegistry } from '@akohn/dashql/platform/testing/workbook_test_backend';
+import { TestAppStorage } from '@akohn/dashql/platform/testing/test_app_storage';
+import { OPFSDirectoryMock } from '@akohn/dashql/platform/testing/opfs_mock';
+import { type WorkbookTreeFolder, readWorkbookTree } from '@akohn/dashql/platform/storage/workbook_tree';
 import type { ConnectionParams } from '@akohn/dashql/platform/connections/connection_params';
 import { EPHEMERAL_WORKBOOK_NAME } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import { workbookPath } from '../../app/router.js';
@@ -36,8 +36,10 @@ function leaveInput(input: HTMLInputElement): void {
 }
 
 describe('WorkbookWorkbenchSidebar folders', () => {
-    let registry: WorkbookTestRegistry;
-    let backend: CompositeStorageBackend;
+    let backend: TestAppStorage;
+    /// The workbook tree as it is stored
+    const storedTree = (): Promise<WorkbookTreeFolder> =>
+        readWorkbookTree(dql, new OPFSDirectoryMock('', backend.opfsFiles, backend.opfsDirs) as unknown as FileSystemDirectoryHandle);
     let app: SidebarTestApp;
     const container = () => app.root.container;
 
@@ -105,14 +107,13 @@ describe('WorkbookWorkbenchSidebar folders', () => {
     }
 
     beforeEach(async () => {
-        registry = new WorkbookTestRegistry(dql);
-        await registry.createFolder(['clients']);
-        await registry.createFolder(['clients', 'acme']);
-        await registry.upsertWorkbookEntry({ path: ROOT_WORKBOOK });
-        await registry.upsertWorkbookEntry({ path: CLIENT_WORKBOOK }, ['clients']);
-        await registry.upsertWorkbookEntry({ path: ACME_WORKBOOK }, ['clients', 'acme']);
-        backend = new CompositeStorageBackend(dql, registry, new TestLogger());
+        backend = new TestAppStorage(dql);
         await backend.initialize();
+        await backend.createFolder(['clients']);
+        await backend.createFolder(['clients', 'acme']);
+        await backend.upsertWorkbookEntry({ path: ROOT_WORKBOOK });
+        await backend.upsertWorkbookEntry({ path: CLIENT_WORKBOOK }, ['clients']);
+        await backend.upsertWorkbookEntry({ path: ACME_WORKBOOK }, ['clients', 'acme']);
         app = new SidebarTestApp(backend);
         app.render(null);
         await act(async () => { await addTestConnection(app.runtime, { connectionId: CONNECTION_ID, params: EMBEDDED }); });
@@ -253,7 +254,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         const created = [...workbooks().values()].find(workbook => ![ROOT_WORKBOOK, CLIENT_WORKBOOK, ACME_WORKBOOK].includes(workbook.workbookId))!;
         expect(created).toBeDefined();
         await waitForRender(() => expect(app.location.pathname).toBe(workbookPath(created.workbookId)));
-        await vi.waitFor(() => expect(registry.tree.folders[0].folders[0].workbooks.map(entry => entry.path)).toEqual([ACME_WORKBOOK, created.workbookId]));
+        await vi.waitFor(async () => expect((await storedTree()).folders[0].folders[0].workbooks.map(entry => entry.path)).toEqual([ACME_WORKBOOK, created.workbookId]));
         await vi.waitFor(() => expect(rows()).toEqual(['0:clients', '1:acme', '2:Acme report', `2:${created.name}`, '1:Client', '0:Root']));
     });
 
@@ -271,9 +272,10 @@ describe('WorkbookWorkbenchSidebar folders', () => {
             return app.location.pathname === '/' ? (app.location.state as { workbookId?: string } | null)?.workbookId : undefined;
         }
         async function registerInTree(workbookId: string, atStartOfRootWorkbooks: boolean = false): Promise<void> {
-            await registry.upsertWorkbookEntry({ path: workbookId });
-            if (atStartOfRootWorkbooks) await registry.moveWorkbook(workbookId, [], 0);
-            await act(async () => { await backend.initialize(); });
+            await act(async () => {
+                await backend.upsertWorkbookEntry({ path: workbookId });
+                if (atStartOfRootWorkbooks) await backend.moveWorkbook(workbookId, [], 0);
+            });
         }
 
         it('shows the row at the end of the list, without a menu', async () => {
@@ -341,7 +343,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
             const next = [...workbooks().values()].find(workbook => workbook.ephemeral)!;
             expect(next.workbookId).not.toBe(GREETER_WORKBOOK);
             // The next ephemeral workbook is stored at the end of the root too
-            await vi.waitFor(() => expect(registry.tree.workbooks.map(entry => entry.path).filter(path => path !== next.workbookId))
+            await vi.waitFor(async () => expect((await storedTree()).workbooks.map(entry => entry.path).filter(path => path !== next.workbookId))
                 .toEqual([ROOT_WORKBOOK, GREETER_WORKBOOK]));
             await vi.waitFor(() => expect(rows()).toEqual([...TREE, `0:${promoted.name}`]));
             expect(ephemeralRow()).not.toBeNull();
@@ -353,7 +355,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         await act(async () => {
             (container().querySelector('[data-testid="create-folder"]') as HTMLButtonElement).click();
         });
-        await vi.waitFor(() => expect(registry.tree.folders.map(folder => folder.name)).toEqual(['clients', 'New folder']));
+        await vi.waitFor(async () => expect((await storedTree()).folders.map(folder => folder.name)).toEqual(['clients', 'New folder']));
         await vi.waitFor(() => expect(container().querySelector('input[aria-label="Folder name"]')).not.toBeNull());
         const input = container().querySelector<HTMLInputElement>('input[aria-label="Folder name"]')!;
         expect(input.value).toBe('New folder');
@@ -361,7 +363,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
             input.value = 'reports';
             leaveInput(input);
         });
-        await vi.waitFor(() => expect(registry.tree.folders.map(folder => folder.name)).toEqual(['clients', 'reports']));
+        await vi.waitFor(async () => expect((await storedTree()).folders.map(folder => folder.name)).toEqual(['clients', 'reports']));
         await vi.waitFor(() => expect(rows()).toContain('0:reports'));
     });
 
@@ -378,7 +380,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         await act(async () => {
             (container().querySelector('[data-testid="create-folder"]') as HTMLButtonElement).click();
         });
-        await vi.waitFor(() => expect(registry.tree.folders.map(folder => folder.name)).toEqual(['clients', 'New folder', 'New folder 2']));
+        await vi.waitFor(async () => expect((await storedTree()).folders.map(folder => folder.name)).toEqual(['clients', 'New folder', 'New folder 2']));
     });
 
     it('moves the workbooks of a deleted folder to its parent', async () => {
@@ -387,7 +389,7 @@ describe('WorkbookWorkbenchSidebar folders', () => {
         await folderMenu('clients', 'delete');
         expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('"clients"'));
         await vi.waitFor(() => expect(rows()).toEqual(['0:Root', '0:Acme report', '0:Client']));
-        expect(registry.tree.folders).toEqual([]);
+        expect((await storedTree()).folders).toEqual([]);
     });
 
     it('lists the actions of a workbook in order, without moving a workbook of a folder to the top level', () => {

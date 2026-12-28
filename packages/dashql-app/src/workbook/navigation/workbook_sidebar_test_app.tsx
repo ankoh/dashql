@@ -2,12 +2,11 @@ import * as React from 'react';
 import { MemoryRouter, useLocation, useNavigate, type Location, type NavigateFunction } from 'react-router-dom';
 
 import type { Runtime } from '@akohn/dashql/runtime';
-import type { StorageBackend } from '@akohn/dashql/platform/storage/storage_backend';
 import { useRuntime, useWorkbook } from '@akohn/dashql-react/hooks';
 import { act, waitForRender } from '@akohn/dashql-react/testing/react_act';
 import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 import { LoggerProvider } from '../../host/logger_provider.js';
-import { StorageProvider } from '../../storage/storage_provider.js';
+import { StorageProvider, type StorageBackend } from '../../storage/storage_provider.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import { WorkbookViewModeProvider } from '../workbook_view_mode.js';
 import { WorkbookImportProvider } from '../persistence/workbook_import_provider.js';
