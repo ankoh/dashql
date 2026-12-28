@@ -95,8 +95,8 @@ build on it; there are no operation-specific typed APIs.
   routes are `grpc/` and `http/`.
 - The addon (`packages/dashql-native/proxy/src/napi.rs`) exports an async `route()`. The router
   (`src/proxy_router.rs`) serves `/http/streams`, `/http/stream/{id}`, `/grpc/channels` and
-  `/grpc/channel/{id}/{unary,streams,stream/{id}}`. Streams are polled in batches.
-- `//packages/dashql-native:native_addon_utility_test` runs HTTP streaming and unary and streaming gRPC
+  `/grpc/channel/{id}/{streams,stream/{id}}`. Streams are polled in batches.
+- `//packages/dashql-native:native_addon_utility_test` runs HTTP and gRPC streaming
   against loopback servers (`src/grpc_test_server.ts`).
 
 ## Platform APIs

@@ -33,11 +33,9 @@ pub enum Status {
     HttpMethodIsInvalid { header: &'static str, method: String, message: String },
     HttpRequestFailed { stream_id: usize, error: String },
     HttpStreamClosed { stream_id: usize },
-    HttpStreamFailed { stream_id: usize, error: String },
     HttpStreamIsUnknown { stream_id: usize },
     HttpStreamReadFailed { stream_id: usize, error: String },
     HttpStreamReadTimedOut { stream_id: usize },
-    HttpUrlIsInvalid { message: String },
 }
 
 /// The JSON error body sent for a failed proxy request
@@ -157,16 +155,8 @@ impl From<&Status> for StatusMessage {
                 message: "http stream is closed".to_string(),
                 details: HashMap::from_iter([("stream", stream_id.to_string())]),
             },
-            Status::HttpStreamFailed { stream_id, error } => StatusMessage {
-                message: "http stream failed".to_string(),
-                details: HashMap::from_iter([("stream", stream_id.to_string()), ("error", error.to_string())]),
-            },
             Status::HttpClientConfigInvalid { message } => StatusMessage {
                 message: format!("http client config is invalid"),
-                details: HashMap::from_iter([("error", message.to_string())]),
-            },
-            Status::HttpUrlIsInvalid { message } => StatusMessage {
-                message: format!("http url is invalid"),
                 details: HashMap::from_iter([("error", message.to_string())]),
             },
         }
@@ -194,11 +184,9 @@ impl From<&Status> for StatusCode {
             Status::HttpMethodIsInvalid { .. } => StatusCode::BAD_REQUEST,
             Status::HttpRequestFailed { .. } => StatusCode::BAD_REQUEST,
             Status::HttpStreamClosed { .. } => StatusCode::BAD_REQUEST,
-            Status::HttpStreamFailed { .. } => StatusCode::BAD_REQUEST,
             Status::HttpStreamIsUnknown { .. } => StatusCode::NOT_FOUND,
             Status::HttpStreamReadFailed { .. } => StatusCode::BAD_REQUEST,
             Status::HttpStreamReadTimedOut { .. } => StatusCode::BAD_REQUEST,
-            Status::HttpUrlIsInvalid { .. } => StatusCode::BAD_REQUEST,
         }
     }
 }
@@ -375,12 +363,6 @@ mod test {
                 &[("stream", "2"), ("error", "text")],
             ),
             (Status::HttpStreamClosed { stream_id: 2 }, 400, "http stream is closed", &[("stream", "2")]),
-            (
-                Status::HttpStreamFailed { stream_id: 2, error: text() },
-                400,
-                "http stream failed",
-                &[("stream", "2"), ("error", "text")],
-            ),
             (Status::HttpStreamIsUnknown { stream_id: 2 }, 404, "http stream is unknown", &[("stream", "2")]),
             (
                 Status::HttpStreamReadFailed { stream_id: 2, error: text() },
@@ -394,7 +376,6 @@ mod test {
                 "reading from http stream timed out",
                 &[("stream", "2")],
             ),
-            (Status::HttpUrlIsInvalid { message: text() }, 400, "http url is invalid", &[("error", "text")]),
         ];
         for (status, code, message, details) in cases {
             let response = Response::from(&status);

@@ -227,7 +227,7 @@ async function testAppAgentWeb(page, navigate) {
     await scriptEditor(page, 'select 7 as answer').waitFor();
 }
 
-/// The agent of a workbook in the web app: the native harness is disabled, the gateway and the tools show. It keeps
+/// The agent of a workbook in the web app: the native harness is disabled, the tools show. It keeps
 /// its path over a reload, the rail goes back to the workbook. A narrow window stacks the graph without scrolling aside.
 async function testAppAgentPage(page, navigate) {
     await openWorkbookWithQuery(page, navigate);
@@ -239,7 +239,6 @@ async function testAppAgentPage(page, navigate) {
     await native.waitFor();
     if (new URL(page.url()).pathname !== agentPath) throw new Error(`The page of the agent is at ${page.url()}`);
     if (await native.getAttribute('aria-disabled') !== 'true') throw new Error('The web app offers the native harness');
-    if (await page.locator('[data-agent-model="gateway"]').getAttribute('aria-disabled') !== 'false') throw new Error('The gateway is disabled');
     if (await page.locator('[data-agent-tool="run"]').count() !== 1) throw new Error('The page shows no tool run');
     // The workbench stays next to the agent
     await page.getByTestId('workbook-row-menu').first().waitFor();
@@ -257,7 +256,7 @@ async function testAppAgentPage(page, navigate) {
     await page.setViewportSize({ width: 390, height: 800 });
     await page.waitForFunction(() => {
         const box = id => document.querySelector(id).getBoundingClientRect();
-        return box('[data-agent-tool="run"]').top > box('[data-agent-model="gateway"]').bottom
+        return box('[data-agent-tool="run"]').top > box('[data-agent-model="native"]').bottom
             && document.documentElement.scrollWidth <= window.innerWidth
             && [...document.querySelectorAll('[data-agent-tool]')].every(tool => tool.getBoundingClientRect().right <= window.innerWidth);
     });

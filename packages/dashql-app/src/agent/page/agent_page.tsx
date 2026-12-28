@@ -7,8 +7,7 @@ import { AGENT_HARNESSES } from '../agent_session.js';
 import { AgentGraph, type AgentModel } from './agent_graph.js';
 import { AGENT_TOOLS } from '../tools/agent_tools.js';
 
-/// The models of the agent: the harnesses of the machine, which only the desktop app runs, and the LLM gateway for the
-/// browser and the phone. The gateway has no setup yet.
+/// The models of the agent: the harnesses of the machine, which only the desktop app runs
 export function agentModels(native: { available: boolean; harnesses: readonly { id: string; available: boolean }[] }): AgentModel[] {
     return [
         {
@@ -19,14 +18,6 @@ export function agentModels(native: { available: boolean; harnesses: readonly { 
             rows: AGENT_HARNESSES.map(({ id, label }) => ({
                 id, label, available: native.harnesses.some(harness => harness.id === id && harness.available),
             })),
-        },
-        {
-            id: 'gateway',
-            name: 'LLM gateway',
-            icon: 'globe_24',
-            enabled: true,
-            rows: [],
-            details: 'Reaches a language model from the browser and the phone. It has no setup yet.',
         },
     ];
 }

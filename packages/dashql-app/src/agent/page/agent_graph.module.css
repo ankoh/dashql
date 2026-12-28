@@ -20,8 +20,7 @@
 }
 
 .edges [data-disabled],
-.model[aria-disabled="true"],
-.card[aria-disabled="true"] {
+.model[aria-disabled="true"] {
     opacity: 0.5;
 }
 
@@ -83,11 +82,6 @@
     gap: 8px;
     height: 30px;
     padding: 0 8px;
-}
-
-/* A closed card is as high as its line */
-.card[data-agent-model] .line {
-    height: 38px;
 }
 
 .details {

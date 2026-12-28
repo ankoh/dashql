@@ -24,19 +24,6 @@ impl GenericGrpcClient {
         Self { inner }
     }
 
-    pub async fn call_unary(
-        &mut self,
-        request: tonic::Request<GenericGrpcClientData>,
-        path: tonic::codegen::http::uri::PathAndQuery,
-    ) -> std::result::Result<tonic::Response<GenericGrpcClientData>, tonic::Status> {
-        self.inner
-            .ready()
-            .await
-            .map_err(|e| tonic::Status::new(tonic::Code::Unknown, format!("Service was not ready: {}", e)))?;
-        let codec = PassthroughCodec::default();
-        self.inner.unary(request, path, codec).await
-    }
-
     pub async fn call_server_streaming(
         &mut self,
         request: tonic::Request<GenericGrpcClientData>,
@@ -100,52 +87,14 @@ mod test {
     use tokio_stream::StreamExt;
 
     use crate::{
-        proto::dashql_test::{
-            TestServerStreamingRequest, TestServerStreamingResponse, TestUnaryRequest, TestUnaryResponse,
-        },
+        proto::dashql_test::{TestServerStreamingRequest, TestServerStreamingResponse},
         test::grpc_service_mock::{spawn_grpc_test_service_mock, GrpcServiceMock},
     };
 
     #[tokio::test]
-    async fn test_unary() -> Result<()> {
-        // Spawn a test service mock
-        let (mock, mut setup_unary, mut _setup_server_streaming) = GrpcServiceMock::new();
-        let (addr, shutdown) = spawn_grpc_test_service_mock(mock).await;
-
-        // Respond single unary response
-        let unary_call = tokio::spawn(async move {
-            let (param, result_sender) = setup_unary.recv().await.unwrap();
-            result_sender.send(Ok(TestUnaryResponse { data: "response data".to_string() })).await.unwrap();
-            param
-        });
-
-        // Setup the gRPC client
-        let channel = tonic::transport::Endpoint::new(format!("http://{}", addr))?.connect().await?;
-        let mut client = GenericGrpcClient::new(channel);
-
-        // Call the unary test function
-        let unary_path = tonic::codegen::http::uri::PathAndQuery::from_static("/dashql.test.TestService/TestUnary");
-        let unary_param = TestUnaryRequest { data: "request data".to_string() };
-        let unary_req = tonic::Request::new(unary_param.encode_to_vec());
-        let unary_result = client.call_unary(unary_req, unary_path).await?;
-
-        // Check received parameter
-        let received_param = unary_call.await?;
-        assert_eq!(received_param.data, "request data");
-
-        // Check received buffer
-        let received_buffer = unary_result.into_inner();
-        let received_message = TestUnaryResponse::decode(received_buffer.as_slice())?;
-        assert_eq!(received_message.data, "response data");
-
-        shutdown.send(()).unwrap();
-        Ok(())
-    }
-
-    #[tokio::test]
     async fn test_server_streaming() -> Result<()> {
         // Spawn a test service mock
-        let (mock, mut _setup_unary, mut setup_server_streaming) = GrpcServiceMock::new();
+        let (mock, mut setup_server_streaming) = GrpcServiceMock::new();
         let (addr, shutdown) = spawn_grpc_test_service_mock(mock).await;
 
         // Respond single streaming response
@@ -159,7 +108,7 @@ mod test {
         let channel = tonic::transport::Endpoint::new(format!("http://{}", addr))?.connect().await?;
         let mut client = GenericGrpcClient::new(channel);
 
-        // Call the unary test function
+        // Call the streaming test function
         let streaming_path =
             tonic::codegen::http::uri::PathAndQuery::from_static("/dashql.test.TestService/TestServerStreaming");
         let streaming_param = TestServerStreamingRequest { data: "request data".to_string() };
@@ -173,7 +122,7 @@ mod test {
         // Check received buffer
         let mut stream = streaming_response.into_inner();
         while let Some(response) = stream.next().await {
-            let received_message = TestUnaryResponse::decode(response.unwrap().as_slice())?;
+            let received_message = TestServerStreamingResponse::decode(response.unwrap().as_slice())?;
             assert_eq!(received_message.data, "response data");
         }
 

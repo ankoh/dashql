@@ -191,9 +191,9 @@ that the next question resumes.
   of the workbook, which notes when questions start and end. The title of the window starts with `●` while an agent
   works.
 - **The page of the agent** (`agent/page/agent_page.tsx`, `/workbooks/<id>/agent`, Agent in the rail) shows the agent as
-  a graph in the style of the dataflow: the models left of Wobble, the tools right of it. The models are the native harness, which
-  only an app with the bridge enables, and an LLM gateway for the browser and the phone, which has no setup yet. The
-  tools are `AGENT_TOOLS` with the texts that the agent reads. One card at a time shows
+  a graph in the style of the dataflow: the models left of Wobble, the tools right of it. The model is the native harness, which
+  only an app with the bridge enables. The tools are `AGENT_TOOLS` with the texts that the agent reads. One card of a
+  tool at a time shows
   its details, while the pointer is on it or after a click, and the graph makes room for it. A narrow page stacks the graph
   (`agent_graph_layout.ts`). It is a mode of the workbook in place of its views, like the shell at
   `/workbooks/<id>/shell` (`workbook_view_mode.tsx`). The workbench stays next to both and picks their workbook. The page is dark while the shell shows.

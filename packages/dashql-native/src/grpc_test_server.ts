@@ -1,7 +1,6 @@
 import {createServer, type IncomingHttpHeaders, type ServerHttp2Session, type ServerHttp2Stream} from "node:http2";
 
 const REQUEST_MESSAGE = Uint8Array.of(0x0a, 0x01, 0x71);
-const UNARY_RESPONSE = Uint8Array.of(0x0a, 0x01, 0x75);
 const STREAM_RESPONSE_A = Uint8Array.of(0x0a, 0x01, 0x61);
 const STREAM_RESPONSE_B = Uint8Array.of(0x0a, 0x01, 0x62);
 
@@ -67,10 +66,8 @@ export class GrpcTestServer {
             this.requests.push({headers, message: frame.subarray(5)});
 
             const path = headers[":path"];
-            if (path === "/dashql.test.TestService/TestUnary") {
-                this.respond(stream, "unary", [UNARY_RESPONSE]);
-            } else if (path === "/dashql.test.TestService/TestServerStreaming") {
-                this.respond(stream, "stream", [STREAM_RESPONSE_A, STREAM_RESPONSE_B]);
+            if (path === "/dashql.test.TestService/TestServerStreaming") {
+                this.respond(stream, [STREAM_RESPONSE_A, STREAM_RESPONSE_B]);
             } else {
                 throw new Error(`Unexpected gRPC path: ${path}`);
             }
@@ -84,15 +81,15 @@ export class GrpcTestServer {
         }
     }
 
-    private respond(stream: ServerHttp2Stream, kind: "stream" | "unary", messages: Uint8Array[]): void {
+    private respond(stream: ServerHttp2Stream, messages: Uint8Array[]): void {
         stream.respond({
             ":status": 200,
             "content-type": "application/grpc+proto",
-            "x-test-initial": kind,
+            "x-test-initial": "stream",
         }, {waitForTrailers: true});
         stream.on("wantTrailers", () => stream.sendTrailers({
             "grpc-status": "0",
-            "x-test-trailer": `${kind}-done`,
+            "x-test-trailer": "stream-done",
         }));
         for (const message of messages) stream.write(encodeGrpcFrame(message));
         stream.end();
@@ -104,4 +101,3 @@ export const GRPC_TEST_STREAM_BODY = Uint8Array.of(
     3, 0, 0, 0, 0x0a, 0x01, 0x61,
     3, 0, 0, 0, 0x0a, 0x01, 0x62,
 );
-export const GRPC_TEST_UNARY_RESPONSE = UNARY_RESPONSE;

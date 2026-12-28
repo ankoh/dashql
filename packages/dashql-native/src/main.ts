@@ -15,7 +15,7 @@ import {writeFileAtomically} from "./atomic_write.js";
 import {FolderGrants} from "./folder_grants.js";
 import {adoptLegacyUserData, USER_DATA_FOLDER} from "./legacy_user_data.js";
 import {HANDOFF_FOLDER, HandoffFolder} from "./handoff.js";
-import {GrpcTestServer, GRPC_TEST_REQUEST, GRPC_TEST_STREAM_BODY, GRPC_TEST_UNARY_RESPONSE} from "./grpc_test_server.js";
+import {GrpcTestServer, GRPC_TEST_REQUEST, GRPC_TEST_STREAM_BODY} from "./grpc_test_server.js";
 import {NativeProxyService, type NativeProxyRequest} from "./native_proxy.js";
 import {OAuthLoopbackServer} from "./oauth_loopback.js";
 import {createElectronUpdater, createHandoffTestUpdater, type ElectronUpdater} from "./updater.js";
@@ -319,16 +319,6 @@ async function runNativeAddonTest(): Promise<void> {
         });
         const grpcChannelId = grpcChannel.headers.find(([name]) => name === "dashql-channel-id")?.[1];
         if (grpcChannelId === undefined) throw new Error("gRPC proxy did not return a channel ID");
-        const grpcUnary = await proxy.request({
-            body: GRPC_TEST_REQUEST,
-            headers: [
-                ["dashql-path", "/dashql.test.TestService/TestUnary"],
-                ["x-test-request", "unary"],
-            ],
-            method: "POST",
-            url: `dashql-native://localhost/grpc/channel/${grpcChannelId}/unary`,
-        });
-        const grpcUnaryHeaders = new Map(grpcUnary.headers.map((header) => [header[0], header[1]] as const));
         const grpcStreamStarted = await proxy.request({
             body: GRPC_TEST_REQUEST,
             headers: [
@@ -339,6 +329,7 @@ async function runNativeAddonTest(): Promise<void> {
             url: `dashql-native://localhost/grpc/channel/${grpcChannelId}/streams`,
         });
         const grpcStreamId = grpcStreamStarted.headers.find(([name]) => name === "dashql-stream-id")?.[1];
+        const grpcStreamInitial = grpcStreamStarted.headers.find(([name]) => name === "x-test-initial")?.[1];
         if (grpcStreamId === undefined) throw new Error("gRPC proxy did not return a stream ID");
         const grpcStream = await proxy.request({
             body: new Uint8Array(),
@@ -368,12 +359,11 @@ async function runNativeAddonTest(): Promise<void> {
             grpcChannelRemovedStatus: grpcChannelRemoved.status,
             grpcRequestCount: grpcServer.requests.length,
             grpcStreamBody: [...grpcStream.body],
+            grpcStreamInitial,
             grpcStreamEvent: grpcStreamHeaders.get("dashql-batch-event"),
             grpcStreamMessages: grpcStreamHeaders.get("dashql-batch-messages"),
             grpcStreamRemovedStatus: grpcStreamRemoved.status,
             grpcStreamTrailer: grpcStreamHeaders.get("x-test-trailer"),
-            grpcUnaryBody: [...grpcUnary.body],
-            grpcUnaryInitial: grpcUnaryHeaders.get("x-test-initial"),
             receivedBody: [...received.body],
             receivedMethod: received.method,
             receivedUrl: received.url,
@@ -390,11 +380,9 @@ async function runNativeAddonTest(): Promise<void> {
             Buffer.compare(Buffer.from(streamed.body), Buffer.from([1, 2, 3, 4, 5, 6, 7, 8])) === 0 &&
             headers.get("x-test-header") === "loopback" &&
             headers.get("dashql-batch-event") === "StreamFinished" && removed.status === 200 &&
-            grpcServer.requests.length === 2 &&
-            grpcServer.requests[0]?.headers["x-test-request"] === "unary" &&
-            grpcServer.requests[1]?.headers["x-test-request"] === "stream" &&
-            grpcUnary.status === 200 && Buffer.compare(Buffer.from(grpcUnary.body), GRPC_TEST_UNARY_RESPONSE) === 0 &&
-            grpcUnaryHeaders.get("x-test-initial") === "unary" && grpcStream.status === 200 &&
+            grpcServer.requests.length === 1 &&
+            grpcServer.requests[0]?.headers["x-test-request"] === "stream" &&
+            grpcStreamInitial === "stream" && grpcStream.status === 200 &&
             Buffer.compare(Buffer.from(grpcStream.body), GRPC_TEST_STREAM_BODY) === 0 &&
             grpcStreamHeaders.get("dashql-batch-event") === "StreamFinished" &&
             grpcStreamHeaders.get("dashql-batch-messages") === "2" &&

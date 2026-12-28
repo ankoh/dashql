@@ -31,7 +31,6 @@ export interface AgentGraphDetails {
 /// A model to lay out
 export interface AgentGraphModel {
     rows: number;
-    details?: AgentGraphDetails;
 }
 
 /// A tool to lay out
@@ -117,23 +116,19 @@ function stackHeight(heights: readonly number[], gap: number): number {
     return heights.reduce((sum, height) => sum + height, 0) + Math.max(0, heights.length - 1) * gap;
 }
 
-function detailsHeight(details: AgentGraphDetails | undefined): number {
-    return details == null ? 0 : details.open * details.height;
-}
-
 /// Lay out the graph of the agent in a page: the models left of Wobble, the tools right of it. A narrow page stacks the same boxes. The graph fills the page and is higher where the
 /// boxes need it. The other boxes make room for the details of an open card.
 export function layoutAgentGraph(
     page: { width: number; height: number }, models: readonly AgentGraphModel[], tools: readonly AgentGraphTool[],
 ): AgentGraphLayout {
     const width = Math.floor(page.width);
-    const modelHeights = models.map(model => modelHeight(model.rows) + detailsHeight(model.details));
+    const modelHeights = models.map(model => modelHeight(model.rows));
     const layout = width >= SIDE_BY_SIDE_WIDTH ? layoutSideBySide : layoutStacked;
     return layout(width, Math.floor(page.height), modelHeights, tools);
 }
 
 function toolHeight(tool: AgentGraphTool): number {
-    return TOOL_HEIGHT + detailsHeight(tool.details);
+    return TOOL_HEIGHT + (tool.details == null ? 0 : tool.details.open * tool.details.height);
 }
 
 function layoutSideBySide(width: number, pageHeight: number, modelHeights: number[], tools: readonly AgentGraphTool[]): AgentGraphLayout {

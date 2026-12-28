@@ -2,7 +2,7 @@ use http::header::CONTENT_TYPE;
 use http::{Method, Request, Response};
 
 use crate::grpc_proxy_globals::{
-    call_grpc_unary, create_grpc_channel, delete_grpc_channel, delete_grpc_server_stream, read_grpc_server_stream,
+    create_grpc_channel, delete_grpc_channel, delete_grpc_server_stream, read_grpc_server_stream,
     start_grpc_server_stream,
 };
 use crate::grpc_proxy_routes::{parse_grpc_proxy_path, GrpcProxyRoute};
@@ -37,9 +37,6 @@ pub async fn route_proxy_request(mut request: Request<Vec<u8>>) -> Response<Vec<
         return match (request.method().clone(), route) {
             (Method::POST, GrpcProxyRoute::Channels) => create_grpc_channel(std::mem::take(&mut request)).await,
             (Method::DELETE, GrpcProxyRoute::Channel { channel_id }) => delete_grpc_channel(channel_id).await,
-            (Method::POST, GrpcProxyRoute::ChannelUnary { channel_id }) => {
-                call_grpc_unary(channel_id, std::mem::take(&mut request)).await
-            }
             (Method::POST, GrpcProxyRoute::ChannelStreams { channel_id }) => {
                 start_grpc_server_stream(channel_id, std::mem::take(&mut request)).await
             }

@@ -1,5 +1,5 @@
-//! The dialogs of the host, `openDirectory`, `confirm` (the dialogs of packages/dashql-native/src/main.ts) and the save
-//! panel of downloads. macOS has them through `rfd`; iOS has no folder picker of this kind, its page takes the paths of
+//! The dialogs of the host, `openDirectory` (the dialog of packages/dashql-native/src/main.ts) and the save panel of
+//! downloads. macOS has them through `rfd`; iOS has no folder picker of this kind, its page takes the paths of
 //! the web app (phase 5).
 
 use std::path::{Path, PathBuf};
@@ -41,28 +41,5 @@ pub fn pick_download_destination(suggested: &Path) -> Option<PathBuf> {
     {
         let _ = suggested;
         None
-    }
-}
-
-/// Ask whether to reload with a change from outside or keep the current state, true for reload
-pub async fn confirm_reload(title: &str, message: &str) -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        use rfd::{MessageButtons, MessageDialogResult, MessageLevel};
-        const RELOAD: &str = "Reload";
-        let result = rfd::AsyncMessageDialog::new()
-            .set_level(MessageLevel::Warning)
-            .set_title(title)
-            .set_description(message)
-            .set_buttons(MessageButtons::OkCancelCustom(RELOAD.into(), "Keep current".into()))
-            .show()
-            .await;
-        matches!(result, MessageDialogResult::Ok)
-            || matches!(result, MessageDialogResult::Custom(label) if label == RELOAD)
-    }
-    #[cfg(not(target_os = "macos"))]
-    {
-        let _ = (title, message);
-        false
     }
 }

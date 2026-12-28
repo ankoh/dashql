@@ -249,11 +249,8 @@ fn user_data_dir<R: Runtime>(app: &tauri::App<R>) -> Result<PathBuf, Box<dyn std
 /// The optional members of `dashqlHost` that this host has, the bridge leaves out the others (tauri_bridge.ts). iOS
 /// has no harnesses, updates, loopback redirects, folder dialogs or window to drag, and loads the page again in a new
 /// web view: a reload keeps the memory of the stopped engines in the web process (docs/wip/tauri_migration.md)
-pub const BRIDGE_MEMBERS: &[&str] = if cfg!(desktop) {
-    &["agent", "confirm", "dragRegions", "oauthLoopback", "openDirectory", "updates"]
-} else {
-    &["reload"]
-};
+pub const BRIDGE_MEMBERS: &[&str] =
+    if cfg!(desktop) { &["agent", "dragRegions", "oauthLoopback", "openDirectory", "updates"] } else { &["reload"] };
 
 /// The script that tells the bridge the members of the host, before the scripts of the page
 fn bridge_script() -> String {

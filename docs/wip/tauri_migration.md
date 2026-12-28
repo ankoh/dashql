@@ -28,7 +28,7 @@ Rules of the work:
   mode `native`), shared with Electron.
 - **Phase 1:** done. `dashqlHost`, `packages/dashql-app/src/host/tauri_bridge.ts`, with the drag regions of the
   window (WebKit has no `-webkit-app-region`).
-- **Phase 2, done:** `fs.*` and the folder grants, `claimWorkbookFolder`, `openDirectory`, `confirm`, `openExternal`,
+- **Phase 2, done:** `fs.*` and the folder grants, `claimWorkbookFolder`, `openDirectory`, `openExternal`,
   deep links, `setColorScheme`, `onFlush` (src/flush.rs: the close of the window and the quit through
   `applicationShouldTerminate:`, `:lifecycle_test`). The traffic lights sit where Electron puts them. Like Electron,
   the app outlives its window on macOS and a click on the Dock opens it again. `oauthLoopback`
@@ -85,10 +85,10 @@ Rules of the work:
 - **Phase 5, in progress:** the same crate builds for the simulator and devices (`//bazel/platforms:aarch64_ios_sim`,
   `:aarch64_ios`; `:app_ios_sim` in a configuration of its own). `agent`, `updates` and `rfd` are macOS only in
   BUILD.bazel. The host injects `__DASHQL_TAURI_HOST__` with the members it offers (`BRIDGE_MEMBERS` of src/lib.rs),
-  and the bridge leaves out the others: iOS has no `agent`, `confirm`, `dragRegions`, `oauthLoopback`, `openDirectory`
+  and the bridge leaves out the others: iOS has no `agent`, `dragRegions`, `oauthLoopback`, `openDirectory`
   or `updates`, but it has `reload`. The bridge names the platform as `platform`: `macos` for the host with
-  `dragRegions` (the desktop host builds for macOS only), `ios` for the other. `confirm` of the page falls back to
-  `window.confirm`, which src/js_dialogs.rs shows as a UIAlertController. `reloadPage()`
+  `dragRegions` (the desktop host builds for macOS only), `ios` for the other. src/js_dialogs.rs shows
+  `window.confirm` of the page as a UIAlertController. `reloadPage()`
   (packages/dashql-app/src/host/reload_page.ts) replaces `location.reload()` everywhere: with `reload` the host
   flushes the page, destroys the web view and opens a new one.
   Data goes to `$HOME/Library/Application Support/DashQL` of the container, since Tauri's data dir is unknown on iOS.
@@ -228,7 +228,7 @@ Each member is ported from `packages/dashql-native/src/`, with its tests, into `
 | Member | Electron | Tauri |
 |---|---|---|
 | `fs.*`, folder grants, `claimWorkbookFolder` | `main.ts` `dashql:fs`, `folder_grants.ts`, `atomic_write.ts` | `fs.rs`, the same `<appData>/DashQL/folder-grants.json` |
-| `openDirectory`, `confirm` | the dialogs in `main.ts` | `rfd` |
+| `openDirectory` | the dialog in `main.ts` | `rfd` |
 | downloads of the page (`<a download>` of a blob, `downloadFile` of dashql-react) | Electron's default: a save dialog | `on_download` of the window with a modal `rfd` save panel; without a handler wry cancels every download. iOS has none yet |
 | `openExternal` (https only) | `main.ts` | `open` |
 | deep links | `deep_link.ts` `DeepLinkQueue` | `RunEvent::Opened`, the same queue, `CFBundleURLTypes` `dashql` |

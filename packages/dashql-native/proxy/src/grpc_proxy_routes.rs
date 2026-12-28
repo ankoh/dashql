@@ -6,7 +6,6 @@ use regex_automata::util::captures::Captures;
 pub enum GrpcProxyRoute {
     Channels,
     Channel { channel_id: usize },
-    ChannelUnary { channel_id: usize },
     ChannelStreams { channel_id: usize },
     ChannelStream { channel_id: usize, stream_id: usize },
 }
@@ -15,7 +14,6 @@ lazy_static! {
     static ref ROUTES: Regex = Regex::new_many(&[
         r"^/grpc/channels$",
         r"^/grpc/channel/(\d+)$",
-        r"^/grpc/channel/(\d+)/unary$",
         r"^/grpc/channel/(\d+)/streams$",
         r"^/grpc/channel/(\d+)/stream/(\d+)$",
     ])
@@ -33,13 +31,9 @@ pub fn parse_grpc_proxy_path(path: &str) -> Option<GrpcProxyRoute> {
         }
         Some(2) => {
             let channel_id = path[all.get_group(1).unwrap()].parse().unwrap_or_default();
-            Some(GrpcProxyRoute::ChannelUnary { channel_id })
-        }
-        Some(3) => {
-            let channel_id = path[all.get_group(1).unwrap()].parse().unwrap_or_default();
             Some(GrpcProxyRoute::ChannelStreams { channel_id })
         }
-        Some(4) => {
+        Some(3) => {
             let channel_id = path[all.get_group(1).unwrap()].parse().unwrap_or_default();
             let stream_id = path[all.get_group(2).unwrap()].parse().unwrap_or_default();
             Some(GrpcProxyRoute::ChannelStream { channel_id, stream_id })
@@ -57,10 +51,6 @@ mod test {
     async fn test_valid_routes() -> Result<()> {
         assert_eq!(parse_grpc_proxy_path("/grpc/channels"), Some(GrpcProxyRoute::Channels));
         assert_eq!(parse_grpc_proxy_path("/grpc/channel/1"), Some(GrpcProxyRoute::Channel { channel_id: 1 }));
-        assert_eq!(
-            parse_grpc_proxy_path("/grpc/channel/1/unary"),
-            Some(GrpcProxyRoute::ChannelUnary { channel_id: 1 })
-        );
         assert_eq!(
             parse_grpc_proxy_path("/grpc/channel/1/streams"),
             Some(GrpcProxyRoute::ChannelStreams { channel_id: 1 })

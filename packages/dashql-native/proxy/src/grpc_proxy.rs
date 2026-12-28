@@ -237,37 +237,6 @@ impl GrpcProxy {
         Ok(())
     }
 
-    /// Call a unary gRPC function
-    pub async fn call_unary(
-        &self,
-        channel_id: usize,
-        headers: &mut HeaderMap,
-        body: Vec<u8>,
-    ) -> Result<(Vec<u8>, MetadataMap), Status> {
-        let path = require_string_header(headers, HEADER_NAME_PATH)?;
-        let channel_entry = if let Some(channel) = self.channels.read().unwrap().get(&channel_id) {
-            channel.clone()
-        } else {
-            return Err(Status::GrpcChannelIdIsUnknown { channel_id });
-        };
-        let mut client = GenericGrpcClient::new(channel_entry.channel.clone());
-        let path = PathAndQuery::from_str(&path).map_err(|e| Status::HeaderPathIsInvalid {
-            header: HEADER_NAME_PATH,
-            path: path.to_string(),
-            message: e.to_string(),
-        })?;
-
-        let mut request = tonic::Request::new(body);
-        prepare_metadata(request.metadata_mut(), headers);
-        let mut response = client.call_unary(request, path).await.map_err(|status| {
-            log::warn!("Grpc call failed: {:?}", status);
-            Status::GrpcCallFailed { status }
-        })?;
-        let metadata = std::mem::take(response.metadata_mut());
-        let body = response.into_inner();
-        Ok((body, metadata))
-    }
-
     /// Call a gRPC function with results streamed from the server
     pub async fn start_server_stream(
         &self,

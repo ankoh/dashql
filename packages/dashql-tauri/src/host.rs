@@ -121,13 +121,6 @@ pub async fn host<R: Runtime>(
             blocking(move || grants.grant(&granted)).await?;
             Ok(json!(folder.to_string_lossy()))
         }
-        #[cfg(desktop)]
-        "confirm" => {
-            let options = args.get(0).ok_or("confirm needs its options")?;
-            let message = options.get("message").and_then(Value::as_str).ok_or("confirm needs a message")?;
-            let title = options.get("title").and_then(Value::as_str).ok_or("confirm needs a title")?;
-            Ok(json!(crate::dialogs::confirm_reload(title, message).await))
-        }
         "openExternal" => {
             let url = string_arg(&args, 0)?;
             let parsed = tauri::Url::parse(&url).map_err(|_| "Rejected external URL request")?;

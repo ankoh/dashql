@@ -21,10 +21,9 @@ describe('the page of the agent', () => {
         return (id: string) => container.querySelector(`[data-agent-model="${id}"]`)!;
     }
 
-    it('disables the native harness without the bridge and offers the gateway', async () => {
+    it('disables the native harness without the bridge', async () => {
         const model = await render({ available: false, harnesses: [] });
         expect(model('native').getAttribute('aria-disabled')).toBe('true');
-        expect(model('gateway').getAttribute('aria-disabled')).toBe('false');
         expect([...root!.container.querySelectorAll('[data-agent-tool]')].map(tool => tool.getAttribute('data-agent-tool')))
             .toEqual(AGENT_TOOLS.map(tool => tool.name));
         expect(root!.container.querySelector('[data-agent-tool="guide"]')!.textContent).toContain('dashql guide');
@@ -35,15 +34,15 @@ describe('the page of the agent', () => {
         const { container } = root!;
         const buttonOf = (card: Element) => card.querySelector('button')!;
         const run = buttonOf(container.querySelector('[data-agent-tool="run"]')!);
-        const gateway = buttonOf(model('gateway'));
+        const guide = buttonOf(container.querySelector('[data-agent-tool="guide"]')!);
         const enter = (button: Element, pointerType: string) => act(async () => {
             button.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType }));
         });
         const leave = (button: Element) => act(async () => {
             button.dispatchEvent(new PointerEvent('pointerout', { bubbles: true, pointerType: 'mouse' }));
         });
-        const expanded = () => [run, gateway].map(button => button.getAttribute('aria-expanded'));
-        const heights = () => [run, gateway].map(button => button.getBoundingClientRect().height);
+        const expanded = () => [run, guide].map(button => button.getAttribute('aria-expanded'));
+        const heights = () => [run, guide].map(button => button.getBoundingClientRect().height);
         const closed = heights();
         expect(expanded()).toEqual(['false', 'false']);
 
@@ -60,7 +59,7 @@ describe('the page of the agent', () => {
         await waitForRender(() => expect(expanded()).toEqual(['true', 'false']));
 
         // Another card closes it
-        await act(async () => gateway.click());
+        await act(async () => guide.click());
         expect(expanded()).toEqual(['false', 'true']);
         await waitForRender(() => {
             expect(heights()[0]).toBe(closed[0]);

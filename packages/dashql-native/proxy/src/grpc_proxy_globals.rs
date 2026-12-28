@@ -79,21 +79,6 @@ fn copy_metadata(metadata: &MetadataMap, headers: &mut HeaderMap) {
     }
 }
 
-#[instrument(skip(req), fields(body_size))]
-pub async fn call_grpc_unary(channel_id: usize, mut req: Request<Vec<u8>>) -> Response<Vec<u8>> {
-    let body = std::mem::take(req.body_mut());
-    tracing::Span::current().record("body_size", body.len());
-    match GRPC_PROXY.call_unary(channel_id, req.headers_mut(), body).await {
-        Ok((body, metadata)) => {
-            let mut response =
-                Response::builder().status(200).header(HEADER_NAME_CHANNEL_ID, channel_id).body(body).unwrap();
-            copy_metadata(&metadata, response.headers_mut());
-            response
-        }
-        Err(e) => Response::from(&e),
-    }
-}
-
 #[instrument(skip(req))]
 pub async fn start_grpc_server_stream(channel_id: usize, mut req: Request<Vec<u8>>) -> Response<Vec<u8>> {
     let body = std::mem::take(req.body_mut());

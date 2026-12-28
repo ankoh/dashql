@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { layoutAgentGraph, type AgentGraphBox, type AgentGraphLayout, type AgentGraphModel, type AgentGraphTool } from './agent_graph_layout.js';
 
-const MODELS: AgentGraphModel[] = [{ rows: 3 }, { rows: 0 }];
+const MODELS: AgentGraphModel[] = [{ rows: 3 }];
 /// As many tools as the commands of dashql
 const TOOLS: AgentGraphTool[] = Array.from({ length: 12 }, () => ({}));
 
@@ -43,19 +43,14 @@ describe('the layout of the graph of the agent', () => {
         for (const path of [...layout.models.map(model => model.edge), layout.toolEdges]) expect(path).toMatch(/^M [\d ,.MLQ-]+$/);
     });
 
-    it.each([390, 715, 716, 1200].flatMap(width => [0.4, 1].flatMap(open => [
-        { width, open, model: 1, tool: null }, ...[0, 3, 8, 9, 11].map(tool => ({ width, open, model: null, tool })),
-    ])))('makes room for an open card: %o', ({ width, open, model, tool }) => {
+    it.each([390, 715, 716, 1200].flatMap(width => [0.4, 1].flatMap(open =>
+        [0, 3, 8, 9, 11].map(tool => ({ width, open, tool })),
+    )))('makes room for an open card: %o', ({ width, open, tool }) => {
         const page = { width, height: 700 };
         const details = { open, height: 60 };
         const closed = layoutAgentGraph(page, MODELS, TOOLS);
-        const layout = layoutAgentGraph(
-            page,
-            MODELS.map((m, i) => i === model ? { ...m, details } : m),
-            TOOLS.map((t, i) => i === tool ? { ...t, details } : t),
-        );
-        const heightOf = (l: AgentGraphLayout) => (tool == null ? l.models[model!] : l.tools[tool]).height;
-        expect(heightOf(layout)).toBeCloseTo(heightOf(closed) + open * 60);
+        const layout = layoutAgentGraph(page, MODELS, TOOLS.map((t, i) => i === tool ? { ...t, details } : t));
+        expect(layout.tools[tool].height).toBeCloseTo(closed.tools[tool].height + open * 60);
         const boxes = boxesOf(layout);
         boxes.forEach((box, i) => {
             expect(box.x + box.width).toBeLessThanOrEqual(width);

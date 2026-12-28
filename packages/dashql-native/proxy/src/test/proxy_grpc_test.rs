@@ -7,13 +7,10 @@ use http::{Request, Response};
 use prost::Message;
 
 use crate::grpc_stream_manager::STREAM_CAPACITY;
-use crate::proto::dashql_test::{
-    TestServerStreamingRequest, TestServerStreamingResponse, TestUnaryRequest, TestUnaryResponse,
-};
+use crate::proto::dashql_test::{TestServerStreamingRequest, TestServerStreamingResponse};
 use crate::route_proxy_request;
 use crate::test::grpc_service_mock::{spawn_grpc_test_service_mock, GrpcServiceMock};
 
-const UNARY: &str = "/dashql.test.TestService/TestUnary";
 const STREAMING: &str = "/dashql.test.TestService/TestServerStreaming";
 const GUARD: Duration = Duration::from_secs(10);
 
@@ -138,30 +135,16 @@ async fn tls_without_a_server_fails_to_connect() {
 }
 
 #[tokio::test]
-async fn calls_a_unary_function() {
-    let (mock, mut setup_unary, _setup_streaming) = GrpcServiceMock::new();
+async fn forwards_the_metadata_of_a_call() {
+    let (mock, mut setup_streaming) = GrpcServiceMock::new();
     let metadata = mock.received_metadata.clone();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
-
-    let server = tokio::spawn(async move {
-        let (param, sender) = setup_unary.recv().await.unwrap();
-        sender.send(Ok(TestUnaryResponse { data: "response".to_string() })).await.unwrap();
-        param
-    });
-    let body = TestUnaryRequest { data: "request".to_string() }.encode_to_vec();
-    let response = route_proxy_request(request(
-        "POST",
-        &format!("/grpc/channel/{channel}/unary"),
-        &[("dashql-path", UNARY), ("authorization", "Bearer token"), ("origin", "http://localhost"), ("accept", "*/*")],
-        &body,
-    ))
-    .await;
-
+    let server = tokio::spawn(async move { setup_streaming.recv().await.unwrap() });
+    let headers = [("authorization", "Bearer token"), ("origin", "http://localhost"), ("accept", "*/*")];
+    let response = start_stream(&channel, &headers).await;
     assert_eq!(response.status(), 200, "{response:?}");
-    assert_eq!(header(&response, "dashql-channel-id"), Some(channel.as_str()));
-    assert_eq!(TestUnaryResponse::decode(response.body().as_slice()).unwrap().data, "response");
-    assert_eq!(server.await.unwrap().data, "request");
+    server.await.unwrap();
 
     let metadata = metadata.lock().unwrap()[0].clone();
     assert_eq!(metadata.get("authorization").unwrap(), "Bearer token");
@@ -173,18 +156,12 @@ async fn calls_a_unary_function() {
 }
 
 #[tokio::test]
-async fn forwards_the_rich_error_of_a_unary_function() {
-    let (mock, mut setup_unary, _setup_streaming) = GrpcServiceMock::new();
+async fn forwards_the_rich_error_of_a_refused_call() {
+    let (mut mock, _setup_streaming) = GrpcServiceMock::new();
+    mock.refusal = Some(tonic::Status::with_details(tonic::Code::InvalidArgument, "bad query", vec![1, 2, 3].into()));
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
-    tokio::spawn(async move {
-        let (_, sender) = setup_unary.recv().await.unwrap();
-        let status = tonic::Status::with_details(tonic::Code::InvalidArgument, "bad query", vec![1, 2, 3].into());
-        sender.send(Err(status)).await.unwrap();
-    });
-    let response =
-        route_proxy_request(request("POST", &format!("/grpc/channel/{channel}/unary"), &[("dashql-path", UNARY)], &[]))
-            .await;
+    let response = start_stream(&channel, &[]).await;
     assert_eq!(response.status(), 400);
     assert_eq!(header(&response, "dashql-grpc-status"), Some("3"));
     assert_eq!(header(&response, "dashql-grpc-message"), Some("bad query"));
@@ -195,17 +172,11 @@ async fn forwards_the_rich_error_of_a_unary_function() {
 
 #[tokio::test]
 async fn survives_a_database_error_that_spans_lines() {
-    let (mock, mut setup_unary, _setup_streaming) = GrpcServiceMock::new();
+    let (mut mock, _setup_streaming) = GrpcServiceMock::new();
+    mock.refusal = Some(tonic::Status::new(tonic::Code::InvalidArgument, "syntax error at line 1\nnear \"caf\u{e9}\""));
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
-    tokio::spawn(async move {
-        let (_, sender) = setup_unary.recv().await.unwrap();
-        let status = tonic::Status::new(tonic::Code::InvalidArgument, "syntax error at line 1\nnear \"caf\u{e9}\"");
-        sender.send(Err(status)).await.unwrap();
-    });
-    let response =
-        route_proxy_request(request("POST", &format!("/grpc/channel/{channel}/unary"), &[("dashql-path", UNARY)], &[]))
-            .await;
+    let response = start_stream(&channel, &[]).await;
     assert_eq!(response.status(), 400);
     assert_eq!(header(&response, "dashql-grpc-status"), Some("3"));
     assert!(error(&response)["details"]["error"].as_str().unwrap().contains("near"));
@@ -214,61 +185,48 @@ async fn survives_a_database_error_that_spans_lines() {
 
 #[tokio::test]
 async fn validates_a_call_before_sending_it() {
-    let (mock, _setup_unary, _setup_streaming) = GrpcServiceMock::new();
+    let (mock, _setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
 
-    for route in ["unary", "streams"] {
-        let path = format!("/grpc/channel/{channel}/{route}");
-        let body = error(&route_proxy_request(request("POST", &path, &[], &[])).await);
-        assert_eq!(body["message"], "header is missing");
-        let body = error(&route_proxy_request(request("POST", &path, &[("dashql-path", "no path")], &[])).await);
-        assert_eq!(body["message"], "header stores invalid path");
-    }
+    let path = format!("/grpc/channel/{channel}/streams");
+    let body = error(&route_proxy_request(request("POST", &path, &[], &[])).await);
+    assert_eq!(body["message"], "header is missing");
+    let body = error(&route_proxy_request(request("POST", &path, &[("dashql-path", "no path")], &[])).await);
+    assert_eq!(body["message"], "header stores invalid path");
     shutdown.send(()).unwrap();
 }
 
 #[tokio::test]
 async fn refuses_an_unknown_channel() {
-    for route in ["unary", "streams"] {
-        let response = route_proxy_request(request(
-            "POST",
-            &format!("/grpc/channel/999999/{route}"),
-            &[("dashql-path", UNARY)],
-            &[],
-        ))
-        .await;
-        assert_eq!(response.status(), 404);
-        assert_eq!(error(&response)["message"], "gRPC channel id is unknown");
-    }
+    let response = start_stream("999999", &[]).await;
+    assert_eq!(response.status(), 404);
+    assert_eq!(error(&response)["message"], "gRPC channel id is unknown");
     assert_eq!(read_stream("999999", "0", "1", "1", "1").await.status(), 404);
 }
 
 #[tokio::test]
 async fn a_deleted_channel_is_gone() {
-    let (mock, _setup_unary, _setup_streaming) = GrpcServiceMock::new();
+    let (mock, _setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
     assert_eq!(
         route_proxy_request(request("DELETE", &format!("/grpc/channel/{channel}"), &[], &[])).await.status(),
         200
     );
-    let response =
-        route_proxy_request(request("POST", &format!("/grpc/channel/{channel}/unary"), &[("dashql-path", UNARY)], &[]))
-            .await;
-    assert_eq!(response.status(), 404);
+    assert_eq!(start_stream(&channel, &[]).await.status(), 404);
     shutdown.send(()).unwrap();
 }
 
 #[tokio::test]
 async fn rejects_methods_a_route_does_not_have() {
     assert_eq!(route_proxy_request(request("GET", "/grpc/channels", &[], &[])).await.status(), 404);
-    assert_eq!(route_proxy_request(request("GET", "/grpc/channel/1/unary", &[], &[])).await.status(), 404);
+    assert_eq!(route_proxy_request(request("GET", "/grpc/channel/1/streams", &[], &[])).await.status(), 404);
 }
 
 #[tokio::test]
 async fn streams_batches_until_the_end() {
-    let (mock, _setup_unary, mut setup_streaming) = GrpcServiceMock::new();
+    let (mock, mut setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
 
@@ -295,7 +253,7 @@ async fn streams_batches_until_the_end() {
 
 #[tokio::test]
 async fn flushes_a_batch_after_the_size_limit_and_after_the_timeout() {
-    let (mock, _setup_unary, mut setup_streaming) = GrpcServiceMock::new();
+    let (mock, mut setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
     let stream = {
@@ -326,7 +284,7 @@ async fn flushes_a_batch_after_the_size_limit_and_after_the_timeout() {
 
 #[tokio::test]
 async fn forwards_the_rich_error_of_a_failing_stream() {
-    let (mock, _setup_unary, mut setup_streaming) = GrpcServiceMock::new();
+    let (mock, mut setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
     let server = tokio::spawn(async move { setup_streaming.recv().await.unwrap() });
@@ -347,7 +305,7 @@ async fn forwards_the_rich_error_of_a_failing_stream() {
 
 #[tokio::test]
 async fn requires_the_limits_of_a_read() {
-    let (mock, _setup_unary, _setup_streaming) = GrpcServiceMock::new();
+    let (mock, _setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
     let path = format!("/grpc/channel/{channel}/stream/0");
@@ -362,7 +320,7 @@ async fn requires_the_limits_of_a_read() {
 
 #[tokio::test]
 async fn deleting_a_stream_cancels_a_query_that_is_silent() {
-    let (mock, _setup_unary, mut setup_streaming) = GrpcServiceMock::new();
+    let (mock, mut setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
     let server = tokio::spawn(async move { setup_streaming.recv().await.unwrap() });
@@ -379,7 +337,7 @@ async fn deleting_a_stream_cancels_a_query_that_is_silent() {
 
 #[tokio::test]
 async fn deleting_a_stream_cancels_a_query_with_a_full_queue() {
-    let (mock, _setup_unary, mut setup_streaming) = GrpcServiceMock::new();
+    let (mock, mut setup_streaming) = GrpcServiceMock::new();
     let (address, shutdown) = spawn_grpc_test_service_mock(mock).await;
     let channel = create_channel(address).await;
     let server = tokio::spawn(async move { setup_streaming.recv().await.unwrap() });
