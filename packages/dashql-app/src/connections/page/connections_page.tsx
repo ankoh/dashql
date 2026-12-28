@@ -332,7 +332,7 @@ function ConnectionView({ workbookId, connection, actions, openSettings }: Conne
                     filter={filter}
                     onFilter={setFilter}
                     selected={relation}
-                    onSelect={selected => showConnections(connectionId, selected)}
+                    onSelect={selected => showConnections(connectionId, selected ?? undefined)}
                     empty={refreshing ? 'Reading the catalog' : online ? 'The catalog has no tables' : connectionHealth === ConnectionHealth.CONNECTING ? 'Connecting' : <>
                         <p>Connect to read the catalog</p>
                         <Button onClick={event => openSettings(connectionId, event.currentTarget)}>Connect</Button>
@@ -346,7 +346,6 @@ function ConnectionView({ workbookId, connection, actions, openSettings }: Conne
                             key={relationKey(relation)}
                             connection={connection}
                             relation={description}
-                            onConnect={anchor => openSettings(connectionId, anchor)}
                         />}
                     />
                     : <section className={classNames(styles.pane, styles.relation_pane)}>

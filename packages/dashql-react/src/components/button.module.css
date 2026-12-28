@@ -189,6 +189,10 @@
 .button_variant_default .leading_visual, .button_variant_default .trailing_visual, .button_variant_default .trailing_action {
     color: var(--color_fg_muted);
 }
+/* The visuals of a disabled button fade with its text */
+.button_variant_default.disabled .leading_visual, .button_variant_default.disabled .trailing_visual, .button_variant_default.disabled .trailing_action {
+    color: inherit;
+}
 .button_variant_default .button_counter {
     background-color: var(--color_bg_hover);
 }

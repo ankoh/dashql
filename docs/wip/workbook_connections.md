@@ -80,10 +80,11 @@ behind the page.
 - **The panes** below the details are the catalog and the relation, flat and as high as the page. The catalog keeps its
   width, the pane next to it asks for a table until the user selects one.
 - **The catalog** (`CatalogPane`) is a virtualized tree of the databases, the schemas and the tables, built from the flat catalog of the
-  core (`connection_catalog.ts`). The filter runs in the core (`flattenMatching`) and keeps the tables whose qualified
-  name contains the text.
-- **The relation** (`RelationPane`) shows its columns with their types. The button Preview in its header reads its first
-  100 rows and shows them in a
+  core (`connection_catalog.ts`). The search button in its header expands to a filter, which runs in the core
+  (`flattenMatching`) and keeps the tables whose qualified name contains the text. Another click on the selected table
+  hides its relation.
+- **The relation** (`RelationPane`) shows its columns with their SQL types and if they can be null, without the latter if the
+  connection doesn't tell (Salesforce Data Cloud, a catalog from a `.dashql` file). The preview button in its header reads its first 100 rows and shows them in a
   card over the page (`ResultTableOverlay`), like the full result of a script. The page never reads rows by itself, and
   the result goes when the card closes. The core writes the query (`describeRelation`).
 

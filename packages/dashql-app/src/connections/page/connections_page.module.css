@@ -30,9 +30,12 @@
     flex-direction: column;
     min-width: 0;
     overflow: hidden auto;
-    background-color: var(--color_bg_pane_subtle);
+    border-right: 1px solid var(--color_border);
+    background-color: var(--color_bg_pane);
 }
 
+/* The slim grey bar between the workbench and the workbook: it draws the line on its right, the list the one on its
+   left */
 .page .list_separator {
     grid-column: 2;
     min-width: 0;
@@ -69,7 +72,7 @@
     z-index: 1;
     justify-content: space-between;
     padding-left: 12px;
-    background: var(--color_bg_pane_subtle);
+    background: var(--color_bg_pane);
 }
 
 .bar {
@@ -237,15 +240,30 @@
     height: 40px;
     margin: 0;
     padding: 0 8px 0 12px;
-    border-bottom: 1px solid var(--color_border_muted);
+    border-bottom: 1px solid var(--color_border);
     font-size: var(--font_size_body);
     font-weight: 600;
 }
 
-.pane .filter {
-    flex-shrink: 0;
-    width: auto;
-    margin: 8px;
+.pane_title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    font: inherit;
+}
+
+/* The filter of the catalog in its header, like the searches of a result table */
+.pane_header .filter {
+    width: min(220px, 70%);
+    min-height: 28px;
+    height: 28px;
+    font-size: var(--font_size_small);
+    font-weight: 400;
+}
+
+.pane_header .filter:focus-within {
+    border-color: var(--color_border);
+    outline: none;
 }
 
 .catalog_rows {
@@ -258,6 +276,7 @@
 
 .catalog_row {
     display: flex;
+    box-sizing: border-box;
     align-items: center;
     padding-inline: 8px;
 }
@@ -297,6 +316,10 @@
     font-weight: 400;
 }
 
+.relation_name_dot {
+    color: var(--color_fg_subtle);
+}
+
 /* Only the rows scroll, below the header: a sticky header would need an opaque background, which the panes of the dark
    page don't have. The header and the rows share the columns of the table: the names take the room that the types leave,
    a type is as wide as its text up to a limit. */
@@ -304,7 +327,7 @@
     display: grid;
     flex: 1 1 0;
     grid-template-rows: auto minmax(0, 1fr);
-    grid-template-columns: minmax(0, 1fr) fit-content(224px);
+    grid-template-columns: minmax(0, 1fr) fit-content(224px) auto;
     min-height: 0;
     font-size: 12px;
 }
@@ -339,7 +362,12 @@
     font-weight: 500;
 }
 
-.column_table .column_type {
+.column_table tbody tr:last-child td {
+    border-bottom: none;
+}
+
+.column_table .column_type,
+.column_table .column_nullable {
     color: var(--color_fg_muted);
 }
 
@@ -375,6 +403,7 @@
     .page .list_pane,
     .page.page_list_hidden .list_pane {
         display: flex;
+        border-right: none;
     }
     .page .list_separator {
         display: none;
@@ -402,7 +431,6 @@
     }
     .actions {
         gap: 0;
-        margin: 0;
     }
     .name_input {
         flex-grow: 1;
@@ -413,7 +441,7 @@
         --button_visual_gap: 0px;
     }
     /* The relation keeps the breadcrumbs only */
-    .page[data-level='relation'] .actions {
+    .page[data-level='relation'] .bar > .actions {
         display: none;
     }
     .stage {

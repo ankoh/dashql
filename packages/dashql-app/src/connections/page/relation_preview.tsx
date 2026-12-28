@@ -3,26 +3,27 @@ import type * as core from '@akohn/dashql';
 
 import { useQueryModel } from '@akohn/dashql-react/models/query_model';
 import { useRuntime } from '@akohn/dashql-react/hooks';
-import { Button, ButtonSize } from '@akohn/dashql-react/components/button';
+import { Button, ButtonSize, ButtonVariant, IconButton } from '@akohn/dashql-react/components/button';
 import { TableColumnHeader } from '@akohn/dashql-react/components/data_table/data_table';
 import { ResultTableOverlay } from '@akohn/dashql-react/components/query_result/result_table_overlay';
-import { SyncIcon, TableIcon } from '@akohn/dashql-react/components/symbol_icon';
+import { SymbolIcon, SyncIcon } from '@akohn/dashql-react/components/symbol_icon';
 import { ConnectionHealth, type ConnectionState } from '@akohn/dashql/platform/connections/connection_state';
 import { QueryExecutionStatus, QueryType } from '@akohn/dashql/platform/query/query_execution_state';
 import { QueryProgressPanel } from '../../results/query_progress_panel.js';
 import { QueryResultDetails } from '../../results/query_result_details.js';
 import * as styles from './connections_page.module.css';
 
+const PreviewIcon = SymbolIcon('table_search_16');
+
 interface Props {
     connection: ConnectionState;
     relation: core.RelationDescriptionView;
-    /// Open the settings of the connection, where it connects
-    onConnect: (anchor: HTMLButtonElement) => void;
 }
 
 /// The button that reads the first rows of a relation and shows them in a card over the page. A query costs time and
-/// money on a remote database, only a click runs it. Its result goes with the card.
-export function RelationPreview({ connection, relation, onConnect }: Props): React.ReactElement {
+/// money on a remote database, only a click runs it. Its result goes with the card. The button is disabled without a
+/// connected connection.
+export function RelationPreview({ connection, relation }: Props): React.ReactElement {
     const runtime = useRuntime();
     const { connectionId } = connection;
     const [queryId, setQueryId] = React.useState<number | null>(null);
@@ -57,9 +58,16 @@ export function RelationPreview({ connection, relation, onConnect }: Props): Rea
     const online = connection.connectionHealth === ConnectionHealth.ONLINE;
     return (
         <>
-            {online
-                ? <Button size={ButtonSize.Small} leadingVisual={TableIcon} onClick={run} data-testid="relation-preview-run">Preview</Button>
-                : <Button size={ButtonSize.Small} onClick={event => onConnect(event.currentTarget)} data-testid="relation-preview-connect">Connect</Button>}
+            <IconButton
+                variant={ButtonVariant.Invisible}
+                size={ButtonSize.Small}
+                onClick={run}
+                disabled={!online}
+                aria-label={online ? 'Preview the rows' : 'Connect to preview the rows'}
+                data-testid="relation-preview"
+            >
+                <PreviewIcon />
+            </IconButton>
             {queryId != null && (
                 <ResultTableOverlay
                     scriptName={`${relation.qualifiedName} · first ${relation.previewRowLimit} rows`}

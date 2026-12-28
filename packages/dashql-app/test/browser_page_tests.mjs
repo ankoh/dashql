@@ -304,7 +304,8 @@ async function testAppCatalogFollowsStatements(page, navigate) {
         await connection.click();
         await catalog.waitFor({ timeout: 30_000 });
         // The filter expands the schemas
-        await catalog.getByLabel('Filter the tables').fill('page_catalog_workbook');
+        await catalog.getByTestId('catalog-filter-button').click();
+        await catalog.getByTestId('catalog-filter-input').fill('page_catalog_workbook');
     };
     const table = catalog.getByText('page_catalog_workbook', { exact: true });
     await send('create table page_catalog_workbook (page_column int)', 'page_catalog_workbook');
@@ -312,7 +313,7 @@ async function testAppCatalogFollowsStatements(page, navigate) {
     // The table shows its columns, and its rows once the user asks for them
     await table.click({ timeout: 30_000 });
     await page.getByTestId('connection-relation').getByText('page_column', { exact: true }).waitFor();
-    await page.getByTestId('relation-preview-run').click();
+    await page.getByTestId('relation-preview').click();
     const preview = page.getByTestId('result-table-overlay');
     await preview.getByRole('grid').waitFor({ timeout: 30_000 });
     await preview.getByTestId('result-table-overlay-close').click();

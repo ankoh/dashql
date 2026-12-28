@@ -17,6 +17,7 @@ import { StorageProvider } from '../../storage/storage_provider.js';
 import { addTestConnection } from '../../tests/test_connections.js';
 import { TestRuntime } from '../../tests/test_runtime.js';
 import { connectionsPath, relationSearch, type RouteContext } from '../../app/router.js';
+import { CONNECTION_HEALTH_NAMES } from '../connection_status.js';
 import { ConnectionsPage } from './connections_page.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -115,6 +116,7 @@ describe('ConnectionsPage', () => {
         // The route keeps the workbook that the other pages go back to
         expect((location.state as RouteContext).workbookId).toBe(WORKBOOK);
         const details = [...byTestId('connection-details')!.children].map(detail => [...detail.children].map(part => part.textContent));
+        expect(details).toContainEqual(['Status', CONNECTION_HEALTH_NAMES[ConnectionHealth.NOT_STARTED]]);
         expect(details).toContainEqual(['Endpoint', 'http://trino']);
         expect(details).toContainEqual(['User', 'ada']);
         expect(details).toContainEqual(['Used by', '0 workbooks']);
@@ -206,7 +208,7 @@ describe('ConnectionsPage', () => {
             render(false, path);
             await add('lake', trino('http://trino'), { health });
             declare('lake', `
-                create table hive.sales.orders(id bigint, "Total" decimal(10,2)); create table hive.sales.customers(name varchar);
+                create table hive.sales.orders(id bigint not null, "Total" decimal(10,2) null, note varchar); create table hive.sales.customers(name varchar);
                 create table hive.web.clicks(url varchar);
             `);
             render(true, path);
@@ -219,24 +221,46 @@ describe('ConnectionsPage', () => {
             expect(tables()).toHaveLength(0);
             expect(root.container.textContent).toContain('Select a table to see its columns');
             act(() => root.container.querySelector<HTMLButtonElement>('[data-testid="catalog-schema"]')!.click());
-            expect(tables().map(table => table.textContent)).toEqual(['customers1 col', 'orders2 cols']);
+            expect(tables().map(table => table.textContent)).toEqual(['customers1 col', 'orders3 cols']);
             act(() => tables()[1].click());
             await waitForRender(() => expect(location.search).toBe(relationSearch(ORDERS)));
             expect(byTestId('connection-relation')!.getAttribute('aria-label')).toBe('hive.sales.orders');
             expect(root.container.textContent).not.toContain('Select a table to see its columns');
             expect([...root.container.querySelectorAll('[data-testid="connection-relation-column"]')].map(column => column.textContent))
-                .toEqual(['idbigint', 'Totalnumeric(10,2)']);
+                .toEqual(['idbigintfalse', 'Totalnumeric(10,2)true', 'notevarchar']);
+            const headers = () => [...root.container.querySelectorAll('[data-testid="connection-relation"] th')].map(header => header.textContent);
+            expect(headers()).toEqual(['Column', 'Type', 'Nullable']);
+            // Nothing tells which columns of the customers can be null
+            act(() => tables()[0].click());
+            await waitForRender(() => expect(headers()).toEqual(['Column', 'Type']));
         });
 
         it('filters the tables', async () => {
             await open(connectionsPath('lake'));
-            const input = root.container.querySelector<HTMLInputElement>('input[aria-label="Filter the tables"]')!;
+            act(() => byTestId('catalog-filter-button')!.click());
+            const input = byTestId('catalog-filter-input') as HTMLInputElement;
+            expect(document.activeElement).toBe(input);
             expect(input.placeholder).toBe('Filter 3 tables');
             act(() => {
                 Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'CLICK');
                 input.dispatchEvent(new Event('input', { bubbles: true }));
             });
             await waitForRender(() => expect(tables().map(table => table.textContent)).toEqual(['clicks1 col']));
+            // Closing the filter clears it, the schemas are collapsed again
+            act(() => byTestId('catalog-filter-close')!.click());
+            expect(byTestId('catalog-filter-input')).toBeNull();
+            await waitForRender(() => expect(tables()).toHaveLength(0));
+        });
+
+        it('hides the selected table with another click on its row', async () => {
+            await open(relationPath);
+            const selected = () => tables().find(table => table.getAttribute('aria-current') === 'true');
+            await waitForRender(() => expect(selected()?.textContent).toBe('orders3 cols'));
+            act(() => selected()!.click());
+            await waitForRender(() => expect(byTestId('connection-relation')).toBeNull());
+            expect(location.pathname + location.search).toBe(connectionsPath('lake'));
+            // The schema stays expanded
+            expect(tables().map(table => table.textContent)).toEqual(['customers1 col', 'orders3 cols']);
         });
 
         it('names a table that the catalog does not hold', async () => {
@@ -247,10 +271,10 @@ describe('ConnectionsPage', () => {
         it('reads the rows of a table once the user asks for them', async () => {
             await open(relationPath);
             // The table that the URL names shows in the tree
-            await waitForRender(() => expect(tables().find(table => table.getAttribute('aria-current') === 'true')?.textContent).toBe('orders2 cols'));
+            await waitForRender(() => expect(tables().find(table => table.getAttribute('aria-current') === 'true')?.textContent).toBe('orders3 cols'));
             expect(execute).not.toHaveBeenCalled();
             execute.mockReturnValue([42, new Promise(() => {})]);
-            act(() => byTestId('relation-preview-run')!.click());
+            act(() => byTestId('relation-preview')!.click());
             expect(execute).toHaveBeenCalledOnce();
             expect(execute.mock.calls[0][0]).toBe('lake');
             expect(execute.mock.calls[0][1].query).toBe('select * from "hive"."sales"."orders" limit 100');
@@ -262,15 +286,13 @@ describe('ConnectionsPage', () => {
             // Another table reads no rows by itself
             act(() => tables().find(table => table.textContent!.startsWith('customers'))!.click());
             await waitForRender(() => expect(byTestId('connection-relation')!.getAttribute('aria-label')).toBe('hive.sales.customers'));
-            expect(byTestId('relation-preview-run')).not.toBeNull();
+            expect(byTestId('relation-preview')).not.toBeNull();
             expect(execute).toHaveBeenCalledOnce();
         });
 
-        it('connects before it reads rows', async () => {
+        it('reads no rows without a connected connection', async () => {
             await open(relationPath, ConnectionHealth.NOT_STARTED);
-            expect(byTestId('relation-preview-run')).toBeNull();
-            act(() => byTestId('relation-preview-connect')!.click());
-            expect(settingsConnector()).toBe(CONNECTOR_INFOS[ConnectorType.TRINO].names.displayLong);
+            expect((byTestId('relation-preview') as HTMLButtonElement).disabled).toBe(true);
         });
     });
 });
