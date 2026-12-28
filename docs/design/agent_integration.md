@@ -82,12 +82,11 @@ answers with text, streamed as NDJSON lines `{"out"}`, `{"err"}` and a last `{"e
 with the code (0 ok, 1 failed, 2 usage or DashQL not reachable). The command line tool parses the arguments against
 one command table and knows nothing of the workbook, the page does everything else.
 
-Every command is a tool, one object in `agent/tools/` (`AgentToolHandler`: its name, the line of its step and `run`).
-The build writes the command table of `packages/dashql-cli/src/commands.rs` as JSON for the app
-(`//packages/dashql-cli:commands`): the texts, a JSON schema of the arguments and the guide without the command line.
-`AGENT_TOOLS` (`agent/tools/agent_tools.ts`) joins both. The desktop app answers the calls of `dashql` with it, the page
-of the agent shows it, and a harness in the browser can hand the same list to a model: `runAgentStep` answers a call and
-tells its step to the conversation, wherever the call comes from.
+Every command but `guide` is a tool, one object in `agent/tools/` (`AgentTool`: its name, the line of its step and
+`run`), and `AGENT_TOOLS` (`agent/tools/agent_tools.ts`) lists them. `runAgentStep` answers a call with its tool and tells
+its step to the conversation. The build writes the names, arguments and texts of the command table of
+`packages/dashql-cli/src/commands.rs` as JSON for the app (`//packages/dashql-cli:commands`), the page of the agent shows
+them (`AGENT_COMMANDS`).
 
 A `<script>` is a name with or without `.sql` or a path, compared case-insensitively: the core resolves it
 (`find_script_file` in `names.rs`, through `runScripts` of the core module), so `script edit Orders` changes `orders.sql`.
@@ -192,7 +191,7 @@ that the next question resumes.
   works.
 - **The page of the agent** (`agent/page/agent_page.tsx`, `/workbooks/<id>/agent`, Agent in the rail) shows the agent as
   a graph in the style of the dataflow: the models left of Wobble, the tools right of it. The model is the native harness, which
-  only an app with the bridge enables. The tools are `AGENT_TOOLS` with the texts that the agent reads. One card of a
+  only an app with the bridge enables. The tools are `AGENT_COMMANDS` with the texts that the agent reads. One card of a
   tool at a time shows
   its details, while the pointer is on it or after a click, and the graph makes room for it. A narrow page stacks the graph
   (`agent_graph_layout.ts`). It is a mode of the workbook in place of its views, like the shell at
@@ -205,7 +204,7 @@ that the next question resumes.
 ## Adding a command
 
 1. Add it to the table of `packages/dashql-cli/src/commands.rs` with its parameters, and to the guide.
-   The parser, the schema and the page of the agent follow the table.
+   The parser and the page of the agent follow the table.
 2. Answer it with a tool in `agent/tools/` on the runtime and list it in `agent_tools.ts`, logic that fits the core goes into the
    core ([core_first.md](../agents/core_first.md)).
 3. The binary and the page ship together, there is no protocol version to raise.

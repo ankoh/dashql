@@ -7,7 +7,7 @@ import { describeRunError, runScriptsOf, runWorkbookReported } from '@akohn/dash
 import type { Runtime } from '@akohn/dashql/runtime';
 
 import { RunText } from '../agent_output.js';
-import { EXIT_FAILED, EXIT_OK, fail, integerArg, scriptLabel, scriptNames, usage, workbookOf, type AgentToolHost, type AgentToolHandler } from './agent_tool.js';
+import { EXIT_FAILED, EXIT_OK, fail, integerArg, scriptLabel, scriptNames, usage, workbookOf, type AgentToolHost, type AgentTool } from './agent_tool.js';
 
 const LOG_CTX = 'agent_tools';
 
@@ -75,7 +75,7 @@ export function followRun(host: AgentToolHost, workbook: WorkbookScripts, event:
 }
 
 /// `run`: run scripts of the workbook, every script without names, and print their results
-export const runTool: AgentToolHandler = {
+export const runTool: AgentTool = {
     name: 'run',
     describe: ({ scripts }) => {
         const names = Array.isArray(scripts) ? scripts.filter((name): name is string => typeof name === 'string' && name.length > 0) : [];

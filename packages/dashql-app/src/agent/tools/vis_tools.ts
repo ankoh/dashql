@@ -15,7 +15,7 @@ import { arrowTableToRows, CHART_ROWS } from '@akohn/dashql-react/vegalite/vegal
 
 import { countOf } from '../../utils/count.js';
 import { describeKpi, diagnosticsText, type AgentDiagnostic } from '../agent_output.js';
-import { EXIT_FAILED, EXIT_OK, fail, integerArg, namedScript, scriptDiagnostics, scriptOf, stringArg, usage, workbookOf, type AgentToolHandler } from './agent_tool.js';
+import { EXIT_FAILED, EXIT_OK, fail, integerArg, namedScript, scriptDiagnostics, scriptOf, stringArg, usage, workbookOf, type AgentTool } from './agent_tool.js';
 import { followRun, runForAgent } from './run_tool.js';
 
 /// The problems of the `@vis` tags of a script: the diagnostics of its analysis that point into the tags
@@ -34,7 +34,7 @@ function visStatementOf(script: ScriptData): number | null {
 }
 
 /// `vis read`: the `@vis` tag of a script as it is written, its type and options, then the content that `vis edit` takes
-export const visReadTool: AgentToolHandler = {
+export const visReadTool: AgentTool = {
     name: 'vis read',
     describe: args => `Read the visualization of ${namedScript(args)}`,
     async run(host, call, reply) {
@@ -71,7 +71,7 @@ function visTagMessages(runtime: Runtime, text: string): string[] {
 
 /// `vis edit`: write the `@vis` tag of the last query of a script. The content is checked first, one with problems leaves
 /// the script as it is.
-export const visEditTool: AgentToolHandler = {
+export const visEditTool: AgentTool = {
     name: 'vis edit',
     describe: args => `Visualize ${namedScript(args)}`,
     async run(host, call, reply) {
@@ -116,7 +116,7 @@ export const visEditTool: AgentToolHandler = {
 };
 
 /// `vis render`: check the visualization of a script against its result, render a chart as PNG
-export const visRenderTool: AgentToolHandler = {
+export const visRenderTool: AgentTool = {
     name: 'vis render',
     describe: args => `Check the visualization of ${namedScript(args)}`,
     async run(host, call, reply, signal) {

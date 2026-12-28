@@ -26,12 +26,11 @@ rust_binary(
     ],
 )
 
-# The commands and the guide as JSON, the tools of the agent in the app
+# The commands as JSON, the page of the agent in the app shows them
 rust_binary(
     name = "commands_json",
     srcs = [
         "src/commands.rs",
-        "src/guide.rs",
         "tools/commands_json.rs",
     ],
     crate_root = "tools/commands_json.rs",

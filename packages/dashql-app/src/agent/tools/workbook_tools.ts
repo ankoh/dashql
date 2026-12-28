@@ -1,22 +1,11 @@
-// The tools that tell the agent about the workbook: the guide, its scripts and the tables of its connections
+// The tools that tell the agent about the workbook: its scripts and the tables of its connections
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 
 import { countOf } from '../../utils/count.js';
-import commands from './agent_commands.generated.json' with { type: 'json' };
-import { allowedConnections, connectionLine, EXIT_OK, fail, optionalString, workbookOf, type AgentToolHandler } from './agent_tool.js';
-
-/// `guide`: how to work with the tools. The command line tool answers it itself, with how to pass its arguments.
-export const guideTool: AgentToolHandler = {
-    name: 'guide',
-    describe: () => 'Read the guide',
-    run(_host, _call, reply) {
-        reply.out(`${commands.guide}\n`);
-        return EXIT_OK;
-    },
-};
+import { allowedConnections, connectionLine, EXIT_OK, fail, optionalString, workbookOf, type AgentTool } from './agent_tool.js';
 
 /// `scripts`: the workbook, the connections that the agent may use, the scripts with their connections, the attachments
-export const scriptsTool: AgentToolHandler = {
+export const scriptsTool: AgentTool = {
     name: 'scripts',
     describe: () => 'List the scripts',
     run(host, call, reply) {
@@ -47,7 +36,7 @@ export const scriptsTool: AgentToolHandler = {
 const MAX_CATALOG_CHARS = 100_000;
 
 /// `catalog`: the tables of the connections that the agent may use, as CREATE TABLE statements
-export const catalogTool: AgentToolHandler = {
+export const catalogTool: AgentTool = {
     name: 'catalog',
     describe: ({ connection }) => typeof connection === 'string' && connection.length > 0 ? `Look up the tables of ${connection}` : 'Look up the tables',
     run(host, call, reply) {

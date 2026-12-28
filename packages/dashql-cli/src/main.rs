@@ -54,7 +54,7 @@ fn run(args: &[String], process: &mut Process) -> u8 {
             return EXIT_OK;
         }
         Ok(Invocation::Guide) => {
-            let _ = writeln!(process.stdout, "{}", guide::command_line_guide());
+            let _ = writeln!(process.stdout, "{}", guide::GUIDE);
             return EXIT_OK;
         }
         Ok(Invocation::Call { session, call }) => (session, call),

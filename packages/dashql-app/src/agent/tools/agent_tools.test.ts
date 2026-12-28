@@ -7,9 +7,8 @@ import type { Runtime } from '@akohn/dashql/runtime';
 import { testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 
 import type { AgentSessionEvent } from '../agent_session_state.js';
-import commands from './agent_commands.generated.json' with { type: 'json' };
 import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, type AgentCall, type AgentToolHost } from './agent_tool.js';
-import { AGENT_TOOLS, runAgentStep, runAgentTool } from './agent_tools.js';
+import { AGENT_COMMANDS, AGENT_TOOLS, runAgentStep, runAgentTool } from './agent_tools.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 let dql: dashql.DashQL;
@@ -49,23 +48,8 @@ async function call(command: string, args: Record<string, unknown> = {}, input: 
 }
 
 describe('the tools of the agent', () => {
-    it('answers every command of dashql', async () => {
-        expect(AGENT_TOOLS.map(tool => tool.name)).toEqual(commands.commands.map(command => command.name));
-        const guide = await call('guide');
-        expect([guide.exit, guide.out.includes('How to work:')]).toEqual([EXIT_OK, true]);
-    });
-
-    it('tells a model the arguments of a tool as JSON schema', () => {
-        expect(AGENT_TOOLS.find(tool => tool.name === 'vis edit')!.parameters).toEqual({
-            type: 'object',
-            properties: {
-                script: { type: 'string', description: expect.any(String) },
-                type: { type: 'string', enum: ['vegalite', 'kpi', 'markdown', 'table'], description: expect.any(String) },
-                input: { type: 'string', description: expect.any(String) },
-            },
-            required: ['script', 'type'],
-            additionalProperties: false,
-        });
+    it('answers every command of dashql but the guide', () => {
+        expect(['guide', ...AGENT_TOOLS.map(tool => tool.name)]).toEqual(AGENT_COMMANDS.map(command => command.name));
     });
 
     it('tells the start and the end of a call as a step of the turn', async () => {

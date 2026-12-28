@@ -4,7 +4,7 @@ import { createTestRoot } from '@akohn/dashql-react/testing/react_root';
 
 import { AgentGraph } from './agent_graph.js';
 import { agentModels } from './agent_page.js';
-import { AGENT_TOOLS } from '../tools/agent_tools.js';
+import { AGENT_COMMANDS } from '../tools/agent_tools.js';
 
 describe('the page of the agent', () => {
     let root: ReturnType<typeof createTestRoot> | null = null;
@@ -16,7 +16,7 @@ describe('the page of the agent', () => {
     async function render(native: Parameters<typeof agentModels>[0]) {
         root = createTestRoot();
         const { container } = root;
-        root.render(<div style={{ width: 1000, height: 800 }}><AgentGraph models={agentModels(native)} tools={AGENT_TOOLS} /></div>);
+        root.render(<div style={{ width: 1000, height: 800 }}><AgentGraph models={agentModels(native)} tools={AGENT_COMMANDS} /></div>);
         await waitForRender(() => expect(container.querySelector('[data-agent-model="native"]')).not.toBeNull());
         return (id: string) => container.querySelector(`[data-agent-model="${id}"]`)!;
     }
@@ -25,7 +25,7 @@ describe('the page of the agent', () => {
         const model = await render({ available: false, harnesses: [] });
         expect(model('native').getAttribute('aria-disabled')).toBe('true');
         expect([...root!.container.querySelectorAll('[data-agent-tool]')].map(tool => tool.getAttribute('data-agent-tool')))
-            .toEqual(AGENT_TOOLS.map(tool => tool.name));
+            .toEqual(AGENT_COMMANDS.map(tool => tool.name));
         expect(root!.container.querySelector('[data-agent-tool="guide"]')!.textContent).toContain('dashql guide');
     });
 

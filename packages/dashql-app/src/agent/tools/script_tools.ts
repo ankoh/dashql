@@ -9,11 +9,11 @@ import { createScriptFormatConfig, formatSqlText, formattingDialectForConnector 
 import { diagnosticsText } from '../agent_output.js';
 import {
     allowedConnections, EXIT_FAILED, EXIT_OK, fail, namedScript, optionalString, scriptDiagnostics, scriptOf, stringArg, usage, workbookOf,
-    type AgentToolHandler,
+    type AgentTool,
 } from './agent_tool.js';
 
 /// `script read`: the text of a script
-export const scriptReadTool: AgentToolHandler = {
+export const scriptReadTool: AgentTool = {
     name: 'script read',
     describe: args => `Read ${namedScript(args)}`,
     run(host, call, reply) {
@@ -26,7 +26,7 @@ export const scriptReadTool: AgentToolHandler = {
 };
 
 /// `script edit`: replace the text of a script, or create it, on a connection that the agent may name
-export const scriptEditTool: AgentToolHandler = {
+export const scriptEditTool: AgentTool = {
     name: 'script edit',
     describe: args => `Write ${namedScript(args)}`,
     async run(host, call, reply) {
@@ -79,7 +79,7 @@ export const scriptEditTool: AgentToolHandler = {
 };
 
 /// `script move`: move a script in the feed
-export const scriptMoveTool: AgentToolHandler = {
+export const scriptMoveTool: AgentTool = {
     name: 'script move',
     describe: args => `Move ${namedScript(args)}`,
     run(host, call, reply) {
@@ -108,7 +108,7 @@ export const scriptMoveTool: AgentToolHandler = {
 };
 
 /// `script lint`: the diagnostics of a script
-export const scriptLintTool: AgentToolHandler = {
+export const scriptLintTool: AgentTool = {
     name: 'script lint',
     describe: args => `Check ${namedScript(args)}`,
     async run(host, call, reply) {
@@ -121,7 +121,7 @@ export const scriptLintTool: AgentToolHandler = {
 };
 
 /// `script format`: format a script in the dialect of its connection
-export const scriptFormatTool: AgentToolHandler = {
+export const scriptFormatTool: AgentTool = {
     name: 'script format',
     describe: args => `Format ${namedScript(args)}`,
     run(host, call, reply) {

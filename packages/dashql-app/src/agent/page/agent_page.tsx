@@ -5,7 +5,7 @@ import { WorkbookAreaHeader } from '../../workbook/workbook_area_header.js';
 import { useAgentControls } from '../agent_provider.js';
 import { AGENT_HARNESSES } from '../agent_session.js';
 import { AgentGraph, type AgentModel } from './agent_graph.js';
-import { AGENT_TOOLS } from '../tools/agent_tools.js';
+import { AGENT_COMMANDS } from '../tools/agent_tools.js';
 
 /// The models of the agent: the harnesses of the machine, which only the desktop app runs
 export function agentModels(native: { available: boolean; harnesses: readonly { id: string; available: boolean }[] }): AgentModel[] {
@@ -31,7 +31,7 @@ export const AgentPage: React.FC<{ workbookId: string }> = ({ workbookId }) => {
     return (
         <div className={styles.page}>
             <WorkbookAreaHeader title="Agent" workbookId={workbookId} />
-            <AgentGraph models={models} tools={AGENT_TOOLS} />
+            <AgentGraph models={models} tools={AGENT_COMMANDS} />
         </div>
     );
 };

@@ -110,7 +110,7 @@ fn call(command: &'static Command, args: &[String]) -> Result<Call, String> {
     let options = |of: fn(Kind) -> bool| command.params.iter().filter(move |param| of(param.kind));
     let mut takes_value: Vec<String> =
         options(|kind| matches!(kind, Kind::Text | Kind::Number)).map(|param| format!("--{}", param.name)).collect();
-    if command.input.is_some() {
+    if command.takes_input {
         takes_value.push("--file".into());
     }
     let flags: Vec<String> = options(|kind| kind == Kind::Flag).map(|param| format!("--{}", param.name)).collect();
@@ -135,7 +135,7 @@ fn call(command: &'static Command, args: &[String]) -> Result<Call, String> {
         return Err(format!("unexpected argument {extra}"));
     }
     // A table has no content, stdin is not read
-    let takes_input = command.input.is_some() && out.get("type").is_none_or(|kind| kind != "table");
+    let takes_input = command.takes_input && out.get("type").is_none_or(|kind| kind != "table");
     let input = if takes_input { Some(parsed.input()?) } else { None };
     Ok(Call { command: command.name, args: Value::Object(out), input })
 }

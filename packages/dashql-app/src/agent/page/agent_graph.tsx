@@ -8,7 +8,7 @@ import { useObservedSize } from '@akohn/dashql-react/components/size_observer';
 
 import { Wobble, WobbleMode } from '../wobble.js';
 import { layoutAgentGraph, type AgentGraphBox, type AgentGraphToolBox } from './agent_graph_layout.js';
-import type { AgentTool } from '../tools/agent_tools.js';
+import type { AgentCommand } from '../tools/agent_tools.js';
 import { useCardDetails } from './use_card_details.js';
 
 /// A way to reach a language model, a box left of Wobble
@@ -24,7 +24,7 @@ export interface AgentModel {
 
 interface AgentGraphProps {
     models: readonly AgentModel[];
-    tools: readonly AgentTool[];
+    tools: readonly AgentCommand[];
 }
 
 function placed(box: AgentGraphBox): React.CSSProperties {
@@ -47,7 +47,7 @@ interface OpenCard {
 
 interface ToolCardProps {
     box: AgentGraphToolBox;
-    tool: AgentTool;
+    tool: AgentCommand;
     openCard: OpenCard | null;
     setOpenCard: (update: (card: OpenCard | null) => OpenCard | null) => void;
     /// The details of all cards by the name of the tool, the graph measures them

@@ -51,7 +51,7 @@ export interface AgentReplyStream {
 }
 
 /// How the page answers a command of `dashql`
-export interface AgentToolHandler {
+export interface AgentTool {
     /// The name of the command
     name: string;
     /// What a call does, in one line for the steps of the turn

@@ -4,37 +4,33 @@ import { stringifyError } from '@akohn/dashql/platform/logger/logger';
 
 import type { AgentSessionEvent } from '../agent_session_state.js';
 import commands from './agent_commands.generated.json' with { type: 'json' };
-import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, ToolError, type AgentCall, type AgentReplyStream, type AgentToolHandler, type AgentToolHost } from './agent_tool.js';
+import { EXIT_FAILED, EXIT_OK, EXIT_USAGE, ToolError, type AgentCall, type AgentReplyStream, type AgentTool, type AgentToolHost } from './agent_tool.js';
 import { runTool } from './run_tool.js';
 import { scriptEditTool, scriptFormatTool, scriptLintTool, scriptMoveTool, scriptReadTool } from './script_tools.js';
 import { visEditTool, visReadTool, visRenderTool } from './vis_tools.js';
-import { catalogTool, guideTool, scriptsTool } from './workbook_tools.js';
+import { catalogTool, scriptsTool } from './workbook_tools.js';
 
 const LOG_CTX = 'agent_tools';
 
-/// A tool of the agent: the command as packages/dashql-cli/src/commands.rs tells it to the agent, and how the page
-/// answers it
-export interface AgentTool extends AgentToolHandler {
+/// A command of `dashql` as packages/dashql-cli/src/commands.rs tells it to the agent
+export interface AgentCommand {
+    name: string;
     /// The arguments, as the usage of the command line shows them
     args: string;
     /// What it does, one line
     does: string;
-    /// The JSON schema of the arguments, with the text of a call as the property `input`
-    parameters: object;
 }
 
-const HANDLERS: readonly AgentToolHandler[] = [
-    guideTool, catalogTool, scriptsTool,
+/// The commands of `dashql`, in the order of the usage
+export const AGENT_COMMANDS: readonly AgentCommand[] = commands;
+
+/// The tools that answer the commands. `guide` has none, `dashql` answers it itself.
+export const AGENT_TOOLS: readonly AgentTool[] = [
+    catalogTool, scriptsTool,
     scriptReadTool, scriptEditTool, scriptMoveTool, scriptLintTool, scriptFormatTool,
     visReadTool, visEditTool, visRenderTool,
     runTool,
 ];
-
-/// The tools of the agent, in the order of the usage
-export const AGENT_TOOLS: readonly AgentTool[] = commands.commands.flatMap(command => {
-    const handler = HANDLERS.find(handler => handler.name === command.name);
-    return handler == null ? [] : [{ ...handler, ...command }];
-});
 
 /// Answer a call of the agent: the text goes to `reply`, resolves with the exit code. A tool that fails says why on
 /// stderr.

@@ -36,7 +36,7 @@ copy_file(
     visibility = ["//visibility:private"],
 )
 
-# The commands of `dashql` with the texts and the schemas that the agent reads, for the tools of the agent
+# The commands of `dashql` with the texts that the agent reads, for the page of the agent
 copy_file(
     name = "agent_commands",
     src = "//packages/dashql-cli:commands",
