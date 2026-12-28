@@ -7,15 +7,16 @@ use std::sync::Arc;
 
 use arrow_schema::Schema;
 use dashql_core_runtime::compute::cross_filters::{CrossFilterPredicate, CrossFilters};
+use dashql_core_runtime::compute::host::RunId;
 use dashql_core_runtime::compute::release_queue::{DataFrame, ReleaseQueue};
 use dashql_core_runtime::compute::types::{
-    ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ColumnStatsFields, ColumnSummary, ComputationTask,
+    ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ColumnStatsFields, ColumnSummary,
     ComputationVersion, DataFrameId, DataSearchTable, DataSearchTask, FilterOp, FilterTable, FilteredColumnAggregate,
     FilteredColumnAggregationTask, OrderByConstraint, OrderingTable, OrdinalColumnGroup, RowFilter,
     RowNumberColumnGroup, ScalarFilter, StringColumnGroup, SystemColumnsTask, TableAggregation, TableAggregationTask,
-    TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskStatus,
+    TableFilteringTask, TableId, TableOrderingTask, TaskStatus,
 };
-use dashql_core_runtime::compute::{ComputationState, SearchKind, TableComputation};
+use dashql_core_runtime::compute::{ComputationState, ComputationTask, SearchKind, TableComputation};
 use dashql_core_runtime::handles::Handle;
 
 /// The time of the results
@@ -82,12 +83,14 @@ fn score_descending() -> Vec<OrderByConstraint> {
 struct Computations {
     state: ComputationState,
     releases: ReleaseQueue,
+    /// The last run
+    last_run: RunId,
 }
 
 impl Computations {
     /// Without computations
     fn new() -> Self {
-        Self { state: ComputationState::default(), releases: ReleaseQueue::default() }
+        Self { state: ComputationState::default(), releases: ReleaseQueue::default(), last_run: 0 }
     }
 
     /// Table 1 with its result
@@ -197,14 +200,19 @@ impl Computations {
         self.computation().data_frame.clone().expect("a data frame")
     }
 
-    fn start(&mut self, task: ComputationTask) -> TaskId {
-        self.state.start_task(task, NOW).expect("a task")
+    /// Start a task of table 1
+    fn start(&mut self, task: impl ComputationTask) -> RunId {
+        self.last_run += 1;
+        let run = self.last_run;
+        assert!(self.change(|computation| computation.start_task(run, &task, NOW)));
+        run
     }
 
-    fn start_filtering(&mut self) -> TaskId {
-        self.start(ComputationTask::TableFiltering(TableFilteringTask {
+    /// Start a filtering of the next filter version
+    fn start_filtering(&mut self) -> RunId {
+        self.start(TableFilteringTask {
             table_id: 1,
-            table_version: ComputationVersion::new(0, 20),
+            table_version: self.version().with_filter_increment(),
             input_data_table: self.computation().data_table.clone(),
             input_data_frame: self.input(),
             row_number_column_name: "rowNumber".into(),
@@ -213,24 +221,24 @@ impl Computations {
                 op: FilterOp::Less,
                 value: 20.0,
             })],
-        }))
+        })
     }
 
-    fn start_ordering(&mut self, ordering_constraints: Vec<OrderByConstraint>) -> TaskId {
-        self.start(ComputationTask::TableOrdering(TableOrderingTask {
+    fn start_ordering(&mut self, ordering_constraints: Vec<OrderByConstraint>) -> RunId {
+        self.start(TableOrderingTask {
             table_id: 1,
-            table_version: ComputationVersion::new(0, 20),
+            table_version: self.version(),
             input_data_table: self.computation().data_table.clone(),
             input_data_frame: self.input(),
             filter_table: None,
             data_search_table: None,
             row_number_column_name: "rowNumber".into(),
             ordering_constraints,
-        }))
+        })
     }
 
-    fn start_data_search(&mut self, request_id: u64) -> TaskId {
-        self.start(ComputationTask::DataSearch(DataSearchTask {
+    fn start_data_search(&mut self, request_id: u64) -> RunId {
+        self.start(DataSearchTask {
             table_id: 1,
             table_version: self.version(),
             input_data_frame: self.input(),
@@ -238,7 +246,7 @@ impl Computations {
             columns: Vec::new(),
             pattern: "10".into(),
             request_id,
-        }))
+        })
     }
 
     fn score_aggregation(&self, table_aggregate: TableAggregation) -> ColumnAggregationTask {
@@ -252,28 +260,26 @@ impl Computations {
         }
     }
 
-    fn start_filtered_aggregation(&mut self, filter: FilterTable) -> TaskId {
+    fn start_filtered_aggregation(&mut self, filter: FilterTable) -> RunId {
         let mut column = self.score_aggregation(self.table_aggregation(20));
         column.table_version = filter.version;
-        self.start(ComputationTask::FilteredColumnAggregation(FilteredColumnAggregationTask {
+        self.start(FilteredColumnAggregationTask {
             column,
             selection_row_count: filter.table.rows(),
             filter_table: Some(filter),
             data_search_table: None,
             unfiltered_aggregate: self.score_summary(21),
-        }))
+        })
     }
 
     /// The summary of the score in data frame 3 and a filtering that runs. Returns the version of the filter.
     fn with_score_summary() -> (Self, ComputationVersion) {
         let mut computations = Self::imported();
         let task = computations.score_aggregation(computations.table_aggregation(2));
-        let aggregation = computations.start(ComputationTask::ColumnAggregation(task));
+        computations.start(task);
         let summary = computations.score_summary(3);
         assert!(computations.change(|computation| computation.set_column_aggregate(1, summary, NOW)));
-        computations.state.end_task(aggregation);
-        let filtering = computations.start_filtering();
-        computations.state.end_task(filtering);
+        computations.start_filtering();
         let version = computations.version();
         (computations, version)
     }
@@ -420,15 +426,20 @@ fn keeps_the_computation_for_equal_cross_filters() {
 #[test]
 fn tracks_the_latest_data_search_task_and_ignores_the_failure_of_an_older_one() {
     let mut computations = Computations::imported();
+    let fail = |computations: &mut Computations, run, status, error: &str| {
+        let task = computations.computation().tasks.data_search.clone().unwrap().task;
+        let error = error.to_string();
+        computations.change(|computation| computation.fail_task(run, &task, status, error, NOW + 1))
+    };
     let first = computations.start_data_search(1);
     let second = computations.start_data_search(2);
-    assert!(!computations.state.fail_task(first, TaskStatus::Cancelled, "cancelled".into(), NOW + 1));
+    assert!(!fail(&mut computations, first, TaskStatus::Cancelled, "cancelled"));
     let status = |computations: &Computations| {
         let task = computations.computation().tasks.data_search.as_ref().unwrap();
         (task.task_id, task.progress.status, task.progress.failed_at)
     };
     assert_eq!(status(&computations), (second, TaskStatus::Running, None));
-    assert!(computations.state.fail_task(second, TaskStatus::Failed, "boom".into(), NOW + 1));
+    assert!(fail(&mut computations, second, TaskStatus::Failed, "boom"));
     assert_eq!(status(&computations), (second, TaskStatus::Failed, Some(NOW + 1)));
 }
 
@@ -456,42 +467,13 @@ fn a_filtering_moves_the_filter_version() {
     let mut computations = Computations::imported();
     let before = computations.version();
     let task_id = computations.start_filtering();
-    // The task computes the filter for the version of the computation
     assert_eq!(computations.version(), before.with_filter_increment());
-    let Some(ComputationTask::TableFiltering(task)) = computations.state.running_task(task_id) else {
-        panic!("a filtering")
-    };
-    assert_eq!(task.table_version, before.with_filter_increment());
     let tracked = computations.computation().tasks.filtering.as_ref().unwrap();
     assert_eq!((tracked.task_id, tracked.progress.status), (task_id, TaskStatus::Running));
     assert_eq!(tracked.progress.started_at, NOW);
     assert_eq!(tracked.task.table_version, before.with_filter_increment());
 
-    computations.state.end_task(task_id);
-    assert!(computations.state.running_task(task_id).is_none());
-    assert!(computations.computation().tasks.filtering.is_some());
     assert_eq!(computations.released(), (vec![], vec![]));
-    computations.delete(&[INPUT_FRAME]);
-}
-
-#[test]
-fn a_running_task_holds_its_tables_after_its_computation_is_gone() {
-    let mut computations = Computations::imported();
-    let task_id = computations.start_filtering();
-    assert!(computations.state.remove(1));
-    assert_eq!(computations.released(), (vec![], vec![]));
-    computations.state.end_task(task_id);
-    assert_eq!(computations.released(), (vec![110], vec![INPUT_FRAME]));
-}
-
-#[test]
-fn an_ordering_is_computed_for_the_version_of_the_computation() {
-    let mut computations = Computations::imported();
-    let task_id = computations.start_ordering(score_descending());
-    let tracked = computations.computation().tasks.ordering.as_ref().unwrap();
-    assert_eq!((tracked.task_id, tracked.progress.status), (task_id, TaskStatus::Running));
-    assert_eq!(tracked.task.table_version, computations.version());
-    computations.state.end_task(task_id);
     computations.delete(&[INPUT_FRAME]);
 }
 
@@ -504,8 +486,7 @@ fn the_statistics_replace_the_earlier_ones() {
         column_entries: input_columns(),
         input_data_frame: computations.input(),
     };
-    let task_id = computations.start(ComputationTask::TableAggregation(task));
-    computations.state.end_task(task_id);
+    computations.start(task);
     for id in [2, 3] {
         let aggregation = computations.table_aggregation(id);
         computations.change(|computation| {
@@ -560,7 +541,7 @@ fn system_columns_replace_the_data_frame() {
         row_number_field_name: "_rownum".into(),
         table_aggregate: computations.table_aggregation(4),
     };
-    computations.start(ComputationTask::SystemColumns(task));
+    computations.start(task);
     let mut columns = input_columns();
     columns.push(ColumnGroup::RowNumber(RowNumberColumnGroup { row_number_field_name: "_rownum".into() }));
     let data_frame = computations.data_frame(2);
@@ -585,10 +566,11 @@ fn a_task_of_an_unknown_column_or_computation_does_not_start() {
     let revision = computations.computation().revision();
     let mut task = computations.score_aggregation(computations.table_aggregation(2));
     task.column_id = 2;
-    assert_eq!(computations.state.start_task(ComputationTask::ColumnAggregation(task), NOW), None);
-    let mut task = computations.score_aggregation(computations.table_aggregation(3));
-    task.table_id = 7;
-    assert_eq!(computations.state.start_task(ComputationTask::ColumnAggregation(task), NOW), None);
+    assert!(!computations.change(|computation| computation.start_task(1, &task, NOW)));
+    drop(task);
+    let task = computations.score_aggregation(computations.table_aggregation(3));
+    assert!(!computations.state.change(7, |computation| computation.start_task(2, &task, NOW)));
+    drop(task);
     assert_eq!(computations.computation().revision(), revision);
     // The statistics that the tasks held go back to the host
     assert_eq!(computations.released(), (vec![1002, 1003], vec![2, 3]));
@@ -598,7 +580,7 @@ fn a_task_of_an_unknown_column_or_computation_does_not_start() {
 fn stores_column_summaries_and_releases_the_previous_one() {
     let mut computations = Computations::imported();
     let task = computations.score_aggregation(computations.table_aggregation(2));
-    computations.start(ComputationTask::ColumnAggregation(task));
+    computations.start(task);
 
     let first = computations.score_summary(10);
     assert!(computations.change(|computation| computation.set_column_aggregate(1, first, NOW)));
@@ -760,10 +742,9 @@ fn ending_the_data_search_drops_its_rows() {
     let mut computations = Computations::imported();
     computations.change(|computation| computation.set_search_pattern(SearchKind::Data, "10".into()));
     let (version, input) = (computations.version(), computations.input());
-    let task = computations.start_data_search(1);
+    computations.start_data_search(1);
     let search = computations.search_table(2, version, 1);
     assert!(computations.change(|computation| computation.set_data_search(&input, search, NOW)));
-    computations.state.end_task(task);
 
     assert!(computations.change(|computation| computation.set_search_pattern(SearchKind::Data, String::new())));
     assert_eq!(computations.released(), (vec![1002], vec![2]));
@@ -783,12 +764,8 @@ fn revisions_change_with_every_change() {
     assert!(computations.change(|computation| computation.set_search_pattern(SearchKind::Columns, "a".into())));
     let changed = computations.computation().revision();
     assert!(changed > revision);
-    // The end of a task doesn't change the computation
-    let task_id = computations.start_ordering(Vec::new());
-    let revision = computations.computation().revision();
-    assert!(revision > changed);
-    computations.state.end_task(task_id);
-    assert_eq!(computations.computation().revision(), revision);
+    computations.start_ordering(Vec::new());
+    assert!(computations.computation().revision() > changed);
 }
 
 // ------------------------------------------------------------

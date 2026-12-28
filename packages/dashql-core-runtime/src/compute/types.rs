@@ -8,6 +8,7 @@ use std::sync::Arc;
 
 use arrow_schema::SchemaRef;
 
+use super::host::RunId;
 use super::release_queue::{DataFrame, TableHandle};
 use super::tasks::analysis::{OrdinalColumnAnalysis, StringColumnAnalysis};
 use super::tasks::StatsRow;
@@ -15,9 +16,6 @@ use crate::handles::Handle;
 
 /// The id of the result table that a computation summarizes, unique among the computations
 pub type TableId = u64;
-
-/// The id of a task of the scheduler
-pub type TaskId = u64;
 
 /// The id of a data frame, a table in the compute database of the host
 pub type DataFrameId = u64;
@@ -498,11 +496,11 @@ impl TaskProgress {
     }
 }
 
-/// A task with its progress, as a computation tracks it
+/// The latest task of a kind with its progress, as a computation tracks it
 #[derive(Clone, Debug, PartialEq)]
 pub struct TrackedTask<T> {
-    /// The scheduler task that the computation tracks, the host knows its task by it
-    pub task_id: TaskId,
+    /// The run of the task, the host knows it by the id
+    pub task_id: RunId,
     /// The task
     pub task: T,
     /// The progress
@@ -639,51 +637,4 @@ pub struct FilteredColumnAggregationTask {
     pub selection_row_count: u64,
     /// The summary over all rows
     pub unfiltered_aggregate: ColumnAggregate,
-}
-
-/// A task of the scheduler
-#[derive(Clone, Debug, PartialEq)]
-pub enum ComputationTask {
-    /// Filter the rows of a table
-    TableFiltering(TableFilteringTask),
-    /// Order the rows of a table
-    TableOrdering(TableOrderingTask),
-    /// Compute the statistics of all columns of a table
-    TableAggregation(TableAggregationTask),
-    /// Compute the system columns of a table
-    SystemColumns(SystemColumnsTask),
-    /// Compute the summary of a column
-    ColumnAggregation(ColumnAggregationTask),
-    /// Compute the summary of a column over the selected rows
-    FilteredColumnAggregation(FilteredColumnAggregationTask),
-    /// Search the data of a table
-    DataSearch(DataSearchTask),
-}
-
-impl ComputationTask {
-    /// The table of the task
-    pub fn table_id(&self) -> TableId {
-        match self {
-            ComputationTask::TableFiltering(task) => task.table_id,
-            ComputationTask::TableOrdering(task) => task.table_id,
-            ComputationTask::TableAggregation(task) => task.table_id,
-            ComputationTask::SystemColumns(task) => task.table_id,
-            ComputationTask::ColumnAggregation(task) => task.table_id,
-            ComputationTask::FilteredColumnAggregation(task) => task.column.table_id,
-            ComputationTask::DataSearch(task) => task.table_id,
-        }
-    }
-
-    /// The title of the queries of the task in the query history
-    pub fn title(&self) -> &'static str {
-        match self {
-            ComputationTask::ColumnAggregation(_) => "Column aggregation",
-            ComputationTask::TableFiltering(_) => "Table filtering",
-            ComputationTask::TableOrdering(_) => "Table ordering",
-            ComputationTask::TableAggregation(_) => "Table aggregation",
-            ComputationTask::SystemColumns(_) => "System column computation",
-            ComputationTask::FilteredColumnAggregation(_) => "Filtered column aggregation",
-            ComputationTask::DataSearch(_) => "Data search",
-        }
-    }
 }

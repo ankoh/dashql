@@ -63,11 +63,11 @@ use super::tasks::{
 };
 use super::types::{
     same_ordering, ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ColumnSummary,
-    ColumnSummaryAnalysis, ComputationTask, DataFrameId, DataSearchTable, DataSearchTask, FilterTable,
-    FilteredColumnAggregate, FilteredColumnAggregationTask, OrderByConstraint, OrderingTable, TableAggregation,
-    TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskStatus, Timestamp,
+    ColumnSummaryAnalysis, DataFrameId, DataSearchTask, FilteredColumnAggregate, FilteredColumnAggregationTask,
+    OrderByConstraint, OrderingTable, SystemColumnsTask, TableAggregation, TableAggregationTask, TableFilteringTask,
+    TableId, TableOrderingTask, TaskStatus, Timestamp,
 };
-use super::{ComputationState, SearchKind, TableComputation};
+use super::{ComputationState, ComputationTask, SearchKind, TableComputation};
 use crate::catalog_loader::sql::quote_identifier;
 
 /// The title of the import of a result
@@ -79,35 +79,28 @@ const ROWS_TITLE: &str = "Result rows";
 /// The title of the copy of a result into a Parquet file
 const PARQUET_TITLE: &str = "Result Parquet export";
 
-/// What a task computed
-#[derive(Clone)]
-enum TaskOutput {
-    /// The rows that pass the filters, none without filters
-    Filtering(Option<FilterTable>),
-    /// The ordered rows
-    Ordering(OrderingTable),
-    /// The statistics with the column groups that name their fields
-    TableAggregation(TableAggregation, Vec<ColumnGroup>),
-    /// The data frame with the system columns, and the column groups that use them
-    SystemColumns(DataFrame, Vec<ColumnGroup>),
-    /// The summary of a column
-    ColumnAggregation(ColumnAggregate),
-    /// The summary of a column over the selected rows
-    FilteredColumnAggregation(FilteredColumnAggregate),
-    /// The rows that a data search matched
-    DataSearch(DataSearchTable),
-}
-
-/// A run of a task, of an import or of a search of the columns
+/// A piece of work of a computation that runs on the host and that can be cancelled
 struct Run {
     /// The computation
     table_id: TableId,
-    /// The search of the columns or the data with its request
-    search: Option<(SearchKind, u64)>,
-    /// Do the rows of the result need it, the import or a read of them? The stop of an analysis doesn't cancel it.
-    rows: bool,
+    kind: RunKind,
     /// Cancels the run
     cancel: CancellationToken,
+}
+
+/// What a run runs for
+#[derive(Clone, Copy, PartialEq)]
+enum RunKind {
+    /// The rows of the result, the import or a read of them. The stop of an analysis doesn't cancel it.
+    Rows,
+    /// A search of the columns, with its request
+    ColumnSearch(u64),
+    /// A search of the data
+    DataSearch,
+    /// The count of the selected rows for the summary of a column
+    SelectionCount(u32),
+    /// Another task
+    Task,
 }
 
 thread_local! {
@@ -120,8 +113,6 @@ struct Inner {
     state: ComputationState,
     /// The running runs
     runs: BTreeMap<RunId, Run>,
-    /// The summaries over the selected rows that count their selection before they are scheduled, by table and column
-    counting: std::collections::BTreeSet<(TableId, u32)>,
     /// The analyses that run, by table. An analysis is known by the data frame of its import, so that an older analysis
     /// of the table that ends lets the newer one be.
     analyses: BTreeMap<TableId, DataFrameId>,
@@ -134,6 +125,11 @@ impl Inner {
             next.set(id.saturating_add(1));
             id
         })
+    }
+
+    /// Does a run of a kind run for a computation?
+    fn runs(&self, table_id: TableId, kind: RunKind) -> bool {
+        self.runs.values().any(|run| run.table_id == table_id && run.kind == kind)
     }
 
     /// Remove the runs that match, `cancel_runs` cancels them once the state is not borrowed any more
@@ -174,12 +170,7 @@ impl<H: ComputeHost> Clone for ComputeService<H> {
 impl<H: ComputeHost> ComputeService<H> {
     /// A service without computations
     pub fn new(host: H) -> Self {
-        let inner = Inner {
-            state: ComputationState::default(),
-            runs: BTreeMap::new(),
-            counting: Default::default(),
-            analyses: BTreeMap::new(),
-        };
+        let inner = Inner { state: ComputationState::default(), runs: BTreeMap::new(), analyses: BTreeMap::new() };
         let shared =
             Shared { host, inner: RefCell::new(inner), releases: ReleaseQueue::default(), analyzed: Notify::default() };
         Self { shared: Rc::new(shared) }
@@ -240,7 +231,10 @@ impl<H: ComputeHost> ComputeService<H> {
             shared.host.spawn(Box::pin(async move {
                 let (shared, ended, stop) = watch;
                 if ended.run(stop.cancelled()).await.is_some() {
-                    let runs = shared.inner.borrow_mut().take_runs(|run| run.table_id == table_id && !run.rows);
+                    let runs = shared
+                        .inner
+                        .borrow_mut()
+                        .take_runs(|run| run.table_id == table_id && run.kind != RunKind::Rows);
                     cancel_runs(&shared, runs);
                     ended.cancelled().await;
                 }
@@ -379,49 +373,57 @@ fn host_failed(error: HostError, failed: impl FnOnce(HostError) -> Error) -> Run
     }
 }
 
-/// What a run runs for: a search of the columns or the data with its request, or a read of rows
-#[derive(Clone, Copy, Default)]
-struct RunOf {
-    search: Option<(SearchKind, u64)>,
-    rows: bool,
+/// Ends a run once its future ended or was dropped
+struct RunEnd<H: ComputeHost> {
+    shared: Rc<Shared<H>>,
+    run: RunId,
 }
 
-impl RunOf {
-    /// A run that the rows of the result need, the import or a read of them
-    fn rows() -> Self {
-        Self { rows: true, ..Self::default() }
+impl<H: ComputeHost> Drop for RunEnd<H> {
+    fn drop(&mut self) {
+        if let Ok(mut inner) = self.shared.inner.try_borrow_mut() {
+            inner.runs.remove(&self.run);
+        }
     }
 }
 
-/// Run a future as a run of a computation that can be cancelled. The future gets the context of the run. A run whose
-/// token was cancelled ends cancelled.
-async fn in_run<H, F, T>(
-    shared: &Rc<Shared<H>>,
+/// The context of a new run
+fn new_run<H: ComputeHost>(
+    shared: &Shared<H>,
     table_id: TableId,
     info: &ComputationInfo,
     title: &'static str,
-    of: RunOf,
-    future: impl FnOnce(ComputeContext) -> F,
-) -> RunResult<T>
-where
-    H: ComputeHost,
-    F: Future<Output = RunResult<T>>,
-{
-    let run = shared.inner.borrow_mut().allocate();
-    let context = ComputeContext {
+) -> ComputeContext {
+    ComputeContext {
         table_id,
         title,
         connection_id: info.connection_id.clone(),
         client_context: info.client_context.clone(),
-        run,
-    };
+        run: shared.inner.borrow_mut().allocate(),
+    }
+}
+
+/// Start a run of a computation, the returned future runs the one of the run. A run that was cancelled ends cancelled,
+/// also before its first step.
+fn start_run<H, T>(
+    shared: &Rc<Shared<H>>,
+    table_id: TableId,
+    run: RunId,
+    kind: RunKind,
+    future: impl Future<Output = RunResult<T>> + 'static,
+) -> impl Future<Output = RunResult<T>> + 'static
+where
+    H: ComputeHost,
+    T: 'static,
+{
     let cancel = CancellationToken::new();
-    let future = cancel.run(future(context));
-    let RunOf { search, rows } = of;
-    shared.inner.borrow_mut().runs.insert(run, Run { table_id, search, rows, cancel });
-    let result = future.await;
-    shared.inner.borrow_mut().runs.remove(&run);
-    result.unwrap_or(Err(RunError::Cancelled))
+    let future = cancel.run(future);
+    shared.inner.borrow_mut().runs.insert(run, Run { table_id, kind, cancel });
+    let end = RunEnd { shared: shared.clone(), run };
+    async move {
+        let _end = end;
+        future.await.unwrap_or(Err(RunError::Cancelled))
+    }
 }
 
 /// Create the table of a query and keep the rows of its read with the host
@@ -488,175 +490,251 @@ fn column_aggregate<H: ComputeHost>(
     })
 }
 
-/// Compute the result of a task into a new data frame
-async fn execute<H: ComputeHost>(
-    shared: &Shared<H>,
-    task: &ComputationTask,
-    schema: &SchemaRef,
-    context: &ComputeContext,
-) -> RunResult<TaskOutput> {
-    let output = || new_data_frame(shared);
-    Ok(match task {
-        ComputationTask::TableFiltering(task) if task.filters.is_empty() => TaskOutput::Filtering(None),
-        ComputationTask::TableFiltering(task) => {
-            let plan = plan_table_filtering(task, output());
-            let table = run_query_kept(shared, &plan.query, context).await?;
-            TaskOutput::Filtering(Some(plan.finish(table)))
+/// Start a task: its computation tracks it as the latest of its kind. The returned future runs it: `compute` makes the
+/// result, which goes to the computation with `set` and to the caller. None if the computation is gone or doesn't have
+/// the column group of the task. What the task and its result still hold goes with the next call of `tell_host`.
+fn start_task<H, T, F, R>(
+    shared: &Rc<Shared<H>>,
+    table_id: TableId,
+    task: T,
+    kind: RunKind,
+    compute: impl FnOnce(Rc<Shared<H>>, T, SchemaRef, ComputeContext) -> F + 'static,
+    set: impl FnOnce(&mut TableComputation, R, Timestamp) -> bool + 'static,
+) -> Option<impl Future<Output = Result<R>> + 'static>
+where
+    H: ComputeHost,
+    T: ComputationTask,
+    F: Future<Output = RunResult<R>> + 'static,
+    R: Clone + 'static,
+{
+    let info = computation_info(shared, table_id)?;
+    let context = new_run(shared, table_id, &info, T::TITLE);
+    let run = context.run;
+    let started = now(shared);
+    if !change(shared, table_id, |computation| computation.start_task(run, &task, started)) {
+        return None;
+    }
+    let computed = start_run(shared, table_id, run, kind, compute(shared.clone(), task.clone(), info.schema, context));
+    let shared = shared.clone();
+    Some(async move {
+        let started = shared.host.now();
+        let result = computed.await;
+        let (title, table, now) = (T::TITLE, table_id.to_string(), now(&shared));
+        let (status, error) = match result {
+            Ok(value) => {
+                let duration = format!("{}", (shared.host.now() - started).max(0.0).floor());
+                let details = [("table", table.as_str()), ("duration", &duration)];
+                shared.host.log(LogLevel::Info, &format!("{title} succeeded"), &details);
+                change(&shared, table_id, |computation| set(computation, value.clone(), now));
+                return Ok(value);
+            }
+            Err(RunError::Cancelled) => {
+                shared.host.log(LogLevel::Info, &format!("{title} was cancelled"), &[("table", &table)]);
+                (TaskStatus::Cancelled, cancelled_error(title))
+            }
+            Err(RunError::Failed(error)) => {
+                let details = [("table", table.as_str()), ("error", &error.to_string())];
+                shared.host.log(LogLevel::Warn, &format!("{title} failed"), &details);
+                (TaskStatus::Failed, error)
+            }
+        };
+        let message = error.to_string();
+        change(&shared, table_id, |computation| computation.fail_task(run, &task, status, message, now));
+        Err(error)
+    })
+}
+
+/// Run a task that started in a task of the host, then derive the tasks of its computation again. False without one:
+/// its computation is gone.
+fn spawn_task<H, R>(
+    shared: &Rc<Shared<H>>,
+    table_id: TableId,
+    started: Option<impl Future<Output = Result<R>> + 'static>,
+) -> bool
+where
+    H: ComputeHost,
+    R: 'static,
+{
+    let Some(run) = started else { return false };
+    let task_shared = shared.clone();
+    shared.host.spawn(Box::pin(async move {
+        // A failed run reported its error as the progress of its task
+        let _ = run.await;
+        refresh(&task_shared, table_id);
+        tell_host(&task_shared, false);
+    }));
+    true
+}
+
+// The tasks: each computes its result into a new data frame
+
+/// Filter the rows, no filter without filters
+fn start_filtering<H: ComputeHost>(shared: &Rc<Shared<H>>, task: TableFilteringTask) -> bool {
+    let (table_id, version) = (task.table_id, task.table_version);
+    let started = start_task(
+        shared,
+        table_id,
+        task,
+        RunKind::Task,
+        |shared, task, _, context| async move {
+            if task.filters.is_empty() {
+                return Ok(None);
+            }
+            let plan = plan_table_filtering(&task, new_data_frame(&shared));
+            let table = run_query_kept(&shared, &plan.query, &context).await?;
+            Ok(Some(plan.finish(table)))
+        },
+        move |computation, filter, now| computation.set_filter(version, filter, now),
+    );
+    spawn_task(shared, table_id, started)
+}
+
+/// Order the rows
+fn start_ordering<H: ComputeHost>(
+    shared: &Rc<Shared<H>>,
+    task: TableOrderingTask,
+) -> Option<impl Future<Output = Result<OrderingTable>> + 'static> {
+    let table_id = task.table_id;
+    start_task(
+        shared,
+        table_id,
+        task,
+        RunKind::Task,
+        |shared, task, _, context| async move {
+            let plan = plan_table_ordering(&task, new_data_frame(&shared));
+            let table = run_query_kept(&shared, &plan.query, &context).await?;
+            Ok(plan.finish(table))
+        },
+        TableComputation::set_ordering,
+    )
+}
+
+/// Search the data. A search that fails drops the rows of the search before it.
+fn start_data_search<H: ComputeHost>(shared: &Rc<Shared<H>>, task: DataSearchTask) -> bool {
+    let (table_id, request_id) = (task.table_id, task.request_id);
+    let (data_frame, searched) = (task.input_data_frame.clone(), task.input_data_frame.clone());
+    let started = start_task(
+        shared,
+        table_id,
+        task,
+        RunKind::DataSearch,
+        |shared, task, _, context| async move {
+            let plan = plan_data_search(&task, new_data_frame(&shared));
+            let table = run_query_kept(&shared, &plan.query, &context).await?;
+            Ok(plan.finish(table))
+        },
+        move |computation, search, now| computation.set_data_search(&searched, search, now),
+    );
+    let task_shared = shared.clone();
+    let started = started.map(|run| async move {
+        let searched = run.await;
+        if let Err(error) = &searched {
+            let error = error.to_string();
+            change(&task_shared, table_id, |computation| computation.fail_data_search(&data_frame, request_id, error));
         }
-        ComputationTask::TableOrdering(task) => {
-            let plan = plan_table_ordering(task, output());
-            let table = run_query_kept(shared, &plan.query, context).await?;
-            TaskOutput::Ordering(plan.finish(table))
-        }
-        ComputationTask::TableAggregation(task) => {
-            let plan = plan_table_aggregation(task, output());
-            let read = run_query(shared, &plan.query, context).await?;
-            let aggregation = plan.finish(schema, read.table.clone())?;
+        searched
+    });
+    spawn_task(shared, table_id, started)
+}
+
+/// Compute the statistics of the table, with the column groups that name their fields
+fn start_table_aggregation<H: ComputeHost>(
+    shared: &Rc<Shared<H>>,
+    task: TableAggregationTask,
+) -> Option<impl Future<Output = Result<(TableAggregation, Vec<ColumnGroup>)>> + 'static> {
+    let table_id = task.table_id;
+    start_task(
+        shared,
+        table_id,
+        task,
+        RunKind::Task,
+        |shared, task, schema, context| async move {
+            let plan = plan_table_aggregation(&task, new_data_frame(&shared));
+            let read = run_query(&shared, &plan.query, &context).await?;
+            let aggregation = plan.finish(&schema, read.table.clone())?;
             let stats = aggregation.stats;
-            let mut table = adopt(shared, &read.ipc, read.shape())?;
+            let mut table = adopt(&shared, &read.ipc, read.shape())?;
             table.stats = Some(stats.row);
             let table_aggregation = TableAggregation {
                 table,
                 data_frame: stats.data_frame,
                 count_star_field_name: stats.count_star_field_name,
             };
-            TaskOutput::TableAggregation(table_aggregation, aggregation.column_groups)
-        }
-        ComputationTask::SystemColumns(task) => {
-            // The filters and the summaries read the system columns in the compute database, nothing reads their rows
-            let plan = plan_system_columns(task, &task.input_table.schema, output())?;
-            run_create(shared, &plan.query, context).await?;
-            TaskOutput::SystemColumns(plan.query.data_frame, plan.column_groups)
-        }
-        ComputationTask::ColumnAggregation(task) => {
-            let plan = plan_column_aggregation(task, schema, output())?;
-            let read = run_query(shared, &plan.query, context).await?;
+            Ok((table_aggregation, aggregation.column_groups))
+        },
+        |computation, (aggregation, _), now| {
+            computation.set_table_aggregation(aggregation, now);
+            true
+        },
+    )
+}
+
+/// Compute the data frame with the system columns, and the column groups that use them. The filters and the summaries
+/// read the system columns in the compute database, nothing reads their rows.
+fn start_system_columns<H: ComputeHost>(
+    shared: &Rc<Shared<H>>,
+    task: SystemColumnsTask,
+) -> Option<impl Future<Output = Result<(DataFrame, Vec<ColumnGroup>)>> + 'static> {
+    let table_id = task.table_id;
+    start_task(
+        shared,
+        table_id,
+        task,
+        RunKind::Task,
+        |shared, task, _, context| async move {
+            let plan = plan_system_columns(&task, &task.input_table.schema, new_data_frame(&shared))?;
+            run_create(&shared, &plan.query, &context).await?;
+            Ok((plan.query.data_frame, plan.column_groups))
+        },
+        |computation, (data_frame, column_groups), now| {
+            computation.set_system_columns(data_frame, column_groups, now);
+            true
+        },
+    )
+}
+
+/// Compute the summary of a column
+fn start_column_aggregation<H: ComputeHost>(
+    shared: &Rc<Shared<H>>,
+    task: ColumnAggregationTask,
+) -> Option<impl Future<Output = Result<ColumnAggregate>> + 'static> {
+    let (table_id, column_id) = (task.table_id, task.column_id);
+    start_task(
+        shared,
+        table_id,
+        task,
+        RunKind::Task,
+        |shared, task, schema, context| async move {
+            let plan = plan_column_aggregation(&task, &schema, new_data_frame(&shared))?;
+            let read = run_query(&shared, &plan.query, &context).await?;
             let result = plan.finish(&stats_of(&task.table_aggregate)?, read.table.clone())?;
-            TaskOutput::ColumnAggregation(column_aggregate(shared, &read, result)?)
-        }
-        ComputationTask::FilteredColumnAggregation(task) => {
-            let plan = plan_filtered_column_aggregation(task, schema, output())?;
-            let read = run_query(shared, &plan.plan.query, context).await?;
+            Ok(column_aggregate(&shared, &read, result)?)
+        },
+        move |computation, aggregate, now| computation.set_column_aggregate(column_id, aggregate, now),
+    )
+}
+
+/// Compute the summary of a column over the selected rows
+fn start_filtered_aggregation<H: ComputeHost>(shared: &Rc<Shared<H>>, task: FilteredColumnAggregationTask) {
+    let (table_id, column_id) = (task.column.table_id, task.column.column_id);
+    let started = start_task(
+        shared,
+        table_id,
+        task,
+        RunKind::Task,
+        |shared, task, schema, context| async move {
+            let plan = plan_filtered_column_aggregation(&task, &schema, new_data_frame(&shared))?;
+            let read = run_query(&shared, &plan.plan.query, &context).await?;
             let filtered = plan.finish(&stats_of(&task.column.table_aggregate)?, read.table.clone())?;
-            TaskOutput::FilteredColumnAggregation(FilteredColumnAggregate {
-                aggregate: column_aggregate(shared, &read, filtered.aggregate)?,
+            Ok(FilteredColumnAggregate {
+                aggregate: column_aggregate(&shared, &read, filtered.aggregate)?,
                 filter_version: filtered.filter_version,
                 data_search_request_id: filtered.data_search_request_id,
             })
-        }
-        ComputationTask::DataSearch(task) => {
-            let plan = plan_data_search(task, output());
-            let table = run_query_kept(shared, &plan.query, context).await?;
-            TaskOutput::DataSearch(plan.finish(table))
-        }
-    })
-}
-
-/// Hand the result of a task to its computation, returns whether it took it
-fn take_output(computation: &mut TableComputation, task: &ComputationTask, output: TaskOutput, now: Timestamp) -> bool {
-    match (task, output) {
-        (ComputationTask::TableFiltering(task), TaskOutput::Filtering(filter)) => {
-            computation.set_filter(task.table_version, filter, now)
-        }
-        (ComputationTask::TableOrdering(_), TaskOutput::Ordering(ordering)) => computation.set_ordering(ordering, now),
-        (ComputationTask::TableAggregation(_), TaskOutput::TableAggregation(aggregation, _)) => {
-            computation.set_table_aggregation(aggregation, now);
-            true
-        }
-        (ComputationTask::SystemColumns(_), TaskOutput::SystemColumns(data_frame, column_groups)) => {
-            computation.set_system_columns(data_frame, column_groups, now);
-            true
-        }
-        (ComputationTask::ColumnAggregation(task), TaskOutput::ColumnAggregation(aggregate)) => {
-            computation.set_column_aggregate(task.column_id, aggregate, now)
-        }
-        (ComputationTask::FilteredColumnAggregation(task), TaskOutput::FilteredColumnAggregation(aggregate)) => {
-            computation.set_filtered_column_aggregate(task.column.column_id, aggregate, now)
-        }
-        (ComputationTask::DataSearch(task), TaskOutput::DataSearch(search)) => {
-            computation.set_data_search(&task.input_data_frame, search, now)
-        }
-        _ => false,
-    }
-}
-
-/// Run a task that started: compute its result, hand it to the computation and end the task. What the task and its
-/// result still hold goes with the next call of `tell_host`.
-async fn run_task<H: ComputeHost>(shared: &Rc<Shared<H>>, task_id: TaskId) -> Result<TaskOutput> {
-    let result = run_started_task(shared, task_id).await;
-    shared.inner.borrow_mut().state.end_task(task_id);
-    result
-}
-
-async fn run_started_task<H: ComputeHost>(shared: &Rc<Shared<H>>, task_id: TaskId) -> Result<TaskOutput> {
-    let Some(task) = shared.inner.borrow().state.running_task(task_id).cloned() else {
-        return Err(Error::invalid_argument(format!("no task {task_id} runs")));
-    };
-    let table_id = task.table_id();
-    let title = task.title();
-    let info = computation_info(shared, table_id).ok_or_else(|| no_computation(table_id))?;
-    let started = shared.host.now();
-    let search = match &task {
-        ComputationTask::DataSearch(search) => Some((SearchKind::Data, search.request_id)),
-        _ => None,
-    };
-    let result = in_run(shared, table_id, &info, title, RunOf { search, rows: false }, |context| {
-        let shared = shared.clone();
-        let task = task.clone();
-        let schema = info.schema.clone();
-        async move { execute(&shared, &task, &schema, &context).await }
-    })
-    .await;
-    let table = table_id.to_string();
-    let now = now(shared);
-    match result {
-        Ok(output) => {
-            let duration = format!("{}", (shared.host.now() - started).max(0.0).floor());
-            let details = [("table", table.as_str()), ("duration", &duration)];
-            shared.host.log(LogLevel::Info, &format!("{title} succeeded"), &details);
-            change(shared, table_id, |computation| take_output(computation, &task, output.clone(), now));
-            Ok(output)
-        }
-        Err(error) => {
-            let status = match &error {
-                RunError::Cancelled => {
-                    shared.host.log(LogLevel::Info, &format!("{title} was cancelled"), &[("table", &table)]);
-                    TaskStatus::Cancelled
-                }
-                RunError::Failed(error) => {
-                    let details = [("table", table.as_str()), ("error", &error.to_string())];
-                    shared.host.log(LogLevel::Warn, &format!("{title} failed"), &details);
-                    TaskStatus::Failed
-                }
-            };
-            let error = error.into_error(title);
-            let message = error.to_string();
-            if let ComputationTask::DataSearch(search) = &task {
-                change(shared, table_id, |computation| {
-                    computation.fail_data_search(&search.input_data_frame, search.request_id, message.clone())
-                });
-            }
-            let changed = shared.inner.borrow_mut().state.fail_task(task_id, status, message, now);
-            tell_host(shared, changed);
-            Err(error)
-        }
-    }
-}
-
-/// Start a task, none if its computation is gone
-fn start_task<H: ComputeHost>(shared: &Rc<Shared<H>>, task: ComputationTask) -> Option<TaskId> {
-    let now = now(shared);
-    let task_id = shared.inner.borrow_mut().state.start_task(task, now);
-    tell_host(shared, task_id.is_some());
-    task_id
-}
-
-/// Start a task and run it, none if its computation is gone
-async fn start_and_run<H: ComputeHost>(shared: &Rc<Shared<H>>, task: ComputationTask) -> Result<Option<TaskOutput>> {
-    match start_task(shared, task) {
-        Some(task_id) => run_task(shared, task_id).await.map(Some),
-        None => Ok(None),
-    }
+        },
+        move |computation, aggregate, now| computation.set_filtered_column_aggregate(column_id, aggregate, now),
+    );
+    spawn_task(shared, table_id, started);
 }
 
 /// Put a computation in the place of the one of a table, or none. The runs of the earlier one are cancelled. Returns
@@ -763,17 +841,12 @@ async fn analyze<H: ComputeHost>(
     let row_number_field = start.row_number_field_name.clone();
     let fields = start.fields.clone();
     let input = shared.releases.hold_data_frame(input);
-    let imported = in_run(shared, table_id, &info, IMPORT_TITLE, RunOf::rows(), |context| {
-        let shared = shared.clone();
-        let name = input.table_name();
-        async move {
-            let failed = |e: HostError| Error::invalid_argument(format!("importing the result failed: {e}"));
-            shared
-                .host
-                .import_table(&name, result, &fields, &row_number_field, &context)
-                .await
-                .map_err(|e| host_failed(e, failed))
-        }
+    let context = new_run(shared, table_id, &info, IMPORT_TITLE);
+    let (run, import_shared, name) = (context.run, shared.clone(), input.table_name());
+    let imported = start_run(shared, table_id, run, RunKind::Rows, async move {
+        let failed = |e: HostError| Error::invalid_argument(format!("importing the result failed: {e}"));
+        let imported = import_shared.host.import_table(&name, result, &fields, &row_number_field, &context).await;
+        imported.map_err(|e| host_failed(e, failed))
     })
     .await
     .map_err(|error| error.into_error(IMPORT_TITLE));
@@ -796,10 +869,8 @@ async fn analyze<H: ComputeHost>(
     // The statistics
     check_stopped("Table aggregation")?;
     let task = table_aggregation_task(table_id, start.column_groups, input.clone());
-    let Some(TaskOutput::TableAggregation(aggregation, column_groups)) = start_and_run(shared, task.into()).await?
-    else {
-        return Ok(());
-    };
+    let Some(run) = start_table_aggregation(shared, task) else { return Ok(()) };
+    let (aggregation, column_groups) = run.await?;
 
     // The system columns
     check_stopped("System column computation")?;
@@ -811,9 +882,8 @@ async fn analyze<H: ComputeHost>(
         start.row_number_field_name,
         aggregation.clone(),
     );
-    let Some(TaskOutput::SystemColumns(data_frame, column_groups)) = start_and_run(shared, task.into()).await? else {
-        return Ok(());
-    };
+    let Some(run) = start_system_columns(shared, task) else { return Ok(()) };
+    let (data_frame, column_groups) = run.await?;
     // The filters, the ordering and the searches that the app asked for before the data frame was there
     refresh(shared, table_id);
 
@@ -823,9 +893,8 @@ async fn analyze<H: ComputeHost>(
     let count = tasks.len();
     for task in tasks {
         check_stopped("Column aggregation")?;
-        if start_and_run(shared, ComputationTask::ColumnAggregation(task)).await?.is_none() {
-            return Ok(());
-        }
+        let Some(run) = start_column_aggregation(shared, task) else { return Ok(()) };
+        run.await?;
     }
     if count > 0 {
         let (table_name, rows, count) = (table_id.to_string(), data_table.rows().to_string(), count.to_string());
@@ -835,18 +904,6 @@ async fn analyze<H: ComputeHost>(
         shared.host.log(LogLevel::Info, "Computed column aggregates", &details);
     }
     Ok(())
-}
-
-impl From<super::types::TableAggregationTask> for ComputationTask {
-    fn from(task: super::types::TableAggregationTask) -> Self {
-        ComputationTask::TableAggregation(task)
-    }
-}
-
-impl From<super::types::SystemColumnsTask> for ComputationTask {
-    fn from(task: super::types::SystemColumnsTask) -> Self {
-        ComputationTask::SystemColumns(task)
-    }
 }
 
 // The requests of the app. The app says what it wants of a computation: an ordering, a selection in the summary of a
@@ -873,7 +930,7 @@ impl<H: ComputeHost> ComputeService<H> {
             let inner = self.shared.inner.borrow();
             inner.state.computation(table_id).and_then(|computation| ordering_task(computation, Some(&constraints)))
         };
-        task.is_some_and(|task| spawn_task(&self.shared, task))
+        task.is_some_and(|task| spawn_task(&self.shared, table_id, start_ordering(&self.shared, task)))
     }
 
     /// Order the rows and wait for the ordering, e.g. of the result of a query that replaces an ordered one. An
@@ -895,8 +952,8 @@ impl<H: ComputeHost> ComputeService<H> {
                     ordering_task(computation, Some(&constraints))
                 })
             };
-            let Some(task) = task else { return Ok(()) };
-            let ordered = start_and_run(&shared, task).await.map(|_| ());
+            let Some(run) = task.and_then(|task| start_ordering(&shared, task)) else { return Ok(()) };
+            let ordered = run.await.map(|_| ());
             tell_host(&shared, false);
             ordered
         }
@@ -962,7 +1019,13 @@ impl<H: ComputeHost> ComputeService<H> {
     pub fn set_search_pattern(&self, table_id: TableId, kind: SearchKind, pattern: String) -> bool {
         let changed = change(&self.shared, table_id, |computation| computation.set_search_pattern(kind, pattern));
         if changed {
-            let superseded = |run: &Run| run.table_id == table_id && run.search.is_some_and(|(of, _)| of == kind);
+            let superseded = |run: &Run| {
+                run.table_id == table_id
+                    && match kind {
+                        SearchKind::Columns => matches!(run.kind, RunKind::ColumnSearch(_)),
+                        SearchKind::Data => run.kind == RunKind::DataSearch,
+                    }
+            };
             let runs = self.shared.inner.borrow_mut().take_runs(superseded);
             cancel_runs(&self.shared, runs);
         }
@@ -975,7 +1038,7 @@ impl<H: ComputeHost> ComputeService<H> {
         let shared = &self.shared;
         let request = {
             let inner = shared.inner.borrow();
-            if inner.counting.contains(&(table_id, column_id)) {
+            if inner.runs(table_id, RunKind::SelectionCount(column_id)) {
                 return;
             }
             match inner.state.computation(table_id) {
@@ -984,35 +1047,31 @@ impl<H: ComputeHost> ComputeService<H> {
             }
         };
         let Some(request) = request else { return };
-        let task = request.task;
+        let mut task = request.task;
         let sql = match request.count {
             SelectionCount::Rows(rows) => {
-                spawn_task(shared, task.with_selection(rows));
+                task.selection_row_count = rows;
+                start_filtered_aggregation(shared, task);
                 return;
             }
             SelectionCount::Query { sql } => sql,
         };
         let Some(info) = computation_info(shared, table_id) else { return };
-        shared.inner.borrow_mut().counting.insert((table_id, column_id));
-        let task_shared = shared.clone();
-        shared.host.spawn(Box::pin(async move {
-            let shared = task_shared;
-            let counted =
-                in_run(&shared, table_id, &info, "Filtered column aggregation", RunOf::default(), |context| {
-                    let shared = shared.clone();
-                    async move {
-                        let failed =
-                            |e: HostError| Error::invalid_argument(format!("counting the selected rows failed: {e}"));
-                        let ipc = shared.host.query(&sql, &context).await.map_err(|e| host_failed(e, failed))?;
-                        Ok(read_count(&ipc)?)
-                    }
-                })
-                .await
-                .map_err(|error| error.into_error("Filtered column aggregation"));
-            shared.inner.borrow_mut().counting.remove(&(table_id, column_id));
+        let title = FilteredColumnAggregationTask::TITLE;
+        let context = new_run(shared, table_id, &info, title);
+        let (run, task_shared) = (context.run, shared.clone());
+        let counted = start_run(shared, table_id, run, RunKind::SelectionCount(column_id), async move {
+            let failed = |e: HostError| Error::invalid_argument(format!("counting the selected rows failed: {e}"));
+            let ipc = task_shared.host.query(&sql, &context).await.map_err(|e| host_failed(e, failed))?;
+            Ok(read_count(&ipc)?)
+        });
+        let shared = shared.clone();
+        self.shared.host.spawn(Box::pin(async move {
+            let counted = counted.await.map_err(|error| error.into_error(title));
             match counted {
                 Ok(rows) => {
-                    spawn_task(&shared, task.with_selection(rows));
+                    task.selection_row_count = rows;
+                    start_filtered_aggregation(&shared, task);
                 }
                 Err(error) => {
                     let details = [("error", &*error.to_string())];
@@ -1140,7 +1199,8 @@ async fn read<H, P, T, F>(
 ) -> Result<T>
 where
     H: ComputeHost,
-    F: Future<Output = RunResult<T>>,
+    F: Future<Output = RunResult<T>> + 'static,
+    T: 'static,
 {
     loop {
         let (planned, planned_on) = analyzed(shared, table_id, |computation| {
@@ -1148,7 +1208,9 @@ where
         })
         .await?;
         let info = computation_info(shared, table_id).ok_or_else(|| no_computation(table_id))?;
-        let error = match in_run(shared, table_id, &info, title, RunOf::rows(), |context| run(planned, context)).await {
+        let context = new_run(shared, table_id, &info, title);
+        let read = start_run(shared, table_id, context.run, RunKind::Rows, run(planned, context));
+        let error = match read.await {
             Ok(value) => return Ok(value),
             Err(error) => error,
         };
@@ -1209,13 +1271,6 @@ struct FilteredAggregationRequest {
     count: SelectionCount,
 }
 
-impl FilteredColumnAggregationTask {
-    fn with_selection(mut self, rows: u64) -> ComputationTask {
-        self.selection_row_count = rows;
-        ComputationTask::FilteredColumnAggregation(self)
-    }
-}
-
 /// The summary of a column over the selected rows that is outdated and that no task computes, none if there is
 /// nothing to compute
 fn filtered_aggregation_request(computation: &TableComputation, column_id: u32) -> Option<FilteredAggregationRequest> {
@@ -1274,7 +1329,7 @@ fn filtered_aggregation_request(computation: &TableComputation, column_id: u32) 
 
 /// The filtering of the cross filters, none if the filter is current, a filtering runs, failed or was cancelled for the
 /// same selection, or there is nothing to filter
-fn filtering_task(computation: &TableComputation) -> Option<ComputationTask> {
+fn filtering_task(computation: &TableComputation) -> Option<TableFilteringTask> {
     let input_data_frame = computation.data_frame.clone()?;
     computation.row_number_column_group?;
     let row_number_column_name = computation.row_number_field.clone()?;
@@ -1296,20 +1351,24 @@ fn filtering_task(computation: &TableComputation) -> Option<ComputationTask> {
     if filters.is_empty() && computation.filter_table.is_none() {
         return None;
     }
-    Some(ComputationTask::TableFiltering(TableFilteringTask {
+    Some(TableFilteringTask {
         table_id: computation.table_id,
-        table_version: computation.version,
+        // A filter of its own version, a result for an older one is stale
+        table_version: computation.version.with_filter_increment(),
         input_data_table: computation.data_table.clone(),
         input_data_frame,
         row_number_column_name,
         filters,
-    }))
+    })
 }
 
 /// The ordering of the rows: by the constraints, or by the ones that the computation orders by. None if the ordering
 /// is current, an ordering runs, failed or was cancelled for the same rows, a filter or a data search still runs, or
 /// there is no ordering.
-fn ordering_task(computation: &TableComputation, constraints: Option<&[OrderByConstraint]>) -> Option<ComputationTask> {
+fn ordering_task(
+    computation: &TableComputation,
+    constraints: Option<&[OrderByConstraint]>,
+) -> Option<TableOrderingTask> {
     let tracked = computation.tasks.ordering.as_ref();
     let constraints = match constraints {
         Some(constraints) => constraints,
@@ -1345,7 +1404,7 @@ fn ordering_task(computation: &TableComputation, constraints: Option<&[OrderByCo
             return None;
         }
     }
-    Some(ComputationTask::TableOrdering(TableOrderingTask {
+    Some(TableOrderingTask {
         table_id: computation.table_id,
         table_version: computation.version,
         input_data_table: computation.data_table.clone(),
@@ -1354,11 +1413,11 @@ fn ordering_task(computation: &TableComputation, constraints: Option<&[OrderByCo
         data_search_table: computation.data_search_table.clone(),
         row_number_column_name,
         ordering_constraints: constraints.to_vec(),
-    }))
+    })
 }
 
 /// The search of the data that the app asked for, none if it is applied, runs already or has no data frame
-fn data_search_task(computation: &TableComputation) -> Option<ComputationTask> {
+fn data_search_task(computation: &TableComputation) -> Option<DataSearchTask> {
     let search = &computation.data_search;
     if search.requested_pattern.is_empty() || search.request_id == search.applied_request_id {
         return None;
@@ -1369,7 +1428,7 @@ fn data_search_task(computation: &TableComputation) -> Option<ComputationTask> {
     if computation.tasks.data_search.as_ref().is_some_and(|tracked| tracked.task.request_id == search.request_id) {
         return None;
     }
-    Some(ComputationTask::DataSearch(DataSearchTask {
+    Some(DataSearchTask {
         table_id: computation.table_id,
         table_version: computation.version,
         input_data_frame,
@@ -1377,7 +1436,7 @@ fn data_search_task(computation: &TableComputation) -> Option<ComputationTask> {
         columns: collect_searchable_result_columns(&computation.column_groups),
         pattern: search.requested_pattern.clone(),
         request_id: search.request_id,
-    }))
+    })
 }
 
 /// A search of the columns that the app asked for
@@ -1388,17 +1447,14 @@ enum ColumnSearch {
     Query { data_frame: DataFrame, request_id: u64, sql: String },
 }
 
-fn column_search(computation: &TableComputation, runs: &BTreeMap<RunId, Run>) -> Option<ColumnSearch> {
+fn column_search(inner: &Inner, computation: &TableComputation) -> Option<ColumnSearch> {
     let search = &computation.column_search;
     if search.requested_pattern.is_empty() || search.request_id == search.applied_request_id {
         return None;
     }
     let data_frame = computation.data_frame.clone()?;
     let request_id = search.request_id;
-    if runs
-        .values()
-        .any(|run| run.table_id == computation.table_id && run.search == Some((SearchKind::Columns, request_id)))
-    {
+    if inner.runs(computation.table_id, RunKind::ColumnSearch(request_id)) {
         return None;
     }
     let columns = collect_searchable_result_columns(&computation.column_groups);
@@ -1408,21 +1464,6 @@ fn column_search(computation: &TableComputation, runs: &BTreeMap<RunId, Run>) ->
     })
 }
 
-/// Start a task and run it in a task of the host, then derive the tasks of its computation again. False if the
-/// computation is gone.
-fn spawn_task<H: ComputeHost>(shared: &Rc<Shared<H>>, task: ComputationTask) -> bool {
-    let table_id = task.table_id();
-    let Some(task_id) = start_task(shared, task) else { return false };
-    let task_shared = shared.clone();
-    shared.host.spawn(Box::pin(async move {
-        // A failed run reported its error as the progress of its task
-        let _ = run_task(&task_shared, task_id).await;
-        refresh(&task_shared, table_id);
-        tell_host(&task_shared, false);
-    }));
-    true
-}
-
 /// Derive the tasks of a computation from its state and start them: the filtering, the searches and the ordering
 fn refresh<H: ComputeHost>(shared: &Rc<Shared<H>>, table_id: TableId) {
     let (filtering, data_search, column_search) = {
@@ -1430,10 +1471,13 @@ fn refresh<H: ComputeHost>(shared: &Rc<Shared<H>>, table_id: TableId) {
         let Some(computation) = inner.state.computation(table_id) else {
             return;
         };
-        (filtering_task(computation), data_search_task(computation), column_search(computation, &inner.runs))
+        (filtering_task(computation), data_search_task(computation), column_search(&inner, computation))
     };
-    for task in [filtering, data_search].into_iter().flatten() {
-        spawn_task(shared, task);
+    if let Some(task) = filtering {
+        start_filtering(shared, task);
+    }
+    if let Some(task) = data_search {
+        start_data_search(shared, task);
     }
     match column_search {
         Some(ColumnSearch::Empty { data_frame, request_id }) => {
@@ -1450,7 +1494,7 @@ fn refresh<H: ComputeHost>(shared: &Rc<Shared<H>>, table_id: TableId) {
         inner.state.computation(table_id).and_then(|computation| ordering_task(computation, None))
     };
     if let Some(task) = ordering {
-        spawn_task(shared, task);
+        spawn_task(shared, table_id, start_ordering(shared, task));
     }
 }
 
@@ -1465,20 +1509,18 @@ fn start_column_search<H: ComputeHost>(
     let Some(info) = computation_info(shared, table_id) else {
         return;
     };
+    let title = "Column search";
+    let context = new_run(shared, table_id, &info, title);
+    let (run, task_shared) = (context.run, shared.clone());
+    let searched = start_run(shared, table_id, run, RunKind::ColumnSearch(request_id), async move {
+        let failed = |e: HostError| Error::invalid_argument(format!("the column search failed: {e}"));
+        let ipc = task_shared.host.query(&sql, &context).await.map_err(|e| host_failed(e, failed))?;
+        Ok(parse_column_search_matches(&ResultTable::from_ipc_stream(&ipc)?)?)
+    });
     let task_shared = shared.clone();
     shared.host.spawn(Box::pin(async move {
         let shared = task_shared;
-        let of = RunOf { search: Some((SearchKind::Columns, request_id)), rows: false };
-        let searched = in_run(&shared, table_id, &info, "Column search", of, |context| {
-            let shared = shared.clone();
-            async move {
-                let failed = |e: HostError| Error::invalid_argument(format!("the column search failed: {e}"));
-                let ipc = shared.host.query(&sql, &context).await.map_err(|e| host_failed(e, failed))?;
-                Ok(parse_column_search_matches(&ResultTable::from_ipc_stream(&ipc)?)?)
-            }
-        })
-        .await
-        .map_err(|error| error.into_error("Column search"));
+        let searched = searched.await.map_err(|error| error.into_error(title));
         // A superseded search changes nothing
         match searched {
             Ok(column_groups) => change(&shared, table_id, |computation| {

@@ -19,13 +19,13 @@ pub mod types;
 use std::collections::BTreeMap;
 
 use cross_filters::CrossFilters;
+use host::RunId;
 use release_queue::DataFrame;
 use types::{
-    same_ordering, ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ComputationTask,
-    ComputationVersion, DataSearchTable, DataSearchTask, FilterTable, FilteredColumnAggregate,
-    FilteredColumnAggregationTask, OrderByConstraint, OrderingTable, ResultSearchState, SystemColumnsTask,
-    TableAggregation, TableAggregationTask, TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskProgress,
-    TaskStatus, Timestamp, TrackedTask,
+    same_ordering, ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ComputationVersion,
+    DataSearchTable, DataSearchTask, FilterTable, FilteredColumnAggregate, FilteredColumnAggregationTask,
+    OrderByConstraint, OrderingTable, ResultSearchState, SystemColumnsTask, TableAggregation, TableAggregationTask,
+    TableFilteringTask, TableId, TableOrderingTask, TaskProgress, TaskStatus, Timestamp, TrackedTask,
 };
 
 /// The search of a result: of its columns or of its data
@@ -424,77 +424,111 @@ impl TableComputation {
 
     /// Track a task that starts running, it is the latest of its kind. A new filtering moves the filter version. False
     /// for a column group that the computation doesn't have.
-    fn start_task(&mut self, task_id: TaskId, task: &mut ComputationTask, now: Timestamp) -> bool {
-        fn track<T: Clone>(task_id: TaskId, task: &T, now: Timestamp) -> Option<TrackedTask<T>> {
-            Some(TrackedTask { task_id, task: task.clone(), progress: TaskProgress::running(now) })
-        }
-        match task {
-            ComputationTask::TableFiltering(task) => {
-                // A new filtering gets a version of its own, a result for an older one is stale
-                self.version = self.version.with_filter_increment();
-                task.table_version = self.version;
-                self.tasks.filtering = track(task_id, task, now);
-            }
-            ComputationTask::TableOrdering(task) => {
-                task.table_version = self.version;
-                self.tasks.ordering = track(task_id, task, now);
-            }
-            ComputationTask::DataSearch(task) => self.tasks.data_search = track(task_id, task, now),
-            ComputationTask::TableAggregation(task) => self.tasks.table_aggregation = track(task_id, task, now),
-            ComputationTask::SystemColumns(task) => self.tasks.system_columns = track(task_id, task, now),
-            ComputationTask::ColumnAggregation(task) => {
-                let column = task.column_id as usize;
-                if column >= self.column_groups.len() {
-                    return false;
-                }
-                set_slot(&mut self.tasks.column_aggregation, column, track(task_id, task, now));
-            }
-            ComputationTask::FilteredColumnAggregation(task) => {
-                let column = task.column.column_id as usize;
-                if column >= self.column_groups.len() {
-                    return false;
-                }
-                set_slot(&mut self.tasks.filtered_column_aggregation, column, track(task_id, task, now));
-            }
+    pub fn start_task<T: ComputationTask>(&mut self, task_id: RunId, task: &T, now: Timestamp) -> bool {
+        let Some(latest) = task.latest(self) else { return false };
+        *latest = Some(TrackedTask { task_id, task: task.clone(), progress: TaskProgress::running(now) });
+        if let Some(version) = task.filter_version() {
+            self.version = version;
         }
         true
     }
 
     /// A task failed or was cancelled. False for one that isn't the latest of its kind any more.
-    fn fail_task(
+    pub fn fail_task<T: ComputationTask>(
         &mut self,
-        task_id: TaskId,
-        task: &ComputationTask,
+        task_id: RunId,
+        task: &T,
         status: TaskStatus,
         error: String,
         now: Timestamp,
     ) -> bool {
-        fn progress<T>(task_id: TaskId, tracked: &mut Option<TrackedTask<T>>) -> Option<&mut TaskProgress> {
-            tracked.as_mut().filter(|tracked| tracked.task_id == task_id).map(|tracked| &mut tracked.progress)
-        }
-        let tasks = &mut self.tasks;
-        let progress = match task {
-            ComputationTask::TableFiltering(_) => progress(task_id, &mut tasks.filtering),
-            ComputationTask::TableOrdering(_) => progress(task_id, &mut tasks.ordering),
-            ComputationTask::DataSearch(_) => progress(task_id, &mut tasks.data_search),
-            ComputationTask::TableAggregation(_) => progress(task_id, &mut tasks.table_aggregation),
-            ComputationTask::SystemColumns(_) => progress(task_id, &mut tasks.system_columns),
-            ComputationTask::ColumnAggregation(task) => {
-                tasks.column_aggregation.get_mut(task.column_id as usize).and_then(|slot| progress(task_id, slot))
-            }
-            ComputationTask::FilteredColumnAggregation(task) => tasks
-                .filtered_column_aggregation
-                .get_mut(task.column.column_id as usize)
-                .and_then(|slot| progress(task_id, slot)),
-        };
-        match progress {
-            Some(progress) => {
-                progress.fail(status, error, now);
+        match task.latest(self) {
+            Some(Some(tracked)) if tracked.task_id == task_id => {
+                tracked.progress.fail(status, error, now);
                 true
             }
-            None => false,
+            _ => false,
         }
     }
+}
+
+/// A task of a computation, which tracks the latest of every kind
+pub trait ComputationTask: Clone + 'static {
+    /// The title of the queries of the task in the query history
+    const TITLE: &'static str;
+    /// Where a computation tracks the latest task of the kind, none for a column group that it doesn't have
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>>;
+    /// The version of the filter that the task computes. The computation has it once the task starts, a result for an
+    /// older one is stale.
+    fn filter_version(&self) -> Option<ComputationVersion> {
+        None
+    }
+}
+
+impl ComputationTask for TableFilteringTask {
+    const TITLE: &'static str = "Table filtering";
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>> {
+        Some(&mut computation.tasks.filtering)
+    }
+    fn filter_version(&self) -> Option<ComputationVersion> {
+        Some(self.table_version)
+    }
+}
+
+impl ComputationTask for TableOrderingTask {
+    const TITLE: &'static str = "Table ordering";
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>> {
+        Some(&mut computation.tasks.ordering)
+    }
+}
+
+impl ComputationTask for DataSearchTask {
+    const TITLE: &'static str = "Data search";
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>> {
+        Some(&mut computation.tasks.data_search)
+    }
+}
+
+impl ComputationTask for TableAggregationTask {
+    const TITLE: &'static str = "Table aggregation";
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>> {
+        Some(&mut computation.tasks.table_aggregation)
+    }
+}
+
+impl ComputationTask for SystemColumnsTask {
+    const TITLE: &'static str = "System column computation";
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>> {
+        Some(&mut computation.tasks.system_columns)
+    }
+}
+
+impl ComputationTask for ColumnAggregationTask {
+    const TITLE: &'static str = "Column aggregation";
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>> {
+        column_slot(&computation.column_groups, &mut computation.tasks.column_aggregation, self.column_id)
+    }
+}
+
+impl ComputationTask for FilteredColumnAggregationTask {
+    const TITLE: &'static str = "Filtered column aggregation";
+    fn latest<'a>(&self, computation: &'a mut TableComputation) -> Option<&'a mut Option<TrackedTask<Self>>> {
+        let tasks = &mut computation.tasks.filtered_column_aggregation;
+        column_slot(&computation.column_groups, tasks, self.column.column_id)
+    }
+}
+
+/// The slot of a column group, the slots grow to the column groups. None for a column group that doesn't exist.
+fn column_slot<'a, T>(
+    column_groups: &[ColumnGroup],
+    slots: &'a mut Vec<Option<T>>,
+    column_id: u32,
+) -> Option<&'a mut Option<T>> {
+    let column = column_id as usize;
+    if column < column_groups.len() && slots.len() <= column {
+        slots.resize_with(column_groups.len(), || None);
+    }
+    slots.get_mut(column).filter(|_| column < column_groups.len())
 }
 
 /// Set a slot of a column group, the slots grow to hold it
@@ -507,15 +541,11 @@ fn set_slot<T>(slots: &mut Vec<Option<T>>, index: usize, value: Option<T>) {
     }
 }
 
-/// The computations of the result tables and the tasks that run
+/// The computations of the result tables
 #[derive(Clone, Debug, Default)]
 pub struct ComputationState {
     /// The computations by table
     computations: BTreeMap<TableId, TableComputation>,
-    /// The tasks that run, by task id
-    running_tasks: BTreeMap<TaskId, ComputationTask>,
-    /// The id of the last task
-    last_task_id: TaskId,
     /// The revision of the last change of a computation
     revision: u64,
 }
@@ -554,37 +584,5 @@ impl ComputationState {
             computation.revision = self.revision;
         }
         changed
-    }
-
-    /// Start a task, its computation tracks it as the latest of its kind. None if the computation is gone or has no such
-    /// column group.
-    pub fn start_task(&mut self, mut task: ComputationTask, now: Timestamp) -> Option<TaskId> {
-        let task_id = self.last_task_id.saturating_add(1);
-        if !self.change(task.table_id(), |computation| computation.start_task(task_id, &mut task, now)) {
-            return None;
-        }
-        self.last_task_id = task_id;
-        self.running_tasks.insert(task_id, task);
-        Some(task_id)
-    }
-
-    /// A task that runs
-    pub fn running_task(&self, task_id: TaskId) -> Option<&ComputationTask> {
-        self.running_tasks.get(&task_id)
-    }
-
-    /// A task failed or was cancelled
-    pub fn fail_task(&mut self, task_id: TaskId, status: TaskStatus, error: String, now: Timestamp) -> bool {
-        match self.running_tasks.get(&task_id).cloned() {
-            Some(task) => {
-                self.change(task.table_id(), |computation| computation.fail_task(task_id, &task, status, error, now))
-            }
-            None => false,
-        }
-    }
-
-    /// A task ended, the computation keeps it as the latest of its kind
-    pub fn end_task(&mut self, task_id: TaskId) {
-        self.running_tasks.remove(&task_id);
     }
 }

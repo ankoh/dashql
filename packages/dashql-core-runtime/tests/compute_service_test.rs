@@ -1382,6 +1382,22 @@ fn deleting_a_computation_while_tasks_run_releases_everything() {
 }
 
 #[test]
+fn an_analysis_that_the_caller_drops_holds_nothing() {
+    let setup = setup(analysis_answer);
+    for title in ["Table import", "System column computation", "Column aggregation"] {
+        let _held = setup.hold(title);
+        let mut analysis = Box::pin(setup.start_analysis(&CancellationToken::new()));
+        let gone = CancellationToken::new();
+        let caller = gone.clone();
+        let _output = setup.run(async move { caller.run(analysis.as_mut()).await.is_some() });
+        setup.computation(|_| ());
+        gone.cancel();
+        setup.executor.run_until_stalled();
+        setup.delete();
+    }
+}
+
+#[test]
 fn deleting_a_computation_during_its_import_releases_the_result() {
     let setup = setup(analysis_answer);
     let _held = setup.hold("Table import");
