@@ -50,7 +50,7 @@ impl<'a> CatalogLoaderConnection<'a> {
     /// Does the connection have room for another query?
     fn has_room(&self) -> bool {
         self.active_queries
-            < self.details.connector_type().connector().max_concurrent_queries(self.details.setup_params.as_ref())
+            < self.details.connector.connector().max_concurrent_queries(self.details.setup_params.as_ref())
     }
 }
 

@@ -205,11 +205,9 @@ describe('The connections of the runtime', () => {
         const platform = new TestPlatform();
         const runtime = createRuntime(platform);
         const params = TRINO_PARAMS;
-        const setup = runtime.setupConnection('trino', { params });
-        expect(viewOf(runtime, 'connection', 'trino')!.setupRunning).toBe(true);
-        expect(await setup).toMatchObject({ status: 'succeeded' });
+        expect(await runtime.setupConnection('trino', { params })).toMatchObject({ status: 'succeeded' });
         const trino = viewOf(runtime, 'connection', 'trino')!;
-        expect(trino).toMatchObject({ connectionHealth: dashql.ConnectionHealth.ONLINE, setupRunning: false, params });
+        expect(trino).toMatchObject({ connectionHealth: dashql.ConnectionHealth.ONLINE, params });
         // The connection owns the Trino channel, the platform keeps nothing of it and opens nothing
         expect(platform.connected).toEqual([]);
         expect(trino.details.channel).toBeNull();
@@ -301,7 +299,7 @@ describe('The connections of the runtime', () => {
         await executing(platform);
         // Params of another connector fail before they touch the connection
         expect(await runtime.setupConnection('trino', { params: { hyper: { protocol: 'WASM' } } as unknown as dashql.JsonParams })).toMatchObject({ status: 'failed' });
-        expect(viewOf(runtime, 'connection', 'trino')).toMatchObject({ setupRunning: true, connectionHealth: dashql.ConnectionHealth.CONNECTING });
+        expect(viewOf(runtime, 'connection', 'trino')).toMatchObject({ connectionHealth: dashql.ConnectionHealth.CONNECTING });
         runtime.cancelSetup('trino');
         expect(await setup).toMatchObject({ status: 'cancelled' });
         expect(viewOf(runtime, 'connection', 'trino')!.connectionHealth).toBe(dashql.ConnectionHealth.CANCELLED);
@@ -334,7 +332,6 @@ describe('The connections of the runtime', () => {
         // The cancelled probe and the end of the setup don't land after the reset
         expect(trino.connectionHealth).toBe(dashql.ConnectionHealth.NOT_STARTED);
         expect(trino.details.channel).toBeNull();
-        expect(trino.setupRunning).toBe(false);
         runtime.free();
     });
 
@@ -343,11 +340,14 @@ describe('The connections of the runtime', () => {
         const runtime = createRuntime(platform);
         await setupTrino(runtime, platform, { trino: { endpoint: TRINO } });
         runtime.runCatalogLoader(true);
-        await vi.waitFor(() => expect(viewOf(runtime, 'connection', 'trino')!.catalogUpdates.tasksFinished).toHaveLength(1));
-        const trino = viewOf(runtime, 'connection', 'trino')!;
-        // The metadata query is a query of the connection that the update registered, the catalogs of Trino come first
-        expect(platform.requests.filter(r => r.url.endsWith('/v1/statement')).map(r => r.body)).toEqual([expect.stringContaining('system.metadata.catalogs')]);
-        expect(trino.catalogUpdates.tasksFinished[0].queries).toEqual([trino.queriesFinishedOrdered.at(-1)]);
+        // The metadata query is a query of the connection, the catalogs of Trino come first
+        const statements = () => platform.requests.filter(r => r.url.endsWith('/v1/statement')).map(r => r.body);
+        await vi.waitFor(() => {
+            expect(statements()).toEqual([expect.stringContaining('system.metadata.catalogs')]);
+            expect(viewOf(runtime, 'connection', 'trino')!.catalogUpdates.running).toBe(false);
+        });
+        const query = viewOf(runtime, 'query', viewOf(runtime, 'connection', 'trino')!.queriesFinishedOrdered.at(-1)!)!;
+        expect(query.queryText).toContain('system.metadata.catalogs');
         runtime.free();
     });
 
@@ -509,8 +509,6 @@ describe('The queries of the runtime', () => {
         expect(platform.requests[0].headers).toContainEqual(['X-Trino-User', 'u']);
         const connection = viewOf(runtime, 'connection', 'trino')!;
         expect(connection.queriesFinishedOrdered).toEqual([...before.queriesFinishedOrdered, ticket.queryId]);
-        // The statement touched a relation that the catalog loader asks about
-        expect(connection.catalogUpdates.touchedRelations).toMatchObject([{ databaseName: 'tpch', tableName: 't' }]);
         expect(viewOf(runtime, 'query', ticket.queryId)).toMatchObject({
             connectionId: 'trino',
             traceId: 7,
@@ -518,6 +516,9 @@ describe('The queries of the runtime', () => {
             resultTable: { rows: 2 },
             latestProgressUpdate: { phase: 'FINISHED' },
         });
+        // The statement touched a relation that the catalog loader asks about
+        runtime.runCatalogLoader(true);
+        await vi.waitFor(() => expect(platform.requests.some(r => String(r.body).includes(`'t'`))).toBe(true));
         runtime.free();
     });
 
@@ -783,10 +784,13 @@ describe('The queries of the runtime', () => {
         const ticket = runtime.executeQuery('trino', { text: 'select 1', metadata: USER_QUERY, traceId: 1 }, undefined, null);
         runtime.runCatalogLoader(true);
         expect((await ticket.done).status).toBe('resolved');
-        await vi.waitFor(() => expect(viewOf(runtime, 'connection', 'trino')!.catalogUpdates.tasksFinished).toHaveLength(1));
+        const statementsOf = () => platform.requests.filter(r => r.url.endsWith('/v1/statement'));
+        await vi.waitFor(() => {
+            expect(statementsOf().length).toBeGreaterThanOrEqual(2);
+            expect(viewOf(runtime, 'connection', 'trino')!.catalogUpdates.running).toBe(false);
+        });
         expect(tokens).toBe(2);
-        const statements = platform.requests.filter(r => r.url.endsWith('/v1/statement'));
-        expect(statements.length).toBeGreaterThanOrEqual(2);
+        const statements = statementsOf();
         for (const statement of statements) expect(statement.headers).toContainEqual(['Authorization', 'Bearer token-2']);
         runtime.free();
     });

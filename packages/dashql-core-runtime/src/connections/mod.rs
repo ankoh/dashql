@@ -39,8 +39,7 @@ pub use catalog_updates::{
     MAX_TOUCHED_ATTEMPTS,
 };
 pub use details::{
-    CatalogNameDefaults, ChannelId, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError,
-    OAuthPkceChallenge, SalesforceDetails, SalesforceOAuthState, Timestamp, TrinoDetails, TrinoOAuthState,
+    CatalogNameDefaults, ChannelId, ConnectionChannel, ConnectionDetails, DetailedError, OAuthPkceChallenge, Timestamp,
 };
 pub use hyper::HyperAction;
 pub(crate) use params::object;
@@ -127,7 +126,7 @@ impl fmt::Display for ConnectionHealth {
 pub enum ConnectionAction {
     /// Set the draft of the params, the local settings of the form. Params of another connector are ignored.
     SetDraft(ConnectionParams),
-    /// Drop the draft and the errors of the last setup. A connecting connection keeps them.
+    /// Drop the draft and the error of the last setup. A connecting connection keeps them.
     DiscardDraft,
     /// The params were saved, they become the params of the connection. The draft is dropped unless it changed while
     /// saving.
@@ -235,7 +234,7 @@ pub struct ConnectionState {
     details: ConnectionDetails,
     /// The params of the last successful setup, the initial ones until then
     params: ConnectionParams,
-    /// The local settings of the form, independent of the channel and the OAuth state
+    /// The local settings of the form, independent of the channel
     params_draft: Option<ConnectionParams>,
     /// The params of the running setup, never saved
     setup_attempt_params: Option<ConnectionParams>,
@@ -285,9 +284,9 @@ impl ConnectionState {
         let params = options
             .params
             .or_else(|| details.connection_params())
-            .unwrap_or_else(|| ConnectionParams::default_for(details.connector_type()));
+            .unwrap_or_else(|| ConnectionParams::default_for(details.connector));
         let catalog = Rc::new(RefCell::new(catalog));
-        let profile = Self::profile_of(details.connector_type(), &details, &params);
+        let profile = Self::profile_of(details.connector, &details, &params);
         let script_connection = Rc::new(ScriptConnection::new(connection_id, catalog.clone(), profile));
         let mut state = Self {
             connection_id: connection_id.to_string(),
@@ -364,7 +363,7 @@ impl ConnectionState {
         self.health
     }
     pub fn connector_type(&self) -> ConnectorType {
-        self.details.connector_type()
+        self.details.connector
     }
     pub fn name(&self) -> Option<&str> {
         self.name.as_deref()
@@ -447,7 +446,7 @@ impl ConnectionState {
             ConnectionAction::DiscardDraft => {
                 if self.health != ConnectionHealth::Connecting {
                     let dropped = self.params_draft.take().is_some();
-                    outcome.changed = self.details.clear_errors() || dropped;
+                    outcome.changed = self.details.error.take().is_some() || dropped;
                 }
             }
             ConnectionAction::SwitchConnectorType(connector) => {
@@ -526,7 +525,7 @@ impl ConnectionState {
                 if epoch == self.setup_epoch && self.health == ConnectionHealth::Online {
                     self.status = ConnectionStatus::AuthFailed;
                     self.health = ConnectionHealth::Failed;
-                    self.details.channel_error = Some(error);
+                    self.details.error = Some(error);
                     outcome.changed = true;
                 }
             }
@@ -614,7 +613,7 @@ impl ConnectionState {
             ConnectionAction::HealthCheckFailed(error) => {
                 self.status = ConnectionStatus::HealthCheckFailed;
                 self.health = ConnectionHealth::Failed;
-                self.details.health_check_error = Some(error);
+                self.details.error = Some(error);
             }
             ConnectionAction::HealthCheckCancelled => {
                 self.status = ConnectionStatus::HealthCheckCancelled;

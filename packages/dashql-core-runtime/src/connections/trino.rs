@@ -1,8 +1,6 @@
 //! The setup of a Trino connection: an optional OAuth flow and the channel.
 
-use super::details::{
-    replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError, TrinoOAuthState,
-};
+use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, DetailedError};
 use super::params::JsonObject;
 use super::{ConnectionHealth, ConnectionState, ConnectionStatus};
 use crate::handles::HandleEffect;
@@ -11,7 +9,7 @@ use crate::trino::SharedTrinoChannel;
 /// An action of the setup of a Trino connection
 #[derive(Debug, Clone, PartialEq)]
 pub enum TrinoAction {
-    /// The OAuth flow started with the params of the connector, it starts a new OAuth state
+    /// The OAuth flow started with the params of the connector
     OAuthStarted { params: JsonObject },
     /// The OAuth flow was cancelled. The error is not kept.
     OAuthCancelled(DetailedError),
@@ -64,40 +62,27 @@ impl TrinoAction {
 
 /// Apply an action of the setup to a Trino connection. The caller checked that the connection is one of Trino.
 pub(super) fn reduce(state: &mut ConnectionState, action: TrinoAction, effects: &mut Vec<HandleEffect>) {
-    let ConnectionDetails { setup_params, channel_error, health_check_error, channel, connector } = &mut state.details;
-    let ConnectorDetails::Trino(trino) = connector else {
-        return;
-    };
+    let ConnectionDetails { setup_params, error: setup_error, channel, .. } = &mut state.details;
     (state.status, state.health) = action.status();
     match action {
-        TrinoAction::OAuthStarted { params } => {
+        TrinoAction::OAuthStarted { params } | TrinoAction::ChannelSetupStarted { params } => {
             *setup_params = Some(params);
-            *channel_error = None;
-            *health_check_error = None;
-            trino.oauth_state = Some(TrinoOAuthState::default());
+            *setup_error = None;
             replace_channel(channel, None, effects);
         }
         TrinoAction::OAuthCancelled(_) | TrinoAction::ChannelSetupCancelled(_) => {
             replace_channel(channel, None, effects)
         }
         TrinoAction::OAuthFailed(error) | TrinoAction::ChannelSetupFailed(error) => {
-            *channel_error = Some(error);
+            *setup_error = Some(error);
             replace_channel(channel, None, effects);
         }
-        TrinoAction::GeneratedPkceChallenge => {
-            trino.oauth_state.get_or_insert_with(Default::default).pkce_generated = true;
-        }
         TrinoAction::GeneratingPkceChallenge
+        | TrinoAction::GeneratedPkceChallenge
         | TrinoAction::OAuthBrowserOpened
         | TrinoAction::ReceivedOAuthCode
         | TrinoAction::RequestingAccessToken
         | TrinoAction::ReceivedAccessToken => {}
-        TrinoAction::ChannelSetupStarted { params } => {
-            *setup_params = Some(params);
-            *channel_error = None;
-            *health_check_error = None;
-            replace_channel(channel, None, effects);
-        }
         TrinoAction::ChannelReady(shared) => {
             replace_channel(channel, Some(ConnectionChannel::Trino(shared)), effects);
         }

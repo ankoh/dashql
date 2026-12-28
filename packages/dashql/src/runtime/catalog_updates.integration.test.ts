@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import * as dashql from '../core/index.js';
 import { openTestHyperDB } from '../platform/testing/test_hyperdb.js';
@@ -40,10 +40,7 @@ describe('the catalog of a connection follows statements', () => {
     const statements = new Set<string>();
 
     /// Wait until the catalog loader answered every relation that statements touched
-    const settled = () => vi.waitFor(() => {
-        const updates = runtime.store.get('connection', 'connection')!.catalogUpdates;
-        expect([updates.touchedRelations, updates.tasksRunning]).toEqual([[], []]);
-    });
+    const upToDate = () => runtime.waitForCatalog('connection');
     /// Run a statement with the query executor of the runtime: it tells the connection about the relations that the
     /// statement touched, also after a failure, and the catalog loader asks the connection about them
     const execute = async (statement: string) => {
@@ -53,7 +50,7 @@ describe('the catalog of a connection follows statements', () => {
         try {
             await done;
         } finally {
-            await settled();
+            await upToDate();
         }
     };
     const run = async (statement: string) => {

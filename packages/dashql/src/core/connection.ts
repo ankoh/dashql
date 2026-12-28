@@ -3,20 +3,15 @@
 /// actions of a connection are `ConnectionAction` of the runtime, see docs/design/dashql_runtime.md.
 export type {
     ConnectionCatalogUpdates,
-    ConnectionCatalogUpdateTask,
-    ConnectionConnectorDetails,
     ConnectionDetailsView,
     ConnectionError,
     ConnectionLabel,
     ConnectionListEntry,
     ConnectionListView,
-    ConnectionRelationName,
-    ConnectionSalesforceOAuthState,
     ConnectionSaveView,
     ConnectionSecrets,
     ConnectionTableName,
     ConnectionTokenSummary,
-    ConnectionTrinoOAuthState,
     ConnectionView,
     HyperLinkBindingView,
     HyperLinkView,
@@ -24,5 +19,5 @@ export type {
 } from '@akohn/dashql-wasm/dashql_core.js';
 /// The views of the saves of connections (`packages/dashql-core-bindings/src/connection_persistence/view.rs`)
 export type { ConnectionCopyOutcome, ConnectionSaveOutcome } from '@akohn/dashql-wasm/dashql_core.js';
-/// The connector, the status, the health and the catalog updates of a connection, numeric enums of the module
-export { CatalogUpdateTaskStatus, CatalogUpdateVariant, ConnectionHealth, ConnectionStatus, ConnectorType } from '@akohn/dashql-wasm/dashql_core.js';
+/// The connector, the status and the health of a connection, numeric enums of the module
+export { ConnectionHealth, ConnectionStatus, ConnectorType } from '@akohn/dashql-wasm/dashql_core.js';

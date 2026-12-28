@@ -322,9 +322,8 @@ export const SalesforceConnectorSettings: React.FC<Props> = (props: Props) => {
     // The view summarizes the tokens, the page asks the runtime for them while it shows them. The tokens are opaque
     // JSON of the runtime.
     const runtime = useRuntime();
-    const oauthState = salesforceConnection?.connector.kind === 'salesforce' ? salesforceConnection.connector.oauthState : null;
-    const coreSummary = oauthState?.coreAccessToken ?? null;
-    const dcSummary = oauthState?.dataCloudAccessToken ?? null;
+    const coreSummary = salesforceConnection?.coreAccessToken ?? null;
+    const dcSummary = salesforceConnection?.dataCloudAccessToken ?? null;
     // The summaries change with the tokens
     const secrets = React.useMemo(() => {
         return props.connectionId != null && (coreSummary != null || dcSummary != null) ? runtime.revealConnectionSecrets(props.connectionId) : null;

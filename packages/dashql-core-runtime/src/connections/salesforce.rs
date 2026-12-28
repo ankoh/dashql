@@ -3,7 +3,7 @@
 
 use serde_json::Value;
 
-use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError};
+use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, DetailedError};
 use super::params::{string_field, JsonObject};
 use super::{ConnectionHealth, ConnectionState, ConnectionStatus};
 use crate::handles::HandleEffect;
@@ -12,7 +12,7 @@ use crate::salesforce::SharedSalesforceChannel;
 /// An action of the setup of a Salesforce connection
 #[derive(Debug, Clone, PartialEq)]
 pub enum SalesforceAction {
-    /// The setup started with the params of the connector. The steps of an earlier OAuth flow stay.
+    /// The setup started with the params of the connector.
     SetupStarted { params: JsonObject },
     /// The setup was cancelled
     SetupCancelled(DetailedError),
@@ -80,10 +80,7 @@ impl SalesforceAction {
 /// Apply an action of the setup to a Salesforce connection. The caller checked that the connection is one of
 /// Salesforce or Database.com.
 pub(super) fn reduce(state: &mut ConnectionState, action: SalesforceAction, effects: &mut Vec<HandleEffect>) {
-    let ConnectionDetails { setup_params, channel_error, health_check_error, channel, connector } = &mut state.details;
-    let (ConnectorDetails::SalesforceDataCloud(salesforce) | ConnectorDetails::Dbcom(salesforce)) = connector else {
-        return;
-    };
+    let ConnectionDetails { setup_params, error: setup_error, channel, .. } = &mut state.details;
     if let Some((status, health)) = action.status() {
         state.status = status;
         state.health = health;
@@ -91,23 +88,21 @@ pub(super) fn reduce(state: &mut ConnectionState, action: SalesforceAction, effe
     match action {
         SalesforceAction::SetupStarted { params } => {
             *setup_params = Some(params);
-            salesforce.setup_error = None;
-            *channel_error = None;
-            *health_check_error = None;
-            salesforce.oauth_state.get_or_insert_with(Default::default);
+            *setup_error = None;
             replace_channel(channel, None, effects);
         }
-        SalesforceAction::SetupCancelled(error) | SalesforceAction::SetupFailed(error) => {
-            salesforce.setup_error = Some(error);
+        SalesforceAction::SetupCancelled(error)
+        | SalesforceAction::SetupFailed(error)
+        | SalesforceAction::ChannelSetupCancelled(error)
+        | SalesforceAction::ChannelSetupFailed(error) => {
+            *setup_error = Some(error);
             replace_channel(channel, None, effects);
         }
         SalesforceAction::GeneratingPkceChallenge | SalesforceAction::ChannelSetupStarted => {
             replace_channel(channel, None, effects)
         }
-        SalesforceAction::GeneratedPkceChallenge => {
-            salesforce.oauth_state.get_or_insert_with(Default::default).pkce_generated = true;
-        }
-        SalesforceAction::OAuthNativeLinkOpened
+        SalesforceAction::GeneratedPkceChallenge
+        | SalesforceAction::OAuthNativeLinkOpened
         | SalesforceAction::OAuthWebWindowOpened
         | SalesforceAction::OAuthWebWindowClosed
         | SalesforceAction::ReceivedCoreAuthCode
@@ -122,10 +117,6 @@ pub(super) fn reduce(state: &mut ConnectionState, action: SalesforceAction, effe
                 let login = account.or_else(|| string_field(params, "login").map(str::to_string)).unwrap_or_default();
                 params.insert("login".to_string(), Value::String(login));
             }
-        }
-        SalesforceAction::ChannelSetupCancelled(error) | SalesforceAction::ChannelSetupFailed(error) => {
-            *channel_error = Some(error);
-            replace_channel(channel, None, effects);
         }
         SalesforceAction::ChannelReady(ready) => {
             replace_channel(channel, Some(ConnectionChannel::Salesforce(ready)), effects);

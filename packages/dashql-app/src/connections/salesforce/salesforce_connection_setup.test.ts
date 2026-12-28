@@ -2,6 +2,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as core from '@akohn/dashql';
 import type * as connection from '@akohn/dashql-jsonschema/connection.js';
 
+import { LogLevel } from '@akohn/dashql/platform/logger/log_buffer';
 import { TestLogger } from '@akohn/dashql/platform/testing/test_logger';
 import { createRuntime } from '@akohn/dashql/runtime';
 import { ConnectionHealth } from '@akohn/dashql/platform/connections/connection_state';
@@ -133,11 +134,16 @@ describe('the mock of Salesforce of the config', () => {
         },
     };
 
+    /// What the catalog loader warned about, e.g. a database that failed in an update
+    const catalogWarnings = (logger: TestLogger) => Array.from({ length: logger.buffer.length }, (_, i) => logger.buffer.at(i)!)
+        .filter(record => record.target === 'catalog_loader' && record.level >= LogLevel.Warn);
+
     it('sets a connection up with the setup of the runtime, the requests answered from the config', async () => {
         const offline = { fetch: vi.fn(() => Promise.reject(new Error('no network'))) };
         const flow = { authorizeWithRedirectPage: vi.fn(), authorizeWithLoopback: vi.fn() } as unknown as AppOAuthFlow;
+        const logger = new TestLogger();
         const runtime = createRuntime({
-            logger: new TestLogger(),
+            logger,
             scheduler: TASK_UPDATE_SCHEDULER,
             core: dql,
             http: mockSalesforceHttp(() => MOCK, offline),
@@ -157,9 +163,7 @@ describe('the mock of Salesforce of the config', () => {
         expect(state.connectionHealth).toBe(ConnectionHealth.ONLINE);
 
         // The view summarizes the tokens, the runtime hands them out on request
-        const oauthState = state.details.connector.kind === 'salesforce' ? state.details.connector.oauthState : null;
-        expect(oauthState).toMatchObject({
-            pkceGenerated: true,
+        expect(state.details).toMatchObject({
             coreAccessToken: { instanceUrl: 'https://mock.my.salesforce.com', tokenType: 'Bearer' },
             dataCloudAccessToken: { instanceUrl: 'https://mock.c360a.salesforce.com/', tenantId: 'mock-tenant', tokenType: 'Bearer' },
         });
@@ -170,13 +174,13 @@ describe('the mock of Salesforce of the config', () => {
 
         // The catalog loader fetches the metadata of the mock
         runtime.module.runCatalogLoader(true);
-        await vi.waitFor(() => expect(runtime.store.get('connection', 'salesforce')!.catalogUpdates.tasksFinished.length).toBeGreaterThan(0));
-        expect(runtime.store.get('connection', 'salesforce')!.catalogUpdates.tasksFinished.every(task => task.error == null)).toBe(true);
+        await vi.waitFor(() => expect(runtime.catalogRelationsFile('salesforce')).toContain('Account__dlm'));
+        expect(catalogWarnings(logger)).toEqual([]);
 
-        // A reset forgets the tokens and the OAuth flow, the view and the secrets show none
+        // A reset forgets the tokens, the view and the secrets show none
         runtime.dispatch({ connection: 'salesforce' }, { kind: 'resetConnection' });
         const reset = runtime.store.get('connection', 'salesforce')!;
-        expect(reset.details.connector.kind === 'salesforce' ? reset.details.connector.oauthState : 'other').toBeNull();
+        expect(reset.details).toMatchObject({ coreAccessToken: null, dataCloudAccessToken: null });
         expect(runtime.module.revealConnectionSecrets('salesforce')).toMatchObject({ coreAccessToken: null, dataCloudAccessToken: null });
         runtime.destroy();
     });
@@ -185,8 +189,9 @@ describe('the mock of Salesforce of the config', () => {
     it('loads the catalog of a Database.com connection from the metadata of the config', async () => {
         const offline = { fetch: vi.fn(() => Promise.reject(new Error('no network'))) };
         const flow = { authorizeWithRedirectPage: vi.fn(), authorizeWithLoopback: vi.fn() } as unknown as AppOAuthFlow;
+        const logger = new TestLogger();
         const runtime = createRuntime({
-            logger: new TestLogger(),
+            logger,
             scheduler: TASK_UPDATE_SCHEDULER,
             core: dql,
             http: mockSalesforceHttp(() => MOCK, offline),
@@ -200,10 +205,9 @@ describe('the mock of Salesforce of the config', () => {
         expect(offline.fetch).not.toHaveBeenCalled();
 
         runtime.module.runCatalogLoader(true);
-        await vi.waitFor(() => expect(runtime.store.get('connection', 'dbcom')!.catalogUpdates.tasksFinished.length).toBeGreaterThan(0));
-        expect(JSON.stringify(runtime.store.get('connection', 'dbcom')!.catalogUpdates.tasksFinished.flatMap(task => task.error ?? []))).toBe('[]');
         // The entity of the metadata is a table of the attached database
-        expect(runtime.catalogRelationsFile('dbcom')).toContain('Account__dlm');
+        await vi.waitFor(() => expect(runtime.catalogRelationsFile('dbcom')).toContain('Account__dlm'));
+        expect(catalogWarnings(logger)).toEqual([]);
         runtime.destroy();
     });
 });

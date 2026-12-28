@@ -1,7 +1,4 @@
-//! The details of a connection: how far its setup got, its errors and its channel.
-//!
-//! Every connector keeps the params of the setup, the errors of the channel and the health check and the channel.
-//! Trino and Salesforce add their OAuth state.
+//! The details of a connection: its connector, the params of its setup, the error of the setup and its channel.
 
 use std::collections::BTreeMap;
 use std::fmt;
@@ -36,46 +33,13 @@ impl DetailedError {
     }
 }
 
-/// The PKCE challenge of an OAuth flow. The setup that generated it keeps it, the connection only learns that it was
-/// generated.
+/// The PKCE challenge of an OAuth flow, the setup that generated it keeps it
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct OAuthPkceChallenge {
     /// The challenge
     pub value: String,
     /// The verifier
     pub verifier: String,
-}
-
-/// The OAuth flow of a Trino connection. The PKCE verifier and the code stay with the setup that exchanges them, the
-/// access token with the channel.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TrinoOAuthState {
-    /// Was the PKCE challenge generated?
-    pub pkce_generated: bool,
-}
-
-/// The OAuth flow of a Salesforce connection. The PKCE verifier and the code stay with the setup that exchanges them,
-/// the tokens with the channel.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SalesforceOAuthState {
-    /// Was the PKCE challenge generated?
-    pub pkce_generated: bool,
-}
-
-/// The details of a Trino connection
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TrinoDetails {
-    /// The OAuth flow
-    pub oauth_state: Option<TrinoOAuthState>,
-}
-
-/// The details of a Salesforce or Database.com connection
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SalesforceDetails {
-    /// The error of the login
-    pub setup_error: Option<DetailedError>,
-    /// The OAuth flow
-    pub oauth_state: Option<SalesforceOAuthState>,
 }
 
 /// The channel of a connection once it is ready. The connection owns it: a channel that the connection replaces or lets
@@ -141,15 +105,6 @@ impl fmt::Debug for ConnectionChannel {
     }
 }
 
-/// The details that only one connector keeps
-#[derive(Debug, Clone, PartialEq)]
-pub enum ConnectorDetails {
-    Hyper,
-    SalesforceDataCloud(SalesforceDetails),
-    Trino(TrinoDetails),
-    Dbcom(SalesforceDetails),
-}
-
 /// The catalog and schema of the relations that unqualified statements create or drop
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CatalogNameDefaults {
@@ -162,34 +117,20 @@ pub struct CatalogNameDefaults {
 /// The details of a connection
 #[derive(Debug, Clone, PartialEq)]
 pub struct ConnectionDetails {
+    /// The connector
+    pub connector: ConnectorType,
     /// The params of the connector that the setup uses, the params of the connector without the field around them
     pub setup_params: Option<JsonObject>,
-    /// The error of the channel setup
-    pub channel_error: Option<DetailedError>,
-    /// The error of the health check
-    pub health_check_error: Option<DetailedError>,
+    /// The error of the last setup: of the login, the channel or the health check
+    pub error: Option<DetailedError>,
     /// The channel, once it is ready
     pub channel: Option<ConnectionChannel>,
-    /// The details of the connector
-    pub connector: ConnectorDetails,
 }
 
 impl ConnectionDetails {
     /// The details of a connection with params
     pub fn new(params: &ConnectionParams) -> Self {
-        let connector = match params.connector {
-            ConnectorType::Hyper => ConnectorDetails::Hyper,
-            ConnectorType::SalesforceDataCloud => ConnectorDetails::SalesforceDataCloud(SalesforceDetails::default()),
-            ConnectorType::Trino => ConnectorDetails::Trino(TrinoDetails::default()),
-            ConnectorType::Dbcom => ConnectorDetails::Dbcom(SalesforceDetails::default()),
-        };
-        Self {
-            setup_params: Some(params.params.clone()),
-            channel_error: None,
-            health_check_error: None,
-            channel: None,
-            connector,
-        }
+        Self { connector: params.connector, setup_params: Some(params.params.clone()), error: None, channel: None }
     }
 
     /// The details of a new connection of a connector
@@ -197,82 +138,22 @@ impl ConnectionDetails {
         Self::new(&ConnectionParams::default_for(connector))
     }
 
-    /// The connector
-    pub fn connector_type(&self) -> ConnectorType {
-        match self.connector {
-            ConnectorDetails::Hyper => ConnectorType::Hyper,
-            ConnectorDetails::SalesforceDataCloud(_) => ConnectorType::SalesforceDataCloud,
-            ConnectorDetails::Trino(_) => ConnectorType::Trino,
-            ConnectorDetails::Dbcom(_) => ConnectorType::Dbcom,
-        }
-    }
-
     /// The setup params as connection params
     pub fn connection_params(&self) -> Option<ConnectionParams> {
-        self.setup_params.as_ref().map(|params| ConnectionParams::new(self.connector_type(), params.clone()))
-    }
-
-    /// The details of Trino, none for other connectors
-    pub fn trino(&self) -> Option<&TrinoDetails> {
-        match &self.connector {
-            ConnectorDetails::Trino(details) => Some(details),
-            _ => None,
-        }
-    }
-
-    /// The details of Salesforce or Database.com, none for other connectors
-    pub fn salesforce(&self) -> Option<&SalesforceDetails> {
-        match &self.connector {
-            ConnectorDetails::SalesforceDataCloud(details) | ConnectorDetails::Dbcom(details) => Some(details),
-            _ => None,
-        }
-    }
-
-    pub(crate) fn salesforce_mut(&mut self) -> Option<&mut SalesforceDetails> {
-        match &mut self.connector {
-            ConnectorDetails::SalesforceDataCloud(details) | ConnectorDetails::Dbcom(details) => Some(details),
-            _ => None,
-        }
+        self.setup_params.as_ref().map(|params| ConnectionParams::new(self.connector, params.clone()))
     }
 
     /// The database and schema of the relations that unqualified statements create or drop. They match the names that
     /// the catalog loader gives the relations of the connection.
     pub fn catalog_name_defaults(&self) -> CatalogNameDefaults {
-        self.connector_type().connector().catalog_name_defaults(self.setup_params.as_ref())
+        self.connector.connector().catalog_name_defaults(self.setup_params.as_ref())
     }
 
-    /// The error of the last setup of the connection: the one of the login, of the channel or of the health check, in
-    /// this order
-    pub fn error(&self) -> Option<&DetailedError> {
-        self.salesforce()
-            .and_then(|salesforce| salesforce.setup_error.as_ref())
-            .or(self.channel_error.as_ref())
-            .or(self.health_check_error.as_ref())
-    }
-
-    /// Clear the errors of the setup, false if there were none
-    pub(crate) fn clear_errors(&mut self) -> bool {
-        let mut cleared = self.channel_error.take().is_some() | self.health_check_error.take().is_some();
-        if let Some(salesforce) = self.salesforce_mut() {
-            cleared |= salesforce.setup_error.take().is_some();
-        }
-        cleared
-    }
-
-    /// Reset the setup of a connection that is reset or deleted: close the channel, forget the errors, the OAuth flows
-    /// and the account of a login. The setup params stay.
+    /// Reset the setup of a connection that is reset or deleted: close the channel and forget the error. The setup
+    /// params stay.
     pub(crate) fn reset(&mut self, effects: &mut Vec<HandleEffect>) {
         replace_channel(&mut self.channel, None, effects);
-        self.channel_error = None;
-        self.health_check_error = None;
-        match &mut self.connector {
-            ConnectorDetails::Hyper => {}
-            ConnectorDetails::Trino(trino) => trino.oauth_state = None,
-            ConnectorDetails::SalesforceDataCloud(salesforce) | ConnectorDetails::Dbcom(salesforce) => {
-                salesforce.setup_error = None;
-                salesforce.oauth_state = None;
-            }
-        }
+        self.error = None;
     }
 }
 

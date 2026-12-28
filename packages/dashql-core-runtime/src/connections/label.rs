@@ -13,7 +13,7 @@ pub fn is_hyper_wasm_connection(connection: &ConnectionState) -> bool {
 
 /// Does a connection read the attachments of a workbook? The embedded Hyper reads them from OPFS.
 pub fn reads_attachments(details: &ConnectionDetails) -> bool {
-    details.connector_type() == ConnectorType::Hyper
+    details.connector == ConnectorType::Hyper
         && HyperProtocol::of_params(details.setup_params.as_ref()) == HyperProtocol::Wasm
 }
 

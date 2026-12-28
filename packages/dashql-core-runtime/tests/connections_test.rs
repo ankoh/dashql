@@ -271,7 +271,6 @@ fn switches_an_unconfigured_connection_to_another_connector() {
     assert!(!connection.apply(ConnectionAction::SwitchConnectorType(ConnectorType::Hyper), NOW).unwrap().changed);
     apply(&mut connection, ConnectionAction::SwitchConnectorType(ConnectorType::Trino));
     assert_eq!(connection.connector_type(), ConnectorType::Trino);
-    assert!(connection.details().trino().is_some());
     assert_eq!(connection.params(), &ConnectionParams::default_for(ConnectorType::Trino));
 }
 
@@ -574,7 +573,7 @@ fn a_failed_setup_forgets_its_params() {
     );
     apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error("refused"))));
     assert_eq!(connection.health(), ConnectionHealth::Failed);
-    assert_eq!(connection.details().channel_error, Some(error("refused")));
+    assert_eq!(connection.details().error, Some(error("refused")));
     assert_eq!(connection.setup_attempt_params(), None);
     assert_eq!(connection.params(), &initial);
     assert!(!connection.active());
@@ -590,26 +589,26 @@ fn a_hyper_channel_setup_that_is_cancelled_keeps_the_error() {
     apply(&mut connection, ConnectionAction::Hyper(HyperAction::ChannelSetupCancelled(error("cancelled"))));
     assert_eq!(connection.status(), ConnectionStatus::ChannelSetupCancelled);
     assert_eq!(connection.health(), ConnectionHealth::Cancelled);
-    assert_eq!(connection.details().channel_error, Some(error("cancelled")));
+    assert_eq!(connection.details().error, Some(error("cancelled")));
     assert_eq!(connection.setup_attempt_params(), None);
 }
 
 #[test]
 fn the_error_of_a_connection_is_the_one_of_the_login_the_channel_or_the_health_check() {
     let mut salesforce = connection(ConnectionParams::default_for(ConnectorType::SalesforceDataCloud));
-    assert_eq!(salesforce.details().error(), None);
+    assert_eq!(salesforce.details().error, None);
     apply(&mut salesforce, ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: JsonObject::new() }));
     apply(&mut salesforce, ConnectionAction::Salesforce(SalesforceAction::SetupFailed(error("invalid_grant"))));
-    assert_eq!(salesforce.details().error(), Some(&error("invalid_grant")));
+    assert_eq!(salesforce.details().error, Some(error("invalid_grant")));
 
     let mut channel = hyper();
     apply(&mut channel, ConnectionAction::Hyper(HyperAction::ChannelSetupStarted { params: hyper_params("a").params }));
     apply(&mut channel, ConnectionAction::Hyper(HyperAction::ChannelSetupFailed(error("refused"))));
-    assert_eq!(channel.details().error(), Some(&error("refused")));
+    assert_eq!(channel.details().error, Some(error("refused")));
 
     let mut health_check = hyper();
     apply(&mut health_check, ConnectionAction::HealthCheckFailed(error("unhealthy")));
-    assert_eq!(health_check.details().error(), Some(&error("unhealthy")));
+    assert_eq!(health_check.details().error, Some(error("unhealthy")));
 }
 
 #[test]
@@ -618,7 +617,7 @@ fn discarding_the_draft_drops_the_errors_unless_the_connection_is_connecting() {
     apply(&mut connection, ConnectionAction::SetDraft(hyper_params("a")));
     apply(&mut connection, ConnectionAction::HealthCheckFailed(error("down")));
     assert_eq!(connection.status(), ConnectionStatus::HealthCheckFailed);
-    assert_eq!(connection.details().health_check_error, Some(error("down")));
+    assert_eq!(connection.details().error, Some(error("down")));
 
     apply(&mut connection, ConnectionAction::HealthCheckStarted);
     assert!(!connection.apply(ConnectionAction::DiscardDraft, NOW).unwrap().changed);
@@ -628,7 +627,7 @@ fn discarding_the_draft_drops_the_errors_unless_the_connection_is_connecting() {
     assert_eq!(connection.health(), ConnectionHealth::Cancelled);
     apply(&mut connection, ConnectionAction::DiscardDraft);
     assert_eq!(connection.params_draft(), None);
-    assert_eq!(connection.details().health_check_error, None);
+    assert_eq!(connection.details().error, None);
     assert!(!connection.apply(ConnectionAction::DiscardDraft, NOW).unwrap().changed);
 }
 
@@ -749,10 +748,6 @@ fn trino() -> ConnectionState {
     connection(ConnectionParams::new(ConnectorType::Trino, trino_params()))
 }
 
-fn trino_oauth(connection: &ConnectionState) -> Option<&TrinoOAuthState> {
-    connection.details().trino().unwrap().oauth_state.as_ref()
-}
-
 #[test]
 fn trino_actions_set_the_status_and_health() {
     use ConnectionHealth as H;
@@ -781,27 +776,12 @@ fn trino_actions_set_the_status_and_health() {
 }
 
 #[test]
-fn trino_collects_the_oauth_state_of_the_steps() {
-    let mut connection = trino();
-    for action in [
-        TrinoAction::OAuthStarted { params: trino_params() },
-        TrinoAction::GeneratedPkceChallenge,
-        TrinoAction::ReceivedOAuthCode,
-        TrinoAction::ReceivedAccessToken,
-    ] {
-        apply(&mut connection, ConnectionAction::Trino(action));
-    }
-    // The verifier, the code and the token never reach the connection
-    assert_eq!(trino_oauth(&connection), Some(&TrinoOAuthState { pkce_generated: true }));
-}
-
-#[test]
 fn trino_stores_the_channel_error_and_clears_it_on_the_next_channel_setup() {
     let mut connection = trino();
     apply(&mut connection, ConnectionAction::Trino(TrinoAction::ChannelSetupFailed(error("boom"))));
-    assert_eq!(connection.details().channel_error, Some(error("boom")));
+    assert_eq!(connection.details().error, Some(error("boom")));
     apply(&mut connection, ConnectionAction::Trino(TrinoAction::ChannelSetupStarted { params: trino_params() }));
-    assert_eq!(connection.details().channel_error, None);
+    assert_eq!(connection.details().error, None);
 }
 
 #[test]
@@ -904,7 +884,7 @@ fn a_failed_token_refresh_fails_the_connection_that_is_online() {
         ConnectionAction::TokenRefreshFailed { epoch, error: error("The refresh of the access token timed out") },
     );
     assert_eq!((connection.status(), connection.health()), (ConnectionStatus::AuthFailed, ConnectionHealth::Failed));
-    assert_eq!(connection.details().channel_error, Some(error("The refresh of the access token timed out")));
+    assert_eq!(connection.details().error, Some(error("The refresh of the access token timed out")));
     assert!(!connection.can_refresh_catalog());
     // A refresh that ends after the connection went offline changes nothing
     let mut connection = trino();
@@ -944,7 +924,7 @@ fn a_failed_token_refresh_of_a_replaced_channel_changes_nothing() {
     };
     assert!(!connection.apply(late, NOW).unwrap().changed);
     assert_eq!((connection.health(), connection.revision()), (ConnectionHealth::Online, revision));
-    assert_eq!(connection.details().channel_error, None);
+    assert_eq!(connection.details().error, None);
     // A refresh on the channel of the second setup fails the connection
     apply(&mut connection, ConnectionAction::TokenRefreshFailed { epoch: second, error: error("expired") });
     assert_eq!(connection.health(), ConnectionHealth::Failed);
@@ -984,7 +964,6 @@ fn trino_refuses_other_actions_and_other_connections_have_no_trino_details() {
     assert_eq!(connection.details(), &details);
     assert_eq!(connection.revision(), revision);
     assert_eq!(connection.status(), ConnectionStatus::NotStarted);
-    assert!(hyper().details().trino().is_none());
 }
 
 // Salesforce
@@ -1071,31 +1050,6 @@ fn salesforce_actions_set_the_status_and_health() {
 }
 
 #[test]
-fn salesforce_collects_the_oauth_state_of_the_steps() {
-    let mut connection = salesforce();
-    apply(
-        &mut connection,
-        ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: salesforce_params() }),
-    );
-    assert_eq!(connection.details().salesforce().unwrap().oauth_state, Some(SalesforceOAuthState::default()));
-
-    for action in [
-        SalesforceAction::GeneratedPkceChallenge,
-        SalesforceAction::ReceivedCoreAuthCode,
-        SalesforceAction::ReceivedCoreAuthToken,
-        SalesforceAction::ReceivedDataCloudAccessToken,
-    ] {
-        apply(&mut connection, ConnectionAction::Salesforce(action));
-    }
-    // The verifier, the code and the tokens never reach the connection, the channel brings the tokens
-    assert_eq!(
-        connection.details().salesforce().unwrap().oauth_state,
-        Some(SalesforceOAuthState { pkce_generated: true })
-    );
-    assert!(connection.details().channel.is_none());
-}
-
-#[test]
 fn salesforce_stores_the_login_of_the_user_info_the_username_before_the_email() {
     let mut by_username = salesforce();
     apply(&mut by_username, user_info(Some("user@example.com"), Some("mail@example.com")));
@@ -1109,14 +1063,13 @@ fn salesforce_stores_the_login_of_the_user_info_the_username_before_the_email() 
 }
 
 #[test]
-fn salesforce_keeps_the_details_type_of_database_com_connections() {
+fn salesforce_keeps_the_connector_of_database_com_connections() {
     let mut connection = salesforce_of(ConnectorType::Dbcom);
     apply(
         &mut connection,
         ConnectionAction::Salesforce(SalesforceAction::SetupStarted { params: salesforce_params() }),
     );
     assert_eq!(connection.connector_type(), ConnectorType::Dbcom);
-    assert!(matches!(connection.details().connector, ConnectorDetails::Dbcom(_)));
     assert_eq!(connection.setup_attempt_params().map(|params| params.connector), Some(ConnectorType::Dbcom));
 }
 
@@ -1135,12 +1088,10 @@ fn salesforce_reset_and_delete_close_the_channel_and_clear_the_setup() {
         apply(&mut connection, ConnectionAction::Salesforce(SalesforceAction::ChannelReady(salesforce_channel())));
         assert!(matches!(connection.details().channel, Some(ConnectionChannel::Salesforce(_))));
 
-        // The channel goes with its tokens, the OAuth flow is forgotten
+        // The channel goes with its tokens
         apply(&mut connection, stop);
         assert!(connection.details().channel.is_none());
-        let salesforce = connection.details().salesforce().unwrap();
-        assert_eq!(salesforce.setup_error, None);
-        assert_eq!(salesforce.oauth_state, None);
+        assert_eq!(connection.details().error, None);
     }
 }
 
@@ -1161,11 +1112,10 @@ fn salesforce_online_keeps_the_login_that_the_user_info_resolved() {
 }
 
 #[test]
-fn salesforce_refuses_other_actions_and_other_connections_have_no_salesforce_details() {
+fn salesforce_refuses_the_actions_of_other_connectors() {
     let mut connection = salesforce();
     assert!(connection.apply(ConnectionAction::Trino(TrinoAction::GeneratingPkceChallenge), NOW).is_err());
     assert_eq!(connection.revision(), 0);
-    assert!(hyper().details().salesforce().is_none());
 }
 
 #[test]
@@ -1305,7 +1255,7 @@ fn every_connector_keeps_the_draft_and_the_params_of_a_setup_that_ends_otherwise
         apply(&mut started, ConnectionAction::DiscardDraft);
         assert_eq!(started.params_draft(), None);
         assert_eq!(started.params(), &initial);
-        assert_eq!(started.details().health_check_error, None);
+        assert_eq!(started.details().error, None);
     }
 }
 

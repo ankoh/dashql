@@ -191,7 +191,7 @@ that wants the composition would depend on that rather than copy it.
   setups keep the PKCE verifier and the codes, the connection learns only that they arrived; the steps of a setup carry
   no secret. The view summarizes the tokens of the channel (`ConnectionTokenSummary`: type, scope, instance, tenant,
   issue and expiry), `revealConnectionSecrets` hands the raw values out on request. A reset or a delete drops the
-  channel with its tokens and forgets the OAuth flow and the account of a login.
+  channel with its tokens.
 - **Setups are commands** (`setupConnection`, `authenticateSalesforce`, `cancelSetup`; `connection_setup/`). A setup
   is an async function per connector (`setup_trino`, `setup_salesforce`, `setup_hyper`) that applies every step to the
   connection at once as an action of the connection, and awaits the platform for the OAuth flow, the token requests and

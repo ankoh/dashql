@@ -35,9 +35,9 @@ function connection(connectionId: string, connector: ConnectorType.HYPER | Conne
             : { name: 'Trino', connector: 'Trino', detail: 'Http', text: 'Trino Http' },
         supportsOverview: connector === ConnectorType.HYPER,
         details: connector === ConnectorType.HYPER
-            ? { setupParams: { protocol: 'V3_HTTP' }, channel: null, connector: { kind: 'hyper' } }
-            : { setupParams: {}, channel: null, connector: { kind: 'trino' } },
-        catalogUpdates: { currentFullRefresh: null, tasksRunning: [], refreshRunning: false, outOfDate: false },
+            ? { setupParams: { protocol: 'V3_HTTP' }, channel: null }
+            : { setupParams: {}, channel: null },
+        catalogUpdates: { running: false, refreshRunning: false, outOfDate: false },
         canRefresh: true,
     } as unknown as ConnectionState;
 }

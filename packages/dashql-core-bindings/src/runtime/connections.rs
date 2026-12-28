@@ -282,7 +282,6 @@ impl Connections {
         let (state, queries) = (connection.state.try_borrow()?, connection.queries.try_borrow()?);
         let mut view =
             ConnectionView::of(&state, &queries, registry.workbooks_of(connection_id), self.save_view(connection_id));
-        view.setup_running = self.setup_running(connection_id);
         view.catalog_id = self.catalog_id(connection_id, state.catalog());
         Ok(Some(view))
     }

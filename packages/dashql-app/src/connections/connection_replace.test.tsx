@@ -31,8 +31,8 @@ function database(connectionId: string, params: ConnectionParams, options: { act
         active: options.active ?? true,
         connectionHealth: ConnectionHealth.NOT_STARTED,
         connectorType,
-        details: { setupParams: Object.values(params)[0], channel: null, connector: { kind: connectorType === ConnectorType.HYPER ? 'hyper' : 'trino' } },
-        catalogUpdates: { currentFullRefresh: null, tasksRunning: [], refreshRunning: false, outOfDate: false },
+        details: { setupParams: Object.values(params)[0], channel: null },
+        catalogUpdates: { running: false, refreshRunning: false, outOfDate: false },
         queriesActiveOrdered: Array.from({ length: options.queries ?? 0 }, (_, i) => i),
         workbooks: options.workbooks ?? [],
     } as unknown as ConnectionState;

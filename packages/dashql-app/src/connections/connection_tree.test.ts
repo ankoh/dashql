@@ -19,12 +19,12 @@ describe('connection rows', () => {
             connectionId: 'memory',
             embedded: true,
             connectorType: ConnectorType.HYPER,
-            details: { setupParams: { protocol: 'WASM' }, channel: null, connector: { kind: 'hyper' } },
+            details: { setupParams: { protocol: 'WASM' }, channel: null },
         } as unknown as ConnectionState;
         const remote = {
             connectionId: 'remote',
             connectorType: ConnectorType.TRINO,
-            details: { setupParams: {}, channel: null, connector: { kind: 'trino' } },
+            details: { setupParams: {}, channel: null },
         } as unknown as ConnectionState;
 
         expect(isConnectionInitiallyExpanded(memory, 1)).toBe(true);
@@ -40,7 +40,7 @@ describe('connections of the same connector', () => {
         active: true,
         label: label('Hyper', 'Http'),
         connectorType: ConnectorType.HYPER,
-        details: { setupParams: { protocol: 'V3_HTTP' }, channel: null, connector: { kind: 'hyper' } },
+        details: { setupParams: { protocol: 'V3_HTTP' }, channel: null },
         ...extra,
     }) as unknown as ConnectionState;
     const trino = (connectionId: string) => ({
@@ -48,7 +48,7 @@ describe('connections of the same connector', () => {
         active: true,
         label: label('Trino', 'Http'),
         connectorType: ConnectorType.TRINO,
-        details: { setupParams: {}, channel: null, connector: { kind: 'trino' } },
+        details: { setupParams: {}, channel: null },
     }) as unknown as ConnectionState;
     /// The connections and their list as the runtime shows them, with the listed connections and their ordinals
     const viewsOf = (databases: ConnectionState[], listed: Record<string, boolean> = {}, ordinals: Record<string, number> = {}) => ({

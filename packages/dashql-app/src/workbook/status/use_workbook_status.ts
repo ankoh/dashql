@@ -66,7 +66,7 @@ export function useWorkbookStatus({ workbookScripts, connections: connectionStat
             connectionId: connection.connectionId,
             name: label(connection).name,
             health: connection.connectionHealth,
-            refreshingCatalog: (connection.catalogUpdates?.tasksRunning.length ?? 0) > 0,
+            refreshingCatalog: connection.catalogUpdates?.running ?? false,
         })),
     }), [agent, run, queries, connectionStates, label]);
 

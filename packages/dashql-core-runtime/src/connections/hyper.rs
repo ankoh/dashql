@@ -1,7 +1,7 @@
 //! The setup of a Hyper connection: the channel to the embedded Hyper or to a Hyper server.
 
-use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, ConnectorDetails, DetailedError};
-use super::params::JsonObject;
+use super::details::{replace_channel, ConnectionChannel, ConnectionDetails, DetailedError};
+use super::params::{ConnectorType, JsonObject};
 use super::{ConnectionHealth, ConnectionState, ConnectionStatus};
 use crate::handles::HandleEffect;
 use crate::hyper::HyperProtocol;
@@ -30,24 +30,22 @@ pub(super) fn reduce(state: &mut ConnectionState, action: HyperAction, effects: 
             // A new setup starts with fresh details, the channel of the last setup is closed
             replace_channel(&mut details.channel, None, effects);
             *details = ConnectionDetails {
+                connector: ConnectorType::Hyper,
                 setup_params: Some(params),
-                channel_error: None,
-                health_check_error: None,
+                error: None,
                 channel: None,
-                connector: ConnectorDetails::Hyper,
             };
         }
         HyperAction::ChannelSetupCancelled(error) => {
             state.status = ConnectionStatus::ChannelSetupCancelled;
             state.health = ConnectionHealth::Cancelled;
-            details.channel_error = Some(error);
-            details.health_check_error = None;
+            details.error = Some(error);
             replace_channel(&mut details.channel, None, effects);
         }
         HyperAction::ChannelSetupFailed(error) => {
             state.status = ConnectionStatus::ChannelSetupFailed;
             state.health = ConnectionHealth::Failed;
-            details.channel_error = Some(error);
+            details.error = Some(error);
             replace_channel(&mut details.channel, None, effects);
         }
         HyperAction::ChannelReady { channel, params } => {

@@ -1,9 +1,9 @@
 //! The views of a connection and of its saves: what crosses to the host and back, as JS objects (`serde-wasm-bindgen`) with TypeScript
 //! declarations in the generated `.d.ts` (`tsify`). See docs/design/dashql_core.md.
 //!
-//! The channels, the catalog updates and the queries are named by their ids. Times are milliseconds since epoch, a
+//! The channels and the queries are named by their ids. Times are milliseconds since epoch, a
 //! missing value is null. The params of a connector and the access tokens are opaque JSON: the params cross as plain
-//! objects, the tokens as their text. The status, the health, the connector and the catalog updates are numeric enums
+//! objects, the tokens as their text. The status, the health and the connector are numeric enums
 //! of the module with the names and numbers of the app (`app_enum!`).
 
 use std::collections::BTreeMap;
@@ -12,8 +12,7 @@ use dashql_buffers::analyzer::QualifiedTableNameT;
 use dashql_core_runtime::connections::label::{self, ConnectionLabelParts};
 use dashql_core_runtime::connections::registry::ListedConnection;
 use dashql_core_runtime::connections::{
-    self as rt, CatalogUpdateTask, ConnectionChannel, ConnectionDetails, ConnectionParams, ConnectionState,
-    ConnectorDetails, DetailedError, JsonObject, RelationName,
+    self as rt, ConnectionChannel, ConnectionDetails, ConnectionParams, ConnectionState, DetailedError, JsonObject,
 };
 use dashql_core_runtime::hyper::link as rt_link;
 use dashql_core_runtime::query::QueryExecutionHistory;
@@ -75,26 +74,6 @@ app_enum! {
     }
 }
 
-app_enum! {
-    "What a catalog update does: load the whole catalog, ask about the relations that statements touched or read the functions"
-    CatalogUpdateVariant: rt::CatalogUpdateVariant {
-        FULL_CATALOG_REFRESH = 0 => FullCatalogRefresh,
-        RELATION_REFRESH = 1 => RelationRefresh,
-        FUNCTION_REFRESH = 2 => FunctionRefresh,
-    }
-}
-
-app_enum! {
-    "How far a catalog update got"
-    CatalogUpdateTaskStatus: rt::CatalogUpdateTaskStatus {
-        STARTED = 0 => Started,
-        SUCCEEDED = 1 => Succeeded,
-        FAILED = 2 => Failed,
-        CANCELLED = 3 => Cancelled,
-        PARTIALLY_SUCCEEDED = 4 => PartiallySucceeded,
-    }
-}
-
 /// Opaque JSON params: the params of a connection with one field named after the connector (`{ trino: {...} }`), or
 /// the params of a connector without that field
 #[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
@@ -135,40 +114,6 @@ impl From<ConnectionError> for DetailedError {
     fn from(error: ConnectionError) -> Self {
         DetailedError { message: error.message, data: error.data }
     }
-}
-
-fn error(error: &Option<DetailedError>) -> Option<ConnectionError> {
-    error.as_ref().map(ConnectionError::from)
-}
-
-/// A relation that a statement touched or that a catalog update answers, empty names for none
-#[derive(Clone, Debug, Serialize, Deserialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null)]
-pub struct ConnectionRelationName {
-    pub database_name: String,
-    pub schema_name: String,
-    pub table_name: String,
-}
-
-impl From<&RelationName> for ConnectionRelationName {
-    fn from(name: &RelationName) -> Self {
-        ConnectionRelationName {
-            database_name: name.database_name.clone(),
-            schema_name: name.schema_name.clone(),
-            table_name: name.table_name.clone(),
-        }
-    }
-}
-
-impl From<ConnectionRelationName> for RelationName {
-    fn from(name: ConnectionRelationName) -> Self {
-        RelationName { database_name: name.database_name, schema_name: name.schema_name, table_name: name.table_name }
-    }
-}
-
-fn relations(names: &[RelationName]) -> Vec<ConnectionRelationName> {
-    names.iter().map(ConnectionRelationName::from).collect()
 }
 
 /// A table name of the analyzer, null for a name that a statement left out
@@ -240,29 +185,6 @@ fn channel_tokens(details: &ConnectionDetails) -> ConnectionSecrets {
     }
 }
 
-/// The OAuth flow of a Trino connection, the steps that didn't happen yet are null. The PKCE verifier, the code and
-/// the token stay in the runtime.
-#[derive(Clone, Debug, Serialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null)]
-pub struct ConnectionTrinoOAuthState {
-    /// Was the PKCE challenge generated?
-    pub pkce_generated: bool,
-    pub access_token: Option<ConnectionTokenSummary>,
-}
-
-/// The OAuth flow of a Salesforce connection, the steps that didn't happen yet are null. The PKCE verifier, the code
-/// and the tokens stay in the runtime.
-#[derive(Clone, Debug, Serialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null)]
-pub struct ConnectionSalesforceOAuthState {
-    /// Was the PKCE challenge generated?
-    pub pkce_generated: bool,
-    pub core_access_token: Option<ConnectionTokenSummary>,
-    pub data_cloud_access_token: Option<ConnectionTokenSummary>,
-}
-
 /// The tokens of a connection as their JSON, null for a token that the connection doesn't hold. Only
 /// `Runtime.revealConnectionSecrets` hands them out, the views summarize them.
 #[derive(Clone, Debug, Default, Serialize, Tsify)]
@@ -284,40 +206,6 @@ impl ConnectionSecrets {
     }
 }
 
-/// The details that only one connector keeps, Database.com has the ones of Salesforce
-#[derive(Clone, Debug, Serialize, Tsify)]
-#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
-#[tsify(missing_as_null, hashmap_as_object)]
-pub enum ConnectionConnectorDetails {
-    Hyper,
-    Trino { oauth_state: Option<ConnectionTrinoOAuthState> },
-    Salesforce { oauth_state: Option<ConnectionSalesforceOAuthState> },
-}
-
-impl From<&ConnectionDetails> for ConnectionConnectorDetails {
-    fn from(connection: &ConnectionDetails) -> Self {
-        let tokens = channel_tokens(connection);
-        match &connection.connector {
-            ConnectorDetails::Hyper => Self::Hyper,
-            ConnectorDetails::Trino(trino) => Self::Trino {
-                oauth_state: trino.oauth_state.as_ref().map(|state| ConnectionTrinoOAuthState {
-                    pkce_generated: state.pkce_generated,
-                    access_token: token_summary(&tokens.access_token),
-                }),
-            },
-            ConnectorDetails::SalesforceDataCloud(salesforce) | ConnectorDetails::Dbcom(salesforce) => {
-                Self::Salesforce {
-                    oauth_state: salesforce.oauth_state.as_ref().map(|state| ConnectionSalesforceOAuthState {
-                        pkce_generated: state.pkce_generated,
-                        core_access_token: token_summary(&tokens.core_access_token),
-                        data_cloud_access_token: token_summary(&tokens.data_cloud_access_token),
-                    }),
-                }
-            }
-        }
-    }
-}
-
 /// The details of the setup of a connection
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
@@ -326,53 +214,25 @@ pub struct ConnectionDetailsView {
     /// The params of the connector that the setup uses, without the field of the connector
     #[tsify(type = "Record<string, unknown> | null")]
     pub setup_params: Option<JsonObject>,
-    /// The error of the last setup: the one of the login, of the channel or of the health check, in this order
+    /// The error of the last setup: of the login, the channel or the health check
     pub error: Option<ConnectionError>,
     /// The handle of a channel of the host, once it is ready: the embedded Hyper or Hyper over gRPC. The channels that
     /// the runtime speaks itself have none.
     pub channel: Option<u32>,
-    pub connector: ConnectionConnectorDetails,
+    /// The tokens of a Salesforce login, null until the channel is ready
+    pub core_access_token: Option<ConnectionTokenSummary>,
+    pub data_cloud_access_token: Option<ConnectionTokenSummary>,
 }
 
 impl From<&ConnectionDetails> for ConnectionDetailsView {
     fn from(details: &ConnectionDetails) -> Self {
+        let tokens = channel_tokens(details);
         ConnectionDetailsView {
             setup_params: details.setup_params.clone(),
-            error: details.error().map(ConnectionError::from),
+            error: details.error.as_ref().map(ConnectionError::from),
             channel: details.channel.as_ref().and_then(ConnectionChannel::host_handle),
-            connector: details.into(),
-        }
-    }
-}
-
-/// A catalog update
-#[derive(Clone, Debug, Serialize, Tsify)]
-#[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null, hashmap_as_object)]
-pub struct ConnectionCatalogUpdateTask {
-    pub task_id: u32,
-    #[tsify(type = "CatalogUpdateVariant")]
-    pub variant: CatalogUpdateVariant,
-    #[tsify(type = "CatalogUpdateTaskStatus")]
-    pub status: CatalogUpdateTaskStatus,
-    pub queries: Vec<u32>,
-    pub error: Option<ConnectionError>,
-    pub started_at: Option<f64>,
-    pub finished_at: Option<f64>,
-    pub touched_relations: Vec<ConnectionRelationName>,
-}
-
-impl From<&CatalogUpdateTask> for ConnectionCatalogUpdateTask {
-    fn from(task: &CatalogUpdateTask) -> Self {
-        ConnectionCatalogUpdateTask {
-            task_id: task.task_id,
-            variant: task.variant.into(),
-            status: task.status.into(),
-            queries: task.queries.clone(),
-            error: error(&task.error),
-            started_at: task.started_at,
-            finished_at: task.finished_at,
-            touched_relations: relations(&task.touched_relations),
+            core_access_token: token_summary(&tokens.core_access_token),
+            data_cloud_access_token: token_summary(&tokens.data_cloud_access_token),
         }
     }
 }
@@ -380,22 +240,13 @@ impl From<&CatalogUpdateTask> for ConnectionCatalogUpdateTask {
 /// The catalog updates of a connection
 #[derive(Clone, Debug, Serialize, Tsify)]
 #[serde(rename_all = "camelCase")]
-#[tsify(missing_as_null, hashmap_as_object)]
 pub struct ConnectionCatalogUpdates {
-    /// The running updates in the order of their ids
-    pub tasks_running: Vec<ConnectionCatalogUpdateTask>,
-    /// The update that finished last, older ones aren't kept
-    pub tasks_finished: Vec<ConnectionCatalogUpdateTask>,
-    /// Does the catalog describe the connection?
-    pub described: bool,
-    /// The running or most recently started full refresh
-    pub current_full_refresh: Option<u32>,
-    /// The relations that executed statements touched and that no update has answered yet
-    pub touched_relations: Vec<ConnectionRelationName>,
+    /// Does an update run: a full refresh or a lookup of what statements changed?
+    pub running: bool,
+    /// Does a full refresh run?
+    pub refresh_running: bool,
     /// Might the catalog miss what executed statements did, since asking the connection failed too often?
     pub out_of_date: bool,
-    /// Is the current full refresh running?
-    pub refresh_running: bool,
 }
 
 /// The state of saving a connection: whether it saves and the outcome of the last save
@@ -469,10 +320,6 @@ pub struct ConnectionView {
     pub params: JsonParams,
     /// The local settings of the form
     pub params_draft: Option<JsonParams>,
-    /// The params of the running setup, never saved
-    pub setup_attempt_params: Option<JsonParams>,
-    /// The draft when the running setup started
-    pub setup_attempt_draft: Option<JsonParams>,
     pub catalog_updates: ConnectionCatalogUpdates,
     /// The catalog entry of the relations of the connection
     pub catalog_relation_entry_id: u32,
@@ -486,8 +333,6 @@ pub struct ConnectionView {
     pub save: ConnectionSaveView,
     /// Can the user refresh the catalog: is the connection online without a running full refresh?
     pub can_refresh: bool,
-    /// Does a setup of the connection run?
-    pub setup_running: bool,
     /// The identity of the catalog of the connection: a connection that is created again under the same id has another
     /// catalog, a handle of the catalog (`Runtime.catalog`) goes with its identity
     pub catalog_id: u64,
@@ -519,16 +364,10 @@ impl ConnectionView {
             details: state.details().into(),
             params: params_object(state.params()),
             params_draft: state.params_draft().map(params_object),
-            setup_attempt_params: state.setup_attempt_params().map(params_object),
-            setup_attempt_draft: state.setup_attempt_draft().map(params_object),
             catalog_updates: ConnectionCatalogUpdates {
-                tasks_running: updates.tasks_running.values().map(Into::into).collect(),
-                tasks_finished: updates.last_finished.iter().map(Into::into).collect(),
-                described: updates.described,
-                current_full_refresh: updates.current_full_refresh,
-                touched_relations: relations(&updates.touched_relations),
-                out_of_date: updates.is_out_of_date(),
+                running: !updates.tasks_running.is_empty(),
                 refresh_running: updates.is_refresh_running(),
+                out_of_date: updates.is_out_of_date(),
             },
             catalog_relation_entry_id: state.relation_entry_id(),
             queries_active_ordered: queries.active_ids().to_vec(),
@@ -536,7 +375,6 @@ impl ConnectionView {
             workbooks: workbooks.to_vec(),
             save,
             can_refresh: state.can_refresh_catalog(),
-            setup_running: false,
             catalog_id: 0,
         }
     }

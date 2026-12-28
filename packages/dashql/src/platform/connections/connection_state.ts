@@ -6,15 +6,11 @@ import type { ConnectionParams } from './connection_params.js';
 
 /// A connection, the view of the slice `connection` of the runtime (docs/design/dashql_runtime.md). The params are the
 /// connection params of the app.
-export type ConnectionState = Omit<core.ConnectionView, 'params' | 'paramsDraft' | 'setupAttemptParams' | 'setupAttemptDraft'> & {
+export type ConnectionState = Omit<core.ConnectionView, 'params' | 'paramsDraft'> & {
     /// The params of the last successful setup, the initial ones until then
     params: ConnectionParams;
-    /// The local settings of the form, independent of the channel and the OAuth state
+    /// The local settings of the form, independent of the channel
     paramsDraft: ConnectionParams | null;
-    /// The input of the running setup, never saved
-    setupAttemptParams: ConnectionParams | null;
-    /// The draft when the running setup started, with the raw form rows
-    setupAttemptDraft: ConnectionParams | null;
 };
 
 /// How far the setup of a connection got and its health, numeric enums of the module

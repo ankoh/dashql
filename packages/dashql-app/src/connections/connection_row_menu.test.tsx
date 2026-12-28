@@ -21,11 +21,10 @@ function database(connectorType: ConnectorType = ConnectorType.HYPER): Connectio
         connectorType,
         label: trino ? { name: 'Trino', connector: 'Trino', detail: 'Http', text: 'Trino Http' } : { name: 'Hyper', connector: 'Hyper', detail: 'Wasm', text: 'Hyper Wasm' },
         embedded: !trino,
-        details: { setupParams: {}, channel: null, connector: { kind: trino ? 'trino' : 'hyper' } },
+        details: { setupParams: {}, channel: null },
         params: trino ? { trino: { endpoint: 'https://trino.example' } } : { hyper: {} },
         catalogUpdates: {
-            currentFullRefresh: null,
-            tasksRunning: [],
+            running: false,
             refreshRunning: false,
             outOfDate: false,
         },

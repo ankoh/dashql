@@ -567,8 +567,6 @@ fn trino_oauth_takes_the_default_redirect_and_scopes_and_hands_the_token_to_the_
     for action in host.dispatched.borrow().iter() {
         connection.apply(action.clone(), 1000.0).unwrap();
     }
-    let oauth = connection.details().trino().and_then(|trino| trino.oauth_state.clone());
-    assert_eq!(oauth.as_ref().map(|state| state.pkce_generated), Some(true));
     assert_eq!(connection.health(), ConnectionHealth::Connecting);
     // The channel of the connection is the one owner of the token
     let Some(ConnectionChannel::Trino(shared)) = connection.details().channel.clone() else {
@@ -578,7 +576,7 @@ fn trino_oauth_takes_the_default_redirect_and_scopes_and_hands_the_token_to_the_
     let statement = channel.http_request(&TrinoRequest::SubmitStatement { text: "select 1".into() }).unwrap();
     assert_eq!(statement.header("Authorization"), Some("Bearer token-1"));
     assert_eq!(channel.access_token.as_ref().and_then(|token| token.expires_at), Some(65_000));
-    assert!(!format!("{:?}", connection.details().trino()).contains("token-1"));
+    assert!(!format!("{:?}", connection.details()).contains("token-1"));
 }
 
 #[test]
