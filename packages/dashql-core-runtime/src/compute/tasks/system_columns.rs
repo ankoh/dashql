@@ -9,8 +9,9 @@ use dashql_core::error::{Error, Result};
 
 use super::columns::{create_unique_column_name, field_type, is_integer_type, to_numeric_of};
 use super::sql::{Binning, SqlFrame};
-use super::{data_frame_table_name, TaskQuery};
-use crate::compute::types::{ColumnGroup, DataFrameId, RowNumberColumnGroup, SystemColumnsTask};
+use super::TaskQuery;
+use crate::compute::release_queue::DataFrame;
+use crate::compute::types::{ColumnGroup, RowNumberColumnGroup, SystemColumnsTask};
 
 /// The query of the system columns with the column groups that name them
 #[derive(Clone, Debug, PartialEq)]
@@ -22,11 +23,7 @@ pub struct SystemColumnsPlan {
 }
 
 /// Plan the system columns of a table into a new data frame. The schema is the one of the table.
-pub fn plan_system_columns(
-    task: &SystemColumnsTask,
-    schema: &Schema,
-    output: DataFrameId,
-) -> Result<SystemColumnsPlan> {
+pub fn plan_system_columns(task: &SystemColumnsTask, schema: &Schema, output: DataFrame) -> Result<SystemColumnsPlan> {
     let mut field_names: HashSet<String> = schema.fields().iter().map(|field| field.name().clone()).collect();
     field_names.insert(task.row_number_field_name.clone());
 
@@ -34,8 +31,8 @@ pub fn plan_system_columns(
     column_groups.push(ColumnGroup::RowNumber(RowNumberColumnGroup {
         row_number_field_name: task.row_number_field_name.clone(),
     }));
-    let stats_table = data_frame_table_name(task.table_aggregate.data_frame);
-    let mut frame = SqlFrame::from(data_frame_table_name(task.input_data_frame));
+    let stats_table = task.table_aggregate.data_frame.table_name();
+    let mut frame = SqlFrame::from(task.input_data_frame.table_name());
     for (index, entry) in task.column_entries.iter().enumerate() {
         let i = index + 1;
         match entry {

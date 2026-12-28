@@ -349,8 +349,8 @@ pub struct ComputationColumnSummary {
 impl From<&rt::ColumnAggregate> for ComputationColumnAggregate {
     fn from(aggregate: &rt::ColumnAggregate) -> Self {
         let summary = |s: &rt::ColumnSummary| ComputationColumnSummary {
-            table: s.table.id,
-            data_frame: s.data_frame,
+            table: s.table.id(),
+            data_frame: s.data_frame.id(),
             analysis: s.analysis.as_deref().map(ComputationSummaryAnalysis::from),
         };
         match aggregate {
@@ -605,10 +605,10 @@ impl From<&TableComputation> for ComputationView {
                     .collect(),
             },
             version: c.version.into(),
-            data_table: c.data_table.id,
+            data_table: c.data_table.id(),
             data_table_rows: c.data_table.rows(),
             data_table_fields: c.data_table_fields.clone(),
-            data_frame: c.data_frame,
+            data_frame: c.data_frame.as_ref().map(|data_frame| data_frame.id()),
             column_groups: c.column_groups.iter().map(ComputationColumnGroup::from).collect(),
             search_columns: collect_searchable_result_columns(&c.column_groups)
                 .into_iter()
@@ -620,15 +620,15 @@ impl From<&TableComputation> for ComputationView {
             data_table_ordering: order_by(&c.data_table_ordering),
             cross_filters,
             filter_table: c.filter_table.as_ref().map(|t| ComputationFilterTable {
-                data_table: t.table.id,
+                data_table: t.table.id(),
                 rows: t.table.rows(),
-                data_frame: t.data_frame,
+                data_frame: t.data_frame.id(),
                 version: t.version.into(),
             }),
             ordering_table: c.ordering_table.as_ref().map(|t| ComputationOrderingTable {
-                data_table: t.table.id,
+                data_table: t.table.id(),
                 rows: t.table.rows(),
-                data_frame: t.data_frame,
+                data_frame: t.data_frame.id(),
                 ordering_constraints: order_by(&t.ordering_constraints),
                 version: t.version.into(),
                 data_search_request_id: t.data_search_request_id,
@@ -636,17 +636,17 @@ impl From<&TableComputation> for ComputationView {
             column_search: (&c.column_search).into(),
             data_search: (&c.data_search).into(),
             data_search_table: c.data_search_table.as_ref().map(|t| ComputationDataSearchTable {
-                data_table: t.table.id,
+                data_table: t.table.id(),
                 rows: t.table.rows(),
-                data_frame: t.data_frame,
+                data_frame: t.data_frame.id(),
                 version: t.version.into(),
                 request_id: t.request_id,
             }),
             row_number_column_group: c.row_number_column_group.map(|group| group as u64),
             row_number_column_name: c.row_number_column_group.and(c.row_number_field.clone()),
             table_aggregation: c.table_aggregation.as_ref().map(|t| ComputationTableAggregation {
-                table: t.table.id,
-                data_frame: t.data_frame,
+                table: t.table.id(),
+                data_frame: t.data_frame.id(),
                 count_star_field_name: t.count_star_field_name.clone(),
             }),
             column_aggregates: c

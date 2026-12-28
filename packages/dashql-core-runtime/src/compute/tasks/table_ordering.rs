@@ -3,10 +3,9 @@
 
 use super::data_search::DATA_SEARCH_ROW_FIELD;
 use super::sql::SqlFrame;
-use super::{ascending, data_frame_table_name, read_data_frame_sql, TaskQuery};
-use crate::compute::types::{
-    ArrowTable, ComputationVersion, DataFrameId, OrderByConstraint, OrderingTable, TableOrderingTask,
-};
+use super::{ascending, read_data_frame_sql, TaskQuery};
+use crate::compute::release_queue::DataFrame;
+use crate::compute::types::{ArrowTable, ComputationVersion, OrderByConstraint, OrderingTable, TableOrderingTask};
 
 /// The query of an ordering
 #[derive(Clone, Debug, PartialEq)]
@@ -24,18 +23,18 @@ pub struct TableOrderingPlan {
 }
 
 /// Plan an ordering into a new data frame
-pub fn plan_table_ordering(task: &TableOrderingTask, output: DataFrameId) -> TableOrderingPlan {
+pub fn plan_table_ordering(task: &TableOrderingTask, output: DataFrame) -> TableOrderingPlan {
     let row_number = &task.row_number_column_name;
-    let mut frame = SqlFrame::from(data_frame_table_name(task.input_data_frame));
+    let mut frame = SqlFrame::from(task.input_data_frame.table_name());
     if let Some(filter) = &task.filter_table {
         frame = frame.semi_join_filter(
             row_number.clone(),
-            data_frame_table_name(filter.data_frame),
+            filter.data_frame.table_name(),
             filter.input_row_number_column_name.clone(),
         );
     }
     if let Some(search) = &task.data_search_table {
-        let search_table = data_frame_table_name(search.data_frame);
+        let search_table = search.data_frame.table_name();
         frame = frame.semi_join_filter(row_number.clone(), search_table, DATA_SEARCH_ROW_FIELD);
     }
     // The table keeps the fields of the ordering, the read sorts the rows
@@ -48,7 +47,7 @@ pub fn plan_table_ordering(task: &TableOrderingTask, output: DataFrameId) -> Tab
     let sql = frame.project(fields).to_sql();
     let mut order = task.ordering_constraints.clone();
     order.push(ascending(row_number));
-    let read = read_data_frame_sql(output, Some(order), Some(vec![row_number.clone()]));
+    let read = read_data_frame_sql(&output, Some(order), Some(vec![row_number.clone()]));
     TableOrderingPlan {
         query: TaskQuery::new("Table ordering", "Sorting table failed", output, sql, read),
         row_number_column_name: row_number.clone(),

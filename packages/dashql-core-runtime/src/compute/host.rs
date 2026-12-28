@@ -6,9 +6,10 @@
 //!
 //! The Arrow tables of the computations stay with the host, result data never enters the module: the host imports a
 //! result by its handle and keeps the numbered result under a new handle (`import_table`), and keeps the rows that a
-//! task reads under a new handle (`query_table`), the runtime learns their rows and their schema only. A task that parses what it read, e.g. the statistics or the bins of a summary,
-//! reads a small table as an Arrow IPC stream (`query`) and hands it over (`register_table`). The state names a table
-//! by its handle and releases it with an effect.
+//! task reads under a new handle (`query_table`), the runtime learns their rows and their schema only. A task that
+//! parses what it read, e.g. the statistics or the bins of a summary, reads a small table as an Arrow IPC stream
+//! (`query`) and hands it over (`register_table`). A computation holds a table by its handle, the host releases it once
+//! nothing holds it (`changed`).
 
 use arrow_schema::SchemaRef;
 
@@ -71,14 +72,13 @@ pub trait ComputeHost: Host {
     async fn query(&self, sql: &str, context: &ComputeContext) -> Result<Vec<u8>, HostError>;
     /// Run a query and keep its result under a new handle, the runtime learns its rows and its schema
     async fn query_table(&self, sql: &str, context: &ComputeContext) -> Result<KeptTable, HostError>;
-    /// Drop the table of a data frame, unless the host still reads it
+    /// Drop the table of a data frame, also one that wasn't created
     async fn drop_table(&self, table_name: &str) -> Result<(), HostError>;
     /// Keep a small table that a task read and parsed, an Arrow IPC stream, under a new handle
     fn register_table(&self, ipc: &[u8]) -> Result<Handle, HostError>;
-    /// Release a handle that the runtime got and doesn't keep, e.g. the table of an analysis without columns
-    fn release(&self, handle: Handle);
     /// Abort the calls of a run that are still running
     fn cancel(&self, run: RunId);
-    /// A task changed the state, with the Arrow tables that the host releases
+    /// The state changed, or nothing holds the Arrow tables of the effects any more: the host releases them once it read
+    /// the change
     fn changed(&self, effects: &[HandleEffect]);
 }

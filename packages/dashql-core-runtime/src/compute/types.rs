@@ -1,14 +1,14 @@
-//! The values of the computation state: versions, column groups, the results of the tasks and the tasks.
+//! The values of the computations: versions, column groups, the results of the tasks and the tasks.
 //!
-//! The Arrow tables of the state are tables of the host, the state names them by their handles (`crate::handles`) and
-//! keeps what it read of them: the rows, the schema and the values of statistics. The data frames are ids of tables in
-//! the compute database of the host.
+//! The Arrow tables are tables of the host. A computation holds them (`release_queue`) with what it read of them: the
+//! rows, the schema and the values of statistics. The data frames are tables in the compute database of the host.
 
 use std::fmt;
 use std::sync::Arc;
 
-use arrow_schema::{Schema, SchemaRef};
+use arrow_schema::SchemaRef;
 
+use super::release_queue::{DataFrame, TableHandle};
 use super::tasks::analysis::{OrdinalColumnAnalysis, StringColumnAnalysis};
 use super::tasks::StatsRow;
 use crate::handles::Handle;
@@ -21,9 +21,6 @@ pub type TaskId = u64;
 
 /// The id of a data frame, a table in the compute database of the host
 pub type DataFrameId = u64;
-
-/// An Arrow table of the host, a handle
-pub type ArrowTableId = Handle;
 
 /// A point in time in milliseconds since epoch
 pub type Timestamp = i64;
@@ -70,29 +67,24 @@ impl fmt::Display for ComputationVersion {
     }
 }
 
-/// An Arrow table of the host by its handle, with what the runtime read of it. The rows stay with the host, which
-/// releases them when the state lets go of the handle.
+/// An Arrow table of the host, with what the runtime read of it. The rows stay with the host, which releases them once
+/// the last clone is gone.
 #[derive(Clone)]
 pub struct ArrowTable {
-    /// The handle of the table at the host
-    pub id: ArrowTableId,
+    /// The hold on the table at the host
+    pub handle: TableHandle,
     /// The rows
     pub rows: u64,
-    /// The schema, empty for a table that the host handed over
+    /// The schema
     pub schema: SchemaRef,
     /// The values of the row of statistics, of a table aggregation that the runtime computed
     pub stats: Option<Arc<StatsRow>>,
 }
 
 impl ArrowTable {
-    /// A table that the runtime read
-    pub fn new(id: ArrowTableId, rows: u64, schema: SchemaRef) -> Self {
-        Self { id, rows, schema, stats: None }
-    }
-
-    /// A table that the host handed over, the runtime knows only its rows
-    pub fn host(id: ArrowTableId, rows: u64) -> Self {
-        Self { id, rows, schema: Arc::new(Schema::empty()), stats: None }
+    /// The handle of the table at the host
+    pub fn id(&self) -> Handle {
+        self.handle.id()
     }
 
     /// The rows of the table
@@ -104,7 +96,7 @@ impl ArrowTable {
 // A handle names one table, two tables are the same if they have the same handle
 impl PartialEq for ArrowTable {
     fn eq(&self, other: &Self) -> bool {
-        self.id == other.id
+        self.handle == other.handle
     }
 }
 
@@ -112,7 +104,7 @@ impl Eq for ArrowTable {}
 
 impl fmt::Debug for ArrowTable {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("ArrowTable").field("id", &self.id).field("rows", &self.rows).finish()
+        f.debug_struct("ArrowTable").field("id", &self.id()).field("rows", &self.rows).finish()
     }
 }
 
@@ -297,7 +289,7 @@ pub struct FilterTable {
     /// The row numbers of the rows that pass, an Arrow table
     pub table: ArrowTable,
     /// The row numbers of the rows that pass, a data frame
-    pub data_frame: DataFrameId,
+    pub data_frame: DataFrame,
     /// The version that the filter was computed for
     pub version: ComputationVersion,
 }
@@ -312,7 +304,7 @@ pub struct OrderingTable {
     /// The row numbers in order, an Arrow table
     pub table: ArrowTable,
     /// The row numbers in order, a data frame
-    pub data_frame: DataFrameId,
+    pub data_frame: DataFrame,
     /// The version that the ordering was computed for
     pub version: ComputationVersion,
     /// The data search that the ordering is limited to
@@ -327,7 +319,7 @@ pub struct DataSearchTable {
     /// The matched rows and their matching columns, an Arrow table
     pub table: ArrowTable,
     /// The matched rows and their matching columns, a data frame
-    pub data_frame: DataFrameId,
+    pub data_frame: DataFrame,
     /// The version of the data that was searched
     pub version: ComputationVersion,
     /// The search request
@@ -340,7 +332,7 @@ pub struct TableAggregation {
     /// The statistics, one row
     pub table: ArrowTable,
     /// The statistics, a data frame
-    pub data_frame: DataFrameId,
+    pub data_frame: DataFrame,
     /// The field with the row count
     pub count_star_field_name: String,
 }
@@ -360,7 +352,7 @@ pub struct ColumnSummary {
     /// The binned or the frequent values
     pub table: ArrowTable,
     /// The data frame of the binned or the frequent values
-    pub data_frame: DataFrameId,
+    pub data_frame: DataFrame,
     /// The analysis, none for a summary that the host analyzed
     pub analysis: Option<Arc<ColumnSummaryAnalysis>>,
 }
@@ -431,6 +423,26 @@ pub struct ResultSearchState {
     pub error: Option<String>,
 }
 
+impl ResultSearchState {
+    /// The requested search ran
+    pub(crate) fn apply(&mut self) {
+        self.applied_pattern.clone_from(&self.requested_pattern);
+        self.applied_request_id = self.request_id;
+        self.pending = false;
+        self.error = None;
+    }
+
+    /// The requested search failed, no search is applied
+    pub(crate) fn fail(&mut self, error: String) {
+        self.applied_pattern.clear();
+        self.applied_request_id = self.request_id;
+        self.matching_column_groups = None;
+        self.matching_rows = None;
+        self.pending = false;
+        self.error = Some(error);
+    }
+}
+
 /// The status of a task
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -472,45 +484,18 @@ impl TaskProgress {
         }
     }
 
-    /// Apply an update, it sets what it has
-    pub fn update(&mut self, update: &TaskProgressUpdate) {
-        if let Some(status) = update.status {
-            self.status = status;
-        }
-        if let Some(started_at) = update.started_at {
-            self.started_at = started_at;
-        }
-        if update.completed_at.is_some() {
-            self.completed_at = update.completed_at;
-        }
-        if update.failed_at.is_some() {
-            self.failed_at = update.failed_at;
-        }
-        if update.failed_with_error.is_some() {
-            self.failed_with_error.clone_from(&update.failed_with_error);
-        }
-    }
-
     /// Mark the task succeeded
     pub(crate) fn succeed(&mut self, now: Timestamp) {
         self.status = TaskStatus::Succeeded;
         self.completed_at = Some(now);
     }
-}
 
-/// An update of the progress of a task, it sets what it has
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct TaskProgressUpdate {
-    /// The status
-    pub status: Option<TaskStatus>,
-    /// When the task started
-    pub started_at: Option<Timestamp>,
-    /// When the task succeeded
-    pub completed_at: Option<Timestamp>,
-    /// When the task failed
-    pub failed_at: Option<Timestamp>,
-    /// The error of a failed task
-    pub failed_with_error: Option<String>,
+    /// Mark the task failed or cancelled
+    pub(crate) fn fail(&mut self, status: TaskStatus, error: String, now: Timestamp) {
+        self.status = status;
+        self.failed_at = Some(now);
+        self.failed_with_error = Some(error);
+    }
 }
 
 /// A task with its progress, as a computation tracks it
@@ -534,7 +519,7 @@ pub struct TableFilteringTask {
     /// The table
     pub input_data_table: ArrowTable,
     /// The data frame of the table
-    pub input_data_frame: DataFrameId,
+    pub input_data_frame: DataFrame,
     /// The row numbers of the data frame
     pub row_number_column_name: String,
     /// The filters
@@ -551,7 +536,7 @@ pub struct TableOrderingTask {
     /// The table
     pub input_data_table: ArrowTable,
     /// The data frame of the table
-    pub input_data_frame: DataFrameId,
+    pub input_data_frame: DataFrame,
     /// The filtered rows to order, if a filter is active
     pub filter_table: Option<FilterTable>,
     /// The searched rows to order, if a data search is active
@@ -581,7 +566,7 @@ pub struct DataSearchTask {
     /// The version that the search was requested for
     pub table_version: ComputationVersion,
     /// The data frame to search
-    pub input_data_frame: DataFrameId,
+    pub input_data_frame: DataFrame,
     /// The row numbers of the data frame
     pub row_number_column_name: String,
     /// The columns to search
@@ -602,7 +587,7 @@ pub struct TableAggregationTask {
     /// The columns
     pub column_entries: Vec<ColumnGroup>,
     /// The data frame of the table
-    pub input_data_frame: DataFrameId,
+    pub input_data_frame: DataFrame,
 }
 
 /// Compute the system columns of a table, e.g. the bins and value ids that the filters use
@@ -617,7 +602,7 @@ pub struct SystemColumnsTask {
     /// The table
     pub input_table: ArrowTable,
     /// The data frame of the table
-    pub input_data_frame: DataFrameId,
+    pub input_data_frame: DataFrame,
     /// The row numbers of the data frame, from 1
     pub row_number_field_name: String,
     /// The statistics of the table
@@ -636,7 +621,7 @@ pub struct ColumnAggregationTask {
     /// The column
     pub column_entry: ColumnGroup,
     /// The data frame of the table
-    pub input_data_frame: DataFrameId,
+    pub input_data_frame: DataFrame,
     /// The statistics of the table
     pub table_aggregate: TableAggregation,
 }

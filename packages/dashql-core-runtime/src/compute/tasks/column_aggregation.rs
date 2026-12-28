@@ -9,10 +9,11 @@ use super::columns::{field_type, is_integer_type, to_numeric_of};
 use super::data_search::DATA_SEARCH_ROW_FIELD;
 use super::result_table::ResultTable;
 use super::sql::{AggregateFunction, GroupBy, GroupByAggregate, GroupByKey, GroupByKeyBinning, SqlFrame};
-use super::{data_frame_table_name, read_data_frame_sql, TableStats, TaskQuery};
+use super::{read_data_frame_sql, TableStats, TaskQuery};
+use crate::compute::release_queue::DataFrame;
 use crate::compute::types::{
-    ColumnAggregationTask, ColumnGroup, ComputationVersion, DataFrameId, FilteredColumnAggregationTask,
-    OrderByConstraint, OrdinalColumnGroup, StringColumnGroup,
+    ColumnAggregationTask, ColumnGroup, ComputationVersion, FilteredColumnAggregationTask, OrderByConstraint,
+    OrdinalColumnGroup, StringColumnGroup,
 };
 
 /// The number of frequent values of a string column
@@ -62,14 +63,14 @@ pub enum ColumnAggregateResult {
     /// The histogram of an ordinal column
     Ordinal {
         /// The data frame of the binned values
-        data_frame: DataFrameId,
+        data_frame: DataFrame,
         /// The analysis
         analysis: OrdinalColumnAnalysis,
     },
     /// The frequent values of a string column
     String {
         /// The data frame of the frequent values
-        data_frame: DataFrameId,
+        data_frame: DataFrame,
         /// The analysis
         analysis: StringColumnAnalysis,
     },
@@ -103,20 +104,20 @@ fn build_column_aggregation_sql(
     column: &SummarizedColumn,
     filtered: Option<&FilteredColumnAggregationTask>,
 ) -> Result<(String, Vec<OrderByConstraint>)> {
-    let mut frame = SqlFrame::from(data_frame_table_name(task.input_data_frame));
+    let mut frame = SqlFrame::from(task.input_data_frame.table_name());
     if let Some(filtered) = filtered {
         // The filter holds the row numbers of the selected rows, the data search their row_idx
         if let Some(filter) = &filtered.filter_table {
             frame = frame.semi_join_filter(
                 filter.input_row_number_column_name.clone(),
-                data_frame_table_name(filter.data_frame),
+                filter.data_frame.table_name(),
                 filter.input_row_number_column_name.clone(),
             );
         }
         if let Some(search) = &filtered.data_search_table {
             frame = frame.semi_join_filter(
                 search.input_row_number_column_name.clone(),
-                data_frame_table_name(search.data_frame),
+                search.data_frame.table_name(),
                 DATA_SEARCH_ROW_FIELD,
             );
         }
@@ -137,7 +138,7 @@ fn build_column_aggregation_sql(
                     pre_binned_field_name: column.bin_field_name.clone(),
                     bin_count: column.bin_count,
                     min_bin_width: is_integer_type(data_type).then_some(1.0),
-                    stats_table: data_frame_table_name(task.table_aggregate.data_frame),
+                    stats_table: task.table_aggregate.data_frame.table_name(),
                     stats_min_field: min,
                     stats_max_field: max,
                     output_bin_lb_alias: "binLowerBound".into(),
@@ -175,11 +176,11 @@ fn build_column_aggregation_sql(
 pub fn plan_column_aggregation(
     task: &ColumnAggregationTask,
     schema: &Schema,
-    output: DataFrameId,
+    output: DataFrame,
 ) -> Result<ColumnAggregationPlan> {
     let column = summarized_column(task, schema)?;
     let (sql, order) = build_column_aggregation_sql(task, &column, None)?;
-    let read = read_data_frame_sql(output, Some(order), None);
+    let read = read_data_frame_sql(&output, Some(order), None);
     let query = TaskQuery::new("Column aggregation", "Computing column aggregate failed", output, sql, read);
     Ok(ColumnAggregationPlan { query, column })
 }
@@ -188,11 +189,11 @@ pub fn plan_column_aggregation(
 pub fn plan_filtered_column_aggregation(
     task: &FilteredColumnAggregationTask,
     schema: &Schema,
-    output: DataFrameId,
+    output: DataFrame,
 ) -> Result<FilteredColumnAggregationPlan> {
     let column = summarized_column(&task.column, schema)?;
     let (sql, order) = build_column_aggregation_sql(&task.column, &column, Some(task))?;
-    let read = read_data_frame_sql(output, Some(order), None);
+    let read = read_data_frame_sql(&output, Some(order), None);
     let query =
         TaskQuery::new("Filtered column aggregation", "Failed to compute filtered column aggregate", output, sql, read);
     Ok(FilteredColumnAggregationPlan {
@@ -205,18 +206,17 @@ pub fn plan_filtered_column_aggregation(
 
 impl ColumnAggregationPlan {
     fn analyze(self, stats: &TableStats, result: ResultTable, selection: Option<i64>) -> Result<ColumnAggregateResult> {
-        let data_frame = self.query.data_frame;
         let query = self.query;
         match self.column {
             SummarizedColumn::Ordinal(column, data_type) => {
                 let analysis = analyze_ordinal_column(stats, &column, &data_type, &result, selection)
                     .map_err(|e| query.failed(e))?;
-                Ok(ColumnAggregateResult::Ordinal { data_frame, analysis })
+                Ok(ColumnAggregateResult::Ordinal { data_frame: query.data_frame, analysis })
             }
             SummarizedColumn::String(column) => {
                 let analysis =
                     analyze_string_column(stats, &column, &result, selection).map_err(|e| query.failed(e))?;
-                Ok(ColumnAggregateResult::String { data_frame, analysis })
+                Ok(ColumnAggregateResult::String { data_frame: query.data_frame, analysis })
             }
         }
     }

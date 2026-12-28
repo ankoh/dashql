@@ -45,7 +45,6 @@ use dashql_core_runtime::catalog_loader::tables::relations_file_of_entry;
 use dashql_core_runtime::compute::service::ComputeService;
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions as RuntimeAnalyzeOptions;
 use dashql_core_runtime::compute::types::{OrderByConstraint, TableId};
-use dashql_core_runtime::compute::ComputationOutcome;
 use dashql_core_runtime::connections::registry::{
     ConnectionRegistry, RegistryOutcome, ReplacedConnection, WorkbookUse,
 };
@@ -70,7 +69,7 @@ use crate::runtime::connections::view::{
 };
 use crate::views::{from_js, to_js, FlatBufferBytes, JsonValue};
 use crate::{js_error, Catalog, ScriptSession, SharedCatalog, WorkbookScriptSession};
-use changes::{SentToHost, Slice};
+use changes::SentToHost;
 use computation::{AnalyzeTableOptions, ComputationView};
 use compute_tracking::ComputeTracker;
 use connections::{Connections, NewConnection};
@@ -290,17 +289,6 @@ fn error_text(error: Error) -> String {
 }
 
 impl Runtime {
-    /// Apply the outcome of an action of the computations
-    fn computation_outcome(&self, outcome: dashql_core::error::Result<ComputationOutcome>) -> DispatchOutcome {
-        match outcome {
-            Ok(outcome) => {
-                self.connections.apply_computation_outcome(&outcome);
-                DispatchOutcome::changed(outcome.changed)
-            }
-            Err(error) => DispatchOutcome::failed(error.message),
-        }
-    }
-
     /// The ids of a call of `views`
     fn ids(ids: &JsValue) -> Result<Vec<JsValue>, JsError> {
         if !Array::is_array(ids) {
@@ -349,28 +337,28 @@ impl Runtime {
     fn dispatch_computation(&self, table_id: u64, action: actions::ComputationAction) -> DispatchOutcome {
         use actions::ComputationAction as A;
         let service = &self.computations;
-        match action {
-            A::DeleteComputation => self.computation_outcome(service.delete_computation(table_id)),
-            A::OrderBy { constraints } => self.computation_outcome(
-                service.order_by(table_id, constraints.into_iter().map(OrderByConstraint::from).collect()),
-            ),
+        let changed = match action {
+            A::DeleteComputation => service.delete_computation(table_id),
+            A::OrderBy { constraints } => {
+                service.order_by(table_id, constraints.into_iter().map(OrderByConstraint::from).collect())
+            }
             A::HistogramFilter { column_group, selection } => {
-                self.computation_outcome(service.histogram_filter(table_id, column_group, selection))
+                service.histogram_filter(table_id, column_group, selection)
             }
             A::MostFrequentValueFilter { column_group, value_id } => {
-                self.computation_outcome(service.most_frequent_value_filter(table_id, column_group, value_id))
+                service.most_frequent_value_filter(table_id, column_group, value_id)
             }
-            A::ClearCrossFilters => self.computation_outcome(service.clear_cross_filters(table_id)),
+            A::ClearCrossFilters => service.clear_cross_filters(table_id),
             A::SetResultSearchPattern { search, pattern } => {
-                self.computation_outcome(service.set_search_pattern(table_id, search.into(), pattern))
+                service.set_search_pattern(table_id, search.into(), pattern)
             }
             A::RequestFilteredColumnAggregation { column_group } => {
-                let requested = service
-                    .request_filtered_column_aggregation(table_id, column_group)
-                    .map(|_| ComputationOutcome::default());
-                self.computation_outcome(requested)
+                service.request_filtered_column_aggregation(table_id, column_group);
+                false
             }
-        }
+        };
+        self.connections.computation_changed(changed);
+        DispatchOutcome::changed(changed)
     }
 
     /// Apply an action to a connection, the actions of its queries included
@@ -2269,15 +2257,8 @@ impl Shutdown {
         }
         self.connections.executor.borrow_mut().take();
         let ids: Vec<TableId> = self.computations.read(|state| state.computations().map(|(id, _)| id).collect());
-        let mut changed = false;
         for id in ids {
-            if let Ok(outcome) = self.computations.delete_computation(id) {
-                self.platform.push_effects(&outcome.effects);
-                changed = true;
-            }
-        }
-        if changed {
-            self.platform.mark(Slice::Computations);
+            self.computations.delete_computation(id);
         }
         self.platform.fence();
     }

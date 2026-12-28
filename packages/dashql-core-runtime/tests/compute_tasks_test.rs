@@ -11,6 +11,7 @@ use arrow_array::{
 };
 use arrow_schema::{DataType, Field, Schema, TimeUnit};
 
+use dashql_core_runtime::compute::release_queue::{DataFrame, ReleaseQueue};
 use dashql_core_runtime::compute::tasks::analysis::{analyze_string_column, BinBounds};
 use dashql_core_runtime::compute::tasks::analyze_table::{
     column_aggregation_tasks, start_table_analysis, table_aggregation_task, AnalyzeTableOptions,
@@ -36,9 +37,10 @@ use dashql_core_runtime::compute::tasks::table_ordering::plan_table_ordering;
 use dashql_core_runtime::compute::tasks::{data_frame_table_name, TableStats};
 use dashql_core_runtime::compute::types::{
     ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ColumnStatsFields, ComputationVersion,
-    DataSearchColumn, DataSearchTable, DataSearchTask, FilterOp, FilterTable, FilteredColumnAggregationTask,
-    ListColumnGroup, OrderByConstraint, OrdinalColumnGroup, RowFilter, RowNumberColumnGroup, ScalarFilter,
-    SkippedColumnGroup, StringColumnGroup, TableAggregation, TableFilteringTask, TableOrderingTask,
+    DataFrameId, DataSearchColumn, DataSearchTable, DataSearchTask, FilterOp, FilterTable,
+    FilteredColumnAggregationTask, ListColumnGroup, OrderByConstraint, OrdinalColumnGroup, RowFilter,
+    RowNumberColumnGroup, ScalarFilter, SkippedColumnGroup, StringColumnGroup, TableAggregation, TableFilteringTask,
+    TableOrderingTask,
 };
 
 // ------------------------------------------------------------
@@ -52,7 +54,12 @@ fn a<T: Array + 'static>(array: T) -> ArrayRef {
 /// A table of the host with a number per row, read by the runtime
 fn arrow_table(id: u32, rows: i64) -> ArrowTable {
     let table = table(vec![("n", a(Int64Array::from_iter_values(0..rows)))]);
-    ArrowTable::new(id, rows as u64, table.schema().clone())
+    ReleaseQueue::default().hold_table(id, rows as u64, table.schema().clone())
+}
+
+/// A data frame of the compute database
+fn data_frame(id: DataFrameId) -> DataFrame {
+    ReleaseQueue::default().hold_data_frame(id)
 }
 
 /// A table as an Arrow IPC stream, as the host hands it over
@@ -489,13 +496,13 @@ fn data_search_reads_the_matching_rows_ordered_by_row() {
     let task = DataSearchTask {
         table_id: 1,
         table_version: ComputationVersion::new(1, 2),
-        input_data_frame: 10,
+        input_data_frame: data_frame(10),
         row_number_column_name: "rownum".into(),
         columns: vec![search_column(0, 1, "name")],
         pattern: "ann".into(),
         request_id: 7,
     };
-    let plan = plan_data_search(&task, 11);
+    let plan = plan_data_search(&task, data_frame(11));
     assert_eq!(plan.query.table_name, "__df_11");
     assert!(plan.query.sql.contains("FROM \"__df_10\""));
     assert!(plan.query.sql.starts_with("WITH search AS ("));
@@ -504,7 +511,7 @@ fn data_search_reads_the_matching_rows_ordered_by_row() {
     // The host keeps the rows that the search matched
     let result = plan.finish(arrow_table(1, 3));
     assert_eq!(result.input_row_number_column_name, "rownum");
-    assert_eq!(result.data_frame, 11);
+    assert_eq!(result.data_frame.id(), 11);
     assert_eq!(result.version, ComputationVersion::new(1, 2));
     assert_eq!(result.request_id, 7);
 }
@@ -515,13 +522,13 @@ fn data_search_wraps_failures() {
         &DataSearchTask {
             table_id: 1,
             table_version: ComputationVersion::default(),
-            input_data_frame: 10,
+            input_data_frame: data_frame(10),
             row_number_column_name: "rownum".into(),
             columns: vec![],
             pattern: "x".into(),
             request_id: 1,
         },
-        11,
+        data_frame(11),
     );
     assert!(plan.query.failed("read failed").to_string().starts_with("Failed to search table data"));
 }
@@ -604,8 +611,8 @@ fn analysis_names_the_row_numbers_apart_from_the_fields() {
 
 fn integer_aggregation(min: i32, max: i32) -> Vec<ColumnGroup> {
     let schema = Schema::new(vec![Field::new("value", DataType::Int32, false)]);
-    let task = table_aggregation_task(1, build_column_groups(&schema), 10);
-    let plan = plan_table_aggregation(&task, 11);
+    let task = table_aggregation_task(1, build_column_groups(&schema), data_frame(10));
+    let plan = plan_table_aggregation(&task, data_frame(11));
     let count = i64::from(max - min + 1);
     let stats = table(vec![
         ("_count", a(Int64Array::from(vec![count]))),
@@ -640,7 +647,10 @@ fn table_aggregation_counts_and_names_the_statistics() {
         Field::new("name", DataType::Utf8, true),
         Field::new("tags", DataType::List(Arc::new(Field::new("item", DataType::Int32, true))), true),
     ]);
-    let plan = plan_table_aggregation(&table_aggregation_task(1, build_column_groups(&schema), 10), 11);
+    let plan = plan_table_aggregation(
+        &table_aggregation_task(1, build_column_groups(&schema), data_frame(10)),
+        data_frame(11),
+    );
     // The numbers get their range, the strings their distinct count, the list no statistics
     let sql = &plan.query.sql;
     for aggregate in [
@@ -673,7 +683,10 @@ fn small_integer_domains() {
 #[test]
 fn table_aggregation_reads_unsigned_integers_exactly() {
     let schema = Schema::new(vec![Field::new("value", DataType::UInt64, false)]);
-    let plan = plan_table_aggregation(&table_aggregation_task(1, build_column_groups(&schema), 10), 11);
+    let plan = plan_table_aggregation(
+        &table_aggregation_task(1, build_column_groups(&schema), data_frame(10)),
+        data_frame(11),
+    );
     let stats = table(vec![
         ("_count", a(Int64Array::from(vec![2]))),
         ("_0_count", a(Int64Array::from(vec![2]))),
@@ -687,7 +700,7 @@ fn table_aggregation_reads_unsigned_integers_exactly() {
 // System columns, filtering and ordering
 
 fn stats_aggregation() -> TableAggregation {
-    TableAggregation { table: arrow_table(50, 1), data_frame: 20, count_star_field_name: "_count".into() }
+    TableAggregation { table: arrow_table(50, 1), data_frame: data_frame(20), count_star_field_name: "_count".into() }
 }
 
 #[test]
@@ -697,16 +710,19 @@ fn system_columns_bin_and_number_the_values_in_the_order_of_the_rows() {
         Field::new("total_ms", DataType::Int64, true),
         Field::new("_1_id", DataType::Utf8, true),
     ]);
-    let plan = plan_table_aggregation(&table_aggregation_task(1, build_column_groups(&schema), 10), 11);
+    let plan = plan_table_aggregation(
+        &table_aggregation_task(1, build_column_groups(&schema), data_frame(10)),
+        data_frame(11),
+    );
     let task = dashql_core_runtime::compute::tasks::analyze_table::system_columns_task(
         1,
         plan.column_groups,
         arrow_table(1, 3),
-        10,
+        data_frame(10),
         "_rownum".into(),
         stats_aggregation(),
     );
-    let plan = plan_system_columns(&task, &schema, 12).expect("a plan");
+    let plan = plan_system_columns(&task, &schema, data_frame(12)).expect("a plan");
     // The strings get ids in the order of their values, a name of the result that looks like a system column gets
     // another prefix; the numbers get bins over the range of the statistics
     let sql = &plan.query.sql;
@@ -729,7 +745,7 @@ fn system_columns_bin_and_number_the_values_in_the_order_of_the_rows() {
     );
     let ColumnGroup::Ordinal(total) = &plan.column_groups[2] else { panic!("an ordinal column") };
     assert_eq!(total.bin_field_name.as_deref(), Some("_2_bin"));
-    assert_eq!(plan.query.data_frame, 12);
+    assert_eq!(plan.query.data_frame.id(), 12);
 }
 
 #[test]
@@ -738,25 +754,24 @@ fn table_filtering_lists_the_rows_in_the_order_of_the_input() {
         table_id: 1,
         table_version: ComputationVersion::new(0, 1),
         input_data_table: arrow_table(1, 100),
-        input_data_frame: 10,
+        input_data_frame: data_frame(10),
         row_number_column_name: "_rownum".into(),
         filters: vec![],
     };
-    assert_eq!(plan_table_filtering(&task, 11), None);
     task.filters.push(RowFilter::Scalar(ScalarFilter {
         field_name: "value".into(),
         op: FilterOp::GreaterEqual,
         value: 50.0,
     }));
     task.filters.push(RowFilter::In { field_name: "_name_id".into(), values: vec![1, 4] });
-    let plan = plan_table_filtering(&task, 11).expect("a filter");
+    let plan = plan_table_filtering(&task, data_frame(11));
     let sql = &plan.query.sql;
     assert!(sql.contains(r#"FROM "__df_10" WHERE "value" >= 50 AND "_name_id" IN (1, 4)"#), "{sql}");
     assert!(sql.contains(r#"SELECT "_rownum" FROM"#), "{sql}");
     assert_eq!(plan.query.read_sql.as_deref(), Some("SELECT * FROM \"__df_11\"\nORDER BY \"_rownum\" ASC NULLS LAST"));
     let filter = plan.finish(arrow_table(2, 5));
     assert_eq!(filter.version, ComputationVersion::new(0, 1));
-    assert!(filter.data_frame == 11);
+    assert_eq!(filter.data_frame.id(), 11);
 }
 
 #[test]
@@ -765,24 +780,24 @@ fn table_ordering_orders_equal_rows_by_their_row_number() {
         table_id: 1,
         table_version: ComputationVersion::new(0, 1),
         input_data_table: arrow_table(1, 100),
-        input_data_frame: 10,
+        input_data_frame: data_frame(10),
         filter_table: Some(FilterTable {
             input_row_number_column_name: "_rownum".into(),
             table: arrow_table(2, 5),
-            data_frame: 20,
+            data_frame: data_frame(20),
             version: ComputationVersion::new(0, 1),
         }),
         data_search_table: Some(DataSearchTable {
             input_row_number_column_name: "_rownum".into(),
             table: arrow_table(3, 5),
-            data_frame: 30,
+            data_frame: data_frame(30),
             version: ComputationVersion::new(0, 1),
             request_id: 4,
         }),
         row_number_column_name: "_rownum".into(),
         ordering_constraints: vec![order("group", Some(false), None), order("_rownum", None, None)],
     };
-    let plan = plan_table_ordering(&task, 11);
+    let plan = plan_table_ordering(&task, data_frame(11));
     // The rows are those of the filter and of the search
     let sql = &plan.query.sql;
     assert!(sql.contains(r#"FROM "__df_10""#), "{sql}");
@@ -812,7 +827,7 @@ fn stats() -> TableStats {
         ("_1_min", a(Float64Array::from(vec![1.0]))),
         ("_1_max", a(Float64Array::from(vec![9.0]))),
     ]);
-    TableStats::read(20, &table, "_count_star").expect("the statistics")
+    TableStats::read(data_frame(20), &table, "_count_star").expect("the statistics")
 }
 
 fn name_column() -> ColumnGroup {
@@ -858,23 +873,23 @@ fn filtered_task(column_entry: ColumnGroup) -> FilteredColumnAggregationTask {
             table_version: ComputationVersion::new(1, 2),
             column_id: 0,
             column_entry,
-            input_data_frame: 10,
+            input_data_frame: data_frame(10),
             table_aggregate: TableAggregation {
                 table: arrow_table(50, 1),
-                data_frame: 20,
+                data_frame: data_frame(20),
                 count_star_field_name: "_count_star".into(),
             },
         },
         filter_table: Some(FilterTable {
             input_row_number_column_name: "rownum".into(),
             table: arrow_table(2, 1),
-            data_frame: 30,
+            data_frame: data_frame(30),
             version: ComputationVersion::new(1, 2),
         }),
         data_search_table: Some(DataSearchTable {
             input_row_number_column_name: "rownum".into(),
             table: arrow_table(3, 1),
-            data_frame: 40,
+            data_frame: data_frame(40),
             version: ComputationVersion::new(1, 2),
             request_id: 9,
         }),
@@ -885,7 +900,8 @@ fn filtered_task(column_entry: ColumnGroup) -> FilteredColumnAggregationTask {
 
 #[test]
 fn filtered_column_aggregation_counts_the_frequent_values_of_the_selected_rows() {
-    let plan = plan_filtered_column_aggregation(&filtered_task(name_column()), &result_schema(), 11).expect("a plan");
+    let plan = plan_filtered_column_aggregation(&filtered_task(name_column()), &result_schema(), data_frame(11))
+        .expect("a plan");
     assert!(plan.plan.query.sql.contains("\"rownum\" IN (SELECT \"rownum\" FROM \"__df_30\")"));
     assert!(plan.plan.query.sql.contains("\"rownum\" IN (SELECT \"row_idx\" FROM \"__df_40\")"));
     assert!(plan.plan.query.sql.contains(&format!("ORDER BY \"count\" DESC NULLS LAST\nLIMIT {FREQUENT_VALUE_COUNT}")));
@@ -905,7 +921,7 @@ fn filtered_column_aggregation_counts_the_frequent_values_of_the_selected_rows()
     let ColumnAggregateResult::String { analysis, data_frame, .. } = result.aggregate else {
         panic!("a string summary")
     };
-    assert_eq!(data_frame, 11);
+    assert_eq!(data_frame.id(), 11);
     assert_eq!(analysis.total_count, 5);
     assert_eq!(analysis.count_not_null, 8);
     assert_eq!(analysis.count_null, 2);
@@ -945,7 +961,8 @@ fn the_frequent_values_decide_what_the_estimated_distinct_count_can_not() {
 
 #[test]
 fn filtered_column_aggregation_counts_the_bins_of_the_selected_rows() {
-    let plan = plan_filtered_column_aggregation(&filtered_task(score_column()), &result_schema(), 11).expect("a plan");
+    let plan = plan_filtered_column_aggregation(&filtered_task(score_column()), &result_schema(), data_frame(11))
+        .expect("a plan");
     assert_eq!(plan.plan.query.read_sql.as_deref(), Some("SELECT * FROM \"__df_11\"\nORDER BY \"bin\" ASC NULLS LAST"));
     let binned = table(vec![
         ("bin", a(Int32Array::from(vec![0, 1, 2]))),
@@ -971,7 +988,7 @@ fn filtered_column_aggregation_counts_the_bins_of_the_selected_rows() {
 fn column_aggregation_bins_unfiltered_values() {
     let task = filtered_task(score_column()).column;
     let schema = Schema::new(vec![Field::new("score", DataType::Date32, true)]);
-    let plan = plan_column_aggregation(&task, &schema, 11).expect("a plan");
+    let plan = plan_column_aggregation(&task, &schema, data_frame(11)).expect("a plan");
     assert!(!plan.query.sql.contains("__semi_"));
     assert!(plan.query.sql.contains("EXTRACT(EPOCH FROM t.\"score\")"));
     let binned = table(vec![
@@ -997,18 +1014,20 @@ fn column_aggregation_rejects_columns_that_cannot_be_aggregated() {
         stats_fields: None,
         value_id_field_name: None,
     });
-    let error = plan_filtered_column_aggregation(&filtered_task(list), &result_schema(), 11).expect_err("a list");
+    let error =
+        plan_filtered_column_aggregation(&filtered_task(list), &result_schema(), data_frame(11)).expect_err("a list");
     assert!(error.to_string().contains("cannot be aggregated"));
     let mut unbinned = filtered_task(name_column());
     if let ColumnGroup::String(column) = &mut unbinned.column.column_entry {
         column.value_id_field_name = None;
     }
-    assert!(plan_filtered_column_aggregation(&unbinned, &result_schema(), 11).is_err());
+    assert!(plan_filtered_column_aggregation(&unbinned, &result_schema(), data_frame(11)).is_err());
 }
 
 #[test]
 fn column_aggregation_wraps_failures() {
-    let plan = plan_filtered_column_aggregation(&filtered_task(name_column()), &result_schema(), 11).expect("a plan");
+    let plan = plan_filtered_column_aggregation(&filtered_task(name_column()), &result_schema(), data_frame(11))
+        .expect("a plan");
     assert!(plan
         .plan
         .query
@@ -1035,13 +1054,14 @@ fn analysis_schedules_the_summaries_of_ordinal_and_string_columns() {
             value_id_field_name: None,
         }),
     ];
-    let tasks = column_aggregation_tasks(1, &groups, 12, &stats_aggregation(), AnalyzeTableOptions::default());
+    let tasks =
+        column_aggregation_tasks(1, &groups, &data_frame(12), &stats_aggregation(), AnalyzeTableOptions::default());
     assert_eq!(tasks.iter().map(|task| task.column_id).collect::<Vec<_>>(), vec![1, 2]);
-    assert!(tasks.iter().all(|task| task.input_data_frame == 12));
+    assert!(tasks.iter().all(|task| task.input_data_frame.id() == 12));
     let none = column_aggregation_tasks(
         1,
         &groups,
-        12,
+        &data_frame(12),
         &stats_aggregation(),
         AnalyzeTableOptions { column_aggregates: false },
     );
@@ -1054,6 +1074,6 @@ fn readers_cast_booleans_and_report_missing_fields() {
     let result = table(vec![("flag", a(BooleanArray::from(vec![true, false])))]);
     assert_eq!(result.int64_values(0).expect("ints"), vec![Some(1), Some(0)]);
     assert!(result.int64_values(3).is_err());
-    let stats = TableStats::read(1, &result, "missing").expect("the statistics");
+    let stats = TableStats::read(data_frame(1), &result, "missing").expect("the statistics");
     assert!(stats.row_count().is_err());
 }

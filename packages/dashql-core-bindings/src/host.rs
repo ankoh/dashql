@@ -1519,19 +1519,13 @@ impl ComputeHost for JsPlatform {
         Ok(handle)
     }
 
-    fn release(&self, handle: Handle) {
-        if let Ok(handles) = self.member("handles") {
-            let _ = call(&handles, "release", &[JsValue::from_f64(handle as f64)]);
-        }
-    }
-
     fn cancel(&self, run: RunId) {
         if let Ok(compute) = self.compute() {
             let _ = call(&compute, "cancel", &[JsValue::from_f64(run as f64)]);
         }
     }
 
-    /// A step of a task changed a computation: its slice waits for the next frame, its aborts apply at once
+    /// The slice of the computations and the releases wait for the next frame
     fn changed(&self, effects: &[HandleEffect]) {
         self.push_effects(effects);
         self.mark(Slice::Computations);

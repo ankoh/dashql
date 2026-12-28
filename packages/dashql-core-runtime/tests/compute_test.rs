@@ -1,42 +1,29 @@
-//! Tests of the computations of result tables.
+//! Tests of the computations of result tables: which results a computation takes and what it holds.
 //!
-//! The state owns what it holds: a test checks whether the state holds a data frame, compares the holds before and
-//! after a step where a step takes or lets go of one, and reads the releases from the effects. The Arrow tables are
-//! Rust values that go with their last clone, a table of the tests has a column of numbers.
+//! A test hands results to a computation like the service and reads what was released from the queue: a table is queued
+//! once its last holder is gone, a result that the computation refuses right away.
 
-use std::collections::BTreeSet;
+use std::sync::Arc;
 
+use arrow_schema::Schema;
 use dashql_core_runtime::compute::cross_filters::{CrossFilterPredicate, CrossFilters};
+use dashql_core_runtime::compute::release_queue::{DataFrame, ReleaseQueue};
 use dashql_core_runtime::compute::types::{
     ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ColumnStatsFields, ColumnSummary, ComputationTask,
     ComputationVersion, DataFrameId, DataSearchTable, DataSearchTask, FilterOp, FilterTable, FilteredColumnAggregate,
     FilteredColumnAggregationTask, OrderByConstraint, OrderingTable, OrdinalColumnGroup, RowFilter,
     RowNumberColumnGroup, ScalarFilter, StringColumnGroup, SystemColumnsTask, TableAggregation, TableAggregationTask,
-    TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskProgressUpdate, TaskStatus,
+    TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskStatus,
 };
-use dashql_core_runtime::compute::{ComputationAction, ComputationOutcome, ComputationState, SearchKind};
-use dashql_core_runtime::handles::HandleEffect;
+use dashql_core_runtime::compute::{ComputationState, SearchKind, TableComputation};
+use dashql_core_runtime::handles::Handle;
 
-/// The time of the actions
+/// The time of the results
 const NOW: i64 = 1_000;
-/// A table of the host with a number of rows
-fn arrow_table(id: u32, rows: u64) -> ArrowTable {
-    ArrowTable::host(id, rows)
-}
-
 /// The result table of the tests
-fn input_table() -> ArrowTable {
-    arrow_table(100, 4)
-}
-
-/// The table with the row numbers of the filtered or ordered rows
-fn row_table() -> ArrowTable {
-    arrow_table(101, 2)
-}
-/// The statistics of the table
-const AGGREGATE_TABLE: u32 = 102;
-/// The binned values of the score column
-const SCORE_SUMMARY: u32 = 103;
+const INPUT_TABLE: Handle = 100;
+/// The data frame of its import
+const INPUT_FRAME: DataFrameId = 1;
 
 /// The score column, ordinal
 fn score() -> OrdinalColumnGroup {
@@ -86,1092 +73,722 @@ fn binned(name: &str, bin_field_name: Option<&str>) -> OrdinalColumnGroup {
     }
 }
 
-/// The summary of the score column in a data frame
-fn score_summary(data_frame: DataFrameId) -> ColumnAggregate {
-    ColumnAggregate::Ordinal(ColumnSummary { table: arrow_table(SCORE_SUMMARY, 4), data_frame, analysis: None })
-}
-
-/// The summary of the score column over the selected rows of a filter version
-fn filtered_score_summary(data_frame: DataFrameId, filter_version: ComputationVersion) -> FilteredColumnAggregate {
-    FilteredColumnAggregate { aggregate: score_summary(data_frame), filter_version, data_search_request_id: None }
-}
-
-/// The statistics of the table in a data frame
-fn table_aggregation(data_frame: DataFrameId) -> TableAggregation {
-    TableAggregation { table: arrow_table(AGGREGATE_TABLE, 1), data_frame, count_star_field_name: "_count_star".into() }
-}
-
-/// The filtered rows of a filter version
-fn filter_table(data_frame: DataFrameId, version: ComputationVersion) -> FilterTable {
-    FilterTable { input_row_number_column_name: "rowNumber".into(), table: row_table(), data_frame, version }
-}
-
 /// The score descending
 fn score_descending() -> Vec<OrderByConstraint> {
     vec![OrderByConstraint { field: "score".into(), ascending: Some(false), nulls_first: Some(false) }]
 }
 
-/// The ordered rows of a version
-fn ordering_table(
-    data_frame: DataFrameId,
-    constraints: Vec<OrderByConstraint>,
-    version: ComputationVersion,
-) -> OrderingTable {
-    OrderingTable {
-        input_row_number_column_name: "rowNumber".into(),
-        ordering_constraints: constraints,
-        table: row_table(),
-        data_frame,
-        version,
-        data_search_request_id: None,
+/// The computations of the tests with the queue of their tables
+struct Computations {
+    state: ComputationState,
+    releases: ReleaseQueue,
+}
+
+impl Computations {
+    /// Without computations
+    fn new() -> Self {
+        Self { state: ComputationState::default(), releases: ReleaseQueue::default() }
     }
-}
 
-/// The rows of a data search
-fn search_table(data_frame: DataFrameId, version: ComputationVersion, request_id: u64) -> DataSearchTable {
-    DataSearchTable {
-        input_row_number_column_name: "rowNumber".into(),
-        table: arrow_table(104, 2),
-        data_frame,
-        version,
-        request_id,
+    /// Table 1 with its result
+    fn with_result() -> Self {
+        let mut computations = Self::new();
+        assert!(!computations.insert(1));
+        computations
     }
-}
 
-fn apply(state: &mut ComputationState, action: ComputationAction) -> ComputationOutcome {
-    state.apply(action).unwrap()
-}
-
-/// Start the computation of table 1 of the input table on a connection
-fn from_query_result(table_id: TableId) -> ComputationAction {
-    ComputationAction::ComputationFromQueryResult {
-        table_id,
-        data_table: input_table(),
-        fields: vec!["rowNumber".into(), "score".into()],
-        column_groups: input_columns(),
-        connection_id: Some("connection".into()),
-        client_context: None,
+    /// Table 1 with its result imported into a data frame
+    fn imported() -> Self {
+        let mut computations = Self::with_result();
+        let (data_frame, numbered) = (computations.data_frame(INPUT_FRAME), computations.table(110, 4));
+        computations.change(|computation| {
+            computation.set_imported_table(data_frame, numbered, "rowNumber".into());
+            true
+        });
+        assert_eq!(computations.released(), (vec![INPUT_TABLE], vec![]));
+        computations
     }
-}
 
-/// A state with table 1 of the input table, copied into a data frame. The tests keep the input table as the table.
-fn state_with_table(data_frame: DataFrameId) -> ComputationState {
-    let mut state = ComputationState::new();
-    apply(&mut state, from_query_result(1));
-    apply(
-        &mut state,
-        ComputationAction::CreatedDataFrame {
-            table_id: 1,
-            data_frame,
-            data_table: input_table(),
-            row_number_field: "rowNumber".into(),
-        },
-    );
-    state
-}
-
-/// The version of table 1
-fn version(state: &ComputationState) -> ComputationVersion {
-    state.computation(1).unwrap().version
-}
-
-fn schedule(state: &mut ComputationState, task: ComputationTask) -> TaskId {
-    apply(state, ComputationAction::ScheduleTask { task, now: NOW }).task_id.unwrap()
-}
-
-fn update(state: &mut ComputationState, task_id: TaskId, status: TaskStatus) -> ComputationOutcome {
-    let progress = TaskProgressUpdate { status: Some(status), completed_at: Some(NOW + 1), ..Default::default() };
-    apply(state, ComputationAction::UpdateSchedulerTask { task_id, progress, now: NOW + 1 })
-}
-
-/// Port of `releaseAllRegisteredDataFramesFromLatestState`: dropping the tasks and the computations releases every
-/// data frame that the state holds, each once
-fn release_all(mut state: ComputationState) {
-    let held = state.data_frames();
-    assert!(!held.is_empty());
-    let mut releases = Vec::new();
-    let tasks: Vec<TaskId> = state.scheduler_tasks().map(|(id, _)| id).collect();
-    for task_id in tasks {
-        releases.extend(apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id }).released_data_frames);
+    /// Start the computation of the result for a table, returns whether it replaced one
+    fn insert(&mut self, table_id: TableId) -> bool {
+        self.state.insert(TableComputation::new(
+            table_id,
+            self.releases.hold_table(INPUT_TABLE, 4, Arc::new(Schema::empty())),
+            vec!["rowNumber".into(), "score".into()],
+            input_columns(),
+            Some("connection".into()),
+            None,
+        ))
     }
-    let tables: Vec<TableId> = state.computations().map(|(id, _)| id).collect();
-    for table_id in tables {
-        releases.extend(apply(&mut state, ComputationAction::DeleteComputation { table_id }).released_data_frames);
+
+    fn table(&self, id: Handle, rows: u64) -> ArrowTable {
+        self.releases.hold_table(id, rows, Arc::new(Schema::empty()))
     }
-    assert_eq!(releases.len(), held.len());
-    assert_eq!(releases.into_iter().collect::<BTreeSet<_>>(), held);
-    assert!(state.data_frames().is_empty());
-    assert!(state.arrow_tables().is_empty());
-}
 
-#[test]
-fn configure_a_computation_state() {
-    let state = ComputationState::new();
-    assert_eq!(state.computations().count(), 0);
-    assert!(state.data_frames().is_empty());
-}
+    fn data_frame(&self, id: DataFrameId) -> DataFrame {
+        self.releases.hold_data_frame(id)
+    }
 
-#[test]
-fn computation_from_query_result() {
-    let mut state = ComputationState::new();
-    let outcome = apply(&mut state, from_query_result(1));
-    assert!(outcome.changed);
-    assert!(outcome.effects.is_empty());
-    assert_eq!(state.computations().count(), 1);
-    let computation = state.computation(1).unwrap();
-    // The computation queries are tracked on the connection that ran the query of the table
-    assert_eq!(computation.connection_id.as_deref(), Some("connection"));
-    assert_eq!(computation.data_table, input_table());
-    assert_eq!(computation.data_table_fields, ["rowNumber", "score"]);
-    assert_eq!(computation.column_groups, input_columns());
-    assert_eq!(computation.data_frame, None);
-}
+    /// The tables and the data frames that lost their last holder since the last call, ascending
+    fn released(&self) -> (Vec<Handle>, Vec<DataFrameId>) {
+        let (mut tables, mut data_frames) = (self.releases.take_tables(), self.releases.take_data_frames());
+        tables.sort();
+        data_frames.sort();
+        (tables, data_frames)
+    }
 
-#[test]
-fn keeps_column_matches_visible_while_a_replacement_search_is_pending() {
-    let mut state = state_with_table(1);
-    let set = |pattern: &str| ComputationAction::SetResultSearchPattern {
-        table_id: 1,
-        kind: SearchKind::Columns,
-        pattern: pattern.into(),
-    };
-    apply(&mut state, set("score"));
-    let outcome = apply(
-        &mut state,
-        ComputationAction::ColumnSearchSucceeded {
-            table_id: 1,
-            data_frame: 1,
-            request_id: 1,
-            matching_column_groups: vec![1],
-        },
-    );
-    assert!(outcome.changed);
-    apply(&mut state, set("sc"));
+    /// The computation of table 1
+    fn computation(&self) -> &TableComputation {
+        self.state.computation(1).expect("a computation")
+    }
 
-    let search = &state.computation(1).unwrap().column_search;
-    assert!(search.pending);
-    assert_eq!(search.requested_pattern, "sc");
-    assert_eq!(search.applied_pattern, "score");
-    assert_eq!(search.matching_column_groups, Some(vec![1]));
+    fn version(&self) -> ComputationVersion {
+        self.computation().version
+    }
 
-    // The same pending pattern changes nothing
-    assert!(!apply(&mut state, set("sc")).changed);
-}
+    /// Change the computation of table 1
+    fn change(&mut self, change: impl FnOnce(&mut TableComputation) -> bool) -> bool {
+        self.state.change(1, change)
+    }
 
-#[test]
-fn accepts_the_latest_materialized_data_search_without_changing_the_filter_version() {
-    let mut state = state_with_table(1);
-    apply(
-        &mut state,
-        ComputationAction::SetResultSearchPattern { table_id: 1, kind: SearchKind::Data, pattern: "10".into() },
-    );
-    let before = version(&state);
+    /// The score summary: a table and a data frame of the same number
+    fn score_summary(&self, id: DataFrameId) -> ColumnAggregate {
+        let (table, data_frame) = (self.table(1000 + id as Handle, 4), self.data_frame(id));
+        ColumnAggregate::Ordinal(ColumnSummary { table, data_frame, analysis: None })
+    }
 
-    let matching_rows = 2;
-    let outcome = apply(
-        &mut state,
-        ComputationAction::DataSearchSucceeded {
-            table_id: 1,
-            data_frame: 1,
-            request_id: 1,
-            search: search_table(2, before, 1),
-            matching_rows,
-            now: NOW,
-        },
-    );
-    assert!(outcome.changed);
-    assert!(outcome.effects.is_empty());
+    fn filtered_score_summary(&self, id: DataFrameId, filter_version: ComputationVersion) -> FilteredColumnAggregate {
+        FilteredColumnAggregate { aggregate: self.score_summary(id), filter_version, data_search_request_id: None }
+    }
 
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.version, before);
-    assert_eq!(computation.data_search.matching_rows, Some(matching_rows));
-    assert!(!computation.data_search.pending);
-    assert_eq!(computation.data_search.applied_pattern, "10");
-    assert_eq!(computation.data_search_table.as_ref().map(|search| search.data_frame), Some(2));
-    assert!(state.holds_data_frame(2));
-}
+    fn table_aggregation(&self, id: DataFrameId) -> TableAggregation {
+        let (table, data_frame) = (self.table(1000 + id as Handle, 1), self.data_frame(id));
+        TableAggregation { table, data_frame, count_star_field_name: "_count_star".into() }
+    }
 
-#[test]
-fn drops_the_data_search_of_the_latest_request_when_it_fails() {
-    let mut state = state_with_table(1);
-    let set = |pattern: &str| ComputationAction::SetResultSearchPattern {
-        table_id: 1,
-        kind: SearchKind::Data,
-        pattern: pattern.into(),
-    };
-    apply(&mut state, set("10"));
-    let search = search_table(2, version(&state), 1);
-    apply(
-        &mut state,
-        ComputationAction::DataSearchSucceeded {
-            table_id: 1,
-            data_frame: 1,
-            request_id: 1,
-            search,
-            matching_rows: 1,
-            now: NOW,
-        },
-    );
-    apply(&mut state, set("42"));
-    assert_eq!(state.computation(1).unwrap().data_search_table.as_ref().map(|search| search.data_frame), Some(2));
-    let latest = state.computation(1).unwrap().data_search.request_id;
+    fn filter_table(&self, id: DataFrameId, version: ComputationVersion) -> FilterTable {
+        let (table, data_frame) = (self.table(1000 + id as Handle, 2), self.data_frame(id));
+        FilterTable { input_row_number_column_name: "rowNumber".into(), table, data_frame, version }
+    }
 
-    // Failures of older requests and of other data frames are ignored
-    let failed = |data_frame: DataFrameId, request_id: u64, error: &str| ComputationAction::DataSearchFailed {
-        table_id: 1,
-        data_frame,
-        request_id,
-        error: error.into(),
-    };
-    let revision = state.revision();
-    assert_eq!(apply(&mut state, failed(1, 1, "stale")), ComputationOutcome::default());
-    assert_eq!(apply(&mut state, failed(2, latest, "other")), ComputationOutcome::default());
-    assert_eq!(state.revision(), revision);
+    fn ordering_table(&self, id: DataFrameId, version: ComputationVersion) -> OrderingTable {
+        OrderingTable {
+            input_row_number_column_name: "rowNumber".into(),
+            ordering_constraints: score_descending(),
+            table: self.table(1000 + id as Handle, 2),
+            data_frame: self.data_frame(id),
+            version,
+            data_search_request_id: None,
+        }
+    }
 
-    let outcome = apply(&mut state, failed(1, latest, "boom"));
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.data_search.error.as_deref(), Some("boom"));
-    assert!(!computation.data_search.pending);
-    assert_eq!(computation.data_search.matching_rows, None);
-    assert_eq!(computation.data_search.applied_pattern, "");
-    assert_eq!(computation.data_search_table, None);
-    assert_eq!(outcome.released_data_frames, vec![2]);
-    assert!(!state.data_frames().contains(&2));
-}
-
-#[test]
-fn records_the_error_of_a_failed_column_search() {
-    let mut state = state_with_table(1);
-    apply(
-        &mut state,
-        ComputationAction::SetResultSearchPattern { table_id: 1, kind: SearchKind::Columns, pattern: "sc".into() },
-    );
-    let request_id = state.computation(1).unwrap().column_search.request_id;
-    let failed = |request_id: u64, error: &str| ComputationAction::ColumnSearchFailed {
-        table_id: 1,
-        data_frame: 1,
-        request_id,
-        error: error.into(),
-    };
-
-    assert!(!apply(&mut state, failed(request_id + 1, "stale")).changed);
-    assert!(apply(&mut state, failed(request_id, "bad pattern")).changed);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.column_search.error.as_deref(), Some("bad pattern"));
-    assert!(!computation.column_search.pending);
-    assert_eq!(computation.column_search.matching_column_groups, None);
-    assert_eq!(computation.data_search.error, None);
-}
-
-#[test]
-fn keeps_the_state_for_equal_cross_filters() {
-    let mut state = state_with_table(1);
-    let set = |filters: CrossFilters, table_id: TableId| ComputationAction::SetCrossFilters { table_id, filters };
-    assert!(!apply(&mut state, set(CrossFilters::new(), 1)).changed);
-    assert!(!apply(&mut state, set(CrossFilters::new(), 7)).changed);
-
-    let mut filters = CrossFilters::new();
-    filters.set_most_frequent_values(1, &category(), &[3]);
-    assert!(apply(&mut state, set(filters.clone(), 1)).changed);
-    assert_eq!(state.computation(1).unwrap().cross_filters, filters);
-}
-
-#[test]
-fn tracks_the_latest_data_search_task_and_ignores_progress_of_older_requests() {
-    let mut state = state_with_table(1);
-    let search_task = |request_id: u64| {
-        ComputationTask::DataSearch(DataSearchTask {
-            table_id: 1,
-            table_version: ComputationVersion::new(0, 0),
-            input_data_frame: 1,
-            row_number_column_name: "rowNumber".into(),
-            columns: Vec::new(),
-            pattern: "a".into(),
+    fn search_table(&self, id: DataFrameId, version: ComputationVersion, request_id: u64) -> DataSearchTable {
+        DataSearchTable {
+            input_row_number_column_name: "rowNumber".into(),
+            table: self.table(1000 + id as Handle, 2),
+            data_frame: self.data_frame(id),
+            version,
             request_id,
-        })
-    };
-    let first = schedule(&mut state, search_task(1));
-    let outcome = apply(&mut state, ComputationAction::ScheduleTask { task: search_task(2), now: NOW });
-    let second = outcome.task_id.unwrap();
-    // The second search aborts the first
-    assert_eq!(outcome.superseded_search, Some(1));
-    assert!(outcome.effects.is_empty());
-    let tracked = |state: &ComputationState| state.computation(1).unwrap().tasks.data_search.clone().unwrap();
-    assert_eq!(tracked(&state).task.request_id, 2);
+        }
+    }
 
-    assert_eq!(tracked(&state).task_id, second);
-    assert_eq!(state.task_ids(), BTreeSet::from([first, second]));
+    /// The data frame of the computation
+    fn input(&self) -> DataFrame {
+        self.computation().data_frame.clone().expect("a data frame")
+    }
 
-    update(&mut state, first, TaskStatus::Succeeded);
-    assert_eq!(tracked(&state).progress.status, TaskStatus::Running);
-    assert_eq!(tracked(&state).task_id, second);
-    update(&mut state, second, TaskStatus::Succeeded);
-    assert_eq!(tracked(&state).progress.status, TaskStatus::Succeeded);
-    assert_eq!(tracked(&state).progress.completed_at, Some(NOW + 1));
-}
+    fn start(&mut self, task: ComputationTask) -> TaskId {
+        self.state.start_task(task, NOW).expect("a task")
+    }
 
-#[test]
-fn delete_computation() {
-    let mut state = ComputationState::new();
-    apply(&mut state, from_query_result(1));
-    let outcome = apply(&mut state, ComputationAction::DeleteComputation { table_id: 1 });
-    assert_eq!(state.computations().count(), 0);
-    assert!(outcome.dropped);
-    assert_eq!(outcome.effects, [HandleEffect::Release { handle: input_table().id }]);
-    // Deleting an unknown computation changes nothing
-    assert_eq!(apply(&mut state, ComputationAction::DeleteComputation { table_id: 1 }), ComputationOutcome::default());
-}
-
-#[test]
-fn releases_the_previous_computation_when_replacing_the_same_table_id() {
-    let mut state = ComputationState::new();
-    apply(&mut state, from_query_result(1));
-    apply(
-        &mut state,
-        ComputationAction::CreatedDataFrame {
-            table_id: 1,
-            data_frame: 9,
-            data_table: input_table(),
-            row_number_field: "rowNumber".into(),
-        },
-    );
-    let revision = state.computation(1).unwrap().revision();
-
-    let outcome = apply(&mut state, from_query_result(1));
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.data_frame, None);
-    assert_ne!(computation.revision(), revision);
-    assert!(!state.data_frames().contains(&9));
-    assert!(outcome.dropped);
-    assert_eq!(outcome.released_data_frames, [9]);
-    assert!(outcome.effects.is_empty());
-}
-
-#[test]
-fn filtering_task() {
-    let mut state = state_with_table(1);
-    let before = version(&state);
-    let unscheduled = state.data_frame_holds(1);
-    let task_id = schedule(
-        &mut state,
-        ComputationTask::TableFiltering(TableFilteringTask {
+    fn start_filtering(&mut self) -> TaskId {
+        self.start(ComputationTask::TableFiltering(TableFilteringTask {
             table_id: 1,
             table_version: ComputationVersion::new(0, 20),
-            input_data_table: input_table(),
-            input_data_frame: 1,
+            input_data_table: self.computation().data_table.clone(),
+            input_data_frame: self.input(),
             row_number_column_name: "rowNumber".into(),
             filters: vec![RowFilter::Scalar(ScalarFilter {
                 field_name: "score".into(),
                 op: FilterOp::Less,
                 value: 20.0,
             })],
-        }),
-    );
-    assert_eq!(state.scheduler_tasks().count(), 1);
-    assert!(matches!(state.scheduler_task(task_id), Some(ComputationTask::TableFiltering(_))));
-    // Scheduling a filtering moves the filter version, the task computes the filter for it
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.version, before.with_filter_increment());
-    let Some(ComputationTask::TableFiltering(task)) = state.scheduler_task(task_id) else { unreachable!() };
-    assert_eq!(task.table_version, before.with_filter_increment());
-    let tracked = computation.tasks.filtering.as_ref().unwrap();
-    assert_eq!(tracked.progress.status, TaskStatus::Running);
-    assert_eq!(tracked.progress.started_at, NOW);
-    assert_eq!(state.data_frames().len(), 1);
-    // The filtering task and the scheduler task hold the data frame too
-    let scheduled = state.data_frame_holds(1);
-    assert!(scheduled > unscheduled);
-    assert!(state.holds_data_frame(1));
-    assert!(!state.holds_data_frame(2));
-    assert!(state.holds_arrow_table(input_table().id));
-    assert!(!state.holds_arrow_table(row_table().id));
-    assert_eq!(tracked.task_id, task_id);
+        }))
+    }
 
-    update(&mut state, task_id, TaskStatus::Succeeded);
-    assert_eq!(state.computation(1).unwrap().tasks.filtering.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
-
-    let outcome = apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id });
-    assert!(outcome.changed);
-    assert!(outcome.effects.is_empty());
-    assert_eq!(state.scheduler_tasks().count(), 0);
-    assert_eq!(state.data_frames().len(), 1);
-    // The scheduler task let go of the data frame, the computation and its task hold it
-    assert!(state.data_frame_holds(1) < scheduled);
-    assert!(state.holds_data_frame(1));
-    assert!(state.computation(1).unwrap().tasks.filtering.is_some());
-    release_all(state);
-}
-
-/// An ordering task of the score descending
-fn ordering_task(constraints: Vec<OrderByConstraint>) -> ComputationTask {
-    ComputationTask::TableOrdering(TableOrderingTask {
-        table_id: 1,
-        table_version: ComputationVersion::new(0, 20),
-        input_data_table: input_table(),
-        input_data_frame: 1,
-        filter_table: None,
-        data_search_table: None,
-        row_number_column_name: "rowNumber".into(),
-        ordering_constraints: constraints,
-    })
-}
-
-#[test]
-fn ordering_task_is_scheduled() {
-    let mut state = state_with_table(1);
-    let task_id = schedule(&mut state, ordering_task(score_descending()));
-    assert!(matches!(state.scheduler_task(task_id), Some(ComputationTask::TableOrdering(_))));
-    let tracked = state.computation(1).unwrap().tasks.ordering.clone().unwrap();
-    assert_eq!(tracked.progress.status, TaskStatus::Running);
-    // The computation tracks the ordering for its version
-    assert_eq!(tracked.task.table_version, version(&state));
-    assert_eq!(state.data_frames().len(), 1);
-    assert!(state.holds_data_frame(1));
-
-    update(&mut state, task_id, TaskStatus::Succeeded);
-    assert_eq!(state.computation(1).unwrap().tasks.ordering.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
-
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id });
-    assert_eq!(state.scheduler_tasks().count(), 0);
-    assert_eq!(state.data_frames().len(), 1);
-    assert!(state.computation(1).unwrap().tasks.ordering.is_some());
-    release_all(state);
-}
-
-#[test]
-fn ordering_progress_of_another_ordering_is_ignored() {
-    let mut state = state_with_table(1);
-    let first = schedule(&mut state, ordering_task(score_descending()));
-    schedule(&mut state, ordering_task(Vec::new()));
-    // The progress of the first ordering doesn't replace the second one
-    let outcome = update(&mut state, first, TaskStatus::Succeeded);
-    assert!(!outcome.changed);
-    let tracked = state.computation(1).unwrap().tasks.ordering.clone().unwrap();
-    assert_eq!(tracked.task.ordering_constraints, Vec::new());
-    assert_eq!(tracked.progress.status, TaskStatus::Running);
-}
-
-#[test]
-fn table_aggregation_task() {
-    let mut state = state_with_table(1);
-    let task_id = schedule(
-        &mut state,
-        ComputationTask::TableAggregation(TableAggregationTask {
+    fn start_ordering(&mut self, ordering_constraints: Vec<OrderByConstraint>) -> TaskId {
+        self.start(ComputationTask::TableOrdering(TableOrderingTask {
             table_id: 1,
             table_version: ComputationVersion::new(0, 20),
-            column_entries: input_columns(),
-            input_data_frame: 1,
-        }),
-    );
-    assert!(matches!(state.scheduler_task(task_id), Some(ComputationTask::TableAggregation(_))));
-    assert_eq!(
-        state.computation(1).unwrap().tasks.table_aggregation.as_ref().unwrap().progress.status,
-        TaskStatus::Running
-    );
-    assert_eq!(state.data_frames().len(), 1);
+            input_data_table: self.computation().data_table.clone(),
+            input_data_frame: self.input(),
+            filter_table: None,
+            data_search_table: None,
+            row_number_column_name: "rowNumber".into(),
+            ordering_constraints,
+        }))
+    }
 
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id });
-    assert_eq!(state.scheduler_tasks().count(), 0);
-    assert_eq!(state.data_frames().len(), 1);
-    assert!(state.computation(1).unwrap().tasks.table_aggregation.is_some());
+    fn start_data_search(&mut self, request_id: u64) -> TaskId {
+        self.start(ComputationTask::DataSearch(DataSearchTask {
+            table_id: 1,
+            table_version: self.version(),
+            input_data_frame: self.input(),
+            row_number_column_name: "rowNumber".into(),
+            columns: Vec::new(),
+            pattern: "10".into(),
+            request_id,
+        }))
+    }
 
-    // The statistics replace the earlier ones
-    apply(
-        &mut state,
-        ComputationAction::TableAggregationSucceeded { table_id: 1, aggregation: table_aggregation(2), now: NOW },
-    );
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableAggregationSucceeded { table_id: 1, aggregation: table_aggregation(3), now: NOW },
-    );
-    assert_eq!(outcome.released_data_frames, vec![2]);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.table_aggregation.as_ref().map(|aggregation| aggregation.data_frame), Some(3));
-    assert_eq!(computation.tasks.table_aggregation.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
-    release_all(state);
-}
-
-#[test]
-fn system_column_computation_task() {
-    let mut state = state_with_table(1);
-    let task_id = schedule(
-        &mut state,
-        ComputationTask::SystemColumns(SystemColumnsTask {
+    fn score_aggregation(&self, table_aggregate: TableAggregation) -> ColumnAggregationTask {
+        ColumnAggregationTask {
             table_id: 1,
             table_version: ComputationVersion::new(0, 20),
-            column_entries: input_columns(),
-            input_table: input_table(),
-            input_data_frame: 1,
-            row_number_field_name: "_rownum".into(),
-            table_aggregate: table_aggregation(2),
-        }),
-    );
-    assert!(matches!(state.scheduler_task(task_id), Some(ComputationTask::SystemColumns(_))));
-    assert_eq!(
-        state.computation(1).unwrap().tasks.system_columns.as_ref().unwrap().progress.status,
-        TaskStatus::Running
-    );
-    assert_eq!(state.data_frames().len(), 2);
-    assert!(state.holds_data_frame(1));
-    assert!(state.holds_data_frame(2));
+            column_id: 1,
+            column_entry: ColumnGroup::Ordinal(score()),
+            input_data_frame: self.input(),
+            table_aggregate,
+        }
+    }
 
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id });
-    assert_eq!(state.scheduler_tasks().count(), 0);
-    assert_eq!(state.data_frames().len(), 2);
-    assert!(state.computation(1).unwrap().tasks.system_columns.is_some());
-    release_all(state);
-}
+    fn start_filtered_aggregation(&mut self, filter: FilterTable) -> TaskId {
+        let mut column = self.score_aggregation(self.table_aggregation(20));
+        column.table_version = filter.version;
+        self.start(ComputationTask::FilteredColumnAggregation(FilteredColumnAggregationTask {
+            column,
+            selection_row_count: filter.table.rows(),
+            filter_table: Some(filter),
+            data_search_table: None,
+            unfiltered_aggregate: self.score_summary(21),
+        }))
+    }
 
-#[test]
-fn the_imported_table_replaces_the_result() {
-    let mut state = ComputationState::new();
-    apply(&mut state, from_query_result(1));
-    let before = version(&state);
-    let numbered = arrow_table(110, 4);
-    let created = ComputationAction::CreatedDataFrame {
-        table_id: 1,
-        data_frame: 1,
-        data_table: numbered.clone(),
-        row_number_field: "rowNumber".into(),
-    };
-    let outcome = apply(&mut state, created);
-    // The result goes back to the host, the numbered table is the table of the computation
-    assert_eq!(outcome.effects, vec![HandleEffect::Release { handle: input_table().id }]);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.version, before.with_data_increment());
-    assert_eq!(computation.data_table, numbered);
-    assert_eq!(computation.data_frame, Some(1));
-    // The rows can be read from the data frame of the import, the system columns don't have to be there
-    assert_eq!(computation.row_number_field.as_deref(), Some("rowNumber"));
-    assert_eq!(computation.row_number_column_group, None);
-    // A table imported for a computation that is gone goes back to the host
-    let created = ComputationAction::CreatedDataFrame {
-        table_id: 2,
-        data_frame: 3,
-        data_table: arrow_table(111, 4),
-        row_number_field: "rowNumber".into(),
-    };
-    let outcome = apply(&mut state, created);
-    assert_eq!(outcome.released_data_frames, [3]);
-    assert_eq!(outcome.effects, [HandleEffect::Release { handle: 111 }]);
-}
+    /// The summary of the score in data frame 3 and a filtering that runs. Returns the version of the filter.
+    fn with_score_summary() -> (Self, ComputationVersion) {
+        let mut computations = Self::imported();
+        let task = computations.score_aggregation(computations.table_aggregation(2));
+        let aggregation = computations.start(ComputationTask::ColumnAggregation(task));
+        let summary = computations.score_summary(3);
+        assert!(computations.change(|computation| computation.set_column_aggregate(1, summary, NOW)));
+        computations.state.end_task(aggregation);
+        let filtering = computations.start_filtering();
+        computations.state.end_task(filtering);
+        let version = computations.version();
+        (computations, version)
+    }
 
-#[test]
-fn system_columns_replace_the_data_frame() {
-    let mut state = state_with_table(1);
-    let before = version(&state);
-    let mut columns = input_columns();
-    columns.push(ColumnGroup::RowNumber(RowNumberColumnGroup { row_number_field_name: "_rownum".into() }));
-    let outcome = apply(
-        &mut state,
-        ComputationAction::SystemColumnsSucceeded {
-            table_id: 1,
-            data_frame: 2,
-            column_groups: columns.clone(),
-            now: NOW,
-        },
-    );
-    // The data frame that the system columns replace goes back to the host, the table stays
-    assert_eq!(outcome.released_data_frames, [1]);
-    assert!(outcome.effects.is_empty());
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.version, before.with_data_increment());
-    assert_eq!(computation.data_table, input_table());
-    assert_eq!(computation.data_frame, Some(2));
-    assert_eq!(computation.column_groups, columns);
-    // The last row number column counts
-    assert_eq!(computation.row_number_column_group, Some(2));
-}
-
-/// The aggregation task of the score column
-fn score_aggregation(input_data_frame: DataFrameId, aggregate_data_frame: DataFrameId) -> ColumnAggregationTask {
-    ColumnAggregationTask {
-        table_id: 1,
-        table_version: ComputationVersion::new(0, 20),
-        column_id: 1,
-        column_entry: ColumnGroup::Ordinal(score()),
-        input_data_frame,
-        table_aggregate: table_aggregation(aggregate_data_frame),
+    /// Drop the computation, everything that it held is released
+    fn delete(mut self, data_frames: &[DataFrameId]) {
+        self.released();
+        assert!(self.state.remove(1));
+        assert_eq!(self.released().1, data_frames);
     }
 }
 
 #[test]
-fn column_aggregation_task() {
-    let mut state = state_with_table(1);
-    let task_id = schedule(&mut state, ComputationTask::ColumnAggregation(score_aggregation(1, 2)));
-    assert!(matches!(state.scheduler_task(task_id), Some(ComputationTask::ColumnAggregation(_))));
-    let tracked = state.computation(1).unwrap().tasks.column_aggregation[1].clone().unwrap();
-    assert_eq!(tracked.progress.status, TaskStatus::Running);
-    assert_eq!(state.data_frames().len(), 2);
-    assert!(state.holds_data_frame(1));
-    assert!(state.holds_data_frame(2));
-
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id });
-    assert_eq!(state.scheduler_tasks().count(), 0);
-    assert_eq!(state.data_frames().len(), 2);
-    assert!(state.computation(1).unwrap().tasks.column_aggregation[1].is_some());
-    release_all(state);
+fn a_computation_starts_with_its_result() {
+    let computations = Computations::with_result();
+    assert_eq!(computations.state.computations().count(), 1);
+    let computation = computations.computation();
+    // The computation queries are tracked on the connection that ran the query of the table
+    assert_eq!(computation.connection_id.as_deref(), Some("connection"));
+    assert_eq!(computation.data_table.id(), INPUT_TABLE);
+    assert_eq!(computation.data_table_fields, ["rowNumber", "score"]);
+    assert_eq!(computation.column_groups, input_columns());
+    assert_eq!(computation.data_frame, None);
+    assert_eq!(computations.released(), (vec![], vec![]));
 }
 
 #[test]
-fn a_task_of_an_unknown_column_fails() {
-    let mut state = state_with_table(1);
-    let revision = state.revision();
-    let next_task_id = state.next_task_id();
-    let mut task = score_aggregation(1, 2);
-    task.column_id = 2;
-    assert!(state
-        .apply(ComputationAction::ScheduleTask { task: ComputationTask::ColumnAggregation(task), now: NOW })
-        .is_err());
-    assert_eq!(state.revision(), revision);
-    assert_eq!(state.next_task_id(), next_task_id);
-    assert_eq!(state.scheduler_tasks().count(), 0);
-}
-
-#[test]
-fn a_task_of_an_unknown_computation_is_dropped() {
-    let mut state = state_with_table(1);
-    let mut task = score_aggregation(1, 2);
-    task.table_id = 7;
-    let outcome =
-        apply(&mut state, ComputationAction::ScheduleTask { task: ComputationTask::ColumnAggregation(task), now: NOW });
-    // The table of the task goes back to the host
-    let released =
-        ComputationOutcome { effects: vec![HandleEffect::Release { handle: AGGREGATE_TABLE }], ..Default::default() };
-    assert_eq!(outcome, released);
-    assert_eq!(state.scheduler_tasks().count(), 0);
-}
-
-#[test]
-fn stores_succeeded_column_aggregates_and_releases_the_previous_one() {
-    let succeeded = |table_id: TableId, column_id: u32, aggregate: ColumnAggregate| {
-        ComputationAction::ColumnAggregationSucceeded { table_id, column_id, aggregate, now: NOW }
+fn keeps_column_matches_visible_while_a_replacement_search_is_pending() {
+    let mut computations = Computations::imported();
+    let set = |pattern: &str| {
+        let pattern = pattern.to_string();
+        |computation: &mut TableComputation| computation.set_search_pattern(SearchKind::Columns, pattern)
     };
-    let mut state = state_with_table(1);
-    schedule(&mut state, ComputationTask::ColumnAggregation(score_aggregation(1, 2)));
+    let input = computations.input();
+    assert!(computations.change(set("score")));
+    assert!(computations.change(|computation| computation.set_column_matches(&input, 1, vec![1])));
+    assert!(computations.change(set("sc")));
 
-    apply(&mut state, succeeded(1, 1, score_summary(10)));
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.column_aggregate(1), Some(&score_summary(10)));
-    assert_eq!(computation.tasks.column_aggregation[1].as_ref().unwrap().progress.status, TaskStatus::Succeeded);
-    assert!(state.holds_data_frame(10));
+    let search = &computations.computation().column_search;
+    assert!(search.pending);
+    assert_eq!(search.requested_pattern, "sc");
+    assert_eq!(search.applied_pattern, "score");
+    assert_eq!(search.matching_column_groups, Some(vec![1]));
 
-    let outcome = apply(&mut state, succeeded(1, 1, score_summary(11)));
-    assert_eq!(state.computation(1).unwrap().column_aggregate(1), Some(&score_summary(11)));
-    assert_eq!(outcome.released_data_frames, vec![10]);
-
-    // Aggregates of unknown tables and of columns without a task are released right away
-    let revision = state.revision();
-    let outcome = apply(&mut state, succeeded(7, 1, score_summary(12)));
-    assert!(!outcome.changed);
-    assert_eq!(outcome.released_data_frames, vec![12]);
-    let outcome = apply(&mut state, succeeded(1, 0, score_summary(12)));
-    assert!(!outcome.changed);
-    assert_eq!(outcome.released_data_frames, vec![12]);
-    let outcome = apply(&mut state, succeeded(1, 9, score_summary(12)));
-    assert!(!outcome.changed);
-    assert_eq!(outcome.released_data_frames, vec![12]);
-    assert_eq!(state.revision(), revision);
-    release_all(state);
-}
-
-/// The filtered aggregation task of the score column for a version
-fn filtered_score_aggregation(version: ComputationVersion, filter_frame: DataFrameId) -> ComputationTask {
-    let mut column = score_aggregation(1, 2);
-    column.table_version = version;
-    ComputationTask::FilteredColumnAggregation(FilteredColumnAggregationTask {
-        column,
-        filter_table: Some(filter_table(filter_frame, version)),
-        data_search_table: None,
-        selection_row_count: row_table().rows(),
-        unfiltered_aggregate: score_summary(3),
-    })
+    // The same pending pattern changes nothing
+    assert!(!computations.change(set("sc")));
 }
 
 #[test]
-fn filtered_column_aggregation_task() {
-    let mut state = state_with_table(1);
-    let task_id = schedule(&mut state, filtered_score_aggregation(ComputationVersion::new(0, 10), 4));
-    assert!(matches!(state.scheduler_task(task_id), Some(ComputationTask::FilteredColumnAggregation(_))));
-    let tracked = state.computation(1).unwrap().tasks.filtered_column_aggregation[1].clone().unwrap();
-    assert_eq!(tracked.progress.status, TaskStatus::Running);
-    assert_eq!(state.data_frames().len(), 4);
-    assert!(state.holds_data_frame(1));
-    assert!(state.holds_data_frame(2));
-    assert!(state.holds_data_frame(3));
-    assert!(state.holds_data_frame(4));
+fn accepts_the_latest_materialized_data_search_without_changing_the_filter_version() {
+    let mut computations = Computations::imported();
+    computations.change(|computation| computation.set_search_pattern(SearchKind::Data, "10".into()));
+    let (before, input) = (computations.version(), computations.input());
+    let search = computations.search_table(2, before, 1);
+    assert!(computations.change(|computation| computation.set_data_search(&input, search, NOW)));
 
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id });
-    assert_eq!(state.scheduler_tasks().count(), 0);
-    assert_eq!(state.data_frames().len(), 4);
-    assert!(state.computation(1).unwrap().tasks.filtered_column_aggregation[1].is_some());
-
-    // A new task of the column replaces the earlier one and releases what only that one held
-    let outcome = apply(
-        &mut state,
-        ComputationAction::ScheduleTask {
-            task: filtered_score_aggregation(ComputationVersion::new(0, 11), 5),
-            now: NOW,
-        },
-    );
-    assert_eq!(outcome.released_data_frames, vec![4]);
-    release_all(state);
-}
-
-/// Table 1 with the summary of the score column and the next filtering scheduled. Returns the filter version.
-fn state_with_score_summary(summary_frame: DataFrameId) -> (ComputationState, ComputationVersion) {
-    let mut state = state_with_table(1);
-    let aggregation = schedule(&mut state, ComputationTask::ColumnAggregation(score_aggregation(1, 2)));
-    apply(
-        &mut state,
-        ComputationAction::ColumnAggregationSucceeded {
-            table_id: 1,
-            column_id: 1,
-            aggregate: score_summary(summary_frame),
-            now: NOW,
-        },
-    );
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id: aggregation });
-    let filtering = schedule(
-        &mut state,
-        ComputationTask::TableFiltering(TableFilteringTask {
-            table_id: 1,
-            table_version: ComputationVersion::default(),
-            input_data_table: input_table(),
-            input_data_frame: 1,
-            row_number_column_name: "rowNumber".into(),
-            filters: Vec::new(),
-        }),
-    );
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id: filtering });
-    let version = version(&state);
-    (state, version)
+    let computation = computations.computation();
+    assert_eq!(computation.version, before);
+    assert_eq!(computation.data_search.matching_rows, Some(2));
+    assert!(!computation.data_search.pending);
+    assert_eq!(computation.data_search.applied_pattern, "10");
+    assert_eq!(computation.data_search_table.as_ref().map(|search| search.data_frame.id()), Some(2));
+    assert_eq!(computations.released(), (vec![], vec![]));
 }
 
 #[test]
-fn marks_filtered_column_summaries_outdated_without_scheduling_all_columns_on_filter_success() {
-    let (mut state, filter_version) = state_with_score_summary(3);
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableFilteringSucceeded {
-            table_id: 1,
-            version: filter_version,
-            filter: Some(filter_table(4, filter_version)),
-            now: NOW,
-        },
-    );
-    assert!(outcome.changed);
-    assert_eq!(state.scheduler_tasks().count(), 0);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.filter_table.as_ref().map(|filter| filter.version), Some(filter_version));
+fn refuses_a_data_search_of_an_older_request_or_other_data() {
+    let mut computations = Computations::imported();
+    computations.change(|computation| computation.set_search_pattern(SearchKind::Data, "10".into()));
+    computations.change(|computation| computation.set_search_pattern(SearchKind::Data, "42".into()));
+    let (version, input) = (computations.version(), computations.input());
+    let older = computations.search_table(2, version, 1);
+    assert!(!computations.change(|computation| computation.set_data_search(&input, older, NOW)));
+    let imported_again = computations.search_table(3, ComputationVersion::new(version.data + 1, 0), 2);
+    assert!(!computations.change(|computation| computation.set_data_search(&input, imported_again, NOW)));
+    let (other, search) = (computations.data_frame(5), computations.search_table(4, version, 2));
+    assert!(!computations.change(|computation| computation.set_data_search(&other, search, NOW)));
+    drop(other);
+    assert_eq!(computations.released(), (vec![1002, 1003, 1004], vec![2, 3, 4, 5]));
+    assert!(computations.computation().data_search.pending);
+}
+
+#[test]
+fn drops_the_data_search_of_the_latest_request_when_it_fails() {
+    let mut computations = Computations::imported();
+    let set = |pattern: &str| {
+        let pattern = pattern.to_string();
+        |computation: &mut TableComputation| computation.set_search_pattern(SearchKind::Data, pattern)
+    };
+    computations.change(set("10"));
+    let input = computations.input();
+    let search = computations.search_table(2, computations.version(), 1);
+    computations.change(|computation| computation.set_data_search(&input, search, NOW));
+    computations.change(set("42"));
+    let computation = computations.computation();
+    assert_eq!(computation.data_search_table.as_ref().map(|search| search.data_frame.id()), Some(2));
+    let latest = computation.data_search.request_id;
+
+    // Failures of older requests and of other data frames are ignored
+    let revision = computations.computation().revision();
+    let other = computations.data_frame(9);
+    assert!(!computations.change(|computation| computation.fail_data_search(&input, 1, "stale".into())));
+    assert!(!computations.change(|computation| computation.fail_data_search(&other, latest, "other".into())));
+    assert_eq!(computations.computation().revision(), revision);
+
+    assert!(computations.change(|computation| computation.fail_data_search(&input, latest, "boom".into())));
+    let computation = computations.computation();
+    assert_eq!(computation.data_search.error.as_deref(), Some("boom"));
+    assert!(!computation.data_search.pending);
+    assert_eq!(computation.data_search.matching_rows, None);
+    assert_eq!(computation.data_search.applied_pattern, "");
+    assert_eq!(computation.data_search_table, None);
+    assert_eq!(computations.released(), (vec![1002], vec![2]));
+}
+
+#[test]
+fn records_the_error_of_a_failed_column_search() {
+    let mut computations = Computations::imported();
+    computations.change(|computation| computation.set_search_pattern(SearchKind::Columns, "sc".into()));
+    let request_id = computations.computation().column_search.request_id;
+    let input = computations.input();
+    let stale = request_id + 1;
+    assert!(!computations.change(|computation| computation.fail_column_search(&input, stale, "stale".into())));
+    assert!(computations.change(|computation| computation.fail_column_search(&input, request_id, "bad".into())));
+    let computation = computations.computation();
+    assert_eq!(computation.column_search.error.as_deref(), Some("bad"));
+    assert!(!computation.column_search.pending);
+    assert_eq!(computation.column_search.matching_column_groups, None);
+    assert_eq!(computation.data_search.error, None);
+}
+
+#[test]
+fn keeps_the_computation_for_equal_cross_filters() {
+    let mut computations = Computations::imported();
+    assert!(!computations.change(|computation| computation.set_cross_filters(CrossFilters::new())));
+    assert!(!computations.state.change(7, |computation| computation.set_cross_filters(CrossFilters::new())));
+
+    let mut filters = CrossFilters::new();
+    filters.set_most_frequent_values(1, &category(), &[3]);
+    assert!(computations.change(|computation| computation.set_cross_filters(filters.clone())));
+    assert_eq!(computations.computation().cross_filters, filters);
+}
+
+#[test]
+fn tracks_the_latest_data_search_task_and_ignores_the_failure_of_an_older_one() {
+    let mut computations = Computations::imported();
+    let first = computations.start_data_search(1);
+    let second = computations.start_data_search(2);
+    assert!(!computations.state.fail_task(first, TaskStatus::Cancelled, "cancelled".into(), NOW + 1));
+    let status = |computations: &Computations| {
+        let task = computations.computation().tasks.data_search.as_ref().unwrap();
+        (task.task_id, task.progress.status, task.progress.failed_at)
+    };
+    assert_eq!(status(&computations), (second, TaskStatus::Running, None));
+    assert!(computations.state.fail_task(second, TaskStatus::Failed, "boom".into(), NOW + 1));
+    assert_eq!(status(&computations), (second, TaskStatus::Failed, Some(NOW + 1)));
+}
+
+#[test]
+fn dropping_a_computation_releases_its_tables() {
+    let mut computations = Computations::with_result();
+    assert!(computations.state.remove(1));
+    assert_eq!(computations.state.computations().count(), 0);
+    assert_eq!(computations.released(), (vec![INPUT_TABLE], vec![]));
+    assert!(!computations.state.remove(1));
+}
+
+#[test]
+fn releases_the_previous_computation_when_replacing_the_same_table_id() {
+    let mut computations = Computations::imported();
+    let revision = computations.computation().revision();
+    assert!(computations.insert(1));
+    assert_eq!(computations.computation().data_frame, None);
+    assert_ne!(computations.computation().revision(), revision);
+    assert_eq!(computations.released(), (vec![110], vec![INPUT_FRAME]));
+}
+
+#[test]
+fn a_filtering_moves_the_filter_version() {
+    let mut computations = Computations::imported();
+    let before = computations.version();
+    let task_id = computations.start_filtering();
+    // The task computes the filter for the version of the computation
+    assert_eq!(computations.version(), before.with_filter_increment());
+    let Some(ComputationTask::TableFiltering(task)) = computations.state.running_task(task_id) else {
+        panic!("a filtering")
+    };
+    assert_eq!(task.table_version, before.with_filter_increment());
+    let tracked = computations.computation().tasks.filtering.as_ref().unwrap();
+    assert_eq!((tracked.task_id, tracked.progress.status), (task_id, TaskStatus::Running));
+    assert_eq!(tracked.progress.started_at, NOW);
+    assert_eq!(tracked.task.table_version, before.with_filter_increment());
+
+    computations.state.end_task(task_id);
+    assert!(computations.state.running_task(task_id).is_none());
+    assert!(computations.computation().tasks.filtering.is_some());
+    assert_eq!(computations.released(), (vec![], vec![]));
+    computations.delete(&[INPUT_FRAME]);
+}
+
+#[test]
+fn a_running_task_holds_its_tables_after_its_computation_is_gone() {
+    let mut computations = Computations::imported();
+    let task_id = computations.start_filtering();
+    assert!(computations.state.remove(1));
+    assert_eq!(computations.released(), (vec![], vec![]));
+    computations.state.end_task(task_id);
+    assert_eq!(computations.released(), (vec![110], vec![INPUT_FRAME]));
+}
+
+#[test]
+fn an_ordering_is_computed_for_the_version_of_the_computation() {
+    let mut computations = Computations::imported();
+    let task_id = computations.start_ordering(score_descending());
+    let tracked = computations.computation().tasks.ordering.as_ref().unwrap();
+    assert_eq!((tracked.task_id, tracked.progress.status), (task_id, TaskStatus::Running));
+    assert_eq!(tracked.task.table_version, computations.version());
+    computations.state.end_task(task_id);
+    computations.delete(&[INPUT_FRAME]);
+}
+
+#[test]
+fn the_statistics_replace_the_earlier_ones() {
+    let mut computations = Computations::imported();
+    let task = TableAggregationTask {
+        table_id: 1,
+        table_version: ComputationVersion::new(0, 20),
+        column_entries: input_columns(),
+        input_data_frame: computations.input(),
+    };
+    let task_id = computations.start(ComputationTask::TableAggregation(task));
+    computations.state.end_task(task_id);
+    for id in [2, 3] {
+        let aggregation = computations.table_aggregation(id);
+        computations.change(|computation| {
+            computation.set_table_aggregation(aggregation, NOW);
+            true
+        });
+    }
+    assert_eq!(computations.released(), (vec![1002], vec![2]));
+    let computation = computations.computation();
+    assert_eq!(computation.table_aggregation.as_ref().map(|aggregation| aggregation.data_frame.id()), Some(3));
+    assert_eq!(computation.tasks.table_aggregation.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
+    computations.delete(&[INPUT_FRAME, 3]);
+}
+
+#[test]
+fn the_imported_table_replaces_the_result() {
+    let mut computations = Computations::with_result();
+    let before = computations.version();
+    let (data_frame, numbered) = (computations.data_frame(1), computations.table(110, 4));
+    computations.change(|computation| {
+        computation.set_imported_table(data_frame, numbered, "rowNumber".into());
+        true
+    });
+    // The result goes back to the host, the numbered table is the table of the computation
+    assert_eq!(computations.released(), (vec![INPUT_TABLE], vec![]));
+    let computation = computations.computation();
+    assert_eq!(computation.version, before.with_data_increment());
+    assert_eq!(computation.data_table.id(), 110);
+    assert_eq!(computation.data_frame.as_ref().map(DataFrame::id), Some(1));
+    // The rows can be read from the data frame of the import, the system columns don't have to be there
+    assert_eq!(computation.row_number_field.as_deref(), Some("rowNumber"));
+    assert_eq!(computation.row_number_column_group, None);
+    // A table imported for a computation that is gone goes back to the host
+    let (data_frame, numbered) = (computations.data_frame(3), computations.table(111, 4));
+    assert!(!computations.state.change(2, |computation| {
+        computation.set_imported_table(data_frame, numbered, "rowNumber".into());
+        true
+    }));
+    assert_eq!(computations.released(), (vec![111], vec![3]));
+}
+
+#[test]
+fn system_columns_replace_the_data_frame() {
+    let mut computations = Computations::imported();
+    let before = computations.version();
+    let task = SystemColumnsTask {
+        table_id: 1,
+        table_version: ComputationVersion::default(),
+        column_entries: input_columns(),
+        input_table: computations.computation().data_table.clone(),
+        input_data_frame: computations.input(),
+        row_number_field_name: "_rownum".into(),
+        table_aggregate: computations.table_aggregation(4),
+    };
+    computations.start(ComputationTask::SystemColumns(task));
+    let mut columns = input_columns();
+    columns.push(ColumnGroup::RowNumber(RowNumberColumnGroup { row_number_field_name: "_rownum".into() }));
+    let data_frame = computations.data_frame(2);
+    computations.change(|computation| {
+        computation.set_system_columns(data_frame, columns.clone(), NOW);
+        true
+    });
+    let computation = computations.computation();
+    assert_eq!(computation.version, before.with_data_increment());
+    // The table stays
+    assert_eq!(computation.data_table.id(), 110);
+    assert_eq!(computation.data_frame.as_ref().map(DataFrame::id), Some(2));
+    assert_eq!(computation.column_groups, columns);
+    // The last row number column counts
+    assert_eq!(computation.row_number_column_group, Some(2));
+    assert_eq!(computation.tasks.system_columns.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
+}
+
+#[test]
+fn a_task_of_an_unknown_column_or_computation_does_not_start() {
+    let mut computations = Computations::imported();
+    let revision = computations.computation().revision();
+    let mut task = computations.score_aggregation(computations.table_aggregation(2));
+    task.column_id = 2;
+    assert_eq!(computations.state.start_task(ComputationTask::ColumnAggregation(task), NOW), None);
+    let mut task = computations.score_aggregation(computations.table_aggregation(3));
+    task.table_id = 7;
+    assert_eq!(computations.state.start_task(ComputationTask::ColumnAggregation(task), NOW), None);
+    assert_eq!(computations.computation().revision(), revision);
+    // The statistics that the tasks held go back to the host
+    assert_eq!(computations.released(), (vec![1002, 1003], vec![2, 3]));
+}
+
+#[test]
+fn stores_column_summaries_and_releases_the_previous_one() {
+    let mut computations = Computations::imported();
+    let task = computations.score_aggregation(computations.table_aggregation(2));
+    computations.start(ComputationTask::ColumnAggregation(task));
+
+    let first = computations.score_summary(10);
+    assert!(computations.change(|computation| computation.set_column_aggregate(1, first, NOW)));
+    let summary = |computations: &Computations| {
+        let aggregate = computations.computation().column_aggregate(1).and_then(ColumnAggregate::summary);
+        aggregate.map(|summary| summary.data_frame.id())
+    };
+    assert_eq!(summary(&computations), Some(10));
+    let task = computations.computation().tasks.column_aggregation[1].as_ref().unwrap();
+    assert_eq!(task.progress.status, TaskStatus::Succeeded);
+    assert_eq!(computations.released(), (vec![], vec![]));
+
+    let second = computations.score_summary(11);
+    assert!(computations.change(|computation| computation.set_column_aggregate(1, second, NOW)));
+    assert_eq!(summary(&computations), Some(11));
+    assert_eq!(computations.released(), (vec![1010], vec![10]));
+
+    // Summaries of unknown tables and of columns without a task are released right away
+    let revision = computations.computation().revision();
+    for (table_id, column_id) in [(7, 1), (1, 0), (1, 9)] {
+        let refused = computations.score_summary(12);
+        assert!(!computations
+            .state
+            .change(table_id, |computation| computation.set_column_aggregate(column_id, refused, NOW)));
+        assert_eq!(computations.released(), (vec![1012], vec![12]));
+    }
+    assert_eq!(computations.computation().revision(), revision);
+}
+
+#[test]
+fn marks_filtered_column_summaries_outdated_when_a_filter_arrives() {
+    let (mut computations, version) = Computations::with_score_summary();
+    let filter = computations.filter_table(4, version);
+    assert!(computations.change(|computation| computation.set_filter(version, Some(filter), NOW)));
+    let computation = computations.computation();
+    assert_eq!(computation.filter_table.as_ref().map(|filter| filter.version), Some(version));
     // The version moved when the filtering was scheduled
-    assert_eq!(computation.version, filter_version);
+    assert_eq!(computation.version, version);
     assert!(!computation.filtered_column_aggregate_outdated(0));
     assert!(computation.filtered_column_aggregate_outdated(1));
     assert!(computation.tasks.filtered_column_aggregation[1].is_none());
     assert_eq!(computation.tasks.filtering.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
 
     // Clearing the filter drops the outdated marks
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableFilteringSucceeded { table_id: 1, version: filter_version, filter: None, now: NOW },
-    );
-    assert_eq!(outcome.released_data_frames, vec![4]);
-    assert!(!state.computation(1).unwrap().filtered_column_aggregate_outdated(1));
+    assert!(computations.change(|computation| computation.set_filter(version, None, NOW)));
+    assert_eq!(computations.released(), (vec![1004], vec![4]));
+    assert!(!computations.computation().filtered_column_aggregate_outdated(1));
 }
 
 #[test]
-fn ignores_stale_filter_table_success_for_an_older_table_epoch() {
-    let (mut state, filter_version) = state_with_score_summary(3);
-    let stale = ComputationVersion::new(filter_version.data, filter_version.filter - 1);
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableFilteringSucceeded {
-            table_id: 1,
-            version: stale,
-            filter: Some(filter_table(4, stale)),
-            now: NOW,
-        },
-    );
-    assert!(!outcome.changed);
-    assert_eq!(outcome.released_data_frames, vec![4]);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.version, filter_version);
+fn refuses_a_filter_of_an_older_version() {
+    let (mut computations, version) = Computations::with_score_summary();
+    let stale = ComputationVersion::new(version.data, version.filter - 1);
+    let filter = computations.filter_table(4, stale);
+    assert!(!computations.change(|computation| computation.set_filter(stale, Some(filter), NOW)));
+    assert_eq!(computations.released(), (vec![1004], vec![4]));
+    let computation = computations.computation();
+    assert_eq!(computation.version, version);
     assert_eq!(computation.filter_table, None);
-    assert!(!state.data_frames().contains(&4));
 }
 
 #[test]
-fn accepts_filter_table_success_for_the_current_table_epoch() {
-    let mut state = state_with_table(1);
-    let ordering = schedule(&mut state, ordering_task(score_descending()));
-    let current = version(&state);
-    apply(
-        &mut state,
-        ComputationAction::TableOrderingSucceeded {
-            table_id: 1,
-            ordering: ordering_table(5, score_descending(), current),
-            now: NOW,
-        },
-    );
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id: ordering });
-    assert!(state.computation(1).unwrap().ordering_table.is_some());
+fn a_filter_drops_the_ordering_of_the_rows_before() {
+    let mut computations = Computations::imported();
+    computations.start_ordering(score_descending());
+    let ordering = computations.ordering_table(5, computations.version());
+    assert!(computations.change(|computation| computation.set_ordering(ordering, NOW)));
 
-    let filtering = schedule(
-        &mut state,
-        ComputationTask::TableFiltering(TableFilteringTask {
-            table_id: 1,
-            table_version: ComputationVersion::default(),
-            input_data_table: input_table(),
-            input_data_frame: 1,
-            row_number_column_name: "rowNumber".into(),
-            filters: Vec::new(),
-        }),
-    );
-    let filter_version = version(&state);
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableFilteringSucceeded {
-            table_id: 1,
-            version: filter_version,
-            filter: Some(filter_table(4, filter_version)),
-            now: NOW,
-        },
-    );
-    // The ordering goes because the filter changed
-    assert_eq!(outcome.released_data_frames, vec![5]);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.version, filter_version);
-    assert_eq!(computation.filter_table.as_ref().map(|filter| filter.version), Some(filter_version));
+    computations.start_filtering();
+    let version = computations.version();
+    let filter = computations.filter_table(4, version);
+    assert!(computations.change(|computation| computation.set_filter(version, Some(filter), NOW)));
+    assert_eq!(computations.released(), (vec![1005], vec![5]));
+    let computation = computations.computation();
+    assert_eq!(computation.filter_table.as_ref().map(|filter| filter.version), Some(version));
     assert_eq!(computation.ordering_table, None);
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id: filtering });
-    release_all(state);
 }
 
 #[test]
-fn stores_the_ordering_table_without_replacing_the_immutable_base_table() {
-    let mut state = state_with_table(1);
-    schedule(&mut state, ordering_task(score_descending()));
-    let current = version(&state);
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableOrderingSucceeded {
-            table_id: 1,
-            ordering: ordering_table(5, score_descending(), current),
-            now: NOW,
-        },
-    );
-    assert!(outcome.changed);
-    assert!(outcome.effects.is_empty());
-    let computation = state.computation(1).unwrap();
+fn stores_the_ordering_without_replacing_the_table() {
+    let mut computations = Computations::imported();
+    computations.start_ordering(score_descending());
+    let version = computations.version();
+    let ordering = computations.ordering_table(5, version);
+    assert!(computations.change(|computation| computation.set_ordering(ordering, NOW)));
+    assert_eq!(computations.released(), (vec![], vec![]));
+    let computation = computations.computation();
     // An ordering doesn't change the version
-    assert_eq!(computation.version, current);
-    assert_eq!(computation.data_frame, Some(1));
-    assert_eq!(computation.data_table, input_table());
-    assert_eq!(computation.ordering_table.as_ref().map(|ordering| ordering.data_frame), Some(5));
+    assert_eq!(computation.version, version);
+    assert_eq!(computation.data_frame.as_ref().map(DataFrame::id), Some(INPUT_FRAME));
+    assert_eq!(computation.data_table.id(), 110);
+    assert_eq!(computation.ordering_table.as_ref().map(|ordering| ordering.data_frame.id()), Some(5));
     assert_eq!(computation.data_table_ordering, score_descending());
     assert_eq!(computation.tasks.ordering.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
-    release_all(state);
-}
 
-#[test]
-fn clears_the_active_table_ordering() {
-    let mut state = state_with_table(1);
-    let ordering = schedule(&mut state, ordering_task(score_descending()));
-    let current = version(&state);
-    apply(
-        &mut state,
-        ComputationAction::TableOrderingSucceeded {
-            table_id: 1,
-            ordering: ordering_table(5, score_descending(), current),
-            now: NOW,
-        },
-    );
-
-    let outcome = apply(&mut state, ComputationAction::ClearTableOrdering { table_id: 1 });
-    assert_eq!(outcome.released_data_frames, vec![5]);
-    let computation = state.computation(1).unwrap();
+    computations.change(|computation| {
+        computation.clear_ordering();
+        true
+    });
+    assert_eq!(computations.released(), (vec![1005], vec![5]));
+    let computation = computations.computation();
     assert_eq!(computation.data_table_ordering, Vec::new());
     assert_eq!(computation.ordering_table, None);
     assert_eq!(computation.tasks.ordering.as_ref().unwrap().task.ordering_constraints, Vec::new());
-    assert!(!state.data_frames().contains(&5));
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id: ordering });
-    release_all(state);
 }
 
 #[test]
-fn ignores_an_ordering_result_after_ordering_is_cleared() {
-    let mut state = state_with_table(1);
-    schedule(&mut state, ordering_task(score_descending()));
-    apply(&mut state, ComputationAction::ClearTableOrdering { table_id: 1 });
+fn refuses_an_ordering_that_was_cleared_or_that_is_of_another_version() {
+    let mut computations = Computations::imported();
+    computations.start_ordering(score_descending());
+    let version = computations.version();
+    let other = ComputationVersion::new(version.data, version.filter + 1);
+    let ordering = computations.ordering_table(5, other);
+    assert!(!computations.change(|computation| computation.set_ordering(ordering, NOW)));
+    assert_eq!(computations.released(), (vec![1005], vec![5]));
 
-    let current = version(&state);
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableOrderingSucceeded {
-            table_id: 1,
-            ordering: ordering_table(5, score_descending(), current),
-            now: NOW,
-        },
-    );
-    assert!(!outcome.changed);
-    assert_eq!(outcome.released_data_frames, vec![5]);
-    let computation = state.computation(1).unwrap();
+    computations.change(|computation| {
+        computation.clear_ordering();
+        true
+    });
+    let ordering = computations.ordering_table(6, version);
+    assert!(!computations.change(|computation| computation.set_ordering(ordering, NOW)));
+    assert_eq!(computations.released(), (vec![1006], vec![6]));
+    let computation = computations.computation();
+    assert_eq!(computation.version, version);
     assert_eq!(computation.data_table_ordering, Vec::new());
     assert_eq!(computation.ordering_table, None);
-    assert!(!state.data_frames().contains(&5));
-    release_all(state);
 }
 
 #[test]
-fn ignores_stale_ordering_table_success_for_an_older_table_epoch() {
-    let mut state = state_with_table(1);
-    schedule(&mut state, ordering_task(score_descending()));
-    let current = version(&state);
-    let stale = ComputationVersion::new(current.data, current.filter + 1);
-    let outcome = apply(
-        &mut state,
-        ComputationAction::TableOrderingSucceeded {
-            table_id: 1,
-            ordering: ordering_table(5, score_descending(), stale),
-            now: NOW,
-        },
-    );
-    assert!(!outcome.changed);
-    assert_eq!(outcome.released_data_frames, vec![5]);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.version, current);
-    assert_eq!(computation.ordering_table, None);
-    assert_eq!(computation.data_frame, Some(1));
-    release_all(state);
-}
+fn refuses_filtered_summaries_of_an_older_filter_and_keeps_the_active_task() {
+    let (mut computations, version) = Computations::with_score_summary();
+    let filter = computations.filter_table(4, version);
+    assert!(computations.change(|computation| computation.set_filter(version, Some(filter.clone()), NOW)));
+    computations.start_filtered_aggregation(filter);
 
-#[test]
-fn discards_stale_filtered_aggregation_results_without_replacing_the_active_task() {
-    let (mut state, filter_version) = state_with_score_summary(3);
-    apply(
-        &mut state,
-        ComputationAction::TableFilteringSucceeded {
-            table_id: 1,
-            version: filter_version,
-            filter: Some(filter_table(4, filter_version)),
-            now: NOW,
-        },
-    );
-    assert!(state.computation(1).unwrap().filtered_column_aggregate_outdated(1));
-    schedule(&mut state, filtered_score_aggregation(filter_version, 4));
-
-    let stale = ComputationVersion::new(filter_version.data, filter_version.filter - 1);
-    let outcome = apply(
-        &mut state,
-        ComputationAction::FilteredColumnAggregationSucceeded {
-            table_id: 1,
-            column_id: 1,
-            version: stale,
-            aggregate: Some(filtered_score_summary(6, stale)),
-            now: NOW,
-        },
-    );
-    assert!(!outcome.changed);
-    assert_eq!(outcome.released_data_frames, vec![6]);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(computation.filtered_column_aggregate(1), None);
-    assert!(computation.filtered_column_aggregate_outdated(1));
-    assert_eq!(computation.tasks.filtered_column_aggregation[1].as_ref().unwrap().progress.status, TaskStatus::Running);
-
-    let outcome = apply(
-        &mut state,
-        ComputationAction::FilteredColumnAggregationSucceeded {
-            table_id: 1,
-            column_id: 1,
-            version: filter_version,
-            aggregate: Some(filtered_score_summary(6, filter_version)),
-            now: NOW,
-        },
-    );
-    assert!(outcome.changed);
-    let computation = state.computation(1).unwrap();
-    assert_eq!(
-        computation.filtered_column_aggregate(1).map(|aggregate| aggregate.filter_version),
-        Some(filter_version)
-    );
-    assert!(!computation.filtered_column_aggregate_outdated(1));
-    assert_eq!(
-        computation.tasks.filtered_column_aggregation[1].as_ref().unwrap().progress.status,
-        TaskStatus::Succeeded
-    );
-    assert!(state.holds_data_frame(6));
-    release_all(state);
-}
-
-#[test]
-fn ending_the_data_search_drops_its_rows_and_aborts_it() {
-    let mut state = state_with_table(1);
-    let set = |pattern: &str| ComputationAction::SetResultSearchPattern {
-        table_id: 1,
-        kind: SearchKind::Data,
-        pattern: pattern.into(),
+    let stale = ComputationVersion::new(version.data, version.filter - 1);
+    let summary = computations.filtered_score_summary(6, stale);
+    assert!(!computations.change(|computation| computation.set_filtered_column_aggregate(1, summary, NOW)));
+    assert_eq!(computations.released(), (vec![1006], vec![6]));
+    let status = |computations: &Computations| {
+        let computation = computations.computation();
+        (
+            computation.filtered_column_aggregate(1).map(|aggregate| aggregate.filter_version),
+            computation.filtered_column_aggregate_outdated(1),
+            computation.tasks.filtered_column_aggregation[1].as_ref().unwrap().progress.status,
+        )
     };
-    apply(&mut state, set("10"));
-    let current = version(&state);
-    let task = schedule(
-        &mut state,
-        ComputationTask::DataSearch(DataSearchTask {
-            table_id: 1,
-            table_version: current,
-            input_data_frame: 1,
-            row_number_column_name: "rowNumber".into(),
-            columns: Vec::new(),
-            pattern: "10".into(),
-            request_id: 1,
-        }),
-    );
-    apply(
-        &mut state,
-        ComputationAction::DataSearchSucceeded {
-            table_id: 1,
-            data_frame: 1,
-            request_id: 1,
-            search: search_table(2, current, 1),
-            matching_rows: 1,
-            now: NOW,
-        },
-    );
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id: task });
+    assert_eq!(status(&computations), (None, true, TaskStatus::Running));
 
-    let outcome = apply(&mut state, set(""));
-    assert_eq!(outcome.superseded_search, Some(1));
-    assert_eq!(outcome.released_data_frames, [2]);
-    assert_eq!(outcome.effects, [HandleEffect::Release { handle: search_table(2, current, 1).table.id }]);
-    let computation = state.computation(1).unwrap();
+    let summary = computations.filtered_score_summary(6, version);
+    assert!(computations.change(|computation| computation.set_filtered_column_aggregate(1, summary, NOW)));
+    assert_eq!(status(&computations), (Some(version), false, TaskStatus::Succeeded));
+    assert_eq!(computations.released(), (vec![], vec![]));
+}
+
+#[test]
+fn ending_the_data_search_drops_its_rows() {
+    let mut computations = Computations::imported();
+    computations.change(|computation| computation.set_search_pattern(SearchKind::Data, "10".into()));
+    let (version, input) = (computations.version(), computations.input());
+    let task = computations.start_data_search(1);
+    let search = computations.search_table(2, version, 1);
+    assert!(computations.change(|computation| computation.set_data_search(&input, search, NOW)));
+    computations.state.end_task(task);
+
+    assert!(computations.change(|computation| computation.set_search_pattern(SearchKind::Data, String::new())));
+    assert_eq!(computations.released(), (vec![1002], vec![2]));
+    let computation = computations.computation();
     assert_eq!(computation.data_search_table, None);
-    assert_eq!(computation.tasks.data_search, None);
+    assert!(computation.tasks.data_search.is_none());
     // The cleared pattern is applied right away
     assert_eq!(computation.data_search.applied_request_id, computation.data_search.request_id);
     assert!(!computation.data_search.pending);
     assert_eq!(computation.data_search.requested_pattern, "");
-    release_all(state);
 }
 
 #[test]
 fn revisions_change_with_every_change() {
-    let mut state = state_with_table(1);
-    let state_revision = state.revision();
-    let revision = state.computation(1).unwrap().revision();
-    apply(
-        &mut state,
-        ComputationAction::SetResultSearchPattern { table_id: 1, kind: SearchKind::Columns, pattern: "a".into() },
-    );
-    assert!(state.revision() > state_revision);
-    assert!(state.computation(1).unwrap().revision() > revision);
-
-    // Unregistering a task changes the state, not the computation
-    let task_id = schedule(&mut state, ordering_task(Vec::new()));
-    let revision = state.computation(1).unwrap().revision();
-    let state_revision = state.revision();
-    apply(&mut state, ComputationAction::UnregisterSchedulerTask { task_id });
-    assert!(state.revision() > state_revision);
-    assert_eq!(state.computation(1).unwrap().revision(), revision);
+    let mut computations = Computations::imported();
+    let revision = computations.computation().revision();
+    assert!(computations.change(|computation| computation.set_search_pattern(SearchKind::Columns, "a".into())));
+    let changed = computations.computation().revision();
+    assert!(changed > revision);
+    // The end of a task doesn't change the computation
+    let task_id = computations.start_ordering(Vec::new());
+    let revision = computations.computation().revision();
+    assert!(revision > changed);
+    computations.state.end_task(task_id);
+    assert_eq!(computations.computation().revision(), revision);
 }
 
 // ------------------------------------------------------------

@@ -1,8 +1,9 @@
 //! The rows of a table that pass the filters of the cross filters, as row numbers in the order of the table.
 
 use super::sql::SqlFrame;
-use super::{ascending, data_frame_table_name, read_data_frame_sql, TaskQuery};
-use crate::compute::types::{ArrowTable, ComputationVersion, DataFrameId, FilterTable, TableFilteringTask};
+use super::{ascending, read_data_frame_sql, TaskQuery};
+use crate::compute::release_queue::DataFrame;
+use crate::compute::types::{ArrowTable, ComputationVersion, FilterTable, TableFilteringTask};
 
 /// The query of a filter
 #[derive(Clone, Debug, PartialEq)]
@@ -15,23 +16,20 @@ pub struct TableFilteringPlan {
     pub version: ComputationVersion,
 }
 
-/// Plan a filter into a new data frame, none without filters: no filter is active
-pub fn plan_table_filtering(task: &TableFilteringTask, output: DataFrameId) -> Option<TableFilteringPlan> {
-    if task.filters.is_empty() {
-        return None;
-    }
-    let mut frame = SqlFrame::from(data_frame_table_name(task.input_data_frame));
+/// Plan a filter into a new data frame
+pub fn plan_table_filtering(task: &TableFilteringTask, output: DataFrame) -> TableFilteringPlan {
+    let mut frame = SqlFrame::from(task.input_data_frame.table_name());
     for filter in &task.filters {
         frame = frame.row_filter(filter.clone());
     }
     let sql = frame.project(vec![task.row_number_column_name.clone()]).to_sql();
     // The rows of the filter are shown in the order of the table
-    let read = read_data_frame_sql(output, Some(vec![ascending(&task.row_number_column_name)]), None);
-    Some(TableFilteringPlan {
+    let read = read_data_frame_sql(&output, Some(vec![ascending(&task.row_number_column_name)]), None);
+    TableFilteringPlan {
         query: TaskQuery::new("Table filtering", "Failed to filter table", output, sql, read),
         row_number_column_name: task.row_number_column_name.clone(),
         version: task.table_version,
-    })
+    }
 }
 
 impl TableFilteringPlan {

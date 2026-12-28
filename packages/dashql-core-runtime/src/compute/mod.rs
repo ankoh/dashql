@@ -1,35 +1,31 @@
-//! The computations of result tables and the actions on them.
+//! The computations of result tables.
 //!
 //! A computation summarizes a result table: the statistics of the table, a summary per column, the system columns
 //! that the filters use, the cross filters with the summaries over the selected rows, an ordering and the searches of
-//! the columns and the data. The tasks of the scheduler compute them, the state tracks the tasks and accepts the
-//! results that are still current: a result of an older filter, ordering or search is dropped.
+//! the columns and the data. The tasks of `service` compute them on a compute host and hand their results to the
+//! methods of the computation (`set_filter`, `set_ordering`, ...). A method takes a result that is still current and
+//! returns whether it did: a result of an older filter, ordering or search changes nothing.
 //!
-//! The Arrow tables are tables of the host, the state knows them by their handles. The data frames are tables in the
-//! compute database of the host, the state knows them by their ids. The state owns what it holds: an action that drops
-//! the last hold on a table or a data frame returns an effect to release it, one that an action hands over and the
-//! state doesn't keep is released right away. An action changes the state in place and returns what the service and the
-//! host let go of afterwards. `service` runs the tasks on a compute host.
+//! The Arrow tables are tables of the host and the data frames tables in its compute database. A computation holds the
+//! ones that it names, the last holder that goes queues a table for its release (`release_queue`).
 
 pub mod cross_filters;
 pub mod host;
+pub mod release_queue;
 pub mod service;
 pub mod tasks;
 pub mod types;
 
-use std::collections::{BTreeMap, BTreeSet};
-
-use dashql_core::error::{Error, Result};
-
-use crate::handles::HandleEffect;
+use std::collections::BTreeMap;
 
 use cross_filters::CrossFilters;
+use release_queue::DataFrame;
 use types::{
-    same_ordering, ArrowTable, ArrowTableId, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ComputationTask,
-    ComputationVersion, DataFrameId, DataSearchTable, DataSearchTask, FilterTable, FilteredColumnAggregate,
+    same_ordering, ArrowTable, ColumnAggregate, ColumnAggregationTask, ColumnGroup, ComputationTask,
+    ComputationVersion, DataSearchTable, DataSearchTask, FilterTable, FilteredColumnAggregate,
     FilteredColumnAggregationTask, OrderByConstraint, OrderingTable, ResultSearchState, SystemColumnsTask,
     TableAggregation, TableAggregationTask, TableFilteringTask, TableId, TableOrderingTask, TaskId, TaskProgress,
-    TaskProgressUpdate, Timestamp, TrackedTask,
+    TaskStatus, Timestamp, TrackedTask,
 };
 
 /// The search of a result: of its columns or of its data
@@ -79,7 +75,7 @@ pub struct TableComputation {
     /// The fields of the table that the computation was created with, in order
     pub data_table_fields: Vec<String>,
     /// The data frame of the table, with the system columns once they are computed
-    pub data_frame: Option<DataFrameId>,
+    pub data_frame: Option<DataFrame>,
     /// The column groups of the grid
     pub column_groups: Vec<ColumnGroup>,
     /// The ordering of the grid
@@ -117,7 +113,7 @@ pub struct TableComputation {
 
 impl TableComputation {
     /// A computation of a table that has no data frame yet
-    fn new(
+    pub fn new(
         table_id: TableId,
         data_table: ArrowTable,
         data_table_fields: Vec<String>,
@@ -210,429 +206,321 @@ impl TableComputation {
         outdated
     }
 
-    /// Drop the summaries over the selected rows, the slots stay
-    fn clear_filtered_aggregates(&mut self) {
-        self.filtered_column_aggregates.fill(None);
+    /// The rows that the filters and the data search select changed: the summaries over the selected rows are outdated.
+    /// They stay until new ones are computed, without a selection they go.
+    fn select(&mut self, filter: Option<FilterTable>, search: Option<DataSearchTable>) {
+        self.filtered_column_aggregates_outdated = self.outdated_filtered_aggregates(
+            filter.as_ref().map(|filter| filter.version),
+            search.as_ref().map(|search| search.request_id),
+        );
+        if filter.is_none() && search.is_none() {
+            self.filtered_column_aggregates.fill(None);
+        }
+        self.filter_table = filter;
+        self.data_search_table = search;
+        // The ordering ordered the rows that were selected before
+        self.ordering_table = None;
     }
 
-    /// Register a task with the computation, the latest of its kind. A new filtering moves the filter version. An
-    /// update of an ordering or a data search that was superseded changes nothing. Returns whether the tasks changed.
-    fn register_task(
+    /// The result was imported into a data frame with its row numbers in a field, the numbered table replaces the
+    /// table. It moves the data version.
+    pub fn set_imported_table(&mut self, data_frame: DataFrame, data_table: ArrowTable, row_number_field: String) {
+        self.version = self.version.with_data_increment();
+        self.data_frame = Some(data_frame);
+        self.data_table = data_table;
+        self.row_number_field = Some(row_number_field);
+    }
+
+    /// The statistics of the table were computed
+    pub fn set_table_aggregation(&mut self, aggregation: TableAggregation, now: Timestamp) {
+        self.table_aggregation = Some(aggregation);
+        if let Some(tracked) = &mut self.tasks.table_aggregation {
+            tracked.progress.succeed(now);
+        }
+    }
+
+    /// The system columns were computed: the data frame with them and the column groups that use them. It moves the
+    /// data version.
+    pub fn set_system_columns(&mut self, data_frame: DataFrame, column_groups: Vec<ColumnGroup>, now: Timestamp) {
+        self.version = self.version.with_data_increment();
+        self.data_frame = Some(data_frame);
+        self.row_number_column_group =
+            column_groups.iter().rposition(|group| matches!(group, ColumnGroup::RowNumber(_)));
+        self.column_groups = column_groups;
+        if let Some(tracked) = &mut self.tasks.system_columns {
+            tracked.progress.succeed(now);
+        }
+    }
+
+    /// The summary of a column was computed. Dropped if the computation has no task for the column.
+    pub fn set_column_aggregate(&mut self, column_id: u32, aggregate: ColumnAggregate, now: Timestamp) -> bool {
+        let column = column_id as usize;
+        let Some(Some(tracked)) = self.tasks.column_aggregation.get_mut(column) else {
+            return false;
+        };
+        tracked.progress.succeed(now);
+        set_slot(&mut self.column_aggregates, column, Some(aggregate));
+        true
+    }
+
+    /// The summary of a column over the selected rows was computed. Dropped unless it is for the task, the selection
+    /// and the data search that the computation has now.
+    pub fn set_filtered_column_aggregate(
         &mut self,
-        task_id: TaskId,
-        task: &mut ComputationTask,
-        progress: Progress<'_>,
-        outcome: &mut ComputationOutcome,
+        column_id: u32,
+        aggregate: FilteredColumnAggregate,
+        now: Timestamp,
     ) -> bool {
-        let create = matches!(progress, Progress::Start(_));
+        let column = column_id as usize;
+        let version = aggregate.filter_version;
+        let search = self.data_search_request();
+        let selection = self.selection_version();
+        let Some(Some(tracked)) = self.tasks.filtered_column_aggregation.get_mut(column) else {
+            return false;
+        };
+        if !tracked.task.column.table_version.filter_matches(version)
+            || !selection.filter_matches(version)
+            || aggregate.data_search_request_id != search
+            || tracked.task.data_search_table.as_ref().map(|search| search.request_id) != search
+        {
+            return false;
+        }
+        tracked.progress.succeed(now);
+        set_slot(&mut self.filtered_column_aggregates, column, Some(aggregate));
+        if let Some(outdated) = self.filtered_column_aggregates_outdated.get_mut(column) {
+            *outdated = false;
+        }
+        true
+    }
+
+    /// Set the cross filters, the same selections change nothing
+    pub fn set_cross_filters(&mut self, filters: CrossFilters) -> bool {
+        if self.cross_filters.selects_same(&filters) {
+            return false;
+        }
+        self.cross_filters = filters;
+        true
+    }
+
+    /// A filter was computed for a version, none if no filter is active. Dropped unless the version is the current one:
+    /// it moved when the filtering was scheduled, only the latest filtering is current.
+    pub fn set_filter(&mut self, version: ComputationVersion, filter: Option<FilterTable>, now: Timestamp) -> bool {
+        if !version.filter_matches(self.version) {
+            return false;
+        }
+        if let Some(tracked) = &mut self.tasks.filtering {
+            tracked.progress.succeed(now);
+        }
+        let search = self.data_search_table.take();
+        self.select(filter, search);
+        true
+    }
+
+    /// An ordering was computed. Dropped unless it is for the version, the data search and the ordering that the
+    /// computation has now.
+    pub fn set_ordering(&mut self, ordering: OrderingTable, now: Timestamp) -> bool {
+        let requested = self.tasks.ordering.as_ref().map(|tracked| &tracked.task.ordering_constraints);
+        if !ordering.version.filter_matches(self.version)
+            || self.data_search_request() != ordering.data_search_request_id
+            || !requested.is_some_and(|requested| same_ordering(requested, &ordering.ordering_constraints))
+        {
+            return false;
+        }
+        if let Some(tracked) = &mut self.tasks.ordering {
+            tracked.progress.succeed(now);
+        }
+        self.data_table_ordering = ordering.ordering_constraints.clone();
+        self.ordering_table = Some(ordering);
+        true
+    }
+
+    /// Drop the ordering, an ordering that is still computed is dropped when it arrives
+    pub fn clear_ordering(&mut self) {
+        self.data_table_ordering.clear();
+        self.ordering_table = None;
+        if let Some(tracked) = &mut self.tasks.ordering {
+            tracked.task.ordering_constraints.clear();
+        }
+    }
+
+    /// Request a search of the columns or the data, an empty pattern ends the search. The same pattern changes
+    /// nothing. The matches of the applied search stay while the new one runs, ending a data search drops its rows.
+    pub fn set_search_pattern(&mut self, kind: SearchKind, pattern: String) -> bool {
+        let search = match kind {
+            SearchKind::Columns => &mut self.column_search,
+            SearchKind::Data => &mut self.data_search,
+        };
+        let ended = pattern.is_empty();
+        if search.requested_pattern == pattern && search.pending != ended {
+            return false;
+        }
+        let request_id = search.request_id.saturating_add(1);
+        if ended {
+            *search = ResultSearchState { request_id, applied_request_id: request_id, ..Default::default() };
+        } else {
+            search.requested_pattern = pattern;
+            search.request_id = request_id;
+            search.pending = true;
+            search.error = None;
+        }
+        if ended && kind == SearchKind::Data {
+            let filter = self.filter_table.take();
+            self.select(filter, None);
+            self.tasks.data_search = None;
+        }
+        true
+    }
+
+    /// A search of the columns of a data frame matched column groups. Dropped unless the data frame and the request are
+    /// current.
+    pub fn set_column_matches(&mut self, data_frame: &DataFrame, request_id: u64, column_groups: Vec<u32>) -> bool {
+        if self.data_frame.as_ref() != Some(data_frame) || self.column_search.request_id != request_id {
+            return false;
+        }
+        self.column_search.apply();
+        self.column_search.matching_column_groups = Some(column_groups);
+        true
+    }
+
+    /// A search of the columns of a data frame failed. Dropped unless the data frame and the request are current.
+    pub fn fail_column_search(&mut self, data_frame: &DataFrame, request_id: u64, error: String) -> bool {
+        if self.data_frame.as_ref() != Some(data_frame) || self.column_search.request_id != request_id {
+            return false;
+        }
+        self.column_search.fail(error);
+        true
+    }
+
+    /// A search of the data of a data frame matched rows, whose matching columns the host reads from the table. Dropped
+    /// unless the data frame, the request and the data version are current.
+    pub fn set_data_search(&mut self, data_frame: &DataFrame, search: DataSearchTable, now: Timestamp) -> bool {
+        if self.data_frame.as_ref() != Some(data_frame)
+            || self.data_search.request_id != search.request_id
+            || !search.version.data_matches(self.version)
+        {
+            return false;
+        }
+        self.data_search.apply();
+        self.data_search.matching_rows = Some(search.table.rows());
+        if let Some(tracked) = &mut self.tasks.data_search {
+            tracked.progress.succeed(now);
+        }
+        let filter = self.filter_table.take();
+        self.select(filter, Some(search));
+        true
+    }
+
+    /// A search of the data of a data frame failed, it drops the rows of the data search. Dropped unless the data frame
+    /// and the request are current.
+    pub fn fail_data_search(&mut self, data_frame: &DataFrame, request_id: u64, error: String) -> bool {
+        if self.data_frame.as_ref() != Some(data_frame) || self.data_search.request_id != request_id {
+            return false;
+        }
+        self.data_search.fail(error);
+        let filter = self.filter_table.take();
+        self.select(filter, None);
+        true
+    }
+
+    /// Track a task that starts running, it is the latest of its kind. A new filtering moves the filter version. False
+    /// for a column group that the computation doesn't have.
+    fn start_task(&mut self, task_id: TaskId, task: &mut ComputationTask, now: Timestamp) -> bool {
+        fn track<T: Clone>(task_id: TaskId, task: &T, now: Timestamp) -> Option<TrackedTask<T>> {
+            Some(TrackedTask { task_id, task: task.clone(), progress: TaskProgress::running(now) })
+        }
         match task {
             ComputationTask::TableFiltering(task) => {
                 // A new filtering gets a version of its own, a result for an older one is stale
-                if create {
-                    self.version = self.version.with_filter_increment();
-                    task.table_version = self.version;
-                }
-                let progress = progress.apply(self.tasks.filtering.as_ref().map(|tracked| &tracked.progress));
-                let task = TableFilteringTask { table_version: self.version, ..task.clone() };
-                self.tasks.filtering = Some(TrackedTask { task_id, task, progress });
+                self.version = self.version.with_filter_increment();
+                task.table_version = self.version;
+                self.tasks.filtering = track(task_id, task, now);
             }
             ComputationTask::TableOrdering(task) => {
-                if !create
-                    && self.tasks.ordering.as_ref().is_some_and(|tracked| {
-                        !same_ordering(&tracked.task.ordering_constraints, &task.ordering_constraints)
-                    })
-                {
-                    return false;
-                }
-                let progress = progress.apply(self.tasks.ordering.as_ref().map(|tracked| &tracked.progress));
-                let task = TableOrderingTask { table_version: self.version, ..task.clone() };
-                self.tasks.ordering = Some(TrackedTask { task_id, task, progress });
+                task.table_version = self.version;
+                self.tasks.ordering = track(task_id, task, now);
             }
-            ComputationTask::DataSearch(task) => {
-                if create {
-                    if let Some(previous) = &self.tasks.data_search {
-                        outcome.superseded_search = Some(previous.task.request_id);
-                    }
-                } else if self.tasks.data_search.as_ref().map(|tracked| tracked.task.request_id)
-                    != Some(task.request_id)
-                {
-                    return false;
-                }
-                let progress = progress.apply(self.tasks.data_search.as_ref().map(|tracked| &tracked.progress));
-                self.tasks.data_search = Some(TrackedTask { task_id, task: task.clone(), progress });
-            }
-            ComputationTask::TableAggregation(task) => {
-                let progress = progress.apply(self.tasks.table_aggregation.as_ref().map(|tracked| &tracked.progress));
-                self.tasks.table_aggregation = Some(TrackedTask { task_id, task: task.clone(), progress });
-            }
-            ComputationTask::SystemColumns(task) => {
-                let progress = progress.apply(self.tasks.system_columns.as_ref().map(|tracked| &tracked.progress));
-                self.tasks.system_columns = Some(TrackedTask { task_id, task: task.clone(), progress });
-            }
+            ComputationTask::DataSearch(task) => self.tasks.data_search = track(task_id, task, now),
+            ComputationTask::TableAggregation(task) => self.tasks.table_aggregation = track(task_id, task, now),
+            ComputationTask::SystemColumns(task) => self.tasks.system_columns = track(task_id, task, now),
             ComputationTask::ColumnAggregation(task) => {
                 let column = task.column_id as usize;
-                let slots = &mut self.tasks.column_aggregation;
-                let previous = slots.get(column).and_then(Option::as_ref).map(|tracked| &tracked.progress);
-                let progress = progress.apply(previous);
-                set_slot(slots, column, Some(TrackedTask { task_id, task: task.clone(), progress }));
+                if column >= self.column_groups.len() {
+                    return false;
+                }
+                set_slot(&mut self.tasks.column_aggregation, column, track(task_id, task, now));
             }
             ComputationTask::FilteredColumnAggregation(task) => {
                 let column = task.column.column_id as usize;
-                let slots = &mut self.tasks.filtered_column_aggregation;
-                let previous = slots.get(column).and_then(Option::as_ref).map(|tracked| &tracked.progress);
-                let progress = progress.apply(previous);
-                set_slot(slots, column, Some(TrackedTask { task_id, task: task.clone(), progress }));
+                if column >= self.column_groups.len() {
+                    return false;
+                }
+                set_slot(&mut self.tasks.filtered_column_aggregation, column, track(task_id, task, now));
             }
         }
         true
     }
-}
 
-/// The progress that a task registers with
-#[derive(Clone, Copy)]
-enum Progress<'a> {
-    /// A scheduled task starts running
-    Start(Timestamp),
-    /// An update of the progress of a running task, the task starts running now if the computation doesn't track it
-    Update(&'a TaskProgressUpdate, Timestamp),
-}
-
-impl Progress<'_> {
-    /// The progress after the one of the previous task of the kind
-    fn apply(self, previous: Option<&TaskProgress>) -> TaskProgress {
-        match self {
-            Progress::Start(now) => TaskProgress::running(now),
-            Progress::Update(update, now) => {
-                let mut progress = previous.cloned().unwrap_or_else(|| TaskProgress::running(now));
-                progress.update(update);
-                progress
+    /// A task failed or was cancelled. False for one that isn't the latest of its kind any more.
+    fn fail_task(
+        &mut self,
+        task_id: TaskId,
+        task: &ComputationTask,
+        status: TaskStatus,
+        error: String,
+        now: Timestamp,
+    ) -> bool {
+        fn progress<T>(task_id: TaskId, tracked: &mut Option<TrackedTask<T>>) -> Option<&mut TaskProgress> {
+            tracked.as_mut().filter(|tracked| tracked.task_id == task_id).map(|tracked| &mut tracked.progress)
+        }
+        let tasks = &mut self.tasks;
+        let progress = match task {
+            ComputationTask::TableFiltering(_) => progress(task_id, &mut tasks.filtering),
+            ComputationTask::TableOrdering(_) => progress(task_id, &mut tasks.ordering),
+            ComputationTask::DataSearch(_) => progress(task_id, &mut tasks.data_search),
+            ComputationTask::TableAggregation(_) => progress(task_id, &mut tasks.table_aggregation),
+            ComputationTask::SystemColumns(_) => progress(task_id, &mut tasks.system_columns),
+            ComputationTask::ColumnAggregation(task) => {
+                tasks.column_aggregation.get_mut(task.column_id as usize).and_then(|slot| progress(task_id, slot))
             }
+            ComputationTask::FilteredColumnAggregation(task) => tasks
+                .filtered_column_aggregation
+                .get_mut(task.column.column_id as usize)
+                .and_then(|slot| progress(task_id, slot)),
+        };
+        match progress {
+            Some(progress) => {
+                progress.fail(status, error, now);
+                true
+            }
+            None => false,
         }
     }
 }
 
-/// Set a slot of a column group, the slots grow to hold it. Returns the previous value.
-fn set_slot<T>(slots: &mut Vec<Option<T>>, index: usize, value: Option<T>) -> Option<T> {
+/// Set a slot of a column group, the slots grow to hold it
+fn set_slot<T>(slots: &mut Vec<Option<T>>, index: usize, value: Option<T>) {
     if slots.len() <= index {
         slots.resize_with(index.saturating_add(1), || None);
     }
-    match slots.get_mut(index) {
-        Some(slot) => std::mem::replace(slot, value),
-        None => None,
+    if let Some(slot) = slots.get_mut(index) {
+        *slot = value;
     }
 }
 
-/// An action on the computations. Every action carries the time it happened at where it records one, the state reads
-/// no clock.
-#[derive(Clone, Debug, PartialEq)]
-pub enum ComputationAction {
-    /// Schedule a task, it gets the next task id and becomes the latest task of its kind of its computation. A task
-    /// of an unknown computation is dropped. A filtering gets the next filter version.
-    ScheduleTask { task: ComputationTask, now: Timestamp },
-    /// The scheduler reports progress of a task
-    UpdateSchedulerTask { task_id: TaskId, progress: TaskProgressUpdate, now: Timestamp },
-    /// The scheduler is done with a task, the computation keeps it as the latest of its kind
-    UnregisterSchedulerTask { task_id: TaskId },
-    /// Start the computation of a result table, it replaces an earlier computation of the table. The fields are the
-    /// fields of the table in order.
-    ComputationFromQueryResult {
-        table_id: TableId,
-        data_table: ArrowTable,
-        fields: Vec<String>,
-        column_groups: Vec<ColumnGroup>,
-        connection_id: Option<String>,
-        client_context: Option<String>,
-    },
-    /// Drop the computation of a table
-    DeleteComputation { table_id: TableId },
-    /// The table was copied into a data frame with its row numbers in a field, the numbered table replaces the table.
-    /// It moves the data version.
-    CreatedDataFrame { table_id: TableId, data_frame: DataFrameId, data_table: ArrowTable, row_number_field: String },
-    /// An ordering was computed. It is dropped unless it is for the version, the data search and the ordering that
-    /// the computation has now.
-    TableOrderingSucceeded { table_id: TableId, ordering: OrderingTable, now: Timestamp },
-    /// Drop the ordering, an ordering that is still computed is dropped when it arrives
-    ClearTableOrdering { table_id: TableId },
-    /// A filter was computed for a version, none if no filter is active. It is dropped unless the version is the
-    /// current one.
-    TableFilteringSucceeded {
-        table_id: TableId,
-        version: ComputationVersion,
-        filter: Option<FilterTable>,
-        now: Timestamp,
-    },
-    /// The statistics of the table were computed
-    TableAggregationSucceeded { table_id: TableId, aggregation: TableAggregation, now: Timestamp },
-    /// The system columns were computed: the data frame with them and the column groups that use them. It moves the
-    /// data version.
-    SystemColumnsSucceeded {
-        table_id: TableId,
-        data_frame: DataFrameId,
-        column_groups: Vec<ColumnGroup>,
-        now: Timestamp,
-    },
-    /// The summary of a column was computed. It is dropped if the computation has no task for the column.
-    ColumnAggregationSucceeded { table_id: TableId, column_id: u32, aggregate: ColumnAggregate, now: Timestamp },
-    /// The summary of a column over the selected rows was computed for a version, none if there is no selection. It
-    /// is dropped unless it is for the task, the selection and the data search that the computation has now.
-    FilteredColumnAggregationSucceeded {
-        table_id: TableId,
-        column_id: u32,
-        version: ComputationVersion,
-        aggregate: Option<FilteredColumnAggregate>,
-        now: Timestamp,
-    },
-    /// Set the cross filters, the same selections change nothing
-    SetCrossFilters { table_id: TableId, filters: CrossFilters },
-    /// Request a search of the columns or the data, an empty pattern ends the search. A new data search aborts the
-    /// running one, ending it drops its rows.
-    SetResultSearchPattern { table_id: TableId, kind: SearchKind, pattern: String },
-    /// A search of the columns of a data frame matched column groups. It is dropped unless the data frame and the
-    /// request are current.
-    ColumnSearchSucceeded {
-        table_id: TableId,
-        data_frame: DataFrameId,
-        request_id: u64,
-        matching_column_groups: Vec<u32>,
-    },
-    /// A search of the data of a data frame matched rows: the table of the matches, whose matching columns the host
-    /// reads, and the number of matched rows. It is dropped unless the data frame, the request and the data version
-    /// are current.
-    DataSearchSucceeded {
-        table_id: TableId,
-        data_frame: DataFrameId,
-        request_id: u64,
-        search: DataSearchTable,
-        matching_rows: u64,
-        now: Timestamp,
-    },
-    /// A search of the data of a data frame failed, it drops the rows of the data search. It is dropped unless the
-    /// data frame and the request are current.
-    DataSearchFailed { table_id: TableId, data_frame: DataFrameId, request_id: u64, error: String },
-    /// A search of the columns of a data frame failed. It is dropped unless the data frame and the request are current.
-    ColumnSearchFailed { table_id: TableId, data_frame: DataFrameId, request_id: u64, error: String },
-}
-
-impl ComputationAction {
-    /// Note what the action hands over to the state: results that the state keeps or releases. The data frames that
-    /// identify the source of a search are not handed over, a scheduled task is held by the scheduler. The tables of a
-    /// scheduled task are handed over, a task that the state refuses releases the ones that it doesn't hold.
-    fn collect_handed_over(&self, held: &mut Held) {
-        match self {
-            ComputationAction::ScheduleTask { task, .. } => {
-                let mut task_held = Held::default();
-                task_held.task(task);
-                held.tables.extend(task_held.tables);
-            }
-            ComputationAction::ComputationFromQueryResult { data_table, .. } => held.table(data_table),
-            ComputationAction::CreatedDataFrame { data_frame, data_table, .. } => {
-                held.frame(*data_frame);
-                held.table(data_table);
-            }
-            ComputationAction::TableOrderingSucceeded { ordering, .. } => held.ordering(ordering),
-            ComputationAction::TableFilteringSucceeded { filter, .. } => held.filter(filter.as_ref()),
-            ComputationAction::TableAggregationSucceeded { aggregation, .. } => {
-                held.table_aggregation(Some(aggregation))
-            }
-            ComputationAction::SystemColumnsSucceeded { data_frame, .. } => held.frame(*data_frame),
-            ComputationAction::ColumnAggregationSucceeded { aggregate, .. } => held.aggregate(Some(aggregate)),
-            ComputationAction::FilteredColumnAggregationSucceeded { aggregate, .. } => {
-                held.aggregate(aggregate.as_ref().map(|aggregate| &aggregate.aggregate))
-            }
-            ComputationAction::DataSearchSucceeded { search, .. } => held.search(Some(search)),
-            ComputationAction::UpdateSchedulerTask { .. }
-            | ComputationAction::UnregisterSchedulerTask { .. }
-            | ComputationAction::DeleteComputation { .. }
-            | ComputationAction::ClearTableOrdering { .. }
-            | ComputationAction::SetCrossFilters { .. }
-            | ComputationAction::SetResultSearchPattern { .. }
-            | ComputationAction::ColumnSearchSucceeded { .. }
-            | ComputationAction::DataSearchFailed { .. }
-            | ComputationAction::ColumnSearchFailed { .. } => {}
-        }
-    }
-}
-
-/// The outcome of an action on the computation of a table
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct ComputationOutcome {
-    /// Did the action change the state? A result that is dropped changes nothing.
-    pub changed: bool,
-    /// The Arrow tables that the state no longer holds, the host releases them
-    pub effects: Vec<HandleEffect>,
-    /// The data frames that the state no longer holds, the service drops their tables
-    pub released_data_frames: Vec<DataFrameId>,
-    /// Was the computation of the table dropped or replaced? The service cancels the runs of the table.
-    pub dropped: bool,
-    /// The request of a data search of the table that was superseded, the service cancels its run
-    pub superseded_search: Option<u64>,
-    /// The id of a scheduled task
-    pub task_id: Option<TaskId>,
-}
-
-/// What an action changed
-#[derive(Clone, Copy, Debug)]
-struct Changed {
-    /// The computation of the table of the action
-    table: bool,
-    /// The tasks of the scheduler
-    scheduler: bool,
-}
-
-impl Changed {
-    /// Nothing changed
-    const NONE: Changed = Changed { table: false, scheduler: false };
-    /// The computation changed
-    const TABLE: Changed = Changed { table: true, scheduler: false };
-}
-
-/// The data frames and Arrow tables that a part of the state holds, once per hold
-#[derive(Debug, Default)]
-struct Held {
-    /// The data frames
-    data_frames: Vec<DataFrameId>,
-    /// The Arrow tables
-    tables: Vec<ArrowTable>,
-}
-
-impl Held {
-    fn frame(&mut self, data_frame: DataFrameId) {
-        self.data_frames.push(data_frame);
-    }
-    fn table(&mut self, table: &ArrowTable) {
-        self.tables.push(table.clone());
-    }
-    fn filter(&mut self, filter: Option<&FilterTable>) {
-        if let Some(filter) = filter {
-            self.table(&filter.table);
-            self.frame(filter.data_frame);
-        }
-    }
-    fn ordering(&mut self, ordering: &OrderingTable) {
-        self.table(&ordering.table);
-        self.frame(ordering.data_frame);
-    }
-    fn search(&mut self, search: Option<&DataSearchTable>) {
-        if let Some(search) = search {
-            self.table(&search.table);
-            self.frame(search.data_frame);
-        }
-    }
-    fn table_aggregation(&mut self, aggregation: Option<&TableAggregation>) {
-        if let Some(aggregation) = aggregation {
-            self.table(&aggregation.table);
-            self.frame(aggregation.data_frame);
-        }
-    }
-    fn aggregate(&mut self, aggregate: Option<&ColumnAggregate>) {
-        if let Some(summary) = aggregate.and_then(ColumnAggregate::summary) {
-            self.table(&summary.table);
-            self.frame(summary.data_frame);
-        }
-    }
-    fn column_task(&mut self, task: &ColumnAggregationTask) {
-        self.frame(task.input_data_frame);
-        self.table_aggregation(Some(&task.table_aggregate));
-    }
-    fn task(&mut self, task: &ComputationTask) {
-        match task {
-            ComputationTask::TableFiltering(task) => {
-                self.table(&task.input_data_table);
-                self.frame(task.input_data_frame);
-            }
-            ComputationTask::TableOrdering(task) => self.ordering_task(task),
-            ComputationTask::TableAggregation(task) => self.frame(task.input_data_frame),
-            ComputationTask::SystemColumns(task) => self.system_columns_task(task),
-            ComputationTask::ColumnAggregation(task) => self.column_task(task),
-            ComputationTask::FilteredColumnAggregation(task) => self.filtered_task(task),
-            ComputationTask::DataSearch(task) => self.frame(task.input_data_frame),
-        }
-    }
-    fn ordering_task(&mut self, task: &TableOrderingTask) {
-        self.table(&task.input_data_table);
-        self.frame(task.input_data_frame);
-        self.filter(task.filter_table.as_ref());
-        self.search(task.data_search_table.as_ref());
-    }
-    fn system_columns_task(&mut self, task: &SystemColumnsTask) {
-        self.table(&task.input_table);
-        self.frame(task.input_data_frame);
-        self.table_aggregation(Some(&task.table_aggregate));
-    }
-    fn filtered_task(&mut self, task: &FilteredColumnAggregationTask) {
-        self.column_task(&task.column);
-        self.filter(task.filter_table.as_ref());
-        self.search(task.data_search_table.as_ref());
-        self.aggregate(Some(&task.unfiltered_aggregate));
-    }
-    fn computation(&mut self, computation: &TableComputation) {
-        self.table(&computation.data_table);
-        if let Some(data_frame) = computation.data_frame {
-            self.frame(data_frame);
-        }
-        self.filter(computation.filter_table.as_ref());
-        if let Some(ordering) = &computation.ordering_table {
-            self.ordering(ordering);
-        }
-        self.search(computation.data_search_table.as_ref());
-        self.table_aggregation(computation.table_aggregation.as_ref());
-        for aggregate in computation.column_aggregates.iter().flatten() {
-            self.aggregate(Some(aggregate));
-        }
-        for aggregate in computation.filtered_column_aggregates.iter().flatten() {
-            self.aggregate(Some(&aggregate.aggregate));
-        }
-        let tasks = &computation.tasks;
-        if let Some(tracked) = &tasks.filtering {
-            self.table(&tracked.task.input_data_table);
-            self.frame(tracked.task.input_data_frame);
-        }
-        if let Some(tracked) = &tasks.ordering {
-            self.ordering_task(&tracked.task);
-        }
-        if let Some(tracked) = &tasks.data_search {
-            self.frame(tracked.task.input_data_frame);
-        }
-        if let Some(tracked) = &tasks.table_aggregation {
-            self.frame(tracked.task.input_data_frame);
-        }
-        if let Some(tracked) = &tasks.system_columns {
-            self.system_columns_task(&tracked.task);
-        }
-        for tracked in tasks.column_aggregation.iter().flatten() {
-            self.column_task(&tracked.task);
-        }
-        for tracked in tasks.filtered_column_aggregation.iter().flatten() {
-            self.filtered_task(&tracked.task);
-        }
-    }
-}
-
-/// The computations of the result tables and the tasks of the scheduler
-#[derive(Clone, Debug)]
+/// The computations of the result tables and the tasks that run
+#[derive(Clone, Debug, Default)]
 pub struct ComputationState {
     /// The computations by table
     computations: BTreeMap<TableId, TableComputation>,
-    /// The tasks of the scheduler by task id
-    scheduler_tasks: BTreeMap<TaskId, ComputationTask>,
-    /// The id of the next scheduled task
-    next_task_id: TaskId,
-    /// The revision of the state, it changes with every change
+    /// The tasks that run, by task id
+    running_tasks: BTreeMap<TaskId, ComputationTask>,
+    /// The id of the last task
+    last_task_id: TaskId,
+    /// The revision of the last change of a computation
     revision: u64,
 }
 
-impl Default for ComputationState {
-    fn default() -> Self {
-        Self { computations: BTreeMap::new(), scheduler_tasks: BTreeMap::new(), next_task_id: 1, revision: 0 }
-    }
-}
-
 impl ComputationState {
-    /// A state without computations
-    pub fn new() -> Self {
-        Self::default()
-    }
-
     /// The computation of a table
     pub fn computation(&self, table_id: TableId) -> Option<&TableComputation> {
         self.computations.get(&table_id)
@@ -643,479 +531,60 @@ impl ComputationState {
         self.computations.iter().map(|(id, computation)| (*id, computation))
     }
 
-    /// A task of the scheduler
-    pub fn scheduler_task(&self, task_id: TaskId) -> Option<&ComputationTask> {
-        self.scheduler_tasks.get(&task_id)
+    /// Start a computation, returns whether it replaced an earlier computation of its table
+    pub fn insert(&mut self, mut computation: TableComputation) -> bool {
+        self.revision += 1;
+        computation.revision = self.revision;
+        self.computations.insert(computation.table_id, computation).is_some()
     }
 
-    /// The tasks of the scheduler by task id
-    pub fn scheduler_tasks(&self) -> impl Iterator<Item = (TaskId, &ComputationTask)> {
-        self.scheduler_tasks.iter().map(|(id, task)| (*id, task))
+    /// Drop the computation of a table, returns whether it had one
+    pub fn remove(&mut self, table_id: TableId) -> bool {
+        self.computations.remove(&table_id).is_some()
     }
 
-    /// The id of the next scheduled task
-    pub fn next_task_id(&self) -> TaskId {
-        self.next_task_id
-    }
-
-    /// The revision of the state, it changes with every change
-    pub fn revision(&self) -> u64 {
-        self.revision
-    }
-
-    /// The data frames that the state holds
-    pub fn data_frames(&self) -> BTreeSet<DataFrameId> {
-        self.held_by_all().data_frames.into_iter().collect()
-    }
-
-    /// The Arrow tables that the state holds
-    pub fn arrow_tables(&self) -> BTreeSet<ArrowTableId> {
-        self.held_by_all().tables.into_iter().map(|table| table.id).collect()
-    }
-
-    /// An Arrow table that the state holds
-    pub fn arrow_table(&self, table: ArrowTableId) -> Option<ArrowTable> {
-        self.held_by_all().tables.into_iter().find(|held| held.id == table)
-    }
-
-    /// How many places of the state hold a data frame: the computation, its latest tasks and the scheduler tasks
-    pub fn data_frame_holds(&self, data_frame: DataFrameId) -> usize {
-        self.held_by_all().data_frames.iter().filter(|id| **id == data_frame).count()
-    }
-
-    /// Does the state hold a data frame?
-    pub fn holds_data_frame(&self, data_frame: DataFrameId) -> bool {
-        self.held_by_all().data_frames.contains(&data_frame)
-    }
-
-    /// Does the state hold an Arrow table?
-    pub fn holds_arrow_table(&self, table: ArrowTableId) -> bool {
-        self.held_by_all().tables.iter().any(|held| held.id == table)
-    }
-
-    /// The tasks that the state knows: the tasks of the scheduler and the tasks that the computations track. The host
-    /// keeps its objects of a task as long as the state knows the task.
-    pub fn task_ids(&self) -> BTreeSet<TaskId> {
-        let mut ids: BTreeSet<TaskId> = self.scheduler_tasks.keys().copied().collect();
-        for computation in self.computations.values() {
-            let tasks = &computation.tasks;
-            ids.extend(tasks.table_aggregation.as_ref().map(|tracked| tracked.task_id));
-            ids.extend(tasks.system_columns.as_ref().map(|tracked| tracked.task_id));
-            ids.extend(tasks.filtering.as_ref().map(|tracked| tracked.task_id));
-            ids.extend(tasks.ordering.as_ref().map(|tracked| tracked.task_id));
-            ids.extend(tasks.data_search.as_ref().map(|tracked| tracked.task_id));
-            ids.extend(tasks.column_aggregation.iter().flatten().map(|tracked| tracked.task_id));
-            ids.extend(tasks.filtered_column_aggregation.iter().flatten().map(|tracked| tracked.task_id));
-        }
-        ids
-    }
-
-    /// Everything that the state holds
-    fn held_by_all(&self) -> Held {
-        let mut held = Held::default();
-        for computation in self.computations.values() {
-            held.computation(computation);
-        }
-        for task in self.scheduler_tasks.values() {
-            held.task(task);
-        }
-        held
-    }
-
-    /// What the computation of a table and the scheduler tasks of the table hold
-    fn held_by_table(&self, table_id: TableId) -> Held {
-        let mut held = Held::default();
-        if let Some(computation) = self.computations.get(&table_id) {
-            held.computation(computation);
-        }
-        for task in self.scheduler_tasks.values().filter(|task| task.table_id() == table_id) {
-            held.task(task);
-        }
-        held
-    }
-
-    /// The table that an action is about, none for an unknown task
-    fn action_table(&self, action: &ComputationAction) -> Option<TableId> {
-        match action {
-            ComputationAction::ScheduleTask { task, .. } => Some(task.table_id()),
-            ComputationAction::UpdateSchedulerTask { task_id, .. }
-            | ComputationAction::UnregisterSchedulerTask { task_id } => {
-                self.scheduler_tasks.get(task_id).map(ComputationTask::table_id)
-            }
-            ComputationAction::ComputationFromQueryResult { table_id, .. }
-            | ComputationAction::DeleteComputation { table_id }
-            | ComputationAction::CreatedDataFrame { table_id, .. }
-            | ComputationAction::TableOrderingSucceeded { table_id, .. }
-            | ComputationAction::ClearTableOrdering { table_id }
-            | ComputationAction::TableFilteringSucceeded { table_id, .. }
-            | ComputationAction::TableAggregationSucceeded { table_id, .. }
-            | ComputationAction::SystemColumnsSucceeded { table_id, .. }
-            | ComputationAction::ColumnAggregationSucceeded { table_id, .. }
-            | ComputationAction::FilteredColumnAggregationSucceeded { table_id, .. }
-            | ComputationAction::SetCrossFilters { table_id, .. }
-            | ComputationAction::SetResultSearchPattern { table_id, .. }
-            | ComputationAction::ColumnSearchSucceeded { table_id, .. }
-            | ComputationAction::DataSearchSucceeded { table_id, .. }
-            | ComputationAction::DataSearchFailed { table_id, .. }
-            | ComputationAction::ColumnSearchFailed { table_id, .. } => Some(*table_id),
-        }
-    }
-
-    /// Refuse an action that the state can't apply: a task of a column group that the computation doesn't have
-    fn check(&self, table_id: TableId, action: &ComputationAction) -> Result<()> {
-        let ComputationAction::ScheduleTask { task, .. } = action else {
-            return Ok(());
+    /// Change the computation of a table, `change` returns whether it changed. False for a table without one.
+    pub fn change(&mut self, table_id: TableId, change: impl FnOnce(&mut TableComputation) -> bool) -> bool {
+        let Some(computation) = self.computations.get_mut(&table_id) else {
+            return false;
         };
-        let column_id = match task {
-            ComputationTask::ColumnAggregation(task) => task.column_id,
-            ComputationTask::FilteredColumnAggregation(task) => task.column.column_id,
-            _ => return Ok(()),
-        };
-        match self.computations.get(&table_id) {
-            Some(computation) if column_id as usize >= computation.column_groups.len() => Err(Error::invalid_argument(
-                format!("the computation of the table {table_id} has no column group {column_id}"),
-            )),
-            _ => Ok(()),
-        }
-    }
-
-    /// Apply an action. A failed action leaves the state unchanged. A result for an unknown computation or one that
-    /// is no longer current changes nothing and is released.
-    pub fn apply(&mut self, action: ComputationAction) -> Result<ComputationOutcome> {
-        let mut outcome = ComputationOutcome::default();
-        let Some(table_id) = self.action_table(&action) else {
-            return Ok(outcome);
-        };
-        self.check(table_id, &action)?;
-
-        let mut held_before = self.held_by_table(table_id);
-        action.collect_handed_over(&mut held_before);
-
-        let changed = self.reduce(table_id, action, &mut outcome);
-        if changed.table || changed.scheduler {
+        let changed = change(computation);
+        if changed {
             self.revision += 1;
-            outcome.changed = true;
-            if changed.table {
-                if let Some(computation) = self.computations.get_mut(&table_id) {
-                    computation.revision = self.revision;
-                }
-            }
+            computation.revision = self.revision;
         }
-
-        // Release the data frames and the Arrow tables that the state no longer holds
-        let held_after = self.held_by_table(table_id);
-        let mut frames: BTreeSet<DataFrameId> = held_before.data_frames.into_iter().collect();
-        let mut tables: BTreeSet<ArrowTableId> = held_before.tables.iter().map(|table| table.id).collect();
-        for frame in &held_after.data_frames {
-            frames.remove(frame);
-        }
-        for table in &held_after.tables {
-            tables.remove(&table.id);
-        }
-        if !frames.is_empty() || !tables.is_empty() {
-            let held_by_all = self.held_by_all();
-            for frame in &held_by_all.data_frames {
-                frames.remove(frame);
-            }
-            for table in &held_by_all.tables {
-                tables.remove(&table.id);
-            }
-        }
-        outcome.released_data_frames = frames.into_iter().collect();
-        outcome.effects = tables.into_iter().map(|handle| HandleEffect::Release { handle }).collect();
-        Ok(outcome)
+        changed
     }
 
-    /// Apply an action to the computation of a table and the scheduler tasks
-    fn reduce(&mut self, table_id: TableId, action: ComputationAction, outcome: &mut ComputationOutcome) -> Changed {
-        match action {
-            ComputationAction::ScheduleTask { mut task, now } => {
-                let Some(computation) = self.computations.get_mut(&table_id) else {
-                    return Changed::NONE;
-                };
-                let task_id = self.next_task_id;
-                self.next_task_id = self.next_task_id.saturating_add(1);
-                computation.register_task(task_id, &mut task, Progress::Start(now), outcome);
-                self.scheduler_tasks.insert(task_id, task);
-                outcome.task_id = Some(task_id);
-                Changed { table: true, scheduler: true }
-            }
-            ComputationAction::UpdateSchedulerTask { task_id, progress, now } => {
-                let (Some(task), Some(computation)) =
-                    (self.scheduler_tasks.get(&task_id), self.computations.get_mut(&table_id))
-                else {
-                    return Changed::NONE;
-                };
-                let mut task = task.clone();
-                let table = computation.register_task(task_id, &mut task, Progress::Update(&progress, now), outcome);
-                Changed { table, scheduler: false }
-            }
-            ComputationAction::UnregisterSchedulerTask { task_id } => {
-                let removed = self.scheduler_tasks.remove(&task_id).is_some();
-                Changed { table: false, scheduler: removed }
-            }
-            ComputationAction::ComputationFromQueryResult {
-                table_id,
-                data_table,
-                fields,
-                column_groups,
-                connection_id,
-                client_context,
-            } => {
-                let computation =
-                    TableComputation::new(table_id, data_table, fields, column_groups, connection_id, client_context);
-                outcome.dropped = self.computations.insert(table_id, computation).is_some();
-                Changed::TABLE
-            }
-            ComputationAction::DeleteComputation { table_id } => match self.computations.remove(&table_id) {
-                Some(_) => {
-                    outcome.dropped = true;
-                    Changed::TABLE
-                }
-                None => Changed::NONE,
-            },
-            action => {
-                let Some(computation) = self.computations.get_mut(&table_id) else {
-                    return Changed::NONE;
-                };
-                if reduce_computation(computation, action, outcome) {
-                    Changed::TABLE
-                } else {
-                    Changed::NONE
-                }
-            }
+    /// Start a task, its computation tracks it as the latest of its kind. None if the computation is gone or has no such
+    /// column group.
+    pub fn start_task(&mut self, mut task: ComputationTask, now: Timestamp) -> Option<TaskId> {
+        let task_id = self.last_task_id.saturating_add(1);
+        if !self.change(task.table_id(), |computation| computation.start_task(task_id, &mut task, now)) {
+            return None;
         }
+        self.last_task_id = task_id;
+        self.running_tasks.insert(task_id, task);
+        Some(task_id)
     }
-}
 
-/// Apply an action to an existing computation, returns whether it changed
-fn reduce_computation(
-    computation: &mut TableComputation,
-    action: ComputationAction,
-    outcome: &mut ComputationOutcome,
-) -> bool {
-    match action {
-        ComputationAction::CreatedDataFrame { data_frame, data_table, row_number_field, .. } => {
-            computation.version = computation.version.with_data_increment();
-            computation.data_frame = Some(data_frame);
-            computation.data_table = data_table;
-            computation.row_number_field = Some(row_number_field);
-        }
-        ComputationAction::TableOrderingSucceeded { ordering, now, .. } => {
-            // The ordering depends on the data, the filter and the data search
-            let requested = computation.tasks.ordering.as_ref().map(|tracked| &tracked.task.ordering_constraints);
-            if !ordering.version.filter_matches(computation.version)
-                || computation.data_search_request() != ordering.data_search_request_id
-                || !requested.is_some_and(|requested| same_ordering(requested, &ordering.ordering_constraints))
-            {
-                return false;
-            }
-            if let Some(tracked) = &mut computation.tasks.ordering {
-                tracked.progress.succeed(now);
-            }
-            computation.data_table_ordering = ordering.ordering_constraints.clone();
-            computation.ordering_table = Some(ordering);
-        }
-        ComputationAction::ClearTableOrdering { .. } => {
-            computation.data_table_ordering.clear();
-            computation.ordering_table = None;
-            if let Some(tracked) = &mut computation.tasks.ordering {
-                tracked.task.ordering_constraints.clear();
-            }
-        }
-        ComputationAction::TableFilteringSucceeded { version, filter, now, .. } => {
-            // The filter version moved when the filtering was scheduled, only the latest filtering is current
-            if !version.filter_matches(computation.version) {
-                return false;
-            }
-            if let Some(tracked) = &mut computation.tasks.filtering {
-                tracked.progress.succeed(now);
-            }
-            if filter.is_none() && computation.data_search_table.is_none() {
-                // Without a selection the summaries over the selected rows go
-                computation.filtered_column_aggregates_outdated.fill(false);
-                computation.clear_filtered_aggregates();
-            } else {
-                // With a selection they stay until new ones are computed, their filter version tells they are outdated
-                computation.filtered_column_aggregates_outdated = computation.outdated_filtered_aggregates(
-                    filter.as_ref().map(|filter| filter.version),
-                    computation.data_search_request(),
-                );
-            }
-            computation.filter_table = filter;
-            computation.ordering_table = None;
-        }
-        ComputationAction::TableAggregationSucceeded { aggregation, now, .. } => {
-            computation.table_aggregation = Some(aggregation);
-            if let Some(tracked) = &mut computation.tasks.table_aggregation {
-                tracked.progress.succeed(now);
-            }
-        }
-        ComputationAction::SystemColumnsSucceeded { data_frame, column_groups, now, .. } => {
-            let row_numbers = column_groups.iter().rposition(|group| matches!(group, ColumnGroup::RowNumber(_)));
-            computation.version = computation.version.with_data_increment();
-            computation.data_frame = Some(data_frame);
-            computation.column_groups = column_groups;
-            computation.row_number_column_group = row_numbers;
-            if let Some(tracked) = &mut computation.tasks.system_columns {
-                tracked.progress.succeed(now);
-            }
-        }
-        ComputationAction::ColumnAggregationSucceeded { column_id, aggregate, now, .. } => {
-            let column = column_id as usize;
-            let Some(Some(tracked)) = computation.tasks.column_aggregation.get_mut(column) else {
-                return false;
-            };
-            tracked.progress.succeed(now);
-            set_slot(&mut computation.column_aggregates, column, Some(aggregate));
-        }
-        ComputationAction::FilteredColumnAggregationSucceeded { column_id, version, aggregate, now, .. } => {
-            let column = column_id as usize;
-            let search = computation.data_search_request();
-            let selection = computation.selection_version();
-            let Some(Some(tracked)) = computation.tasks.filtered_column_aggregation.get_mut(column) else {
-                return false;
-            };
-            if !tracked.task.column.table_version.filter_matches(version)
-                || !selection.filter_matches(version)
-                || aggregate.as_ref().and_then(|aggregate| aggregate.data_search_request_id) != search
-                || tracked.task.data_search_table.as_ref().map(|search| search.request_id) != search
-            {
-                return false;
-            }
-            tracked.progress.succeed(now);
-            let up_to_date = aggregate.as_ref().is_some_and(|aggregate| {
-                aggregate.filter_version.filter_matches(selection) && aggregate.data_search_request_id == search
-            });
-            set_slot(&mut computation.filtered_column_aggregates, column, aggregate);
-            if computation.filtered_column_aggregates_outdated.len() <= column {
-                computation.filtered_column_aggregates_outdated.resize(column.saturating_add(1), false);
-            }
-            if let Some(outdated) = computation.filtered_column_aggregates_outdated.get_mut(column) {
-                *outdated = !up_to_date;
-            }
-        }
-        ComputationAction::SetCrossFilters { filters, .. } => {
-            // The same selections keep the state, the filtering doesn't run again
-            if computation.cross_filters.selects_same(&filters) {
-                return false;
-            }
-            computation.cross_filters = filters;
-        }
-        ComputationAction::SetResultSearchPattern { kind, pattern, .. } => {
-            let current = match kind {
-                SearchKind::Columns => &computation.column_search,
-                SearchKind::Data => &computation.data_search,
-            };
-            if current.requested_pattern == pattern && current.pending != pattern.is_empty() {
-                return false;
-            }
-            let request_id = current.request_id.saturating_add(1);
-            let next = if pattern.is_empty() {
-                ResultSearchState { request_id, applied_request_id: request_id, ..Default::default() }
-            } else {
-                // The matches of the applied search stay visible while the new one runs
-                ResultSearchState {
-                    requested_pattern: pattern.clone(),
-                    request_id,
-                    pending: true,
-                    error: None,
-                    ..current.clone()
-                }
-            };
-            if kind == SearchKind::Data {
-                if let Some(tracked) = &computation.tasks.data_search {
-                    outcome.superseded_search = Some(tracked.task.request_id);
-                }
-                // Ending the data search drops its rows
-                if pattern.is_empty() {
-                    computation.filtered_column_aggregates_outdated = computation.outdated_filtered_aggregates(
-                        computation.filter_table.as_ref().map(|filter| filter.version),
-                        None,
-                    );
-                    if computation.filter_table.is_none() {
-                        computation.clear_filtered_aggregates();
-                    }
-                    computation.data_search_table = None;
-                    computation.ordering_table = None;
-                    computation.tasks.data_search = None;
-                }
-            }
-            match kind {
-                SearchKind::Columns => computation.column_search = next,
-                SearchKind::Data => computation.data_search = next,
-            }
-        }
-        ComputationAction::ColumnSearchSucceeded { data_frame, request_id, matching_column_groups, .. } => {
-            if computation.data_frame != Some(data_frame) || computation.column_search.request_id != request_id {
-                return false;
-            }
-            let search = &mut computation.column_search;
-            search.applied_pattern = search.requested_pattern.clone();
-            search.applied_request_id = request_id;
-            search.matching_column_groups = Some(matching_column_groups);
-            search.pending = false;
-            search.error = None;
-        }
-        ComputationAction::DataSearchSucceeded { data_frame, request_id, search, matching_rows, now, .. } => {
-            if computation.data_frame != Some(data_frame)
-                || computation.data_search.request_id != request_id
-                || !search.version.data_matches(computation.version)
-            {
-                return false;
-            }
-            let state = &mut computation.data_search;
-            state.applied_pattern = state.requested_pattern.clone();
-            state.applied_request_id = request_id;
-            state.matching_rows = Some(matching_rows);
-            state.pending = false;
-            state.error = None;
-            if let Some(tracked) = &mut computation.tasks.data_search {
-                tracked.progress.succeed(now);
-            }
-            computation.filtered_column_aggregates_outdated = computation.outdated_filtered_aggregates(
-                computation.filter_table.as_ref().map(|filter| filter.version),
-                Some(search.request_id),
-            );
-            computation.data_search_table = Some(search);
-            computation.ordering_table = None;
-        }
-        ComputationAction::DataSearchFailed { data_frame, request_id, error, .. } => {
-            if computation.data_frame != Some(data_frame) || computation.data_search.request_id != request_id {
-                return false;
-            }
-            let state = &mut computation.data_search;
-            state.applied_pattern.clear();
-            state.applied_request_id = request_id;
-            state.matching_rows = None;
-            state.pending = false;
-            state.error = Some(error);
-            computation.filtered_column_aggregates_outdated = computation
-                .outdated_filtered_aggregates(computation.filter_table.as_ref().map(|filter| filter.version), None);
-            if computation.filter_table.is_none() {
-                computation.clear_filtered_aggregates();
-            }
-            computation.data_search_table = None;
-            computation.ordering_table = None;
-        }
-        ComputationAction::ColumnSearchFailed { data_frame, request_id, error, .. } => {
-            let state = &mut computation.column_search;
-            if computation.data_frame != Some(data_frame) || state.request_id != request_id {
-                return false;
-            }
-            state.applied_pattern.clear();
-            state.applied_request_id = request_id;
-            state.matching_column_groups = None;
-            state.matching_rows = None;
-            state.pending = false;
-            state.error = Some(error);
-        }
-        // The scheduler and the lifecycle of computations are reduced by the state
-        ComputationAction::ScheduleTask { .. }
-        | ComputationAction::UpdateSchedulerTask { .. }
-        | ComputationAction::UnregisterSchedulerTask { .. }
-        | ComputationAction::ComputationFromQueryResult { .. }
-        | ComputationAction::DeleteComputation { .. } => return false,
+    /// A task that runs
+    pub fn running_task(&self, task_id: TaskId) -> Option<&ComputationTask> {
+        self.running_tasks.get(&task_id)
     }
-    true
+
+    /// A task failed or was cancelled
+    pub fn fail_task(&mut self, task_id: TaskId, status: TaskStatus, error: String, now: Timestamp) -> bool {
+        match self.running_tasks.get(&task_id).cloned() {
+            Some(task) => {
+                self.change(task.table_id(), |computation| computation.fail_task(task_id, &task, status, error, now))
+            }
+            None => false,
+        }
+    }
+
+    /// A task ended, the computation keeps it as the latest of its kind
+    pub fn end_task(&mut self, task_id: TaskId) {
+        self.running_tasks.remove(&task_id);
+    }
 }

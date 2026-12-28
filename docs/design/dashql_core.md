@@ -294,7 +294,17 @@ or in the history that the analysis names (`compute_tracking.rs`). A reset of th
 cancels the run of its task in Rust (`ComputeService::cancel_run`), which aborts its calls; the query and the task end
 cancelled (`TaskStatus::Cancelled`), as does a task whose call the host cancelled (`HostError::is_cancelled`). A
 filtering or an ordering that failed or was cancelled runs again only for other rows. The tables stay with the host by
-handle; formatting of values stays with the host. The analysis imports the result with its row numbers into the compute
+handle; formatting of values stays with the host.
+
+A task hands its result to its `TableComputation` (`set_filter`, `set_ordering`, `set_data_search`, ...). The method
+takes a result that is still current and returns whether it did: a filter of an older filter version, an ordering of
+other rows or a search of an older request changes nothing, and its tables go with it. A computation, a task that runs
+and a result on its way hold their tables (`compute/release_queue.rs`: an `ArrowTable` of the host, a `DataFrame` of the
+compute database). The last holder that goes queues a table for its release, the drop calls nothing and borrows no
+state. The service takes the queue in `tell_host`, after every change, every task and every analysis: it drops the data
+frames in tasks of the host and hands it the releases of the Arrow tables with the change.
+
+The analysis imports the result with its row numbers into the compute
 database (`ComputeHost::import_table`), the host keeps the numbered result as the table of the computation that the
 grid and the charts show. The system columns (the bins and the value ids) stay in their data frame, the filters and
 the summaries read them there and nothing reads their rows. The one read of rows besides the small tables that tasks

@@ -12,15 +12,15 @@ use arrow_array::{ArrayRef, Float64Array, Int64Array, ListArray, RecordBatch, St
 use arrow_schema::{DataType, Field, Schema};
 use dashql_core::error::Result;
 use dashql_core_runtime::compute::host::{ComputeContext, ComputeHost, KeptTable, RunId, TableShape};
-use dashql_core_runtime::compute::service::{ComputeService, TaskOutput};
+use dashql_core_runtime::compute::release_queue::DataFrame;
+use dashql_core_runtime::compute::service::ComputeService;
 use dashql_core_runtime::compute::tasks::analyze_table::AnalyzeTableOptions;
 use dashql_core_runtime::compute::tasks::result_table::ResultTable;
 use dashql_core_runtime::compute::types::OrderByConstraint;
 use dashql_core_runtime::compute::types::{
-    ColumnAggregate, ColumnGroup, ColumnSummaryAnalysis, ComputationTask, DataFrameId, DataSearchColumn,
-    DataSearchTask, FilterOp, RowFilter, ScalarFilter, TableFilteringTask, TaskStatus,
+    ArrowTable, ColumnAggregate, ColumnGroup, ColumnSummaryAnalysis, DataFrameId, TaskStatus,
 };
-use dashql_core_runtime::compute::{ComputationAction, ComputationOutcome, SearchKind, TableComputation};
+use dashql_core_runtime::compute::{SearchKind, TableComputation};
 use dashql_core_runtime::handles::HandleEffect;
 use dashql_core_runtime::host::signal::{oneshot, Receiver, Sender};
 use dashql_core_runtime::host::{Host, HostError, LocalTask, LogLevel};
@@ -249,12 +249,6 @@ impl ComputeHost for FakeHost {
         Ok(self.database.borrow_mut().handle())
     }
 
-    fn release(&self, handle: u32) {
-        let mut database = self.database.borrow_mut();
-        database.handles.remove(&handle);
-        database.objects.remove(&handle);
-    }
-
     fn cancel(&self, run: RunId) {
         self.database.borrow_mut().cancelled.push(run);
     }
@@ -386,12 +380,10 @@ impl Setup {
         self.executor.run_until_stalled();
     }
 
-    /// Take the outcome of a request of the app like the bindings and run its tasks, returns whether it changed
-    fn request(&self, outcome: Result<ComputationOutcome>) -> bool {
-        let outcome = outcome.unwrap();
-        self.database.borrow_mut().release(&outcome.effects);
+    /// Run the tasks of a request of the app, returns whether the request changed the computation
+    fn request(&self, changed: bool) -> bool {
         self.executor.run_until_stalled();
-        outcome.changed
+        changed
     }
 
     /// Select bins of the histogram of the score
@@ -437,13 +429,6 @@ impl Setup {
         self.database.borrow_mut().keep(result())
     }
 
-    /// Apply an action of the host and release the handles of its effects
-    fn apply(&self, action: ComputationAction) -> ComputationOutcome {
-        let outcome = self.service.apply(action).unwrap();
-        self.database.borrow_mut().release(&outcome.effects);
-        outcome
-    }
-
     fn analyze(&self) -> Result<()> {
         let handle = self.result_handle();
         let analysis = self.service.analyze_table(
@@ -465,15 +450,63 @@ impl Setup {
         self.database.borrow().tables.keys().cloned().collect()
     }
 
-    /// The tables of the data frames of the state
-    fn state_data_frame_tables(&self) -> BTreeSet<String> {
-        self.service.read(|state| state.data_frames().into_iter().map(|id| format!("__df_{id}")).collect())
+    /// The host keeps the tables that the computation of the tests names and no others
+    fn check_held(&self) {
+        let (tables, data_frames) = self.computation(held_tables);
+        assert_eq!(self.database.borrow().handles, tables);
+        assert_eq!(self.data_frame_tables(), data_frames);
     }
 
-    fn schedule(&self, task: ComputationTask) -> u64 {
-        let outcome = self.service.apply(ComputationAction::ScheduleTask { task, now: 0 }).unwrap();
-        outcome.task_id.expect("a scheduled task")
+    /// The data frame of the computation of the tests
+    fn data_frame(&self) -> DataFrameId {
+        self.computation(|computation| computation.data_frame.as_ref().map(DataFrame::id)).expect("a data frame")
     }
+}
+
+/// The handles and the data frames that a computation names, with the inputs of its latest tasks
+fn held_tables(computation: &TableComputation) -> (BTreeSet<u32>, BTreeSet<String>) {
+    let mut tables: Vec<&ArrowTable> = vec![&computation.data_table];
+    let mut data_frames: Vec<&DataFrame> = computation.data_frame.iter().collect();
+    let tasks = &computation.tasks;
+    let filtered = computation.filtered_column_aggregates.iter().flatten().map(|filtered| &filtered.aggregate);
+    let summaries = computation.column_aggregates.iter().flatten().chain(filtered);
+    for summary in summaries.filter_map(ColumnAggregate::summary) {
+        tables.push(&summary.table);
+        data_frames.push(&summary.data_frame);
+    }
+    if let Some(statistics) = &computation.table_aggregation {
+        tables.push(&statistics.table);
+        data_frames.push(&statistics.data_frame);
+    }
+    let (filtering, ordering) = (tasks.filtering.as_ref(), tasks.ordering.as_ref());
+    let columns = tasks.filtered_column_aggregation.iter().flatten();
+    let filters = columns.clone().filter_map(|tracked| tracked.task.filter_table.as_ref());
+    let filters = filters.chain(ordering.and_then(|tracked| tracked.task.filter_table.as_ref()));
+    for filter in filters.chain(&computation.filter_table) {
+        tables.push(&filter.table);
+        data_frames.push(&filter.data_frame);
+    }
+    let searches = columns.clone().filter_map(|tracked| tracked.task.data_search_table.as_ref());
+    let searches = searches.chain(ordering.and_then(|tracked| tracked.task.data_search_table.as_ref()));
+    for search in searches.chain(&computation.data_search_table) {
+        tables.push(&search.table);
+        data_frames.push(&search.data_frame);
+    }
+    if let Some(ordering) = &computation.ordering_table {
+        tables.push(&ordering.table);
+        data_frames.push(&ordering.data_frame);
+    }
+    tables.extend(filtering.map(|tracked| &tracked.task.input_data_table));
+    tables.extend(ordering.map(|tracked| &tracked.task.input_data_table));
+    tables.extend(tasks.system_columns.iter().map(|tracked| &tracked.task.input_table));
+    data_frames.extend(filtering.map(|tracked| &tracked.task.input_data_frame));
+    data_frames.extend(ordering.map(|tracked| &tracked.task.input_data_frame));
+    data_frames.extend(tasks.table_aggregation.iter().map(|tracked| &tracked.task.input_data_frame));
+    data_frames.extend(tasks.system_columns.iter().map(|tracked| &tracked.task.input_data_frame));
+    data_frames.extend(tasks.data_search.iter().map(|tracked| &tracked.task.input_data_frame));
+    data_frames.extend(tasks.column_aggregation.iter().flatten().map(|tracked| &tracked.task.input_data_frame));
+    data_frames.extend(columns.map(|tracked| &tracked.task.column.input_data_frame));
+    (tables.into_iter().map(ArrowTable::id).collect(), data_frames.into_iter().map(DataFrame::table_name).collect())
 }
 
 #[test]
@@ -505,12 +538,12 @@ fn analyzes_a_result() {
             .filter_map(|aggregate| match aggregate {
                 ColumnAggregate::Ordinal(summary)
                 | ColumnAggregate::String(summary)
-                | ColumnAggregate::List(summary) => Some(summary.data_frame),
+                | ColumnAggregate::List(summary) => Some(summary.data_frame.id()),
                 _ => None,
             })
             .collect();
-        let statistics = computation.table_aggregation.as_ref().expect("the statistics").data_frame;
-        (statistics, computation.data_frame.expect("the system columns"), summaries)
+        let statistics = computation.table_aggregation.as_ref().expect("the statistics").data_frame.id();
+        (statistics, computation.data_frame.as_ref().expect("the system columns").id(), summaries)
     });
     assert_eq!(created[..2], [statistics, system_columns]);
     let mut created_summaries = created[2..].to_vec();
@@ -553,12 +586,11 @@ fn analyzes_a_result() {
             .flatten()
             .all(|t| t.progress.status == TaskStatus::Succeeded));
         assert_eq!(computation.tasks.system_columns.as_ref().map(|t| t.progress.status), Some(TaskStatus::Succeeded));
-        assert_eq!(state.scheduler_tasks().count(), 0);
     });
-    // The database holds the data frames of the state
-    setup.executor.run_until_stalled();
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    // The database holds the data frames of the computation, no task holds them once it ended
+    setup.check_held();
     assert!(!setup.database.borrow().changes.is_empty());
+    setup.delete();
 }
 
 #[test]
@@ -581,14 +613,9 @@ fn the_tables_of_an_analysis_stay_with_the_host_and_go_with_the_computation() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
     // The host keeps the tables that the state holds (the statistics, the system columns, two summaries), nothing else
-    setup.executor.run_until_stalled();
-    let held = setup.service.read(|state| state.arrow_tables());
-    assert!(held.len() >= 4);
-    assert_eq!(setup.database.borrow().handles, held);
-    let outcome = setup.apply(ComputationAction::DeleteComputation { table_id: 1 });
-    assert!(outcome.dropped);
-    setup.executor.run_until_stalled();
-    assert!(setup.database.borrow().handles.is_empty());
+    assert!(setup.database.borrow().handles.len() >= 4);
+    setup.check_held();
+    setup.delete();
 }
 
 #[test]
@@ -612,164 +639,78 @@ fn a_failed_task_drops_its_data_frame() {
         let failed = computation.tasks.column_aggregation.get(1).and_then(Option::as_ref).expect("the task");
         assert_eq!(failed.progress.status, TaskStatus::Failed);
         assert!(failed.progress.failed_with_error.as_deref().unwrap_or_default().contains("the engine failed"));
-        assert_eq!(state.scheduler_tasks().count(), 0);
     });
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
+    setup.delete();
 }
 
 #[test]
 fn filters_the_rows_of_an_analyzed_result() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    let (table_version, data_table, data_frame) = setup.service.read(|state| {
-        let computation = state.computation(1).unwrap();
-        (computation.version, computation.data_table.clone(), computation.data_frame.unwrap())
-    });
-    let filtering = |value: f64| {
-        ComputationTask::TableFiltering(TableFilteringTask {
-            table_id: 1,
-            table_version,
-            input_data_table: data_table.clone(),
-            input_data_frame: data_frame,
-            row_number_column_name: "_rownum".into(),
-            filters: vec![RowFilter::Scalar(ScalarFilter {
-                field_name: "_1_bin".into(),
-                op: FilterOp::GreaterEqual,
-                value,
-            })],
-        })
-    };
-    let task = setup.schedule(filtering(1.0));
-    let output = setup.run(setup.service.run_task(task));
-    let Some(Ok(TaskOutput::Filtering(Some(filter)))) = output.borrow_mut().take() else { panic!("a filter") };
-    assert_eq!(filter.table.rows(), 2);
-    setup.service.read(|state| {
-        let computation = state.computation(1).unwrap();
-        assert_eq!(computation.filter_table.as_ref().map(|f| f.table.id), Some(filter.table.id));
+    setup.select_bins(1.0, 2.0);
+    setup.computation(|computation| {
+        assert_eq!(computation.filter_table.as_ref().map(|filter| filter.table.rows()), Some(2));
         assert_eq!(computation.tasks.filtering.as_ref().map(|t| t.progress.status), Some(TaskStatus::Succeeded));
     });
-
-    // A filter of an older filter version is stale, the state drops it and the service its data frame
-    let stale = setup.schedule(filtering(2.0));
-    let newer = setup.schedule(filtering(3.0));
-    let output = setup.run(setup.service.run_task(stale));
-    assert!(matches!(output.borrow().as_ref(), Some(Ok(TaskOutput::Filtering(Some(_))))));
-    setup.executor.run_until_stalled();
-    let output = setup.run(setup.service.run_task(newer));
-    assert!(matches!(output.borrow().as_ref(), Some(Ok(TaskOutput::Filtering(Some(_))))));
-    setup.executor.run_until_stalled();
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    // The next filter takes its place
+    let (first, _) = filter_of(&setup);
+    setup.select_bins(2.0, 3.0);
+    assert_ne!(filter_of(&setup).0, first);
+    assert!(!setup.has_data_frame(first));
+    setup.check_held();
 }
 
 #[test]
 fn a_new_data_search_cancels_the_running_one() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    let (table_version, data_frame) = setup.service.read(|state| {
-        let computation = state.computation(1).unwrap();
-        (computation.version, computation.data_frame.unwrap())
-    });
-    let search = |request_id: u64| {
-        ComputationTask::DataSearch(DataSearchTask {
-            table_id: 1,
-            table_version,
-            input_data_frame: data_frame,
-            row_number_column_name: "_rownum".into(),
-            columns: vec![DataSearchColumn { column_idx: 0, column_group_idx: 2, field_name: "name".into() }],
-            pattern: "a".into(),
-            request_id,
-        })
+    let _held = setup.hold("Data search");
+    setup.search("a");
+    let running = |setup: &Setup| {
+        let progress = setup.computation(|computation| computation.tasks.data_search.clone()).expect("a task");
+        (progress.task.request_id, progress.progress.status)
     };
-    let (release, gate): (Sender<()>, Receiver<()>) = oneshot();
-    setup.database.borrow_mut().gates.insert("Data search", gate);
-    setup
-        .service
-        .apply(ComputationAction::SetResultSearchPattern {
-            table_id: 1,
-            kind: dashql_core_runtime::compute::SearchKind::Data,
-            pattern: "a".into(),
-        })
-        .unwrap();
-    let first = setup.schedule(search(1));
-    let first_output = setup.run(setup.service.run_task(first));
-    assert!(first_output.borrow().is_none());
-    assert!(setup.service.is_running(first));
+    assert_eq!(running(&setup), (1, TaskStatus::Running));
 
-    // The next search aborts the first one, its run is cancelled and fails
-    setup
-        .service
-        .apply(ComputationAction::SetResultSearchPattern {
-            table_id: 1,
-            kind: dashql_core_runtime::compute::SearchKind::Data,
-            pattern: "b".into(),
-        })
-        .unwrap();
-    setup.executor.run_until_stalled();
-    assert!(!setup.service.is_running(first));
-    assert_eq!(setup.database.borrow().cancelled.len(), 1);
-    let error = first_output.borrow_mut().take().expect("the first search ended").unwrap_err();
-    assert!(error.to_string().contains("cancelled"), "{error}");
-    drop(release);
-
-    let second = setup.schedule(search(2));
-    let output = setup.run(setup.service.run_task(second));
-    let Some(Ok(TaskOutput::DataSearch(table))) = output.borrow_mut().take() else { panic!("a data search") };
-    assert_eq!(table.request_id, 2);
-    setup.service.read(|state| {
-        let computation = state.computation(1).unwrap();
+    // The next search aborts the first one and runs
+    let latest = setup.hold("Data search");
+    let run = *setup.database.borrow().runs.last().unwrap();
+    setup.search("b");
+    assert_eq!(setup.database.borrow().cancelled, [run]);
+    assert_eq!(running(&setup), (2, TaskStatus::Running));
+    setup.release(latest);
+    assert_eq!(running(&setup), (2, TaskStatus::Succeeded));
+    setup.computation(|computation| {
+        assert_eq!(computation.data_search_table.as_ref().map(|search| search.request_id), Some(2));
         assert_eq!(computation.data_search.matching_rows, Some(1));
     });
-    setup.executor.run_until_stalled();
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
 }
 
 #[test]
 fn a_run_that_is_cancelled_by_its_id_drops_its_future() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    let (table_version, data_frame) = setup.service.read(|state| {
-        let computation = state.computation(1).unwrap();
-        (computation.version, computation.data_frame.unwrap())
-    });
-    let search = ComputationTask::DataSearch(DataSearchTask {
-        table_id: 1,
-        table_version,
-        input_data_frame: data_frame,
-        row_number_column_name: "_rownum".into(),
-        columns: vec![DataSearchColumn { column_idx: 0, column_group_idx: 2, field_name: "name".into() }],
-        pattern: "a".into(),
-        request_id: 1,
-    });
-    let (_release, gate): (Sender<()>, Receiver<()>) = oneshot();
-    setup.database.borrow_mut().gates.insert("Data search", gate);
-    setup
-        .service
-        .apply(ComputationAction::SetResultSearchPattern {
-            table_id: 1,
-            kind: dashql_core_runtime::compute::SearchKind::Data,
-            pattern: "a".into(),
-        })
-        .unwrap();
-    let task = setup.schedule(search);
-    let output = setup.run(setup.service.run_task(task));
-    assert!(output.borrow().is_none());
+    let _held = setup.hold("Data search");
+    setup.search("a");
     let run = *setup.database.borrow().runs.last().unwrap();
+    let data_frame = setup.database.borrow().calls.iter().rev().find_map(|call| data_frame_of(call)).unwrap();
     // A stopped query of the run cancels the run in Rust, not only the calls of the host
     assert!(setup.service.cancel_run(run));
     assert!(!setup.service.cancel_run(run));
     setup.executor.run_until_stalled();
-    assert!(!setup.service.is_running(task));
     assert_eq!(setup.database.borrow().cancelled, [run]);
-    let error = output.borrow_mut().take().expect("the task ended").unwrap_err();
-    assert!(error.to_string().contains("cancelled"), "{error}");
+    assert!(setup.database.borrow().dropped.contains(&format!("__df_{data_frame}")));
     // The task ends cancelled, not failed
-    setup.service.read(|state| {
-        let computation = state.computation(1).unwrap();
+    setup.computation(|computation| {
         let search = computation.tasks.data_search.as_ref().expect("the task");
         assert_eq!(search.progress.status, TaskStatus::Cancelled);
         assert!(search.progress.failed_at.is_some());
-        assert_eq!(state.scheduler_tasks().count(), 0);
+        let error = search.progress.failed_with_error.as_deref().unwrap_or_default();
+        assert!(error.contains("cancelled"), "{error}");
     });
+    setup.delete();
 }
 
 #[test]
@@ -783,10 +724,9 @@ fn a_task_whose_call_the_host_cancelled_ends_cancelled() {
         let computation = state.computation(1).unwrap();
         let cancelled = computation.tasks.column_aggregation.get(1).and_then(Option::as_ref).expect("the task");
         assert_eq!(cancelled.progress.status, TaskStatus::Cancelled);
-        assert_eq!(state.scheduler_tasks().count(), 0);
     });
     // Its data frame goes like the one of a failed task
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
 }
 
 #[test]
@@ -806,12 +746,10 @@ fn deleting_a_computation_cancels_its_runs_and_drops_its_data_frames() {
     ));
     assert!(analysis.borrow().is_none());
 
-    setup.apply(ComputationAction::DeleteComputation { table_id: 1 });
-    setup.executor.run_until_stalled();
+    setup.delete();
     assert!(analysis.borrow().as_ref().is_some_and(|result| result.is_err()));
     assert_eq!(setup.database.borrow().cancelled.len(), 1);
-    assert!(setup.service.read(|state| state.computation(1).is_none() && state.data_frames().is_empty()));
-    assert!(setup.data_frame_tables().is_empty());
+    assert!(setup.service.read(|state| state.computation(1).is_none()));
 }
 
 // The requests of the app
@@ -832,16 +770,16 @@ fn a_selection_filters_the_rows_and_orders_them_again() {
     setup.analyze().unwrap();
 
     // An ordering runs once, asking again for the same ordering runs nothing
-    setup.service.order_by(1, score_ascending()).unwrap();
+    setup.service.order_by(1, score_ascending());
     setup.executor.run_until_stalled();
-    setup.service.order_by(1, score_ascending()).unwrap();
+    setup.service.order_by(1, score_ascending());
     setup.executor.run_until_stalled();
     assert_eq!(created(&setup, "Table ordering"), 1);
     assert!(setup.service.read(|state| state.computation(1).unwrap().ordering_table.is_some()));
 
     // A range of the histogram of the score filters the rows, the ordering follows the filter
-    setup.service.histogram_filter(1, 1, Some((0.0, 1.0))).unwrap();
-    setup.service.histogram_filter(1, 1, Some((0.0, 1.0))).unwrap();
+    setup.service.histogram_filter(1, 1, Some((0.0, 1.0)));
+    setup.service.histogram_filter(1, 1, Some((0.0, 1.0)));
     setup.executor.run_until_stalled();
     assert_eq!(created(&setup, "Table filtering"), 1);
     assert_eq!(created(&setup, "Table ordering"), 2);
@@ -855,8 +793,8 @@ fn a_selection_filters_the_rows_and_orders_them_again() {
     });
 
     // The summary of the score over the selected rows, once
-    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
-    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.service.request_filtered_column_aggregation(1, 1);
+    setup.service.request_filtered_column_aggregation(1, 1);
     setup.executor.run_until_stalled();
     assert_eq!(created(&setup, "Filtered column aggregation"), 1);
     setup.service.read(|state| {
@@ -866,7 +804,7 @@ fn a_selection_filters_the_rows_and_orders_them_again() {
     });
 
     // Clearing the selection drops the filter and orders all rows again
-    setup.service.clear_cross_filters(1).unwrap();
+    setup.service.clear_cross_filters(1);
     setup.executor.run_until_stalled();
     assert_eq!(created(&setup, "Table ordering"), 3);
     setup.service.read(|state| {
@@ -876,31 +814,31 @@ fn a_selection_filters_the_rows_and_orders_them_again() {
     });
 
     // A frequent value of the name selects, selecting it again clears it
-    setup.service.most_frequent_value_filter(1, 2, Some(1)).unwrap();
+    setup.service.most_frequent_value_filter(1, 2, Some(1));
     assert_eq!(setup.service.read(|state| state.computation(1).unwrap().cross_filters.column_filters.len()), 1);
-    setup.service.most_frequent_value_filter(1, 2, Some(1)).unwrap();
+    setup.service.most_frequent_value_filter(1, 2, Some(1));
     assert!(setup.service.read(|state| state.computation(1).unwrap().cross_filters.column_filters.is_empty()));
 
     // A click adds a value to the selection and removes it again, null clears the selection
     let selected = |setup: &Setup| {
         setup.service.read(|state| state.computation(1).unwrap().cross_filters.most_frequent_values(2).to_vec())
     };
-    assert!(setup.service.most_frequent_value_filter(1, 2, Some(2)).unwrap().changed);
-    assert!(setup.service.most_frequent_value_filter(1, 2, Some(1)).unwrap().changed);
+    assert!(setup.service.most_frequent_value_filter(1, 2, Some(2)));
+    assert!(setup.service.most_frequent_value_filter(1, 2, Some(1)));
     assert_eq!(selected(&setup), vec![1, 2]);
-    assert!(setup.service.most_frequent_value_filter(1, 2, Some(2)).unwrap().changed);
+    assert!(setup.service.most_frequent_value_filter(1, 2, Some(2)));
     assert_eq!(selected(&setup), vec![1]);
-    assert!(setup.service.most_frequent_value_filter(1, 2, Some(3)).unwrap().changed);
-    assert!(setup.service.most_frequent_value_filter(1, 2, None).unwrap().changed);
-    assert!(!setup.service.most_frequent_value_filter(1, 2, None).unwrap().changed);
+    assert!(setup.service.most_frequent_value_filter(1, 2, Some(3)));
+    assert!(setup.service.most_frequent_value_filter(1, 2, None));
+    assert!(!setup.service.most_frequent_value_filter(1, 2, None));
     assert!(selected(&setup).is_empty());
 
     // An empty ordering clears it
-    setup.service.order_by(1, Vec::new()).unwrap();
+    setup.service.order_by(1, Vec::new());
     setup.executor.run_until_stalled();
     assert!(setup.service.read(|state| state.computation(1).unwrap().ordering_table.is_none()));
     setup.executor.run_until_stalled();
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
 }
 
 #[test]
@@ -920,8 +858,8 @@ fn searches_run_once_the_data_frame_is_there() {
     ));
 
     // The searches wait for the data frame with the system columns
-    setup.service.set_search_pattern(1, SearchKind::Data, "a".into()).unwrap();
-    setup.service.set_search_pattern(1, SearchKind::Columns, "nam".into()).unwrap();
+    setup.service.set_search_pattern(1, SearchKind::Data, "a".into());
+    setup.service.set_search_pattern(1, SearchKind::Columns, "nam".into());
     setup.executor.run_until_stalled();
     assert_eq!(created(&setup, "Data search"), 0);
     release.send(());
@@ -937,16 +875,16 @@ fn searches_run_once_the_data_frame_is_there() {
     });
 
     // With a filter and a data search the summary over the selected rows counts their intersection
-    setup.service.histogram_filter(1, 1, Some((0.0, 1.0))).unwrap();
+    setup.service.histogram_filter(1, 1, Some((0.0, 1.0)));
     setup.executor.run_until_stalled();
-    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.service.request_filtered_column_aggregation(1, 1);
     setup.executor.run_until_stalled();
     assert!(setup.database.borrow().queries.iter().any(|sql| sql.starts_with("SELECT count(*)")));
     assert_eq!(created(&setup, "Filtered column aggregation"), 1);
 
     // Ending the searches
-    setup.service.set_search_pattern(1, SearchKind::Data, String::new()).unwrap();
-    setup.service.set_search_pattern(1, SearchKind::Columns, String::new()).unwrap();
+    setup.service.set_search_pattern(1, SearchKind::Data, String::new());
+    setup.service.set_search_pattern(1, SearchKind::Columns, String::new());
     setup.executor.run_until_stalled();
     setup.service.read(|state| {
         let computation = state.computation(1).unwrap();
@@ -954,7 +892,7 @@ fn searches_run_once_the_data_frame_is_there() {
         assert!(computation.column_search.matching_column_groups.is_none());
     });
     setup.executor.run_until_stalled();
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
 }
 
 #[test]
@@ -973,12 +911,12 @@ fn an_ordering_to_wait_for_skips_unknown_fields() {
 #[test]
 fn requests_of_an_unknown_computation_change_nothing() {
     let setup = setup(analysis_answer);
-    assert!(!setup.service.order_by(7, score_ascending()).unwrap().changed);
-    assert!(!setup.service.histogram_filter(7, 1, Some((0.0, 1.0))).unwrap().changed);
-    assert!(!setup.service.most_frequent_value_filter(7, 2, Some(1)).unwrap().changed);
-    assert!(!setup.service.set_search_pattern(7, SearchKind::Data, "a".into()).unwrap().changed);
-    setup.service.request_filtered_column_aggregation(7, 1).unwrap();
-    assert!(!setup.service.delete_computation(7).unwrap().changed);
+    assert!(!setup.service.order_by(7, score_ascending()));
+    assert!(!setup.service.histogram_filter(7, 1, Some((0.0, 1.0))));
+    assert!(!setup.service.most_frequent_value_filter(7, 2, Some(1)));
+    assert!(!setup.service.set_search_pattern(7, SearchKind::Data, "a".into()));
+    setup.service.request_filtered_column_aggregation(7, 1);
+    assert!(!setup.service.delete_computation(7));
     setup.executor.run_until_stalled();
     assert!(setup.database.borrow().calls.is_empty());
 }
@@ -987,8 +925,7 @@ fn requests_of_an_unknown_computation_change_nothing() {
 fn previews_the_first_rows_of_a_result_from_its_data_frame() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    let data_frame =
-        setup.service.read(|state| state.computation(1).and_then(|computation| computation.data_frame)).unwrap();
+    let data_frame = setup.data_frame();
     let output = setup.run(setup.service.preview(1, 0, 2, false));
     let ipc = output.borrow_mut().take().expect("the preview finished").unwrap();
     assert!(ResultTable::from_ipc_stream(&ipc).is_ok());
@@ -1023,8 +960,7 @@ fn previews_the_rows_of_a_result_from_an_offset_with_their_row_numbers() {
 fn copies_a_result_into_a_parquet_file_from_its_data_frame() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    let data_frame =
-        setup.service.read(|state| state.computation(1).and_then(|computation| computation.data_frame)).unwrap();
+    let data_frame = setup.data_frame();
     let output = setup.run(setup.service.export_parquet(1, "/mnt/external/export's/result.parquet".to_string()));
     output.borrow_mut().take().expect("the export finished").unwrap();
     // All rows in the order of the result, the fields without the system columns, the path quoted
@@ -1041,8 +977,7 @@ fn copies_a_result_into_a_parquet_file_from_its_data_frame() {
 fn reads_windows_of_the_rows_that_show() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    let data_frame =
-        setup.service.read(|state| state.computation(1).and_then(|computation| computation.data_frame)).unwrap();
+    let data_frame = setup.data_frame();
     let read = |offset: u64, limit: u64| {
         let output = setup.run(setup.service.read_rows(1, offset, limit));
         let window = output.borrow_mut().take().expect("the read finished").unwrap();
@@ -1060,32 +995,32 @@ fn reads_windows_of_the_rows_that_show() {
     assert!(sql.ends_with("ORDER BY \"_rownum\" ASC NULLS LAST\nLIMIT 2"), "{sql}");
 
     // An ordering orders the rows that it holds, the row numbers keep equal rows in the order of the result
-    setup.service.order_by(1, score_ascending()).unwrap();
+    setup.service.order_by(1, score_ascending());
     setup.executor.run_until_stalled();
     let ordering = setup.service.read(|state| state.computation(1).unwrap().ordering_table.clone()).unwrap();
     let (rows, sql) = read(2, 2);
     assert_eq!(rows, 4);
-    assert!(sql.contains(&format!(r#"IN (SELECT "_rownum" FROM "__df_{}")"#, ordering.data_frame)), "{sql}");
+    assert!(sql.contains(&format!(r#"IN (SELECT "_rownum" FROM "__df_{}")"#, ordering.data_frame.id())), "{sql}");
     assert!(sql.ends_with("ORDER BY \"score\" ASC NULLS LAST, \"_rownum\" ASC NULLS LAST\nLIMIT 2\nOFFSET 2"), "{sql}");
-    setup.service.order_by(1, Vec::new()).unwrap();
+    setup.service.order_by(1, Vec::new());
     setup.executor.run_until_stalled();
 
     // A filter shows the rows that pass it
-    setup.service.histogram_filter(1, 1, Some((0.0, 1.0))).unwrap();
+    setup.service.histogram_filter(1, 1, Some((0.0, 1.0)));
     setup.executor.run_until_stalled();
     let filter = setup.service.read(|state| state.computation(1).unwrap().filter_table.clone()).unwrap();
     let (rows, sql) = read(0, 10);
     assert_eq!(rows, 2);
-    assert!(sql.contains(&format!(r#"IN (SELECT "_rownum" FROM "__df_{}")"#, filter.data_frame)), "{sql}");
+    assert!(sql.contains(&format!(r#"IN (SELECT "_rownum" FROM "__df_{}")"#, filter.data_frame.id())), "{sql}");
     assert!(sql.ends_with("ORDER BY \"_rownum\" ASC NULLS LAST\nLIMIT 10"), "{sql}");
 
     // A filter and a data search show the rows that pass both, a query counts them
-    setup.service.set_search_pattern(1, SearchKind::Data, "a".into()).unwrap();
+    setup.service.set_search_pattern(1, SearchKind::Data, "a".into());
     setup.executor.run_until_stalled();
     let search = setup.service.read(|state| state.computation(1).unwrap().data_search_table.clone()).unwrap();
     let (rows, sql) = read(0, 10);
     assert_eq!(rows, 1);
-    assert!(sql.contains(&format!(r#"IN (SELECT "row_idx" FROM "__df_{}")"#, search.data_frame)), "{sql}");
+    assert!(sql.contains(&format!(r#"IN (SELECT "row_idx" FROM "__df_{}")"#, search.data_frame.id())), "{sql}");
     let queries = setup.database.borrow().queries.clone();
     let count = &queries[queries.len() - 2];
     assert!(count.starts_with("SELECT count(*) AS count FROM ("), "{count}");
@@ -1136,8 +1071,7 @@ fn an_analysis_starts_its_computation_when_it_is_called() {
 fn a_preview_reads_the_imported_rows_while_the_system_columns_are_computed() {
     let setup = setup(analysis_answer);
     let (release, analysis) = setup.start_held_analysis(&CancellationToken::new());
-    let input =
-        setup.service.read(|state| state.computation(1).and_then(|computation| computation.data_frame)).unwrap();
+    let input = setup.data_frame();
     let preview = setup.run(setup.service.preview(1, 0, 2, false));
     assert!(preview.borrow().as_ref().is_some_and(|preview| preview.is_ok()));
     let queries = setup.database.borrow().queries.clone();
@@ -1213,7 +1147,7 @@ fn a_read_that_failed_since_its_computation_changed_reads_again() {
     let (release, gate): (Sender<()>, Receiver<()>) = oneshot();
     setup.database.borrow_mut().query_gates.insert("Result rows", gate);
     let read = setup.run(setup.service.read_rows(1, 0, 10));
-    setup.service.histogram_filter(1, 1, Some((0.0, 1.0))).unwrap();
+    setup.service.histogram_filter(1, 1, Some((0.0, 1.0)));
     setup.executor.run_until_stalled();
     let filter = setup.service.read(|state| state.computation(1).unwrap().filter_table.clone()).unwrap();
     setup.database.borrow_mut().query_failures.insert("Result rows", "the table is gone".into());
@@ -1224,15 +1158,14 @@ fn a_read_that_failed_since_its_computation_changed_reads_again() {
     assert_eq!(window.rows, 2);
     let queries = setup.database.borrow().queries.clone();
     let sql = queries.last().expect("a read");
-    assert!(sql.contains(&format!(r#"IN (SELECT "_rownum" FROM "__df_{}")"#, filter.data_frame)), "{sql}");
+    assert!(sql.contains(&format!(r#"IN (SELECT "_rownum" FROM "__df_{}")"#, filter.data_frame.id())), "{sql}");
 }
 
 #[test]
 fn a_read_that_fails_on_an_unchanged_computation_fails() {
     let setup = setup(analysis_answer);
     setup.analyze().unwrap();
-    let data_frame =
-        setup.service.read(|state| state.computation(1).and_then(|computation| computation.data_frame)).unwrap();
+    let data_frame = setup.data_frame();
     setup.database.borrow_mut().tables.remove(&format!("__df_{data_frame}"));
     let output = setup.run(setup.service.read_rows(1, 0, 10));
     let error = output.borrow_mut().take().expect("the read finished").unwrap_err();
@@ -1274,7 +1207,7 @@ fn a_result_that_names_two_fields_alike_is_imported_with_unique_names() {
     assert!(output.borrow().as_ref().is_some_and(|output| output.is_err()));
     let (data_frame, fields) = setup.service.read(|state| {
         let computation = state.computation(1).unwrap();
-        (computation.data_frame.unwrap(), computation.data_table_fields.clone())
+        (computation.data_frame.as_ref().unwrap().id(), computation.data_table_fields.clone())
     });
     assert_eq!(fields, vec!["id", "id_1", "column_3"]);
     // The data frame and the numbered table that the grid shows have the names of the computation
@@ -1369,7 +1302,7 @@ fn keeps_the_numbered_result_and_reads_no_rows_of_the_system_columns() {
     assert_eq!(data_table.rows(), 4);
     assert!(data_table.schema.field_with_name("_rownum").is_ok());
     let database = setup.database.borrow();
-    assert!(database.objects.contains_key(&data_table.id));
+    assert!(database.objects.contains_key(&data_table.id()));
     assert_eq!(database.objects.len(), 1, "the numbered result is the one table of the host");
     // The analysis reads the statistics and the summaries, no rows of the system columns
     assert!(!database.queries.iter().any(|sql| sql.contains("_rownum")), "{:?}", database.queries);
@@ -1381,7 +1314,7 @@ fn keeps_the_numbered_result_and_reads_no_rows_of_the_system_columns() {
 fn filter_of(setup: &Setup) -> (DataFrameId, u32) {
     setup.computation(|computation| {
         let filter = computation.filter_table.as_ref().expect("a filter");
-        (filter.data_frame, filter.table.id)
+        (filter.data_frame.id(), filter.table.id())
     })
 }
 
@@ -1394,7 +1327,7 @@ fn a_running_task_keeps_the_tables_that_its_computation_let_go_of() {
 
     // The summary over the selected rows reads the table of the filter, the computation and the task share it
     let held = setup.hold("Filtered column aggregation");
-    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.service.request_filtered_column_aggregation(1, 1);
     setup.executor.run_until_stalled();
     assert!(setup.request(setup.service.clear_cross_filters(1)));
     assert!(setup.computation(|computation| computation.filter_table.is_none()));
@@ -1407,8 +1340,7 @@ fn a_running_task_keeps_the_tables_that_its_computation_let_go_of() {
         assert!(computation.filtered_column_aggregate(1).is_none());
         assert!(!computation.filtered_column_aggregate_outdated(1));
     });
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
-    assert_eq!(setup.database.borrow().handles, setup.service.read(|state| state.arrow_tables()));
+    setup.check_held();
     setup.delete();
 }
 
@@ -1418,7 +1350,7 @@ fn a_computation_keeps_the_tables_that_a_task_read() {
     setup.analyze().unwrap();
     setup.select_bins(0.0, 1.0);
     let (data_frame, handle) = filter_of(&setup);
-    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.service.request_filtered_column_aggregation(1, 1);
     setup.executor.run_until_stalled();
     assert!(setup.computation(|computation| computation.filtered_column_aggregate(1).is_some()));
     // The task ended, the filter is the one of the computation
@@ -1436,7 +1368,7 @@ fn deleting_a_computation_while_tasks_run_releases_everything() {
     let _search = setup.hold("Data search");
     let _columns = setup.hold_query("Column search");
     let _rows = setup.hold_query("Result rows");
-    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.service.request_filtered_column_aggregation(1, 1);
     setup.search("a");
     assert!(setup.request(setup.service.set_search_pattern(1, SearchKind::Columns, "nam".into())));
     let read = setup.run(setup.service.read_rows(1, 0, 10));
@@ -1472,10 +1404,11 @@ fn a_later_result_of_a_table_replaces_the_computation_with_its_tasks() {
     setup.computation(|computation| {
         assert!(computation.filter_table.is_none());
         assert!(computation.cross_filters.column_filters.is_empty());
+        // The end of the filtering of the first result is not one of the second
+        assert!(computation.tasks.filtering.is_none());
     });
     assert_eq!(setup.database.borrow().cancelled.len(), 1);
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
-    assert_eq!(setup.database.borrow().handles, setup.service.read(|state| state.arrow_tables()));
+    setup.check_held();
     setup.delete();
 }
 
@@ -1494,12 +1427,12 @@ fn an_ordering_of_an_older_filter_version_is_dropped() {
     assert_eq!(created(&setup, "Table ordering"), 2);
     setup.computation(|computation| {
         let ordering = computation.ordering_table.as_ref().expect("an ordering");
-        assert_ne!(ordering.data_frame, outdated);
+        assert_ne!(ordering.data_frame.id(), outdated);
         assert!(ordering.version.filter_matches(computation.version));
         assert_eq!(computation.tasks.ordering.as_ref().unwrap().progress.status, TaskStatus::Succeeded);
     });
     assert!(!setup.has_data_frame(outdated));
-    assert_eq!(setup.database.borrow().handles, setup.service.read(|state| state.arrow_tables()));
+    setup.check_held();
     setup.delete();
 }
 
@@ -1509,7 +1442,7 @@ fn a_newer_filter_replaces_the_one_that_shows_once_it_is_there() {
     setup.analyze().unwrap();
     setup.request(setup.service.order_by(1, score_ascending()));
     setup.select_bins(0.0, 1.0);
-    setup.service.request_filtered_column_aggregation(1, 1).unwrap();
+    setup.service.request_filtered_column_aggregation(1, 1);
     setup.executor.run_until_stalled();
     let (first, _) = filter_of(&setup);
 
@@ -1519,7 +1452,7 @@ fn a_newer_filter_replaces_the_one_that_shows_once_it_is_there() {
     let shows = |setup: &Setup| {
         setup.computation(|computation| {
             (
-                computation.filter_table.as_ref().map(|filter| filter.data_frame),
+                computation.filter_table.as_ref().map(|filter| filter.data_frame.id()),
                 computation.ordering_table.is_some(),
                 computation.filtered_column_aggregate(1).is_some(),
                 computation.filtered_column_aggregate_outdated(1),
@@ -1573,7 +1506,7 @@ fn a_superseded_data_search_changes_nothing() {
     assert_eq!(search(&setup), ("a".to_string(), true, 1));
     setup.release(latest);
     assert_eq!(search(&setup), ("c".to_string(), false, 3));
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
     setup.delete();
 }
 
@@ -1651,7 +1584,7 @@ fn a_failed_filtering_shows_its_error_and_keeps_the_rows() {
         assert!(progress.failed_at.is_some() && progress.completed_at.is_none());
     });
     assert_eq!(filter_of(&setup), filter);
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
     // The failed filtering doesn't run again on its own, the next selection does
     assert_eq!(created(&setup, "Table filtering"), 2);
     setup.select_bins(1.0, 2.0);
@@ -1676,7 +1609,7 @@ fn a_failed_search_shows_its_error_and_drops_the_matches() {
         assert!(computation.data_search_table.is_none());
         assert_eq!(computation.tasks.data_search.as_ref().unwrap().progress.status, TaskStatus::Failed);
     });
-    assert_eq!(setup.data_frame_tables(), setup.state_data_frame_tables());
+    setup.check_held();
 
     setup.database.borrow_mut().query_failures.insert("Column search", "bad pattern".into());
     assert!(setup.request(setup.service.set_search_pattern(1, SearchKind::Columns, "nam".into())));

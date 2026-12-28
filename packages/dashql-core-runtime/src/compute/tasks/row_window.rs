@@ -6,9 +6,9 @@
 //! Which rows show is decided here: an ordering orders the rows that were filtered and searched when it ran, a data
 //! search that it doesn't cover narrows them further. Without an ordering the rows keep the order of the result.
 
+use super::ascending;
 use super::data_search::DATA_SEARCH_ROW_FIELD;
 use super::sql::SqlFrame;
-use super::{ascending, data_frame_table_name};
 use crate::catalog_loader::sql::quote_identifier;
 use crate::compute::types::FilterOp;
 use crate::compute::TableComputation;
@@ -43,9 +43,9 @@ pub struct RowWindow {
 /// Plan the read of the rows that show from an offset, at most `limit`. None for a result that isn't imported yet: the
 /// data frame of the import has the row numbers, the system columns don't have to be there.
 pub fn plan_row_window(computation: &TableComputation, offset: u64, limit: u64) -> Option<RowWindowPlan> {
-    let data_frame = computation.data_frame?;
+    let data_frame = computation.data_frame.as_ref()?;
     let row_number = computation.row_number_field.clone()?;
-    let mut frame = SqlFrame::from(data_frame_table_name(data_frame));
+    let mut frame = SqlFrame::from(data_frame.table_name());
     let mut joins = 0;
     let mut known = computation.data_table.rows();
     let mut order = Vec::new();
@@ -53,7 +53,7 @@ pub fn plan_row_window(computation: &TableComputation, offset: u64, limit: u64) 
     if let Some(ordering) = &computation.ordering_table {
         frame = frame.semi_join_filter(
             row_number.clone(),
-            data_frame_table_name(ordering.data_frame),
+            ordering.data_frame.table_name(),
             ordering.input_row_number_column_name.clone(),
         );
         joins += 1;
@@ -61,29 +61,21 @@ pub fn plan_row_window(computation: &TableComputation, offset: u64, limit: u64) 
         order.extend(ordering.ordering_constraints.iter().cloned());
         // An ordering of an older search, or of none, covers more rows than the search matched
         if let Some(search) = search.filter(|search| ordering.data_search_request_id != Some(search.request_id)) {
-            frame = frame.semi_join_filter(
-                row_number.clone(),
-                data_frame_table_name(search.data_frame),
-                DATA_SEARCH_ROW_FIELD,
-            );
+            frame = frame.semi_join_filter(row_number.clone(), search.data_frame.table_name(), DATA_SEARCH_ROW_FIELD);
             joins += 1;
         }
     } else {
         if let Some(filter) = &computation.filter_table {
             frame = frame.semi_join_filter(
                 row_number.clone(),
-                data_frame_table_name(filter.data_frame),
+                filter.data_frame.table_name(),
                 filter.input_row_number_column_name.clone(),
             );
             joins += 1;
             known = filter.table.rows();
         }
         if let Some(search) = search {
-            frame = frame.semi_join_filter(
-                row_number.clone(),
-                data_frame_table_name(search.data_frame),
-                DATA_SEARCH_ROW_FIELD,
-            );
+            frame = frame.semi_join_filter(row_number.clone(), search.data_frame.table_name(), DATA_SEARCH_ROW_FIELD);
             joins += 1;
             known = search.table.rows();
         }

@@ -9,8 +9,9 @@ use dashql_core::error::Result;
 use super::columns::{field_type, is_integer_type, small_integer_domain_size};
 use super::result_table::ResultTable;
 use super::sql::{AggregateFunction, GroupBy, GroupByAggregate, SqlFrame};
-use super::{data_frame_table_name, read_data_frame_sql, TableStats, TaskQuery};
-use crate::compute::types::{ColumnGroup, ColumnStatsFields, DataFrameId, TableAggregationTask};
+use super::{read_data_frame_sql, TableStats, TaskQuery};
+use crate::compute::release_queue::DataFrame;
+use crate::compute::types::{ColumnGroup, ColumnStatsFields, TableAggregationTask};
 
 /// The field of the row count
 pub const COUNT_STAR_FIELD: &str = "_count";
@@ -34,7 +35,7 @@ pub struct TableAggregationResult {
 }
 
 /// Plan the statistics of a table into a new data frame
-pub fn plan_table_aggregation(task: &TableAggregationTask, output: DataFrameId) -> TableAggregationPlan {
+pub fn plan_table_aggregation(task: &TableAggregationTask, output: DataFrame) -> TableAggregationPlan {
     let mut aggregates = vec![GroupByAggregate::new(AggregateFunction::CountStar, COUNT_STAR_FIELD)];
     let mut column_groups = Vec::with_capacity(task.column_entries.len());
     for (i, entry) in task.column_entries.iter().enumerate() {
@@ -79,10 +80,9 @@ pub fn plan_table_aggregation(task: &TableAggregationTask, output: DataFrameId) 
             }
         }
     }
-    let sql = SqlFrame::from(data_frame_table_name(task.input_data_frame))
-        .group_by(GroupBy { keys: Vec::new(), aggregates })
-        .to_sql();
-    let read = read_data_frame_sql(output, None, None);
+    let sql =
+        SqlFrame::from(task.input_data_frame.table_name()).group_by(GroupBy { keys: Vec::new(), aggregates }).to_sql();
+    let read = read_data_frame_sql(&output, None, None);
     let query = TaskQuery::new("Table aggregation", "computing aggregate failed", output, sql, read);
     TableAggregationPlan { query, column_groups }
 }
@@ -91,7 +91,8 @@ impl TableAggregationPlan {
     /// Read the statistics. The schema is the one of the table, it holds the types of the columns.
     pub fn finish(self, schema: &Schema, result: ResultTable) -> Result<TableAggregationResult> {
         let query = &self.query;
-        let stats = TableStats::read(query.data_frame, &result, COUNT_STAR_FIELD).map_err(|e| query.failed(e))?;
+        let stats =
+            TableStats::read(query.data_frame.clone(), &result, COUNT_STAR_FIELD).map_err(|e| query.failed(e))?;
         let mut column_groups = self.column_groups.clone();
         for group in column_groups.iter_mut() {
             let ColumnGroup::Ordinal(column) = group else {

@@ -5,10 +5,11 @@ use dashql_core::error::Result;
 use dashql_core::utils::quote_string_literal;
 
 use super::result_table::ResultTable;
-use super::{ascending, data_frame_table_name, read_data_frame_sql, TaskQuery};
+use super::{ascending, read_data_frame_sql, TaskQuery};
 use crate::catalog_loader::sql::quote_identifier;
+use crate::compute::release_queue::DataFrame;
 use crate::compute::types::{
-    ArrowTable, ColumnGroup, ComputationVersion, DataFrameId, DataSearchColumn, DataSearchTable, DataSearchTask,
+    ArrowTable, ColumnGroup, ComputationVersion, DataSearchColumn, DataSearchTable, DataSearchTask,
 };
 
 /// The row number of a matching row in the result of a data search
@@ -107,14 +108,14 @@ pub struct DataSearchPlan {
 }
 
 /// Plan a data search into a new data frame
-pub fn plan_data_search(task: &DataSearchTask, output: DataFrameId) -> DataSearchPlan {
+pub fn plan_data_search(task: &DataSearchTask, output: DataFrame) -> DataSearchPlan {
     let sql = build_data_search_sql(
-        &data_frame_table_name(task.input_data_frame),
+        &task.input_data_frame.table_name(),
         &task.row_number_column_name,
         &task.columns,
         &task.pattern,
     );
-    let read = read_data_frame_sql(output, Some(vec![ascending(DATA_SEARCH_ROW_FIELD)]), None);
+    let read = read_data_frame_sql(&output, Some(vec![ascending(DATA_SEARCH_ROW_FIELD)]), None);
     DataSearchPlan {
         query: TaskQuery::new("Data search", "Failed to search table data", output, sql, read),
         row_number_column_name: task.row_number_column_name.clone(),

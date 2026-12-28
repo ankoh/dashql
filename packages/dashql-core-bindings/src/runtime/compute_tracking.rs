@@ -208,10 +208,6 @@ impl ComputeHost for ComputeTracker {
         self.inner.platform.register_table(ipc)
     }
 
-    fn release(&self, handle: Handle) {
-        ComputeHost::release(&self.inner.platform, handle)
-    }
-
     fn cancel(&self, run: RunId) {
         ComputeHost::cancel(&self.inner.platform, run)
     }

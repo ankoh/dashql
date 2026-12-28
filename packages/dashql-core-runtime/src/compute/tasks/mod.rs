@@ -8,7 +8,7 @@
 //! of a result imports the result with row numbers as the first data frame (`ComputeHost::import_table`).
 //!
 //! A data frame is a table of the compute database, named by its id (`data_frame_table_name`). The caller allocates the
-//! id of the data frame of a plan. A query or a finish that fails leaves the data frame to the caller, which drops it.
+//! data frame of a plan, which goes to the result. One whose query or finish fails goes with the plan.
 
 pub mod analysis;
 pub mod analyze_table;
@@ -30,6 +30,7 @@ use arrow_array::ArrayRef;
 use dashql_core::error::{Error, Result};
 use dashql_core::utils::quote_string_literal;
 
+use crate::compute::release_queue::DataFrame;
 use crate::compute::types::{DataFrameId, FilterOp, OrderByConstraint};
 use result_table::ResultTable;
 use sql::SqlFrame;
@@ -42,11 +43,11 @@ pub fn data_frame_table_name(data_frame: DataFrameId) -> String {
 /// The read of the rows of a data frame. A table doesn't keep the order of the query that created it, a read without
 /// an order has rows in no particular order.
 pub fn read_data_frame_sql(
-    data_frame: DataFrameId,
+    data_frame: &DataFrame,
     order_by: Option<Vec<OrderByConstraint>>,
     columns: Option<Vec<String>>,
 ) -> String {
-    let mut frame = SqlFrame::from(data_frame_table_name(data_frame));
+    let mut frame = SqlFrame::from(data_frame.table_name());
     if let Some(order_by) = order_by {
         frame = frame.order_by(order_by, None);
     }
@@ -61,7 +62,7 @@ pub fn read_data_frame_sql(
 /// columns that the computation added stay out. With `row_numbers` the row numbers follow the fields, e.g. for a chart
 /// whose cross filters select rows by them.
 pub fn preview_data_frame_sql(
-    data_frame: DataFrameId,
+    data_frame: &DataFrame,
     fields: &[String],
     row_number_field: &str,
     offset: u64,
@@ -72,7 +73,7 @@ pub fn preview_data_frame_sql(
     if row_numbers {
         columns.push(row_number_field.to_string());
     }
-    SqlFrame::from(data_frame_table_name(data_frame))
+    SqlFrame::from(data_frame.table_name())
         .filter(row_number_field.to_string(), FilterOp::Greater, offset as f64)
         .filter(row_number_field.to_string(), FilterOp::LessEqual, offset.saturating_add(limit) as f64)
         .order_by(vec![ascending(row_number_field)], Some(limit))
@@ -84,12 +85,12 @@ pub fn preview_data_frame_sql(
 /// result in the order of its rows, the columns that the computation added stay out. Hyper writes the rows in the order
 /// of the query.
 pub fn copy_data_frame_to_parquet_sql(
-    data_frame: DataFrameId,
+    data_frame: &DataFrame,
     fields: &[String],
     row_number_field: &str,
     path: &str,
 ) -> String {
-    let rows = SqlFrame::from(data_frame_table_name(data_frame))
+    let rows = SqlFrame::from(data_frame.table_name())
         .order_by(vec![ascending(row_number_field)], None)
         .project(fields.to_vec())
         .to_sql();
@@ -107,7 +108,7 @@ pub struct TaskQuery {
     /// The title of the query in the query history
     pub title: &'static str,
     /// The data frame that the query creates
-    pub data_frame: DataFrameId,
+    pub data_frame: DataFrame,
     /// The table of the data frame
     pub table_name: String,
     /// The SELECT of the task, the query history tracks it
@@ -119,13 +120,13 @@ pub struct TaskQuery {
 }
 
 impl TaskQuery {
-    fn new(title: &'static str, failure: &'static str, data_frame: DataFrameId, sql: String, read_sql: String) -> Self {
+    fn new(title: &'static str, failure: &'static str, data_frame: DataFrame, sql: String, read_sql: String) -> Self {
         Self { read_sql: Some(read_sql), ..Self::unread(title, failure, data_frame, sql) }
     }
 
     /// The query of a table that the task doesn't read
-    fn unread(title: &'static str, failure: &'static str, data_frame: DataFrameId, sql: String) -> Self {
-        Self { title, data_frame, table_name: data_frame_table_name(data_frame), sql, read_sql: None, failure }
+    fn unread(title: &'static str, failure: &'static str, data_frame: DataFrame, sql: String) -> Self {
+        Self { title, table_name: data_frame.table_name(), data_frame, sql, read_sql: None, failure }
     }
 
     /// The error of the task when its query, its read or its finish failed
@@ -166,7 +167,7 @@ impl StatsRow {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TableStats {
     /// The data frame of the statistics
-    pub data_frame: DataFrameId,
+    pub data_frame: DataFrame,
     /// The values of the statistics
     pub row: Arc<StatsRow>,
     /// The field with the row count
@@ -175,11 +176,7 @@ pub struct TableStats {
 
 impl TableStats {
     /// The statistics of the first row of a table
-    pub fn read(
-        data_frame: DataFrameId,
-        table: &ResultTable,
-        count_star_field_name: impl Into<String>,
-    ) -> Result<Self> {
+    pub fn read(data_frame: DataFrame, table: &ResultTable, count_star_field_name: impl Into<String>) -> Result<Self> {
         let row = Arc::new(StatsRow::read(table)?);
         Ok(Self { data_frame, row, count_star_field_name: count_star_field_name.into() })
     }

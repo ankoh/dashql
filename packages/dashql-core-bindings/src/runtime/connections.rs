@@ -18,7 +18,6 @@ use std::rc::{Rc, Weak};
 use dashql_core::error::{Error, Result};
 use dashql_core_runtime::compute::service::ComputeService;
 use dashql_core_runtime::compute::types::TableId;
-use dashql_core_runtime::compute::ComputationOutcome;
 use dashql_core_runtime::connections::registry::{ConnectionRegistry, RegistryOutcome};
 use dashql_core_runtime::connections::{
     CatalogUpdateScope, ConnectionAction, ConnectionDetails, ConnectionParams, ConnectionState, ConnectionStateOptions,
@@ -192,14 +191,6 @@ impl Connections {
             if urgent || outcome.deleted {
                 self.follow_later();
             }
-        }
-    }
-
-    /// Hand the effects of the computations to the host
-    pub fn apply_computation_outcome(&self, outcome: &ComputationOutcome) {
-        self.platform.push_effects(&outcome.effects);
-        if outcome.changed || !outcome.effects.is_empty() {
-            self.platform.changed(Slice::Computations, true);
         }
     }
 
@@ -405,8 +396,14 @@ impl Connections {
     /// Delete the computation of a result
     pub fn delete_computation(&self, table_id: TableId) {
         let deleted = self.computations.delete_computation(table_id);
-        if let Ok(outcome) = deleted {
-            self.apply_computation_outcome(&outcome);
+        self.computation_changed(deleted);
+    }
+
+    /// A request of the app changed a computation: the host flushes at the end of the task, it doesn't wait for the
+    /// frame like for the steps of the tasks
+    pub fn computation_changed(&self, changed: bool) {
+        if changed {
+            self.platform.changed(Slice::Computations, true);
         }
     }
 

@@ -19,9 +19,10 @@ use std::collections::HashSet;
 use arrow_schema::{Field, Schema};
 
 use super::columns::{build_column_groups, create_unique_column_name, data_frame_field_names};
+use crate::compute::release_queue::DataFrame;
 use crate::compute::types::{
-    ArrowTable, ColumnAggregationTask, ColumnGroup, ComputationVersion, DataFrameId, SystemColumnsTask,
-    TableAggregation, TableAggregationTask, TableId,
+    ArrowTable, ColumnAggregationTask, ColumnGroup, ComputationVersion, SystemColumnsTask, TableAggregation,
+    TableAggregationTask, TableId,
 };
 
 /// The name of the row numbers, a prefix of underscores keeps it apart from the fields of the result
@@ -76,7 +77,7 @@ pub fn start_table_analysis(schema: &Schema) -> Option<TableAnalysisStart> {
 pub fn table_aggregation_task(
     table_id: TableId,
     column_groups: Vec<ColumnGroup>,
-    input: DataFrameId,
+    input: DataFrame,
 ) -> TableAggregationTask {
     TableAggregationTask {
         table_id,
@@ -91,7 +92,7 @@ pub fn system_columns_task(
     table_id: TableId,
     column_groups: Vec<ColumnGroup>,
     input_table: ArrowTable,
-    input: DataFrameId,
+    input: DataFrame,
     row_number_field_name: String,
     table_aggregate: TableAggregation,
 ) -> SystemColumnsTask {
@@ -112,7 +113,7 @@ pub fn system_columns_task(
 pub fn column_aggregation_tasks(
     table_id: TableId,
     column_groups: &[ColumnGroup],
-    data_frame: DataFrameId,
+    data_frame: &DataFrame,
     table_aggregate: &TableAggregation,
     options: AnalyzeTableOptions,
 ) -> Vec<ColumnAggregationTask> {
@@ -128,7 +129,7 @@ pub fn column_aggregation_tasks(
             table_version: ComputationVersion::default(),
             column_id: column_id as u32,
             column_entry: group.clone(),
-            input_data_frame: data_frame,
+            input_data_frame: data_frame.clone(),
             table_aggregate: table_aggregate.clone(),
         })
         .collect()
