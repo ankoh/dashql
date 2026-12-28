@@ -37,7 +37,7 @@ use dashql_buffers::formatting::FormattingDialect;
 use dashql_buffers::parser::{AttributeKey as Key, NodeType, StatementType as Type, TempType, TextSpanT};
 use dashql_core::analyzer::{AnalyzedScript, RelationExpression, TableRole};
 use dashql_core::catalog::{
-    Catalog, CatalogEntryId, CatalogEntryRef, QualifiedCatalogObjectId, QualifiedTableName, TableDeclaration,
+    Catalog, CatalogEntryId, CatalogEntryRef, CatalogTableId, QualifiedTableName, TableDeclaration,
 };
 use dashql_core::compiler::{compile_visualization, produces_output, read_executable_text, read_executable_text_with};
 use dashql_core::script::Script;
@@ -215,7 +215,7 @@ struct PlanState {
     /// The execution graph, completed with the lists below when finished
     graph: ExecutionGraphT,
     /// The entity indexes by connection and table object id
-    entities: BTreeMap<(u32, QualifiedCatalogObjectId), u32>,
+    entities: BTreeMap<(u32, CatalogTableId), u32>,
     /// The unresolved reference indexes by connection and name
     unresolved_references: BTreeMap<(u32, Name), u32>,
     /// The interned table entities, in interning order
@@ -280,20 +280,21 @@ impl PlanState {
     }
 
     fn intern_entity(&mut self, connection: u32, table: &TableDeclaration) -> u32 {
-        if let Some(&i) = self.entities.get(&(connection, table.object_id)) {
+        if let Some(&i) = self.entities.get(&(connection, table.table_id)) {
             return i;
         }
         let i = self.entity_list.len() as u32;
-        self.entities.insert((connection, table.object_id), i);
+        self.entities.insert((connection, table.table_id), i);
         let catalog_object_id = ExecutionGraphCatalogObjectIDT {
             object_type: ExecutionGraphEntityType::TABLE,
-            object_id: table.table_id().pack(),
+            object_id: table.table_id.pack(),
             sub_object_id: 0,
             ..Default::default()
         };
         let mut entity = ExecutionGraphEntityT::default();
         entity.catalog_object_id = catalog_object_id;
-        (entity.catalog_database_id, entity.catalog_schema_id) = table.catalog_schema_id.unpack_schema_id();
+        entity.catalog_database_id = table.catalog_schema_id.database;
+        entity.catalog_schema_id = table.catalog_schema_id.schema;
         let (db, schema, name) = resource_name(&table.table_name);
         entity.database_name = opt(Some(db));
         entity.schema_name = opt(Some(schema));
@@ -325,12 +326,12 @@ impl PlanState {
 struct ConnectionState<'a> {
     /// The node of the statement that declares a table, by packed table id
     producers: BTreeMap<u64, u32>,
-    /// The declarations by object id
-    declarations: BTreeMap<QualifiedCatalogObjectId, &'a TableDeclaration>,
+    /// The declarations by table id
+    declarations: BTreeMap<CatalogTableId, &'a TableDeclaration>,
     /// The kinds of the published declarations
-    published_views: BTreeMap<QualifiedCatalogObjectId, bool>,
+    published_views: BTreeMap<CatalogTableId, bool>,
     /// Declarations that are a view in one place and a table in another
-    incompatible_kinds: BTreeSet<QualifiedCatalogObjectId>,
+    incompatible_kinds: BTreeSet<CatalogTableId>,
     /// The views by packed table id
     views: BTreeSet<u64>,
     /// The relations that a planned statement created
@@ -356,8 +357,8 @@ impl<'a> ConnectionState<'a> {
                 && resource_name(&d.table_name) == name
                 && !self.incompatible_kinds.contains(&resolved.catalog_table_id)
         });
-        let owned = self.live_producers.contains(&name)
-            || self.producers.contains_key(&resolved.catalog_table_id.unpack_table_id().pack());
+        let owned =
+            self.live_producers.contains(&name) || self.producers.contains_key(&resolved.catalog_table_id.pack());
         let table = declaration.map(|d| self.live_namespace.get(&name).copied().filter(|_| owned).unwrap_or(d));
         (name, table)
     }
@@ -615,24 +616,24 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
         .collect();
     for (ci, (connection, c)) in request.connections.iter().zip(connections.iter_mut()).enumerate() {
         for (_, entry) in connection.catalog.entries_ranked() {
-            c.views.extend(tables(entry).iter().filter(|t| t.is_view).map(|t| t.table_id().pack()));
+            c.views.extend(tables(entry).iter().filter(|t| t.is_view).map(|t| t.table_id.pack()));
             for table in tables(entry) {
-                c.declarations.insert(table.object_id, table);
-                c.published_views.insert(table.object_id, table.is_view);
+                c.declarations.insert(table.table_id, table);
+                c.published_views.insert(table.table_id, table.is_view);
             }
         }
         for (i, (s, p)) in request.scripts.iter().zip(&prepared).enumerate() {
             let Some(p) = p.as_ref().filter(|_| s.connection as usize == ci) else { continue };
             let analyzed = p.analyzed;
-            c.views.extend(analyzed.entry.table_declarations.iter().filter(|t| t.is_view).map(|t| t.table_id().pack()));
+            c.views.extend(analyzed.entry.table_declarations.iter().filter(|t| t.is_view).map(|t| t.table_id.pack()));
             for table in &analyzed.entry.table_declarations {
-                if c.published_views.get(&table.object_id).is_some_and(|&v| v != table.is_view) {
-                    c.incompatible_kinds.insert(table.object_id);
+                if c.published_views.get(&table.table_id).is_some_and(|&v| v != table.is_view) {
+                    c.incompatible_kinds.insert(table.table_id);
                 }
-                c.declarations.insert(table.object_id, table);
+                c.declarations.insert(table.table_id, table);
                 let node = table.ast_statement_id.and_then(|statement| node_of.get(&(i as u32, statement)));
                 if let Some(&node) = node {
-                    c.producers.insert(table.table_id().pack(), node);
+                    c.producers.insert(table.table_id.pack(), node);
                 }
             }
         }
@@ -904,8 +905,8 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
                     None => barrier!(format!("unresolved relation: {}", relation.table_name.debug_string())),
                     Some(resolved) => {
                         let id = match table {
-                            Some(t) => t.table_id().pack(),
-                            None => resolved.catalog_table_id.unpack_table_id().pack(),
+                            Some(t) => t.table_id.pack(),
+                            None => resolved.catalog_table_id.pack(),
                         };
                         if c.producers.get(&id).is_some_and(|&p| p >= node_id) && !c.live_producers.contains(&name) {
                             barrier!("relation resolves to a later producer in input order");
@@ -1006,7 +1007,7 @@ fn plan_statements(request: &SessionPlanRequest) -> Plan {
                             None => barrier!("unresolved DROP target; conservative access barrier"),
                         }
                         if let Some(t) = table {
-                            if c.views.contains(&t.table_id().pack()) || c.live_views.contains(&name) {
+                            if c.views.contains(&t.table_id.pack()) || c.live_views.contains(&name) {
                                 barrier!("view dependencies are not expanded; conservative access barrier");
                             }
                         }

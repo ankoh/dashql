@@ -1,12 +1,13 @@
 //! The completion snapshots.
 
 use super::{encode_location_text, object_id_text, plain, Map};
-use crate::encode::analyzer::{analyze_script, complete_catalog, encode_script};
+use crate::encode::analyzer::{analyze_script, complete_catalog, encode_script, table_catalog_id};
 use crate::ryml::Node;
 use crate::trim_input;
 use dashql_buffers::analyzer::NameTag;
 use dashql_buffers::completion::CandidateTag;
-use dashql_core::completion::{CandidateInfo, CandidateObjectRef, Completion};
+use dashql_core::catalog::CatalogObjectRef;
+use dashql_core::completion::{CandidateInfo, Completion};
 use dashql_core::cursor::{ScriptCursor, ScriptView};
 use dashql_core::utils::quote_identifier;
 use std::sync::Arc;
@@ -101,28 +102,23 @@ pub fn encode_completion(out: &mut Map, completion: &Completion) {
                     let object = &completion.candidate_objects[co];
                     let mut o = Map::new();
                     let (kind, id) = match object.object {
-                        CandidateObjectRef::Database(id) => ("database", format!("{}", id.unpack_database_id())),
-                        CandidateObjectRef::Schema(id) => {
-                            let (db, schema) = id.unpack_schema_id();
-                            ("schema", format!("{db}.{schema}"))
-                        }
-                        CandidateObjectRef::Table(loc) => {
+                        CatalogObjectRef::Database(id) => ("database", format!("{id}")),
+                        CatalogObjectRef::Schema(id) => ("schema", format!("{}.{}", id.database, id.schema)),
+                        CatalogObjectRef::Table(loc) => {
                             let table = completion.table(loc).expect("table");
-                            let (db, schema) = table.catalog_schema_id.unpack_schema_id();
-                            ("table", format!("{db}.{schema}.{}", object_id_text(table.table_id())))
+                            ("table", table_catalog_id(table.catalog_schema_id, table.table_id))
                         }
-                        CandidateObjectRef::Column(loc) => {
+                        CatalogObjectRef::Column(loc) => {
                             let table = completion.table(loc.table).expect("table");
-                            let (db, schema) = table.catalog_schema_id.unpack_schema_id();
-                            let (table_id, column) =
-                                table.table_columns[loc.column as usize].object_id.unpack_table_column_id();
-                            ("column", format!("{db}.{schema}.{}.{column}", object_id_text(table_id)))
+                            let table_id = table_catalog_id(table.catalog_schema_id, table.table_id);
+                            ("column", format!("{table_id}.{}", table.table_columns[loc.column as usize].column_id))
                         }
-                        CandidateObjectRef::Function(loc) => {
+                        CatalogObjectRef::Function(loc) => {
                             let function = &completion.entry_data(loc.entry).expect("entry").function_declarations
                                 [loc.index as usize];
-                            let (db, schema) = function.catalog_schema_id.unpack_schema_id();
-                            ("function", format!("{db}.{schema}.{}", object_id_text(function.function_id())))
+                            let (schema, id) = (function.catalog_schema_id, function.function_id);
+                            let id = object_id_text(id.origin, id.object);
+                            ("function", format!("{}.{}.{id}", schema.database, schema.schema))
                         }
                     };
                     o.plain("type", kind);

@@ -7,7 +7,7 @@ use crate::trim_input;
 use dashql_buffers::parser::{Node as AstNode, SymbolSpan};
 use dashql_core::analyzer::*;
 use dashql_core::capabilities::Capabilities;
-use dashql_core::catalog::{Catalog, CatalogLayer, ColumnLoc, QualifiedCatalogObjectId, TableDeclaration};
+use dashql_core::catalog::{Catalog, CatalogLayer, CatalogSchemaId, CatalogTableId, ColumnLoc, TableDeclaration};
 use dashql_core::touched_relations::touched_relations_of_statement;
 use dashql_core::visualize::pack_kpi_spec;
 use dashql_parser::parser::context::resolve_text_span;
@@ -49,16 +49,15 @@ impl Encoder<'_> {
 }
 
 /// `db.schema.origin:table`
-fn table_catalog_id(schema: QualifiedCatalogObjectId, table: QualifiedCatalogObjectId) -> String {
-    let (db, schema) = schema.unpack_schema_id();
-    format!("{db}.{schema}.{}", object_id_text(table.unpack_table_id()))
+pub fn table_catalog_id(schema: CatalogSchemaId, table: CatalogTableId) -> String {
+    format!("{}.{}.{}", schema.database, schema.schema, object_id_text(table.origin, table.object))
 }
 
 fn encode_tables(e: &Encoder, tables: &[TableDeclaration]) -> Node {
     let items = tables
         .iter()
         .map(|table| {
-            let id = table_catalog_id(table.catalog_schema_id, table.object_id);
+            let id = table_catalog_id(table.catalog_schema_id, table.table_id);
             let mut m = Map::new();
             m.quoted("catalog-id", &id);
             m.plain("name", &table.table_name.table_name.text);
@@ -68,7 +67,7 @@ fn encode_tables(e: &Encoder, tables: &[TableDeclaration]) -> Node {
                 .iter()
                 .map(|column| {
                     let mut c = Map::new();
-                    c.quoted("catalog-id", &format!("{id}.{}", column.column_id()));
+                    c.quoted("catalog-id", &format!("{id}.{}", column.column_id));
                     let name = &column.column_name.text;
                     c.plain("name", if name.is_empty() { "?" } else { name });
                     if let Some(node_id) = column.ast_node_id {
@@ -187,7 +186,7 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
                             m.plain("type", "name/unresolved");
                         }
                         Some(resolved) => {
-                            let table_id = resolved.catalog_table_id.unpack_table_id();
+                            let table_id = resolved.catalog_table_id;
                             let internal = table_id.origin == entry_id;
                             m.plain("type", if internal { "name/internal" } else { "name/catalog" });
                             m.quoted(
@@ -221,7 +220,7 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
                     e.statement_id(&mut m, statement);
                 }
                 let target = &script.table_references[insert.target as usize];
-                m.int("target-ref", target.table_reference_id.object as i64);
+                m.int("target-ref", target.table_reference_id as i64);
                 if let Some(source) = insert.source_ast_node_id {
                     e.location(&mut m, source, "source");
                 }
@@ -278,14 +277,10 @@ pub fn encode_script(script: &AnalyzedScript, scope_catalog: Option<&Catalog>) -
                                     }
                                 }
                                 Some(ids) => {
-                                    let (db, schema) = ids.catalog_schema_id.unpack_schema_id();
-                                    let (table_id, column) = ids.catalog_table_column_id.unpack_table_column_id();
-                                    let internal = table_id.origin == entry_id;
+                                    let internal = ids.catalog_table_id.origin == entry_id;
                                     m.plain("type", if internal { "colref/internal" } else { "colref/catalog" });
-                                    m.quoted(
-                                        "catalog",
-                                        &format!("{db}.{schema}.{}.{column}", object_id_text(table_id)),
-                                    );
+                                    let table_id = table_catalog_id(ids.catalog_schema_id, ids.catalog_table_id);
+                                    m.quoted("catalog", &format!("{table_id}.{}", ids.column_id));
                                 }
                             }
                             // The FROM item that the column ref reads, none for an output column of the own scope
@@ -431,7 +426,7 @@ fn column_catalog_id(e: &Encoder, catalog: &Catalog, loc: ColumnLoc) -> String {
         catalog.table(loc.table)
     };
     match table {
-        Some(table) => format!("{}.{}", table_catalog_id(table.catalog_schema_id, table.object_id), loc.column),
+        Some(table) => format!("{}.{}", table_catalog_id(table.catalog_schema_id, table.table_id), loc.column),
         None => "?".into(),
     }
 }

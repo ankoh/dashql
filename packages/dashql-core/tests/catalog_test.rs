@@ -3,10 +3,7 @@
 use dashql_buffers::status::StatusCode;
 use dashql_core::analyzer::ColumnResolution;
 use dashql_core::capabilities::Capabilities;
-use dashql_core::catalog::{
-    Catalog, CatalogEntryId, CatalogLayer, CatalogObjectType, EntryIdSource, ExternalObjectId,
-    QualifiedCatalogObjectId, INITIAL_ENTRY_ID,
-};
+use dashql_core::catalog::{Catalog, CatalogEntryId, CatalogLayer, CatalogTableId, EntryIdSource, INITIAL_ENTRY_ID};
 use dashql_core::script::Script;
 
 fn analyze(catalog: &Catalog, text: &str) -> Script {
@@ -307,30 +304,10 @@ fn entries_resolve_tables_by_name() {
 }
 
 #[test]
-fn external_object_ids_pack_and_unpack() {
-    let id = ExternalObjectId::new(7, 9);
-    assert!(!id.is_null());
-    assert_eq!(ExternalObjectId::unpack(id.pack()), id);
-    let default = ExternalObjectId::default();
-    assert!(default.is_null());
-    assert_eq!((default.origin, default.object), (u32::MAX, u32::MAX));
-
-    let table = QualifiedCatalogObjectId::table(id);
-    assert_eq!(table.object_type(), CatalogObjectType::TableDeclaration);
-    assert_eq!(table.unpack_table_id(), id);
-    let column = QualifiedCatalogObjectId::table_column(id, 3);
-    assert_eq!(column.object_type(), CatalogObjectType::ColumnDeclaration);
-    assert_eq!(column.unpack_table_column_id(), (id, 3));
-    let function = QualifiedCatalogObjectId::function(id);
-    assert_eq!(function.object_type(), CatalogObjectType::FunctionDeclaration);
-    assert_eq!(function.unpack_function_id(), id);
-    let database = QualifiedCatalogObjectId::database(256);
-    assert_eq!(database.object_type(), CatalogObjectType::DatabaseReference);
-    assert_eq!(database.unpack_database_id(), 256);
-    let schema = QualifiedCatalogObjectId::schema(256, 65536);
-    assert_eq!(schema.object_type(), CatalogObjectType::SchemaReference);
-    assert_eq!(schema.unpack_schema_id(), (256, 65536));
-    assert_eq!(QualifiedCatalogObjectId::deferred().object_type(), CatalogObjectType::Deferred);
+fn table_ids_pack_and_unpack() {
+    let id = CatalogTableId::new(7, 9);
+    assert_eq!(id.pack(), (7 << 32) | 9);
+    assert_eq!(CatalogTableId::unpack(id.pack()), id);
 }
 
 #[test]
@@ -342,7 +319,7 @@ fn database_and_schema_ids_are_reserved_once() {
     let schema = catalog.reserve_schema_id("db", "main", first);
     assert_eq!(catalog.reserve_schema_id("db", "main", first), schema);
     assert_ne!(catalog.reserve_schema_id("db", "second", first), schema);
-    assert_eq!(schema.unpack_schema_id().0, first.unpack_database_id());
+    assert_eq!(schema.database, first);
     let entry_a = catalog.allocate_entry_id();
     assert_eq!(catalog.allocate_entry_id(), entry_a + 1);
 }
@@ -520,9 +497,9 @@ fn declared_ids(script: &Script) -> Vec<(String, u32, Vec<(String, u32)>)> {
         .iter()
         .map(|t| {
             let mut columns: Vec<_> =
-                t.table_columns.iter().map(|c| (c.column_name.text().to_string(), c.column_id())).collect();
+                t.table_columns.iter().map(|c| (c.column_name.text().to_string(), c.column_id)).collect();
             columns.sort();
-            (t.table_name.table_name.text().to_string(), t.table_id().object, columns)
+            (t.table_name.table_name.text().to_string(), t.table_id.object, columns)
         })
         .collect();
     tables.sort();
@@ -535,7 +512,7 @@ fn declarations_keep_their_ids_when_the_script_moves_them() {
     let mut script = analyze(&catalog, "create table b (y integer); create function f(x integer) returns integer;");
     catalog.load_script(script.analyzed.clone().unwrap(), CatalogLayer::SESSION).unwrap();
     assert_eq!(declared_ids(&script), vec![("b".into(), 0, vec![("y".into(), 0)])]);
-    let b = script.analyzed.as_ref().unwrap().entry.table_declarations[0].object_id;
+    let b = script.analyzed.as_ref().unwrap().entry.table_declarations[0].table_id;
 
     // A table and a column declared in front of the earlier ones get new ids, the earlier ones keep theirs
     script.replace_text(
@@ -547,8 +524,8 @@ fn declarations_keep_their_ids_when_the_script_moves_them() {
         vec![("a".into(), 1, vec![("x".into(), 0)]), ("b".into(), 0, vec![("x".into(), 1), ("y".into(), 0)])]
     );
     let entry = &script.analyzed.as_ref().unwrap().entry;
-    assert_eq!(entry.table_declarations[1].object_id, b);
-    let functions: Vec<_> = entry.function_declarations.iter().map(|f| f.function_id().object).collect();
+    assert_eq!(entry.table_declarations[1].table_id, b);
+    let functions: Vec<_> = entry.function_declarations.iter().map(|f| f.function_id.object).collect();
     assert_eq!(functions, vec![1, 0]);
 
     // References resolve to the same ids
@@ -570,9 +547,9 @@ fn repeated_names_get_ids_by_occurrence() {
     let catalog = Catalog::new();
     let script = analyze(&catalog, "create table t (a integer); drop table t; create table t (a integer, a text);");
     let entry = &script.analyzed.as_ref().unwrap().entry;
-    let tables: Vec<_> = entry.table_declarations.iter().map(|t| t.table_id().object).collect();
+    let tables: Vec<_> = entry.table_declarations.iter().map(|t| t.table_id.object).collect();
     assert_eq!(tables, vec![0, 1]);
-    let columns: Vec<_> = entry.table_declarations[1].table_columns.iter().map(|c| c.column_id()).collect();
+    let columns: Vec<_> = entry.table_declarations[1].table_columns.iter().map(|c| c.column_id).collect();
     assert_eq!(columns, vec![0, 1]);
 }
 

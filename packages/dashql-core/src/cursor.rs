@@ -351,10 +351,8 @@ impl<'a> ScriptCursor<'a> {
                             let alias_ts = resolve_text_span(&scanned.text, &scanned.symbols, *alias_loc);
                             at_alias = self.text_offset >= alias_ts.offset as usize;
                         }
-                        self.context = CursorContext::TableRef {
-                            table_reference_id: table_ref.table_reference_id.object,
-                            at_alias,
-                        };
+                        self.context =
+                            CursorContext::TableRef { table_reference_id: table_ref.table_reference_id, at_alias };
                     }
                 }
                 _ => {}

@@ -66,46 +66,17 @@ impl CatalogEntryRef {
     }
 }
 
-/// A database declared by the catalog
-#[derive(Clone, Debug)]
-pub struct DatabaseDeclaration {
-    /// The qualified object id of the database
-    pub object_id: QualifiedCatalogObjectId,
-    /// The database name
-    pub database_name: Arc<str>,
-}
-
-/// A schema declared by the catalog
-#[derive(Clone, Debug)]
-pub struct SchemaDeclaration {
-    /// The qualified object id, packs the database and schema ids
-    pub object_id: QualifiedCatalogObjectId,
-    /// The database name
-    pub database_name: Arc<str>,
-    /// The schema name
-    pub schema_name: Arc<str>,
-}
-
-/// A catalog entry that populates a schema
-#[derive(Clone, Copy, Debug)]
-pub struct SchemaEntryInfo {
-    /// The catalog entry
-    pub catalog_entry_id: CatalogEntryId,
-    /// The qualified object id of the schema
-    pub catalog_schema_id: QualifiedCatalogObjectId,
-}
-
 /// Canonical ids, reserved during analysis and never reused
 #[derive(Debug)]
 struct IdReservations {
     /// The reserved database ids by database name
     database_ids_by_name: HashMap<String, CatalogDatabaseId>,
     /// The reserved schema ids by (database, schema)
-    schema_ids_by_name: HashMap<(String, String), QualifiedCatalogObjectId>,
+    schema_ids_by_name: HashMap<(String, String), CatalogSchemaId>,
     /// The next database id to reserve
     next_database_id: CatalogDatabaseId,
-    /// The next schema id to reserve
-    next_schema_id: CatalogSchemaId,
+    /// The number of the next schema to reserve
+    next_schema_id: u32,
     /// The reserved table and function ids of the entries, by (entry, kind, qualified name, occurrence)
     object_ids: HashMap<(CatalogEntryId, ObjectKind, QualifiedKey, u32), u32>,
     /// The next table and function id to reserve in an entry
@@ -212,13 +183,13 @@ pub struct CatalogSnapshot {
     /// The entries ordered by (layer, id)
     entries_ranked: BTreeSet<(CatalogLayer, CatalogEntryId)>,
     /// The entries by (database, schema, layer, id)
-    entries_by_qualified_schema: BTreeMap<QualifiedSchemaEntryKey, SchemaEntryInfo>,
+    entries_by_qualified_schema: BTreeSet<QualifiedSchemaEntryKey>,
     /// The entries by (schema, layer, id)
-    entries_by_schema: BTreeMap<(Arc<str>, CatalogLayer, CatalogEntryId), SchemaEntryInfo>,
-    /// The databases referenced by entries
-    databases: BTreeMap<Arc<str>, Arc<DatabaseDeclaration>>,
-    /// The schemas referenced by entries
-    schemas: BTreeMap<(Arc<str>, Arc<str>), Arc<SchemaDeclaration>>,
+    entries_by_schema: BTreeSet<(Arc<str>, CatalogLayer, CatalogEntryId)>,
+    /// The databases referenced by entries, by name
+    databases: BTreeMap<Arc<str>, CatalogDatabaseId>,
+    /// The schemas referenced by entries, by (database, schema)
+    schemas: BTreeMap<(Arc<str>, Arc<str>), CatalogSchemaId>,
     /// The relations that the connection reported as gone, their declarations in scripts are hidden until the
     /// connection has them again. An empty part of a name matches any database or schema.
     absent_relations: Vec<QualifiedKey>,
@@ -273,8 +244,8 @@ impl Catalog {
                 version: 1,
                 entries: HashMap::default(),
                 entries_ranked: BTreeSet::new(),
-                entries_by_qualified_schema: BTreeMap::new(),
-                entries_by_schema: BTreeMap::new(),
+                entries_by_qualified_schema: BTreeSet::new(),
+                entries_by_schema: BTreeSet::new(),
                 databases: BTreeMap::new(),
                 schemas: BTreeMap::new(),
                 absent_relations: Vec::new(),
@@ -366,21 +337,23 @@ impl CatalogSnapshot {
         self.entries_ranked.iter().filter_map(|(layer, id)| Some((*layer, self.entry(*id)?)))
     }
 
-    pub fn databases(&self) -> &BTreeMap<Arc<str>, Arc<DatabaseDeclaration>> {
+    /// The databases by name
+    pub fn databases(&self) -> &BTreeMap<Arc<str>, CatalogDatabaseId> {
         &self.databases
     }
 
-    pub fn schemas(&self) -> &BTreeMap<(Arc<str>, Arc<str>), Arc<SchemaDeclaration>> {
+    /// The schemas by (database, schema)
+    pub fn schemas(&self) -> &BTreeMap<(Arc<str>, Arc<str>), CatalogSchemaId> {
         &self.schemas
     }
 
     /// The entries by (database, schema, layer, id)
-    pub fn entries_by_qualified_schema(&self) -> &BTreeMap<QualifiedSchemaEntryKey, SchemaEntryInfo> {
+    pub fn entries_by_qualified_schema(&self) -> &BTreeSet<QualifiedSchemaEntryKey> {
         &self.entries_by_qualified_schema
     }
 
     /// The entries by (schema, layer, id)
-    pub fn entries_by_schema(&self) -> &BTreeMap<(Arc<str>, CatalogLayer, CatalogEntryId), SchemaEntryInfo> {
+    pub fn entries_by_schema(&self) -> &BTreeSet<(Arc<str>, CatalogLayer, CatalogEntryId)> {
         &self.entries_by_schema
     }
 }
@@ -397,15 +370,15 @@ impl Catalog {
     }
 
     /// Reserve the canonical id of a database
-    pub fn reserve_database_id(&self, database: &str) -> QualifiedCatalogObjectId {
+    pub fn reserve_database_id(&self, database: &str) -> CatalogDatabaseId {
         let mut ids = self.ids.borrow_mut();
         if let Some(&id) = ids.database_ids_by_name.get(database) {
-            return QualifiedCatalogObjectId::database(id);
+            return id;
         }
         let id = ids.next_database_id;
         ids.next_database_id += 1;
         ids.database_ids_by_name.insert(database.to_string(), id);
-        QualifiedCatalogObjectId::database(id)
+        id
     }
 
     /// Reserve the id of a table of an entry.
@@ -424,7 +397,10 @@ impl Catalog {
         name: &QualifiedKey,
         occurrence: u32,
     ) -> CatalogFunctionId {
-        CatalogFunctionId::new(entry, self.ids.borrow_mut().object_id(entry, ObjectKind::Function, name, occurrence))
+        CatalogFunctionId {
+            origin: entry,
+            object: self.ids.borrow_mut().object_id(entry, ObjectKind::Function, name, occurrence),
+        }
     }
 
     /// Reserve the id of a column of a table, keyed by the column name and its occurrence among the
@@ -443,20 +419,14 @@ impl Catalog {
     }
 
     /// Reserve the canonical id of a schema
-    pub fn reserve_schema_id(
-        &self,
-        database: &str,
-        schema: &str,
-        db_id: QualifiedCatalogObjectId,
-    ) -> QualifiedCatalogObjectId {
+    pub fn reserve_schema_id(&self, database: &str, schema: &str, database_id: CatalogDatabaseId) -> CatalogSchemaId {
         let mut ids = self.ids.borrow_mut();
         let key = (database.to_string(), schema.to_string());
         if let Some(&id) = ids.schema_ids_by_name.get(&key) {
             return id;
         }
-        let schema_id = ids.next_schema_id;
+        let id = CatalogSchemaId { database: database_id, schema: ids.next_schema_id };
         ids.next_schema_id += 1;
-        let id = QualifiedCatalogObjectId::schema(db_id.unpack_database_id(), schema_id);
         ids.schema_ids_by_name.insert(key, id);
         id
     }
@@ -465,17 +435,15 @@ impl Catalog {
         let ids = self.ids.borrow();
         let out_of_sync = || Error::status(StatusCode::CATALOG_ID_OUT_OF_SYNC);
         for (name, &i) in &entry.databases_by_name {
-            let object_id = entry.database_references.get(i).ok_or_else(out_of_sync)?.object_id;
-            match ids.database_ids_by_name.get(&**name) {
-                Some(&id) if object_id == QualifiedCatalogObjectId::database(id) => {}
-                _ => return Err(Error::status(StatusCode::CATALOG_ID_OUT_OF_SYNC)),
+            let database = entry.database_references.get(i).ok_or_else(out_of_sync)?;
+            if ids.database_ids_by_name.get(&**name) != Some(&database.database_id) {
+                return Err(out_of_sync());
             }
         }
         for ((db, schema), &i) in &entry.schemas_by_qualified_name {
-            let object_id = entry.schema_references.get(i).ok_or_else(out_of_sync)?.object_id;
-            match ids.schema_ids_by_name.get(&(db.to_string(), schema.to_string())) {
-                Some(&id) if id == object_id => {}
-                _ => return Err(Error::status(StatusCode::CATALOG_ID_OUT_OF_SYNC)),
+            let reference = entry.schema_references.get(i).ok_or_else(out_of_sync)?;
+            if ids.schema_ids_by_name.get(&(db.to_string(), schema.to_string())) != Some(&reference.schema_id) {
+                return Err(out_of_sync());
             }
         }
         Ok(())
@@ -534,10 +502,10 @@ impl Catalog {
     /// Build all indexes before committing
     fn publish_entries(&mut self, entries: HashMap<CatalogEntryId, (CatalogEntryRef, CatalogLayer)>) -> Result<()> {
         let mut entries_ranked = BTreeSet::new();
-        let mut entries_by_qualified_schema = BTreeMap::new();
-        let mut entries_by_schema = BTreeMap::new();
-        let mut databases: BTreeMap<Arc<str>, Arc<DatabaseDeclaration>> = BTreeMap::new();
-        let mut schemas: BTreeMap<(Arc<str>, Arc<str>), Arc<SchemaDeclaration>> = BTreeMap::new();
+        let mut entries_by_qualified_schema = BTreeSet::new();
+        let mut entries_by_schema = BTreeSet::new();
+        let mut databases: BTreeMap<Arc<str>, CatalogDatabaseId> = BTreeMap::new();
+        let mut schemas: BTreeMap<(Arc<str>, Arc<str>), CatalogSchemaId> = BTreeMap::new();
 
         for (entry, layer) in entries.values() {
             let layer = *layer;
@@ -546,46 +514,19 @@ impl Catalog {
             entries_ranked.insert((layer, entry_id));
             let out_of_sync = || Error::status(StatusCode::CATALOG_ID_OUT_OF_SYNC);
             for (name, &i) in &data.databases_by_name {
-                let db = data.database_references.get(i).ok_or_else(out_of_sync)?;
-                if let Some(existing) = databases.get(name) {
-                    if existing.object_id != db.object_id {
-                        return Err(Error::status(StatusCode::CATALOG_ID_OUT_OF_SYNC));
-                    }
-                    continue;
+                let id = data.database_references.get(i).ok_or_else(out_of_sync)?.database_id;
+                if *databases.entry(name.clone()).or_insert(id) != id {
+                    return Err(out_of_sync());
                 }
-                databases.insert(
-                    db.database_name.clone(),
-                    Arc::new(DatabaseDeclaration { object_id: db.object_id, database_name: db.database_name.clone() }),
-                );
             }
             for ((db_name, schema_name), &i) in &data.schemas_by_qualified_name {
-                let schema = data.schema_references.get(i).ok_or_else(out_of_sync)?;
-                let key = (db_name.clone(), schema_name.clone());
-                if let Some(existing) = schemas.get(&key) {
-                    if existing.object_id != schema.object_id {
-                        return Err(Error::status(StatusCode::CATALOG_ID_OUT_OF_SYNC));
-                    }
-                    continue;
+                let id = data.schema_references.get(i).ok_or_else(out_of_sync)?.schema_id;
+                let known = *schemas.entry((db_name.clone(), schema_name.clone())).or_insert(id);
+                if known != id || !databases.contains_key(db_name) {
+                    return Err(out_of_sync());
                 }
-                if !databases.contains_key(db_name) {
-                    return Err(Error::status(StatusCode::CATALOG_ID_OUT_OF_SYNC));
-                }
-                schemas.insert(
-                    key,
-                    Arc::new(SchemaDeclaration {
-                        object_id: schema.object_id,
-                        database_name: db_name.clone(),
-                        schema_name: schema.schema_name.clone(),
-                    }),
-                );
-            }
-            for ((db_name, schema_name), &i) in &data.schemas_by_qualified_name {
-                let info = SchemaEntryInfo {
-                    catalog_entry_id: entry_id,
-                    catalog_schema_id: data.schema_references.get(i).ok_or_else(out_of_sync)?.object_id,
-                };
-                entries_by_qualified_schema.insert((db_name.clone(), schema_name.clone(), layer, entry_id), info);
-                entries_by_schema.insert((schema_name.clone(), layer, entry_id), info);
+                entries_by_qualified_schema.insert((db_name.clone(), schema_name.clone(), layer, entry_id));
+                entries_by_schema.insert((schema_name.clone(), layer, entry_id));
             }
         }
         self.entries = entries;
@@ -763,8 +704,8 @@ impl CatalogSnapshot {
         }
         /// A schema of the flattened catalog
         struct SchemaNode {
-            /// The schema id
-            schema_id: CatalogSchemaId,
+            /// The number of the schema
+            schema_id: u32,
             /// The index of the schema name in the name dictionary
             name_id: usize,
             /// The table node indexes by table name
@@ -795,35 +736,39 @@ impl CatalogSnapshot {
         // (column id, name id)
         let mut column_nodes: Vec<(u32, usize)> = Vec::new();
         let mut root: BTreeMap<Arc<str>, usize> = BTreeMap::new();
-        let mut database_node_map: HashMap<QualifiedCatalogObjectId, usize> = HashMap::default();
-        let mut schema_node_map: HashMap<QualifiedCatalogObjectId, usize> = HashMap::default();
+        let mut database_node_map: HashMap<CatalogDatabaseId, usize> = HashMap::default();
+        let mut schema_node_map: HashMap<CatalogSchemaId, usize> = HashMap::default();
 
         // Visit entries in resolution order, the name dictionary must not depend on the hash implementation
         for (_, entry) in self.entries_ranked() {
             let data = entry.data();
             for db_ref in &data.database_references {
-                if database_node_map.contains_key(&db_ref.object_id) {
+                if database_node_map.contains_key(&db_ref.database_id) {
                     continue;
                 }
                 let name_id = add_name(&db_ref.database_name);
                 database_nodes.push(DatabaseNode {
-                    database_id: db_ref.database_id(),
+                    database_id: db_ref.database_id,
                     name_id,
                     children: BTreeMap::new(),
                 });
-                database_node_map.insert(db_ref.object_id, database_nodes.len() - 1);
+                database_node_map.insert(db_ref.database_id, database_nodes.len() - 1);
                 root.entry(db_ref.database_name.clone()).or_insert(database_nodes.len() - 1);
             }
             for schema_ref in data.schemas_by_qualified_name.values().filter_map(|&i| data.schema_references.get(i)) {
-                if schema_node_map.contains_key(&schema_ref.object_id) {
+                if schema_node_map.contains_key(&schema_ref.schema_id) {
                     continue;
                 }
                 let name_id = add_name(&schema_ref.schema_name);
-                schema_nodes.push(SchemaNode { schema_id: schema_ref.schema_id(), name_id, children: BTreeMap::new() });
+                schema_nodes.push(SchemaNode {
+                    schema_id: schema_ref.schema_id.schema,
+                    name_id,
+                    children: BTreeMap::new(),
+                });
                 let schema_node = schema_nodes.len() - 1;
-                schema_node_map.insert(schema_ref.object_id, schema_node);
+                schema_node_map.insert(schema_ref.schema_id, schema_node);
                 // The databases of the entry are added before its schemas
-                let db_node = database_node_map.get(&QualifiedCatalogObjectId::database(schema_ref.database_id()));
+                let db_node = database_node_map.get(&schema_ref.schema_id.database);
                 if let Some(db) = db_node.and_then(|&n| database_nodes.get_mut(n)) {
                     db.children.entry(schema_ref.schema_name.clone()).or_insert(schema_node);
                 }
@@ -847,11 +792,11 @@ impl CatalogSnapshot {
                 let columns_begin = column_nodes.len();
                 for column in &table.table_columns {
                     let name_id = add_name(&column.column_name.text);
-                    column_nodes.push((column.column_id(), name_id));
+                    column_nodes.push((column.column_id, name_id));
                 }
                 let name_id = add_name(table_name);
                 table_nodes.push(TableNode {
-                    table_id: table.table_id(),
+                    table_id: table.table_id,
                     name_id,
                     columns_begin,
                     column_count: table.table_columns.len(),
@@ -930,11 +875,7 @@ impl CatalogSnapshot {
 
     /// Is an object of a name index part of a relation that is gone?
     pub fn is_absent_object(&self, object: CatalogObjectRef) -> bool {
-        match object {
-            CatalogObjectRef::Table(table) => self.is_absent_table(table),
-            CatalogObjectRef::Column(column) => self.is_absent_table(column.table),
-            _ => false,
-        }
+        object.table().is_some_and(|table| self.is_absent_table(table))
     }
 
     /// Resolve a table across all entries except `ignore_entry`. The matches of the first layer that has one are
@@ -963,7 +904,7 @@ impl CatalogSnapshot {
     }
 
     /// A function by location
-    pub fn function(&self, loc: ObjectLoc) -> Option<&FunctionDeclaration> {
+    pub fn function(&self, loc: FunctionLoc) -> Option<&FunctionDeclaration> {
         self.entry(loc.entry)?.data().function_declarations.get(loc.index as usize)
     }
 
@@ -974,7 +915,7 @@ impl CatalogSnapshot {
         &self,
         name: &QualifiedFunctionName,
         ignore_entry: CatalogEntryId,
-        out: &mut Vec<ObjectLoc>,
+        out: &mut Vec<FunctionLoc>,
     ) {
         for (_, entry_id) in &self.entries_ranked {
             if *entry_id == ignore_entry {
@@ -1005,7 +946,7 @@ impl CatalogSnapshot {
         // A name with a database is exact. Any other name reads the same in every layer: `t` of a script
         // has no qualification and would hit itself directly, ahead of the `db.schema.t` of the connection.
         if !name.database_name.text.is_empty() {
-            for ((_, _, _, candidate), _) in self.entries_by_qualified_schema.range(lower..=upper) {
+            for (_, _, _, candidate) in self.entries_by_qualified_schema.range(lower..=upper) {
                 if *candidate == ignore_entry {
                     continue;
                 }
@@ -1025,7 +966,7 @@ impl CatalogSnapshot {
             // Table and schema name: search the entries that populate the schema in any database
             let lower = (schema.clone(), MIN_LAYER, 0);
             let upper = (schema.clone(), MAX_LAYER, CatalogEntryId::MAX);
-            for ((schema_name, _, candidate), _) in self.entries_by_schema.range(lower..=upper) {
+            for (schema_name, _, candidate) in self.entries_by_schema.range(lower..=upper) {
                 if *candidate == ignore_entry {
                     continue;
                 }

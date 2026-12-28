@@ -178,11 +178,6 @@ impl<'a> AnalysisState<'a> {
         Name { entry: self.entry_id, id, text: self.name_texts.get(id as usize).cloned().unwrap_or_default() }
     }
 
-    /// The location of an object of this script
-    pub fn loc(&self, index: usize) -> ObjectLoc {
-        ObjectLoc { entry: self.entry_id, index: index as u32 }
-    }
-
     /// The empty name
     pub fn empty_name(&self) -> Name {
         self.name(self.out.empty_name)
@@ -361,7 +356,7 @@ impl<'a> AnalysisState<'a> {
     }
 
     /// Resolve a function: the declarations of the script first, then the catalog in resolution order
-    pub fn resolve_function(&self, name: &QualifiedFunctionName) -> Vec<ObjectLoc> {
+    pub fn resolve_function(&self, name: &QualifiedFunctionName) -> Vec<FunctionLoc> {
         let mut out = Vec::new();
         self.out.entry.resolve_function(name, &mut out);
         if out.is_empty() {
@@ -371,7 +366,7 @@ impl<'a> AnalysisState<'a> {
     }
 
     /// A function of this script or of the catalog
-    pub fn function(&self, loc: ObjectLoc) -> Option<&FunctionDeclaration> {
+    pub fn function(&self, loc: FunctionLoc) -> Option<&FunctionDeclaration> {
         if loc.entry == self.entry_id {
             self.out.entry.function_declarations.get(loc.index as usize)
         } else {

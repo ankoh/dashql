@@ -49,14 +49,13 @@ the wasm boundary, and the way the app drives them.
 | Catalog id | `u64` | process | `NEXT_CATALOG_ID` on `Catalog::new` / `with_entry_ids`, carried by every snapshot. `load_scripts` rejects analyses of another catalog's snapshot (`CATALOG_MISMATCH`). |
 | Catalog entry id | `CatalogEntryId = u32` | an `EntryIdSource` | `Catalog::allocate_entry_id`, from `INITIAL_ENTRY_ID = 1`. Catalogs that share a source never hand out the same id. The wasm module shares one source across all its catalogs (`ENTRY_IDS` in `dashql-core-bindings`). |
 | Database id | `u32` | catalog | Reserved by name on first use, from `INITIAL_DATABASE_ID = 256`. Never reused. |
-| Schema id | `u32` | catalog | Reserved by (database, schema) on first use, from `INITIAL_SCHEMA_ID = 65536`. Never reused. |
-| Table / function id | `ExternalObjectId { origin, object }` | entry | `origin` is the declaring entry. `object` is reserved by (entry, qualified name, occurrence of the name in the entry), see below. |
+| Schema id | `CatalogSchemaId { database, schema }` | catalog | `schema` is reserved by (database, schema) on first use, from `INITIAL_SCHEMA_ID = 65536`. Never reused. |
+| Table / function id | `CatalogTableId` / `CatalogFunctionId` `{ origin, object }` | entry | `origin` is the declaring entry. `object` is reserved by (entry, qualified name, occurrence of the name in the entry), see below. |
 | Column id | (table id, column id) | table | Reserved by (table, column name, occurrence of the name in the table). |
 | Name id | `NameId = u32` | entry | Index in the name registry of the declaring script or descriptor. |
 
-`QualifiedCatalogObjectId` (`catalog/ids.rs`) packs any of these into (type, u64, u32): database,
-schema (database id, schema id), table (packed `ExternalObjectId`), column (packed table id, column
-id), function. These are the ids the boundary exposes (semantic spans, cursor context, completion
+`CatalogObjectId` (`catalog/ids.rs`) is the id of any of these objects, completion finds its candidates by it. The
+boundary exposes the ids as numbers, a table id packed into a `u64` (semantic spans, cursor context, completion
 candidates, flat catalog).
 
 **Stable ids.** Table, function and column ids are keyed by name, not by position:
@@ -158,10 +157,10 @@ pub struct CatalogSnapshot {
     version: CatalogVersion,
     entries: HashMap<CatalogEntryId, (CatalogEntryRef, CatalogLayer)>,   // scripts and descriptor pools
     entries_ranked: BTreeSet<(CatalogLayer, CatalogEntryId)>,
-    entries_by_qualified_schema: BTreeMap<(db, schema, CatalogLayer, CatalogEntryId), SchemaEntryInfo>,
-    entries_by_schema: BTreeMap<(schema, CatalogLayer, CatalogEntryId), SchemaEntryInfo>,
-    databases: BTreeMap<db, Arc<DatabaseDeclaration>>,
-    schemas: BTreeMap<(db, schema), Arc<SchemaDeclaration>>,
+    entries_by_qualified_schema: BTreeSet<(db, schema, CatalogLayer, CatalogEntryId)>,
+    entries_by_schema: BTreeSet<(schema, CatalogLayer, CatalogEntryId)>,
+    databases: BTreeMap<db, CatalogDatabaseId>,
+    schemas: BTreeMap<(db, schema), CatalogSchemaId>,
     absent_relations: Vec<QualifiedKey>,   // reported as gone by the connection
     capabilities: Capabilities,            // the extensions of SQL that the scripts may use
 }

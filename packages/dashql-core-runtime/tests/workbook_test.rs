@@ -1287,10 +1287,7 @@ fn the_workbooks_on_a_connection_share_its_catalog() {
             .iter()
             .filter_map(|reference| reference.inner.as_ref())
             .filter_map(|relation| {
-                Some((
-                    relation.resolved_table.as_ref()?.catalog_table_id.unpack_table_id().origin,
-                    relation.resolved_alternatives.len(),
-                ))
+                Some((relation.resolved_table.as_ref()?.catalog_table_id.origin, relation.resolved_alternatives.len()))
             })
             .collect()
     };

@@ -88,8 +88,11 @@ struct ResolvedTableIds {
 /// The ids of the table a reference resolved to
 fn resolved_table_ids(reference: &TableReference) -> Option<ResolvedTableIds> {
     let resolved = reference.inner.as_ref()?.resolved_table.as_ref()?;
-    let (database_id, schema_id) = resolved.catalog_schema_id.unpack_schema_id();
-    Some(ResolvedTableIds { database_id, schema_id, table_id: resolved.catalog_table_id.unpack_table_id().pack() })
+    Some(ResolvedTableIds {
+        database_id: resolved.catalog_schema_id.database,
+        schema_id: resolved.catalog_schema_id.schema,
+        table_id: resolved.catalog_table_id.pack(),
+    })
 }
 
 /// The ids of the table and column of a resolved column reference
@@ -98,9 +101,12 @@ fn resolved_column_ids(expression: &crate::analyzer::Expression) -> Option<(Reso
         return None;
     };
     let resolved = column.resolved_ids?;
-    let (database_id, schema_id) = resolved.catalog_schema_id.unpack_schema_id();
-    let (table_id, column_id) = resolved.catalog_table_column_id.unpack_table_column_id();
-    Some((ResolvedTableIds { database_id, schema_id, table_id: table_id.pack() }, column_id))
+    let table = ResolvedTableIds {
+        database_id: resolved.catalog_schema_id.database,
+        schema_id: resolved.catalog_schema_id.schema,
+        table_id: resolved.catalog_table_id.pack(),
+    };
+    Some((table, resolved.column_id))
 }
 
 /// The entry that declares a resolved table, and the text of the declaration in the script of that

@@ -177,23 +177,20 @@ impl DescriptorEntry {
             };
             Name { entry: out.entry.catalog_entry_id, id, text }
         };
-        let register_schema = |out: &mut DescriptorEntry, database: &Name, schema: &Name| -> QualifiedCatalogObjectId {
+        let register_schema = |out: &mut DescriptorEntry, database: &Name, schema: &Name| -> CatalogSchemaId {
             let entry = Arc::make_mut(&mut out.entry);
             // The maps by name index the references of the entry
             let db_id =
                 match entry.databases_by_name.get(&database.text).and_then(|&i| entry.database_references.get(i)) {
-                    Some(db) => db.object_id,
+                    Some(db) => db.database_id,
                     None => {
                         let db_id = catalog.reserve_database_id(&database.text);
                         entry
                             .database_references
-                            .push(DatabaseReference { object_id: db_id, database_name: database.text.clone() });
+                            .push(DatabaseReference { database_id: db_id, database_name: database.text.clone() });
                         let index = entry.database_references.len() - 1;
                         entry.databases_by_name.insert(database.text.clone(), index);
-                        out.name_objects.push((
-                            database.id,
-                            CatalogObjectRef::Database(ObjectLoc { entry: id, index: index as u32 }),
-                        ));
+                        out.name_objects.push((database.id, CatalogObjectRef::Database(db_id)));
                         db_id
                     }
                 };
@@ -201,17 +198,17 @@ impl DescriptorEntry {
             if let Some(schema) =
                 entry.schemas_by_qualified_name.get(&key).and_then(|&i| entry.schema_references.get(i))
             {
-                return schema.object_id;
+                return schema.schema_id;
             }
             let schema_id = catalog.reserve_schema_id(&database.text, &schema.text, db_id);
             entry.schema_references.push(SchemaReference {
-                object_id: schema_id,
+                schema_id,
                 database_name: database.text.clone(),
                 schema_name: schema.text.clone(),
             });
             let index = entry.schema_references.len() - 1;
             entry.schemas_by_qualified_name.insert(key, index);
-            out.name_objects.push((schema.id, CatalogObjectRef::Schema(ObjectLoc { entry: id, index: index as u32 })));
+            out.name_objects.push((schema.id, CatalogObjectRef::Schema(schema_id)));
             schema_id
         };
 
@@ -263,12 +260,11 @@ impl DescriptorEntry {
                                 column: ordinal,
                             });
                         table.table_columns.push(TableColumn {
-                            object_id: QualifiedCatalogObjectId::table_column(table_id, {
+                            column_id: {
                                 let occurrence = column_occurrences.entry(column_name.text.clone()).or_insert(0);
                                 *occurrence += 1;
                                 catalog.reserve_column_id(table_id, &column_name.text, *occurrence - 1)
-                            }),
-                            table: Some(table_id),
+                            },
                             ast_node_id: None,
                             column_name,
                             column_type: source_column.column_type().map(Arc::from),
@@ -314,7 +310,7 @@ impl DescriptorEntry {
                     }
                 }
                 let function = FunctionDeclaration {
-                    object_id: QualifiedCatalogObjectId::function(function_id),
+                    function_id,
                     catalog_schema_id: schema_id,
                     is_aggregate: source.is_aggregate(),
                     ast_node_id: None,
@@ -332,7 +328,7 @@ impl DescriptorEntry {
                 };
                 out.name_objects.push((
                     function.function_name.function_name.id,
-                    CatalogObjectRef::Function(ObjectLoc { entry: id, index: function_index as u32 }),
+                    CatalogObjectRef::Function(FunctionLoc { entry: id, index: function_index as u32 }),
                 ));
                 let entry = Arc::make_mut(&mut out.entry);
                 entry.functions_by_qualified_name.entry(function.function_name.key()).or_insert(function_index);

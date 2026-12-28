@@ -1,11 +1,9 @@
 //! The FlatBuffers enums are the in-memory representation of the AST, and the core relies on their
-//! exact numbering: ordinal range checks on `NodeType`, the catalog object types doubling as
-//! completion candidate types, and `Script::compute_signature` hashing raw enum values into a cache key. These tests pin the invariants so that a schema edit
-//! that breaks them fails loudly.
+//! exact numbering: ordinal range checks on `NodeType` and `Script::compute_signature`, which hashes
+//! raw enum values into a cache key. These tests pin the invariants so that a schema edit that breaks
+//! them fails loudly.
 
-use dashql_buffers::completion::CompletionCandidateObjectType;
 use dashql_buffers::parser::{AttributeKey, Node, NodeType, SymbolSpan};
-use dashql_core::catalog::CatalogObjectType;
 
 #[test]
 fn node_type_ranges() {
@@ -21,16 +19,6 @@ fn node_type_ranges() {
             assert!(name.starts_with("OBJECT_"), "{name}");
         }
     }
-}
-
-#[test]
-fn completion_candidate_object_types() {
-    // The catalog object types double as completion candidate types.
-    assert_eq!(CompletionCandidateObjectType::DATABASE.0, CatalogObjectType::DatabaseReference as u8);
-    assert_eq!(CompletionCandidateObjectType::SCHEMA.0, CatalogObjectType::SchemaReference as u8);
-    assert_eq!(CompletionCandidateObjectType::TABLE.0, CatalogObjectType::TableDeclaration as u8);
-    assert_eq!(CompletionCandidateObjectType::COLUMN.0, CatalogObjectType::ColumnDeclaration as u8);
-    assert_eq!(CompletionCandidateObjectType::FUNCTION.0, CatalogObjectType::FunctionDeclaration as u8);
 }
 
 #[test]

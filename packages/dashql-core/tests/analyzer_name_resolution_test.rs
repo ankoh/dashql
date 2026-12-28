@@ -72,13 +72,13 @@ impl NameResolutionTest {
                     (ColumnResolution::Unresolved, _) => "?".to_string(),
                     (_, None) => "local".to_string(),
                     (_, Some(ids)) => {
-                        let (table_id, column) = ids.catalog_table_column_id.unpack_table_column_id();
+                        let table_id = ids.catalog_table_id;
                         let table = self
                             .catalog
                             .table_by_id(table_id)
                             .or_else(|| analyzed.entry.table_by_id(table_id))
                             .expect("table");
-                        let column = table.column_by_id(column).expect("column");
+                        let column = table.column_by_id(ids.column_id).expect("column");
                         let schema = table.table_name.schema_name.text();
                         let schema = if schema.is_empty() { String::new() } else { format!("{schema}.") };
                         format!("{schema}{}.{}", table.table_name.table_name.text(), column.column_name.text())

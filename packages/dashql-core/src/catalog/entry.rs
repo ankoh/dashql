@@ -110,10 +110,8 @@ impl QualifiedFunctionName {
 /// A table column
 #[derive(Clone, Debug)]
 pub struct TableColumn {
-    /// The qualified object id, packs the table id and the column index
-    pub object_id: QualifiedCatalogObjectId,
-    /// The table of the column
-    pub table: Option<CatalogTableId>,
+    /// The id of the column within its table, stable across versions of the declaring entry
+    pub column_id: u32,
     /// The AST node id in the declaring script
     pub ast_node_id: Option<u32>,
     /// The column name
@@ -125,20 +123,13 @@ pub struct TableColumn {
     pub location: Option<TextSpan>,
 }
 
-impl TableColumn {
-    /// The id of the column within its table, stable across versions of the declaring entry
-    pub fn column_id(&self) -> u32 {
-        self.object_id.unpack_table_column_id().1
-    }
-}
-
 /// A table declaration
 #[derive(Clone, Debug)]
 pub struct TableDeclaration {
-    /// The qualified object id of the table
-    pub object_id: QualifiedCatalogObjectId,
+    /// The id of the table
+    pub table_id: CatalogTableId,
     /// The schema of the table
-    pub catalog_schema_id: QualifiedCatalogObjectId,
+    pub catalog_schema_id: CatalogSchemaId,
     /// The AST node id of the declaration in the declaring script
     pub ast_node_id: Option<u32>,
     /// The id of the declaring statement
@@ -159,9 +150,9 @@ pub struct TableDeclaration {
 }
 
 impl TableDeclaration {
-    pub fn new(schema: QualifiedCatalogObjectId, table_id: CatalogTableId, table_name: QualifiedTableName) -> Self {
+    pub fn new(schema: CatalogSchemaId, table_id: CatalogTableId, table_name: QualifiedTableName) -> Self {
         Self {
-            object_id: QualifiedCatalogObjectId::table(table_id),
+            table_id,
             catalog_schema_id: schema,
             ast_node_id: None,
             ast_statement_id: None,
@@ -174,10 +165,6 @@ impl TableDeclaration {
         }
     }
 
-    pub fn table_id(&self) -> CatalogTableId {
-        self.object_id.unpack_table_id()
-    }
-
     /// Find a column by name
     pub fn column_by_name(&self, name: &str) -> Option<&TableColumn> {
         self.table_columns_by_name.get(name).and_then(|&i| self.table_columns.get(i))
@@ -185,7 +172,7 @@ impl TableDeclaration {
 
     /// Find a column by its id
     pub fn column_by_id(&self, column_id: u32) -> Option<&TableColumn> {
-        self.table_columns.iter().find(|c| c.column_id() == column_id)
+        self.table_columns.iter().find(|c| c.column_id == column_id)
     }
 }
 
@@ -207,10 +194,10 @@ pub struct FunctionParam {
 /// A function declaration
 #[derive(Clone, Debug)]
 pub struct FunctionDeclaration {
-    /// The qualified object id of the function
-    pub object_id: QualifiedCatalogObjectId,
+    /// The id of the function
+    pub function_id: CatalogFunctionId,
     /// The schema of the function
-    pub catalog_schema_id: QualifiedCatalogObjectId,
+    pub catalog_schema_id: CatalogSchemaId,
     /// Whether the function is an aggregate function
     pub is_aggregate: bool,
     /// The AST node id in the declaring script, None for descriptor functions
@@ -229,45 +216,24 @@ pub struct FunctionDeclaration {
     pub location: Option<TextSpan>,
 }
 
-impl FunctionDeclaration {
-    pub fn function_id(&self) -> CatalogFunctionId {
-        self.object_id.unpack_function_id()
-    }
-}
-
 /// A referenced database
 #[derive(Clone, Debug)]
 pub struct DatabaseReference {
-    /// The qualified object id of the database
-    pub object_id: QualifiedCatalogObjectId,
+    /// The id of the database
+    pub database_id: CatalogDatabaseId,
     /// The database name
     pub database_name: Arc<str>,
-}
-
-impl DatabaseReference {
-    pub fn database_id(&self) -> CatalogDatabaseId {
-        self.object_id.unpack_database_id()
-    }
 }
 
 /// A referenced schema
 #[derive(Clone, Debug)]
 pub struct SchemaReference {
-    /// The qualified object id, packs the database and schema ids
-    pub object_id: QualifiedCatalogObjectId,
+    /// The id of the schema
+    pub schema_id: CatalogSchemaId,
     /// The database name
     pub database_name: Arc<str>,
     /// The schema name
     pub schema_name: Arc<str>,
-}
-
-impl SchemaReference {
-    pub fn database_id(&self) -> CatalogDatabaseId {
-        self.object_id.unpack_schema_id().0
-    }
-    pub fn schema_id(&self) -> CatalogSchemaId {
-        self.object_id.unpack_schema_id().1
-    }
 }
 
 /// The location of a table: catalog entry and index of the declaration
@@ -288,32 +254,32 @@ pub struct ColumnLoc {
     pub column: u32,
 }
 
-/// The location of an object in the vectors of a catalog entry
+/// The location of a function
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct ObjectLoc {
-    /// The catalog entry that declares the object
+pub struct FunctionLoc {
+    /// The catalog entry that declares the function
     pub entry: CatalogEntryId,
-    /// The index in the declaration vector of the object kind
+    /// The index in the function declarations of the entry
     pub index: u32,
 }
 
-/// A catalog object: a declaration of a catalog entry
+/// A catalog object: a database or a schema by its id, a declaration of a catalog entry by its location
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CatalogObjectRef {
-    Database(ObjectLoc),
-    Schema(ObjectLoc),
+    Database(CatalogDatabaseId),
+    Schema(CatalogSchemaId),
     Table(TableLoc),
     Column(ColumnLoc),
-    Function(ObjectLoc),
+    Function(FunctionLoc),
 }
 
 impl CatalogObjectRef {
-    /// The entry that declares the object
-    pub fn entry(&self) -> CatalogEntryId {
+    /// The table that the object is or that it is a column of
+    pub fn table(&self) -> Option<TableLoc> {
         match self {
-            CatalogObjectRef::Database(l) | CatalogObjectRef::Schema(l) | CatalogObjectRef::Function(l) => l.entry,
-            CatalogObjectRef::Table(t) => t.entry,
-            CatalogObjectRef::Column(c) => c.table.entry,
+            CatalogObjectRef::Table(table) => Some(*table),
+            CatalogObjectRef::Column(column) => Some(column.table),
+            _ => None,
         }
     }
 }
@@ -369,10 +335,10 @@ impl CatalogEntryData {
             a.key() == b.key()
         }
         fn same_column(a: &TableColumn, b: &TableColumn) -> bool {
-            a.object_id == b.object_id && a.table == b.table && a.column_name.text == b.column_name.text
+            a.column_id == b.column_id && a.column_name.text == b.column_name.text
         }
         fn same_table(a: &TableDeclaration, b: &TableDeclaration) -> bool {
-            a.object_id == b.object_id
+            a.table_id == b.table_id
                 && a.catalog_schema_id == b.catalog_schema_id
                 && a.is_view == b.is_view
                 && same_table_name(&a.table_name, &b.table_name)
@@ -386,7 +352,7 @@ impl CatalogEntryData {
                 && a.is_optional == b.is_optional
         }
         fn same_function(a: &FunctionDeclaration, b: &FunctionDeclaration) -> bool {
-            a.object_id == b.object_id
+            a.function_id == b.function_id
                 && a.catalog_schema_id == b.catalog_schema_id
                 && a.is_aggregate == b.is_aggregate
                 && a.function_name.key() == b.function_name.key()
@@ -400,10 +366,10 @@ impl CatalogEntryData {
         }
         self.catalog_entry_id == other.catalog_entry_id
             && same(&self.database_references, &other.database_references, |a, b| {
-                a.object_id == b.object_id && a.database_name == b.database_name
+                a.database_id == b.database_id && a.database_name == b.database_name
             })
             && same(&self.schema_references, &other.schema_references, |a, b| {
-                a.object_id == b.object_id && a.database_name == b.database_name && a.schema_name == b.schema_name
+                a.schema_id == b.schema_id && a.database_name == b.database_name && a.schema_name == b.schema_name
             })
             && same(&self.table_declarations, &other.table_declarations, same_table)
             && same(&self.function_declarations, &other.function_declarations, same_function)
@@ -413,22 +379,6 @@ impl CatalogEntryData {
     /// The location of a table of this entry
     pub fn table_loc(&self, index: usize) -> TableLoc {
         TableLoc { entry: self.catalog_entry_id, index: index as u32 }
-    }
-
-    /// The id of an object of this entry, the default id for an object outside of it
-    pub fn object_id(&self, object: CatalogObjectRef) -> QualifiedCatalogObjectId {
-        let id = match object {
-            CatalogObjectRef::Database(l) => self.database_references.get(l.index as usize).map(|d| d.object_id),
-            CatalogObjectRef::Schema(l) => self.schema_references.get(l.index as usize).map(|s| s.object_id),
-            CatalogObjectRef::Table(t) => self.table_declarations.get(t.index as usize).map(|t| t.object_id),
-            CatalogObjectRef::Column(c) => self
-                .table_declarations
-                .get(c.table.index as usize)
-                .and_then(|t| t.table_columns.get(c.column as usize))
-                .map(|c| c.object_id),
-            CatalogObjectRef::Function(l) => self.function_declarations.get(l.index as usize).map(|f| f.object_id),
-        };
-        id.unwrap_or_default()
     }
 
     /// A table by id
@@ -514,10 +464,10 @@ impl CatalogEntryData {
 
     /// Resolve a function by name: a name with a database exactly, one with a schema in that schema of any database,
     /// a bare name in every schema. A function has no search path in DashQL, so a bare name matches any schema.
-    pub fn resolve_function(&self, name: &QualifiedFunctionName, out: &mut Vec<ObjectLoc>) {
+    pub fn resolve_function(&self, name: &QualifiedFunctionName, out: &mut Vec<FunctionLoc>) {
         if !name.database_name.text.is_empty() {
             if let Some(&i) = self.functions_by_qualified_name.get(&name.key()) {
-                out.push(ObjectLoc { entry: self.catalog_entry_id, index: i as u32 });
+                out.push(FunctionLoc { entry: self.catalog_entry_id, index: i as u32 });
             }
             return;
         }
@@ -527,14 +477,14 @@ impl CatalogEntryData {
             if !name.schema_name.text.is_empty() && schema != Some(&name.schema_name.text) {
                 continue;
             }
-            out.push(ObjectLoc { entry: self.catalog_entry_id, index: i as u32 });
+            out.push(FunctionLoc { entry: self.catalog_entry_id, index: i as u32 });
         }
     }
 
     /// Index the tables and functions (the first step of `NameResolutionPass::finish`)
     pub fn index_declarations(&mut self) {
         for (i, table) in self.table_declarations.iter().enumerate() {
-            self.tables_by_id.insert(table.table_id().object, i);
+            self.tables_by_id.insert(table.table_id.object, i);
             let name = &table.table_name;
             // A later declaration of a name replaces an earlier one, a script has one table of a name
             let earlier = self.tables_by_qualified_name.insert(name.key(), i);

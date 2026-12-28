@@ -1,7 +1,7 @@
 //! Tests of the catalog ids that scripts of one catalog allocate for databases, schemas, tables and entries.
 
 use dashql_core::catalog::CatalogLayer;
-use dashql_core::catalog::{Catalog, ExternalObjectId, INITIAL_DATABASE_ID, INITIAL_ENTRY_ID, INITIAL_SCHEMA_ID};
+use dashql_core::catalog::{Catalog, CatalogTableId, INITIAL_DATABASE_ID, INITIAL_ENTRY_ID, INITIAL_SCHEMA_ID};
 use dashql_core::script::Script;
 use std::collections::HashSet;
 use std::sync::Arc;
@@ -53,7 +53,7 @@ fn single_table_in_default_schema() {
     assert_eq!(columns.len(), 1);
     assert_eq!(databases[0].catalog_object_id, INITIAL_DATABASE_ID as u64);
     assert_eq!(schemas[0].catalog_object_id, INITIAL_SCHEMA_ID as u64);
-    assert_eq!(tables[0].catalog_object_id, ExternalObjectId::new(script.catalog_entry_id(), 0).pack());
+    assert_eq!(tables[0].catalog_object_id, CatalogTableId::new(script.catalog_entry_id(), 0).pack());
 
     // Check names
     assert_eq!(names.len(), 3);
@@ -90,8 +90,8 @@ fn multiple_tables_in_default_schema() {
     assert_eq!(schemas[0].catalog_object_id, INITIAL_SCHEMA_ID as u64);
 
     // Tables names are ordered lexicographically in the flattend schema
-    assert_eq!(tables[0].catalog_object_id, ExternalObjectId::new(schema1.catalog_entry_id(), 0).pack());
-    assert_eq!(tables[1].catalog_object_id, ExternalObjectId::new(schema0.catalog_entry_id(), 0).pack());
+    assert_eq!(tables[0].catalog_object_id, CatalogTableId::new(schema1.catalog_entry_id(), 0).pack());
+    assert_eq!(tables[1].catalog_object_id, CatalogTableId::new(schema0.catalog_entry_id(), 0).pack());
     assert_eq!(tables[0].flat_parent_idx, 0);
     assert_eq!(tables[1].flat_parent_idx, 0);
     assert_eq!(tables[0].flat_entry_idx, 0);
@@ -127,12 +127,12 @@ fn multiple_tables_in_multiple_schemas() {
     assert_eq!(schemas[1].catalog_object_id, INITIAL_SCHEMA_ID as u64 + 1);
 
     // in_default_0 < in_default_1
-    assert_eq!(tables[0].catalog_object_id, ExternalObjectId::new(schema0.catalog_entry_id(), 0).pack());
-    assert_eq!(tables[1].catalog_object_id, ExternalObjectId::new(schema1.catalog_entry_id(), 0).pack());
+    assert_eq!(tables[0].catalog_object_id, CatalogTableId::new(schema0.catalog_entry_id(), 0).pack());
+    assert_eq!(tables[1].catalog_object_id, CatalogTableId::new(schema1.catalog_entry_id(), 0).pack());
     assert_eq!(tables[0].flat_parent_idx, 0);
     assert_eq!(tables[1].flat_parent_idx, 0);
     // separate.schema.in_separate_0 is written last
-    assert_eq!(tables[2].catalog_object_id, ExternalObjectId::new(schema1.catalog_entry_id(), 1).pack());
+    assert_eq!(tables[2].catalog_object_id, CatalogTableId::new(schema1.catalog_entry_id(), 1).pack());
     assert_eq!(tables[2].flat_parent_idx, 1);
 }
 
@@ -167,17 +167,16 @@ fn simple_table_reference() {
     assert_eq!(names[schemas[0].name_id as usize], "schema1");
     assert_eq!(names[schemas[1].name_id as usize], "schema2");
 
-    assert_eq!(tables[0].catalog_object_id, ExternalObjectId::new(schema.catalog_entry_id(), 0).pack());
-    assert_eq!(tables[1].catalog_object_id, ExternalObjectId::new(schema.catalog_entry_id(), 1).pack());
+    assert_eq!(tables[0].catalog_object_id, CatalogTableId::new(schema.catalog_entry_id(), 0).pack());
+    assert_eq!(tables[1].catalog_object_id, CatalogTableId::new(schema.catalog_entry_id(), 1).pack());
 
     // Check table reference
     assert_eq!(analyzed.table_references.len(), 1);
     let relation = analyzed.table_references[0].inner.as_ref().expect("relation expression");
     let resolved = relation.resolved_table.as_ref().expect("resolved table");
-    let (database_id, schema_id) = resolved.catalog_schema_id.unpack_schema_id();
-    assert_eq!(database_id as u64, databases[1].catalog_object_id);
-    assert_eq!(schema_id as u64, schemas[1].catalog_object_id);
-    assert_eq!(resolved.catalog_table_id.unpack_table_id().pack(), tables[1].catalog_object_id);
+    assert_eq!(resolved.catalog_schema_id.database as u64, databases[1].catalog_object_id);
+    assert_eq!(resolved.catalog_schema_id.schema as u64, schemas[1].catalog_object_id);
+    assert_eq!(resolved.catalog_table_id.pack(), tables[1].catalog_object_id);
 }
 
 #[test]
@@ -189,14 +188,14 @@ fn parallel_database_registration() {
     let analyzed1 = &schema1.analyzed.as_ref().unwrap().entry;
     let db0 = &analyzed0.database_references[analyzed0.databases_by_name["db1"]];
     let db1 = &analyzed1.database_references[analyzed1.databases_by_name["db1"]];
-    let db_id = db0.database_id();
-    assert_eq!(db1.database_id(), db_id);
+    let db_id = db0.database_id;
+    assert_eq!(db1.database_id, db_id);
 
     load(&mut catalog, &schema0, CatalogLayer::SESSION);
     load(&mut catalog, &schema1, CatalogLayer::SESSION);
     assert_eq!(catalog.databases().len(), 1);
     let db = catalog.databases().get("db1").expect("db1");
-    assert_eq!(db.object_id.unpack_database_id(), db_id);
+    assert_eq!(*db, db_id);
     assert_eq!(catalog.schemas().len(), 2);
     assert!(catalog.contains(schema0.catalog_entry_id()));
     assert!(catalog.contains(schema1.catalog_entry_id()));
@@ -210,15 +209,15 @@ fn independent_schema_registration() {
     let analyzed0 = &schema0.analyzed.as_ref().unwrap().entry;
     let analyzed1 = &schema1.analyzed.as_ref().unwrap().entry;
     let key = schema_key("", "schema1");
-    let schema_id = analyzed0.schema_references[analyzed0.schemas_by_qualified_name[&key]].object_id;
-    assert_eq!(analyzed1.schema_references[analyzed1.schemas_by_qualified_name[&key]].object_id, schema_id);
+    let schema_id = analyzed0.schema_references[analyzed0.schemas_by_qualified_name[&key]].schema_id;
+    assert_eq!(analyzed1.schema_references[analyzed1.schemas_by_qualified_name[&key]].schema_id, schema_id);
 
     load(&mut catalog, &schema0, CatalogLayer::SESSION);
     load(&mut catalog, &schema1, CatalogLayer::SESSION);
     assert_eq!(catalog.databases().len(), 1);
     assert_eq!(catalog.schemas().len(), 1);
     let schema = catalog.schemas().get(&key).expect("schema1");
-    assert_eq!(schema.object_id, schema_id);
+    assert_eq!(*schema, schema_id);
     assert!(catalog.contains(schema0.catalog_entry_id()));
     assert!(catalog.contains(schema1.catalog_entry_id()));
 }
@@ -240,11 +239,11 @@ fn independent_declaration_analysis_uses_canonical_ids() {
     let analyzed1 = &schema1.analyzed.as_ref().expect("analyzed").entry;
     let db0 = analyzed0.databases_by_name.get("db1").expect("db1");
     let db1 = analyzed1.databases_by_name.get("db1").expect("db1");
-    assert_eq!(analyzed0.database_references[*db0].object_id, analyzed1.database_references[*db1].object_id);
+    assert_eq!(analyzed0.database_references[*db0].database_id, analyzed1.database_references[*db1].database_id);
     let key = schema_key("db1", "schema1");
     let s0 = analyzed0.schemas_by_qualified_name.get(&key).expect("schema1");
     let s1 = analyzed1.schemas_by_qualified_name.get(&key).expect("schema1");
-    assert_eq!(analyzed0.schema_references[*s0].object_id, analyzed1.schema_references[*s1].object_id);
+    assert_eq!(analyzed0.schema_references[*s0].schema_id, analyzed1.schema_references[*s1].schema_id);
 
     load(&mut catalog, &schema0, CatalogLayer::SESSION);
     load(&mut catalog, &schema1, CatalogLayer::SESSION);

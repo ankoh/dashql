@@ -85,9 +85,9 @@ pub struct ResolvedTableEntry {
     /// The table name, may refer to a different catalog entry
     pub table_name: QualifiedTableName,
     /// The catalog id of the schema
-    pub catalog_schema_id: QualifiedCatalogObjectId,
+    pub catalog_schema_id: CatalogSchemaId,
     /// The catalog id of the table
-    pub catalog_table_id: QualifiedCatalogObjectId,
+    pub catalog_table_id: CatalogTableId,
 }
 
 /// A relation expression
@@ -107,7 +107,7 @@ pub struct RelationExpression {
 #[derive(Clone, Debug)]
 pub struct TableReference {
     /// The table reference id
-    pub table_reference_id: ExternalObjectId,
+    pub table_reference_id: TableRefId,
     /// The AST node id of the table ref
     pub ast_node_id: u32,
     /// The location in the script
@@ -130,9 +130,10 @@ impl TableReference {
     /// Does the table reference read the result of a script, a table parameter `:foo`? The planner reads it through
     /// the script references, not as a relation.
     pub fn reads_table_parameter(&self) -> bool {
-        self.inner.as_ref().and_then(|r| r.resolved_table.as_ref()).is_some_and(|t| {
-            t.catalog_table_id.unpack_table_id().origin == crate::table_parameters::TABLE_PARAMETERS_ENTRY_ID
-        })
+        self.inner
+            .as_ref()
+            .and_then(|r| r.resolved_table.as_ref())
+            .is_some_and(|t| t.catalog_table_id.origin == crate::table_parameters::TABLE_PARAMETERS_ENTRY_ID)
     }
 }
 
@@ -189,9 +190,11 @@ impl ColumnResolution {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct ResolvedColumnIds {
     /// The catalog id of the schema
-    pub catalog_schema_id: QualifiedCatalogObjectId,
-    /// The catalog id of the table column
-    pub catalog_table_column_id: QualifiedCatalogObjectId,
+    pub catalog_schema_id: CatalogSchemaId,
+    /// The catalog id of the table
+    pub catalog_table_id: CatalogTableId,
+    /// The id of the column in the table
+    pub column_id: u32,
 }
 
 /// A column reference

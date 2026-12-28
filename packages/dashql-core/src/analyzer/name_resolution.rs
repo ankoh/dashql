@@ -271,17 +271,13 @@ impl NameResolutionPass {
     }
 
     /// Register a schema and its database
-    fn register_schema(
-        state: &mut AnalysisState,
-        database_name: &Name,
-        schema_name: &Name,
-    ) -> QualifiedCatalogObjectId {
+    fn register_schema(state: &mut AnalysisState, database_name: &Name, schema_name: &Name) -> CatalogSchemaId {
         let entry = &state.out.entry;
         let db_id = match entry
             .databases_by_name
             .get(&database_name.text)
             .and_then(|&i| entry.database_references.get(i))
-            .map(|d| d.object_id)
+            .map(|d| d.database_id)
         {
             Some(db_id) => db_id,
             None => {
@@ -290,9 +286,9 @@ impl NameResolutionPass {
                 state
                     .entry_mut()
                     .database_references
-                    .push(DatabaseReference { object_id: db_id, database_name: database_name.text.clone() });
+                    .push(DatabaseReference { database_id: db_id, database_name: database_name.text.clone() });
                 state.entry_mut().databases_by_name.insert(database_name.text.clone(), index);
-                state.resolve_name(database_name, CatalogObjectRef::Database(state.loc(index)));
+                state.resolve_name(database_name, CatalogObjectRef::Database(db_id));
                 db_id
             }
         };
@@ -302,19 +298,19 @@ impl NameResolutionPass {
             .schemas_by_qualified_name
             .get(&key)
             .and_then(|&i| entry.schema_references.get(i))
-            .map(|s| s.object_id)
+            .map(|s| s.schema_id)
         {
             Some(schema_id) => schema_id,
             None => {
                 let schema_id = state.catalog.reserve_schema_id(&database_name.text, &schema_name.text, db_id);
                 let index = state.out.entry.schema_references.len();
                 state.entry_mut().schema_references.push(SchemaReference {
-                    object_id: schema_id,
+                    schema_id,
                     database_name: database_name.text.clone(),
                     schema_name: schema_name.text.clone(),
                 });
                 state.entry_mut().schemas_by_qualified_name.insert(key, index);
-                state.resolve_name(schema_name, CatalogObjectRef::Schema(state.loc(index)));
+                state.resolve_name(schema_name, CatalogObjectRef::Schema(schema_id));
                 schema_id
             }
         }
@@ -445,11 +441,7 @@ impl NameResolutionPass {
         let column_ids = state.reserve_column_ids(table_id, source_columns.iter().map(|c| &c.column_name.text));
         for ((column_index, source), column_id) in source_columns.iter().enumerate().zip(column_ids) {
             moved.table_columns_by_name.entry(source.column_name.text.clone()).or_insert(column_index);
-            moved.table_columns.push(TableColumn {
-                object_id: QualifiedCatalogObjectId::table_column(table_id, column_id),
-                table: Some(table_id),
-                ..source.clone()
-            });
+            moved.table_columns.push(TableColumn { column_id, ..source.clone() });
             if renamed {
                 state.resolve_name(
                     &source.column_name,
@@ -481,7 +473,7 @@ impl NameResolutionPass {
 
     /// Apply an action that changes the columns of a declared table
     fn apply_column_action(state: &mut AnalysisState, table: u32, action: &Node) {
-        let Some(table_id) = state.out.entry.table_declarations.get(table as usize).map(|t| t.table_id()) else {
+        let Some(table_id) = state.out.entry.table_declarations.get(table as usize).map(|t| t.table_id) else {
             return;
         };
         let entry_id = state.entry_id;
@@ -520,8 +512,7 @@ impl NameResolutionPass {
                 let column_index = table_declaration.table_columns.len();
                 table_declaration.table_columns_by_name.insert(name.text.clone(), column_index);
                 table_declaration.table_columns.push(TableColumn {
-                    object_id: QualifiedCatalogObjectId::table_column(table_id, column_id),
-                    table: Some(table_id),
+                    column_id,
                     ast_node_id: Some(ast_node_id),
                     column_name: name.clone(),
                     column_type,
@@ -590,7 +581,7 @@ impl NameResolutionPass {
                         let Some(declared) = table_declaration.table_columns.get_mut(column_index) else { return };
                         table_declaration.table_columns_by_name.remove(&name.text);
                         table_declaration.table_columns_by_name.insert(new_name.text.clone(), column_index);
-                        declared.object_id = QualifiedCatalogObjectId::table_column(table_id, column_id);
+                        declared.column_id = column_id;
                         declared.column_name = new_name.clone();
                         let (entry, object) = (state.entry_id, CatalogObjectRef::Column(loc(column_index as u32)));
                         state.out.name_objects.retain(|(_, _, o)| !matches!(o, CatalogObjectRef::Column(c) if c.table.entry == entry && c.table.index == table && c.column as usize == column_index));
@@ -687,7 +678,7 @@ impl NameResolutionPass {
             })
             .collect();
         let table_index = pending.table;
-        let Some(table_id) = state.out.entry.table_declarations.get(table_index as usize).map(|t| t.table_id()) else {
+        let Some(table_id) = state.out.entry.table_declarations.get(table_index as usize).map(|t| t.table_id) else {
             return;
         };
         let column_ids = state.reserve_column_ids(table_id, columns.iter().map(|(n, _)| &n.text));
@@ -702,8 +693,7 @@ impl NameResolutionPass {
             let Some(table) = state.entry_mut().table_declarations.get_mut(table_index as usize) else { return };
             table.table_columns_by_name.entry(column_name.text.clone()).or_insert(column_index);
             table.table_columns.push(TableColumn {
-                object_id: QualifiedCatalogObjectId::table_column(table_id, column_id),
-                table: Some(table_id),
+                column_id,
                 ast_node_id: None,
                 column_name: column_name.clone(),
                 column_type,
@@ -800,7 +790,7 @@ impl NameResolutionPass {
         let resolved = ResolvedTableEntry {
             table_name: table.table_name.clone(),
             catalog_schema_id: table.catalog_schema_id,
-            catalog_table_id: table.object_id,
+            catalog_table_id: table.table_id,
         };
         let aliases = (alias.clone(), column_aliases.clone());
         let id = Self::push_table_ref(state, node, table.table_name.clone(), Some(resolved), aliases, TableRole::Read);
@@ -826,7 +816,7 @@ impl NameResolutionPass {
         let id = state.out.table_references.len() as TableRefId;
         let node_id = state.node_id(node);
         state.out.table_references.push(TableReference {
-            table_reference_id: ExternalObjectId::new(state.entry_id, id),
+            table_reference_id: id,
             ast_node_id: node_id,
             location: Some(*node.symbol_span()),
             ast_statement_id: None,
@@ -1028,7 +1018,7 @@ impl NameResolutionPass {
                     .map(|t| ResolvedTableEntry {
                         table_name: t.table_name.clone(),
                         catalog_schema_id: t.catalog_schema_id,
-                        catalog_table_id: t.object_id,
+                        catalog_table_id: t.table_id,
                     })
                     .collect();
                 // A location that the catalog doesn't hold keeps the referenced name
@@ -2524,8 +2514,7 @@ impl NameResolutionPass {
                 for ((column_index, column), column_id) in columns.iter().enumerate().zip(column_ids) {
                     table.table_columns_by_name.entry(column.column_name.text.clone()).or_insert(column_index);
                     table.table_columns.push(TableColumn {
-                        object_id: QualifiedCatalogObjectId::table_column(table_id, column_id),
-                        table: Some(table_id),
+                        column_id,
                         ast_node_id: Some(column.ast_node_id),
                         column_name: column.column_name.clone(),
                         column_type: column.column_type.clone(),
@@ -2562,7 +2551,7 @@ impl NameResolutionPass {
                 let return_type: Arc<str> =
                     returns.map(|r| Arc::from(state.text_at(*r.symbol_span()))).unwrap_or_else(|| Arc::from(""));
                 let mut declaration = FunctionDeclaration {
-                    object_id: QualifiedCatalogObjectId::function(function_id),
+                    function_id,
                     catalog_schema_id: schema_id,
                     is_aggregate: is_aggregate.is_some(),
                     ast_node_id: Some(node_id),
@@ -2593,7 +2582,10 @@ impl NameResolutionPass {
                 }
                 state.entry_mut().function_declarations.push(declaration);
                 state.tag(&function_name.function_name, NameTag::FUNCTION_NAME);
-                state.resolve_name(&function_name.function_name, CatalogObjectRef::Function(state.loc(index as usize)));
+                state.resolve_name(
+                    &function_name.function_name,
+                    CatalogObjectRef::Function(FunctionLoc { entry: state.entry_id, index }),
+                );
             }
 
             NodeType::OBJECT_SQL_CREATE_AS | NodeType::OBJECT_SQL_VIEW => {
@@ -3028,7 +3020,7 @@ impl NameResolutionPass {
             let Some(resolved) = relation.and_then(|r| r.resolved_table.as_ref()) else {
                 continue;
             };
-            let table_id = resolved.catalog_table_id.unpack_table_id();
+            let table_id = resolved.catalog_table_id;
             let loc = if table_id.origin == state.entry_id {
                 state.out.entry.table_loc_by_id(table_id)
             } else {
@@ -3084,7 +3076,8 @@ impl NameResolutionPass {
         let column = table.table_columns.get(loc.column as usize)?;
         Some(ResolvedColumnIds {
             catalog_schema_id: table.catalog_schema_id,
-            catalog_table_column_id: column.object_id,
+            catalog_table_id: table.table_id,
+            column_id: column.column_id,
         })
     }
 

@@ -15,7 +15,7 @@ pub mod query_profile;
 pub mod visualize;
 
 use crate::ryml::{ContainerStyle, Node, Scalar, ScalarStyle};
-use dashql_core::catalog::ExternalObjectId;
+use dashql_core::catalog::CatalogEntryId;
 use yaml_rust2::Yaml;
 
 /// Texts shorter than this are encoded in full, longer ones as prefix..suffix
@@ -71,8 +71,8 @@ impl Map {
 }
 
 /// An object of a catalog entry as `origin:index`, e.g. the table `1:0`, the first table of the entry 1
-pub fn object_id_text(id: ExternalObjectId) -> String {
-    format!("{}:{}", id.origin, id.object)
+pub fn object_id_text(origin: CatalogEntryId, object: u32) -> String {
+    format!("{origin}:{object}")
 }
 
 /// A scalar in the style the emitter chooses: plain, unless it has to be quoted

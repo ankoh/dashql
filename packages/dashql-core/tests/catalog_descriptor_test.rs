@@ -101,12 +101,11 @@ fn resolve(catalog: &Catalog, sql: &str) -> Vec<String> {
             match (column_ref.resolved, &column_ref.resolved_ids) {
                 (ColumnResolution::Unresolved, _) | (_, None) => format!("{spelled} -> ?"),
                 (_, Some(ids)) => {
-                    let (table_id, column) = ids.catalog_table_column_id.unpack_table_column_id();
-                    let table = catalog.table_by_id(table_id).expect("catalog table");
+                    let table = catalog.table_by_id(ids.catalog_table_id).expect("catalog table");
                     format!(
                         "{spelled} -> {}.{}",
                         table.table_name.table_name.text(),
-                        table.column_by_id(column).expect("column").column_name.text()
+                        table.column_by_id(ids.column_id).expect("column").column_name.text()
                     )
                 }
             }
@@ -190,8 +189,8 @@ fn import_resolves_scripts_against_descriptor_tables() {
     let declaration = &data.table_declarations[0];
     assert_eq!(declaration.table_name.table_name.text(), "orders");
     assert_eq!(declaration.table_columns.len(), 2);
-    assert_eq!(declaration.table_columns[1].column_id(), 1);
-    assert_eq!(declaration.column_by_name("total").unwrap().column_id(), 1);
+    assert_eq!(declaration.table_columns[1].column_id, 1);
+    assert_eq!(declaration.column_by_name("total").unwrap().column_id, 1);
     assert!(declaration.column_by_name("missing").is_none());
     assert!(catalog.databases().contains_key("db"));
     assert!(catalog.schemas().contains_key(&("db".into(), "main".into())));
@@ -444,7 +443,7 @@ fn name_search_index_finds_substrings() {
 fn replaced_descriptors_keep_the_ids_of_their_tables() {
     let mut catalog = Catalog::new();
     let id = add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "orders", &["id"])]));
-    let orders = catalog.entry(id).unwrap().data().table_declarations[0].object_id;
+    let orders = catalog.entry(id).unwrap().data().table_declarations[0].table_id;
 
     // A refresh of the connection catalog that lists a new table first
     catalog
@@ -456,9 +455,9 @@ fn replaced_descriptors_keep_the_ids_of_their_tables() {
         .unwrap();
     let data = catalog.entry(id).unwrap().data();
     let refreshed = data.table_declarations.iter().find(|t| t.table_name.table_name.text() == "orders").unwrap();
-    assert_eq!(refreshed.object_id, orders);
-    assert_eq!(refreshed.column_by_name("id").unwrap().column_id(), 0);
-    assert_eq!(refreshed.column_by_name("total").unwrap().column_id(), 1);
+    assert_eq!(refreshed.table_id, orders);
+    assert_eq!(refreshed.column_by_name("id").unwrap().column_id, 0);
+    assert_eq!(refreshed.column_by_name("total").unwrap().column_id, 1);
     assert_eq!(resolve(&catalog, "select total from orders"), vec!["total -> orders.total"]);
 }
 
@@ -467,7 +466,7 @@ fn dropping_a_script_keeps_the_ids_of_a_descriptor_under_its_id() {
     // The app publishes the connection descriptor under the entry id of the script that holds its text
     let mut catalog = Catalog::new();
     let id = add(&mut catalog, CatalogLayer::CONNECTION, &tables_only(vec![table("", "main", "orders", &["id"])]));
-    let orders = catalog.entry(id).unwrap().data().table_declarations[0].object_id;
+    let orders = catalog.entry(id).unwrap().data().table_declarations[0].table_id;
     catalog.drop_script(id);
     assert!(catalog.entry(id).is_some());
 
@@ -481,7 +480,7 @@ fn dropping_a_script_keeps_the_ids_of_a_descriptor_under_its_id() {
         .unwrap();
     let data = catalog.entry(id).unwrap().data();
     let refreshed = data.table_declarations.iter().find(|t| t.table_name.table_name.text() == "orders").unwrap();
-    assert_eq!(refreshed.object_id, orders);
+    assert_eq!(refreshed.table_id, orders);
 }
 
 /// Pack an update of the tables of a descriptor
@@ -537,7 +536,7 @@ fn replace_tables_adds_replaces_and_removes_tables() {
         .unwrap();
     assert_eq!(tables_of(&catalog, id), ["s.a(x)", "s.b(y)"]);
     // A table keeps its position, also its id
-    let table_id = catalog.entry(id).unwrap().data().table_declarations[0].object_id;
+    let table_id = catalog.entry(id).unwrap().data().table_declarations[0].table_id;
     catalog
         .replace_tables(
             id,
@@ -546,7 +545,7 @@ fn replace_tables_adds_replaces_and_removes_tables() {
         )
         .unwrap();
     assert_eq!(tables_of(&catalog, id), ["s.a(z)", "s.b(y)"]);
-    assert_eq!(catalog.entry(id).unwrap().data().table_declarations[0].object_id, table_id);
+    assert_eq!(catalog.entry(id).unwrap().data().table_declarations[0].table_id, table_id);
     // A relation without a table is gone
     catalog.replace_tables(id, CatalogLayer::CONNECTION, &table_update(&[], &[("db", "s", "a")], vec![])).unwrap();
     assert_eq!(tables_of(&catalog, id), ["s.b(y)"]);

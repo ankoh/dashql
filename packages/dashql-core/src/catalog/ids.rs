@@ -4,8 +4,6 @@
 pub type CatalogEntryId = u32;
 /// A database id
 pub type CatalogDatabaseId = u32;
-/// A schema id
-pub type CatalogSchemaId = u32;
 /// The catalog version, bumped by every modification
 pub type CatalogVersion = u32;
 /// The layer of a catalog entry: names resolve against the connection, then the session, and within
@@ -20,36 +18,35 @@ pub const MAX_LAYER: CatalogLayer = CatalogLayer(u8::MAX);
 pub const PROTO_NULL_U32: u32 = u32::MAX;
 /// The first database id
 pub const INITIAL_DATABASE_ID: CatalogDatabaseId = 1 << 8;
-/// The first schema id
-pub const INITIAL_SCHEMA_ID: CatalogSchemaId = 1 << 16;
+/// The number of the first schema
+pub const INITIAL_SCHEMA_ID: u32 = 1 << 16;
 /// The first entry id
 pub const INITIAL_ENTRY_ID: CatalogEntryId = 1;
 
-/// An object id annotated with the catalog entry it belongs to
+/// The id of a schema: its database and its number among the schemas of the catalog
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct ExternalObjectId {
+pub struct CatalogSchemaId {
+    /// The database
+    pub database: CatalogDatabaseId,
+    /// The number of the schema, unique across the databases
+    pub schema: u32,
+}
+
+/// The id of a table: the entry that declares it and its number among the tables of the entry
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CatalogTableId {
     /// The catalog entry
     pub origin: CatalogEntryId,
-    /// The index within the entry
+    /// The number of the table within the entry
     pub object: u32,
 }
 
-impl Default for ExternalObjectId {
-    fn default() -> Self {
-        Self { origin: u32::MAX, object: u32::MAX }
-    }
-}
-
-impl ExternalObjectId {
+impl CatalogTableId {
     pub const fn new(origin: CatalogEntryId, object: u32) -> Self {
         Self { origin, object }
     }
 
-    /// Is a null id?
-    pub fn is_null(&self) -> bool {
-        self.object == u32::MAX
-    }
-
+    /// The id as one number, as the buffers hold it
     pub fn pack(&self) -> u64 {
         ((self.origin as u64) << 32) | self.object as u64
     }
@@ -59,76 +56,22 @@ impl ExternalObjectId {
     }
 }
 
-/// A table id
-pub type CatalogTableId = ExternalObjectId;
-/// A function id
-pub type CatalogFunctionId = ExternalObjectId;
-
-/// The type of a catalog object, numbered like `CompletionCandidateObjectType`
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-#[repr(u8)]
-pub enum CatalogObjectType {
-    #[default]
-    Deferred = 0,
-    DatabaseReference = 1,
-    SchemaReference = 2,
-    TableDeclaration = 3,
-    ColumnDeclaration = 4,
-    FunctionDeclaration = 5,
+/// The id of a function: the entry that declares it and its number among the functions of the entry
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct CatalogFunctionId {
+    /// The catalog entry
+    pub origin: CatalogEntryId,
+    /// The number of the function within the entry
+    pub object: u32,
 }
 
-/// The id of a catalog object, ordered by type, part 0, part 1
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct QualifiedCatalogObjectId {
-    /// The type of the object
-    object_type: CatalogObjectType,
-    /// The database id, or the packed table or function id
-    part0: u64,
-    /// The schema id or the column index, 0 for other types
-    part1: u32,
-}
-
-impl QualifiedCatalogObjectId {
-    pub const fn deferred() -> Self {
-        Self { object_type: CatalogObjectType::Deferred, part0: 0, part1: 0 }
-    }
-    pub const fn database(database_id: CatalogDatabaseId) -> Self {
-        Self { object_type: CatalogObjectType::DatabaseReference, part0: database_id as u64, part1: 0 }
-    }
-    pub const fn schema(database_id: CatalogDatabaseId, schema_id: CatalogSchemaId) -> Self {
-        Self { object_type: CatalogObjectType::SchemaReference, part0: database_id as u64, part1: schema_id }
-    }
-    pub fn table(table_id: CatalogTableId) -> Self {
-        Self { object_type: CatalogObjectType::TableDeclaration, part0: table_id.pack(), part1: 0 }
-    }
-    pub fn table_column(table_id: CatalogTableId, column_id: u32) -> Self {
-        Self { object_type: CatalogObjectType::ColumnDeclaration, part0: table_id.pack(), part1: column_id }
-    }
-    pub fn function(function_id: CatalogFunctionId) -> Self {
-        Self { object_type: CatalogObjectType::FunctionDeclaration, part0: function_id.pack(), part1: 0 }
-    }
-
-    pub fn object_type(&self) -> CatalogObjectType {
-        self.object_type
-    }
-    pub fn unpack_database_id(&self) -> CatalogDatabaseId {
-        debug_assert_eq!(self.object_type, CatalogObjectType::DatabaseReference);
-        self.part0 as u32
-    }
-    pub fn unpack_schema_id(&self) -> (CatalogDatabaseId, CatalogSchemaId) {
-        debug_assert_eq!(self.object_type, CatalogObjectType::SchemaReference);
-        (self.part0 as u32, self.part1)
-    }
-    pub fn unpack_table_id(&self) -> CatalogTableId {
-        debug_assert_eq!(self.object_type, CatalogObjectType::TableDeclaration);
-        ExternalObjectId::unpack(self.part0)
-    }
-    pub fn unpack_table_column_id(&self) -> (CatalogTableId, u32) {
-        debug_assert_eq!(self.object_type, CatalogObjectType::ColumnDeclaration);
-        (ExternalObjectId::unpack(self.part0), self.part1)
-    }
-    pub fn unpack_function_id(&self) -> CatalogFunctionId {
-        debug_assert_eq!(self.object_type, CatalogObjectType::FunctionDeclaration);
-        ExternalObjectId::unpack(self.part0)
-    }
+/// The id of a catalog object
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CatalogObjectId {
+    Database(CatalogDatabaseId),
+    Schema(CatalogSchemaId),
+    Table(CatalogTableId),
+    /// A column by its table and its id in the table
+    Column(CatalogTableId, u32),
+    Function(CatalogFunctionId),
 }

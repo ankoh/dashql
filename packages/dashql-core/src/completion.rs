@@ -219,30 +219,6 @@ fn is_name_like(kind: SymbolKind) -> bool {
     kind == S_IDENT || Keyword::name_of(kind).is_some()
 }
 
-/// The catalog object of a candidate
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum CandidateObjectRef {
-    /// A database, by its catalog id (script reference or catalog declaration)
-    Database(QualifiedCatalogObjectId),
-    /// A schema, by its catalog id
-    Schema(QualifiedCatalogObjectId),
-    Table(TableLoc),
-    Column(ColumnLoc),
-    Function(ObjectLoc),
-}
-
-impl CandidateObjectRef {
-    pub fn object_type(&self) -> CatalogObjectType {
-        match self {
-            CandidateObjectRef::Database(_) => CatalogObjectType::DatabaseReference,
-            CandidateObjectRef::Schema(_) => CatalogObjectType::SchemaReference,
-            CandidateObjectRef::Table(_) => CatalogObjectType::TableDeclaration,
-            CandidateObjectRef::Column(_) => CatalogObjectType::ColumnDeclaration,
-            CandidateObjectRef::Function(_) => CatalogObjectType::FunctionDeclaration,
-        }
-    }
-}
-
 /// A column in the details of a candidate
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CandidateField {
@@ -352,10 +328,8 @@ pub struct CandidateObject {
     pub candidate: usize,
     /// The candidate tags of the object
     pub candidate_tags: CandidateTags,
-    /// The qualified id of the catalog object
-    pub catalog_object_id: QualifiedCatalogObjectId,
     /// The catalog object
-    pub object: CandidateObjectRef,
+    pub object: CatalogObjectRef,
     /// The score, computed from the candidate tags
     pub score: Score,
     /// The qualified name
@@ -458,7 +432,7 @@ pub struct Completion<'c, 'a> {
     /// The candidate indexes by completion text
     candidates_by_name: HashMap<Arc<str>, usize>,
     /// The candidate object indexes by catalog object id
-    candidate_objects_by_id: HashMap<QualifiedCatalogObjectId, usize>,
+    candidate_objects_by_id: HashMap<CatalogObjectId, usize>,
     /// The heap that selects the top candidates
     candidate_heap: CandidateHeap,
     /// The selected candidates, best first
@@ -484,10 +458,8 @@ struct DotCandidate {
     candidate_tags: CandidateTags,
     /// The analyzer tags of the name
     name_tags: u8,
-    /// The qualified id of the catalog object
-    object_id: QualifiedCatalogObjectId,
     /// The catalog object the name refers to
-    object: CandidateObjectRef,
+    object: CatalogObjectRef,
 }
 
 /// Trim double quotes at both ends
@@ -682,9 +654,7 @@ impl<'c, 'a> Completion<'c, 'a> {
             self.candidates.push(Candidate::new(script.name.clone(), NameTag::TABLE_NAME.0, tags, target, target));
             self.candidates_by_name.insert(script.name.clone(), candidate);
             let loc = TableLoc { entry: TABLE_PARAMETERS_ENTRY_ID, index: index as u32 };
-            let object_id =
-                QualifiedCatalogObjectId::table(CatalogTableId::new(TABLE_PARAMETERS_ENTRY_ID, index as u32));
-            self.add_object(candidate, tags, object_id, CandidateObjectRef::Table(loc));
+            self.add_object(candidate, tags, CatalogObjectRef::Table(loc));
         }
         self.select_top_candidates();
         self.describe_top_candidates();
@@ -699,38 +669,29 @@ impl<'c, 'a> Completion<'c, 'a> {
         (id + 1).min(self.symbols().len() as u32 - 1)
     }
 
-    /// The id and data of a name index object
-    fn index_object(&self, object: CatalogObjectRef) -> Option<(QualifiedCatalogObjectId, CandidateObjectRef)> {
-        // A script keeps its own declarations, and the published version of it may have other locations
-        let own = self.analyzed().is_some_and(|analyzed| analyzed.entry.catalog_entry_id == object.entry());
-        if !own && self.catalog().is_absent_object(object) {
-            return None;
-        }
-        let data = self.entry_data(object.entry())?;
-        let id = data.object_id(object);
-        let candidate_object = match object {
-            CatalogObjectRef::Database(_) => CandidateObjectRef::Database(id),
-            CatalogObjectRef::Schema(_) => CandidateObjectRef::Schema(id),
-            CatalogObjectRef::Table(t) => CandidateObjectRef::Table(t),
-            CatalogObjectRef::Column(c) => CandidateObjectRef::Column(c),
-            CatalogObjectRef::Function(f) => CandidateObjectRef::Function(f),
-        };
-        Some((id, candidate_object))
+    /// The id of a catalog object, None for a location outside of its entry
+    fn object_id(&self, object: CatalogObjectRef) -> Option<CatalogObjectId> {
+        Some(match object {
+            CatalogObjectRef::Database(id) => CatalogObjectId::Database(id),
+            CatalogObjectRef::Schema(id) => CatalogObjectId::Schema(id),
+            CatalogObjectRef::Table(loc) => CatalogObjectId::Table(self.table(loc)?.table_id),
+            CatalogObjectRef::Column(loc) => {
+                let table = self.table(loc.table)?;
+                CatalogObjectId::Column(table.table_id, table.table_columns.get(loc.column as usize)?.column_id)
+            }
+            CatalogObjectRef::Function(loc) => CatalogObjectId::Function(
+                self.entry_data(loc.entry)?.function_declarations.get(loc.index as usize)?.function_id,
+            ),
+        })
     }
 
     /// Add a catalog object to a candidate
-    fn add_object(
-        &mut self,
-        candidate: usize,
-        tags: CandidateTags,
-        object_id: QualifiedCatalogObjectId,
-        object: CandidateObjectRef,
-    ) {
+    fn add_object(&mut self, candidate: usize, tags: CandidateTags, object: CatalogObjectRef) {
+        let Some(object_id) = self.object_id(object) else { return };
         let co = self.candidate_objects.len();
         self.candidate_objects.push(CandidateObject {
             candidate,
             candidate_tags: tags,
-            catalog_object_id: object_id,
             object,
             score: 0,
             qualified_name: Vec::new(),
@@ -1229,14 +1190,17 @@ impl<'c, 'a> Completion<'c, 'a> {
                 }
             };
             for &object in &name.objects {
-                let Some((object_id, candidate_object)) = self.index_object(object) else { continue };
+                if through_catalog && self.catalog().is_absent_object(object) {
+                    continue;
+                }
+                let Some(object_id) = self.object_id(object) else { continue };
                 if let Some(&co) = self.candidate_objects_by_id.get(&object_id) {
                     if let Some(object) = self.candidate_objects.get_mut(co) {
                         object.candidate_tags |= tags;
                     }
                     continue;
                 }
-                self.add_object(candidate, tags, object_id, candidate_object);
+                self.add_object(candidate, tags, object);
             }
         }
     }
@@ -1445,7 +1409,7 @@ impl<'c, 'a> Completion<'c, 'a> {
         let Some(analyzed) = self.analyzed() else { return };
         let in_insert_source =
             self.cursor.name_scopes.iter().any(|&s| analyzed.scope(s).is_some_and(|s| s.column_correlation_barrier));
-        let promote = |completion: &mut Self, object_id: QualifiedCatalogObjectId| {
+        let promote = |completion: &mut Self, object_id: CatalogObjectId| {
             if let Some(&co) = completion.candidate_objects_by_id.get(&object_id) {
                 completion.tag_object(co, CandidateTag::IN_NAME_SCOPE.0);
             }
@@ -1462,11 +1426,11 @@ impl<'c, 'a> Completion<'c, 'a> {
                     continue;
                 }
                 let Some(resolved) = table_ref.inner.as_ref().and_then(|r| r.resolved_table.as_ref()) else { continue };
-                let table_id = resolved.catalog_table_id.unpack_table_id();
+                let table_id = resolved.catalog_table_id;
                 // Only tables of the catalog, the script itself is not necessarily published
                 let Some(table) = self.catalog().table_by_id(table_id) else { continue };
                 for column in &table.table_columns {
-                    promote(self, column.object_id);
+                    promote(self, CatalogObjectId::Column(table_id, column.column_id));
                 }
             }
             // Resolved column refs in scope, of the FROM items that the cursor sees
@@ -1481,11 +1445,9 @@ impl<'c, 'a> Completion<'c, 'a> {
                 }
                 // The location refers to the entries the script was analyzed against, which the catalog
                 // may have replaced since
-                let Some(column) = analyzed.table(loc.table).and_then(|t| t.table_columns.get(loc.column as usize))
-                else {
-                    continue;
-                };
-                promote(self, column.object_id);
+                let Some(table) = analyzed.table(loc.table) else { continue };
+                let Some(column) = table.table_columns.get(loc.column as usize) else { continue };
+                promote(self, CatalogObjectId::Column(table.table_id, column.column_id));
             }
         }
     }
@@ -1512,11 +1474,12 @@ impl<'c, 'a> Completion<'c, 'a> {
                 );
                 for &column in &columns {
                     let Some(table) = self.table(column.table) else { continue };
-                    if let Some(&co) = self.candidate_objects_by_id.get(&table.object_id) {
+                    if let Some(&co) = self.candidate_objects_by_id.get(&CatalogObjectId::Table(table.table_id)) {
                         self.tag_object(co, CandidateTag::RESOLVING_TABLE.0);
                     }
                     for peer in &table.table_columns {
-                        if let Some(&co) = self.candidate_objects_by_id.get(&peer.object_id) {
+                        let peer = CatalogObjectId::Column(table.table_id, peer.column_id);
+                        if let Some(&co) = self.candidate_objects_by_id.get(&peer) {
                             self.tag_object(co, CandidateTag::UNRESOLVED_PEER.0);
                         }
                     }
@@ -1548,7 +1511,7 @@ impl<'c, 'a> Completion<'c, 'a> {
             out.extend(tables.iter().map(|&t| (own.table_loc(t), false)));
         }
         let lower = (Arc::<str>::from(schema), MIN_LAYER, 0);
-        for ((s, _, entry_id), _) in self.catalog().entries_by_schema().range(lower..) {
+        for (s, _, entry_id) in self.catalog().entries_by_schema().range(lower..) {
             if &**s != schema {
                 break;
             }
@@ -1587,7 +1550,7 @@ impl<'c, 'a> Completion<'c, 'a> {
         }
         let lower = (Arc::<str>::from(database), Arc::<str>::from(schema), MIN_LAYER, 0);
         let upper = (Arc::<str>::from(database), Arc::<str>::from(schema), MAX_LAYER, CatalogEntryId::MAX);
-        for ((_, _, _, entry_id), _) in self.catalog().entries_by_qualified_schema().range(lower..=upper) {
+        for (_, _, _, entry_id) in self.catalog().entries_by_qualified_schema().range(lower..=upper) {
             if *entry_id == own.catalog_entry_id {
                 continue;
             }
@@ -1609,7 +1572,7 @@ impl<'c, 'a> Completion<'c, 'a> {
         &self,
         analyzed: &AnalyzedScript,
         database: &str,
-    ) -> Vec<(Arc<str>, QualifiedCatalogObjectId, bool)> {
+    ) -> Vec<(Arc<str>, CatalogSchemaId, bool)> {
         let mut out = Vec::new();
         let lower = (Arc::<str>::from(database), Arc::<str>::from(""));
         for ((db, _), &i) in analyzed.entry.schemas_by_qualified_name.range(lower.clone()..) {
@@ -1617,13 +1580,13 @@ impl<'c, 'a> Completion<'c, 'a> {
                 break;
             }
             let Some(schema) = analyzed.entry.schema_references.get(i) else { continue };
-            out.push((schema.schema_name.clone(), schema.object_id, false));
+            out.push((schema.schema_name.clone(), schema.schema_id, false));
         }
-        for ((db, _), schema) in self.catalog().schemas().range(lower..) {
+        for ((db, schema), &id) in self.catalog().schemas().range(lower..) {
             if &**db != database {
                 break;
             }
-            out.push((schema.schema_name.clone(), schema.object_id, true));
+            out.push((schema.clone(), id, true));
         }
         out
     }
@@ -1722,11 +1685,10 @@ impl<'c, 'a> Completion<'c, 'a> {
                             name: table.table_name.table_name.text.clone(),
                             candidate_tags: tags,
                             name_tags: NameTag::TABLE_NAME.0,
-                            object_id: table.object_id,
-                            object: CandidateObjectRef::Table(loc),
+                            object: CatalogObjectRef::Table(loc),
                         });
                     }
-                    for (name, object_id, through_catalog) in self.resolve_database_schemas(analyzed, a) {
+                    for (name, schema_id, through_catalog) in self.resolve_database_schemas(analyzed, a) {
                         let mut tags = CandidateTag::DOT_RESOLUTION_SCHEMA.0;
                         if through_catalog {
                             tags |= CandidateTag::THROUGH_CATALOG.0;
@@ -1735,8 +1697,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                             name,
                             candidate_tags: tags,
                             name_tags: NameTag::SCHEMA_NAME.0,
-                            object_id,
-                            object: CandidateObjectRef::Schema(object_id),
+                            object: CatalogObjectRef::Schema(schema_id),
                         });
                     }
                 }
@@ -1755,8 +1716,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                             name: table.table_name.table_name.text.clone(),
                             candidate_tags: tags,
                             name_tags: NameTag::TABLE_NAME.0,
-                            object_id: table.object_id,
-                            object: CandidateObjectRef::Table(loc),
+                            object: CatalogObjectRef::Table(loc),
                         });
                     }
                 }
@@ -1843,7 +1803,8 @@ impl<'c, 'a> Completion<'c, 'a> {
                     None => continue,
                 }
             }
-            if let Some(&co) = self.candidate_objects_by_id.get(&dot_candidate.object_id) {
+            let known = self.object_id(dot_candidate.object).and_then(|id| self.candidate_objects_by_id.get(&id));
+            if let Some(&co) = known {
                 // Update the tags and the replacement target
                 if let Some(object) = self.candidate_objects.get_mut(co) {
                     object.candidate_tags |= dot_candidate.candidate_tags;
@@ -1878,7 +1839,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                     c
                 }
             };
-            self.add_object(candidate, dot_candidate.candidate_tags, dot_candidate.object_id, dot_candidate.object);
+            self.add_object(candidate, dot_candidate.candidate_tags, dot_candidate.object);
         }
     }
 
@@ -1941,17 +1902,16 @@ impl<'c, 'a> Completion<'c, 'a> {
     /// A table column as the candidate of a dot, with a name that a column alias may give it
     fn column_dot_candidate(&self, analyzed: &AnalyzedScript, name: &Arc<str>, loc: ColumnLoc) -> Option<DotCandidate> {
         let decl = self.table(loc.table)?;
-        let column = decl.table_columns.get(loc.column as usize)?;
+        decl.table_columns.get(loc.column as usize)?;
         let mut tags = CandidateTag::DOT_RESOLUTION_COLUMN.0;
-        if decl.table_id().origin != analyzed.catalog_entry_id() {
+        if decl.table_id.origin != analyzed.catalog_entry_id() {
             tags |= CandidateTag::THROUGH_CATALOG.0;
         }
         Some(DotCandidate {
             name: name.clone(),
             candidate_tags: tags,
             name_tags: NameTag::COLUMN_NAME.0,
-            object_id: column.object_id,
-            object: CandidateObjectRef::Column(loc),
+            object: CatalogObjectRef::Column(loc),
         })
     }
 
@@ -2016,15 +1976,15 @@ impl<'c, 'a> Completion<'c, 'a> {
             for &co in &top.catalog_objects {
                 let Some(object) = self.candidate_objects.get(co) else { continue };
                 let info = match object.object {
-                    CandidateObjectRef::Function(loc) => self
+                    CatalogObjectRef::Function(loc) => self
                         .entry_data(loc.entry)
                         .and_then(|d| d.function_declarations.get(loc.index as usize))
                         .map(describe_function),
-                    CandidateObjectRef::Table(loc) => self.table(loc).map(describe_table),
-                    CandidateObjectRef::Column(loc) => self.table(loc.table).and_then(|table| {
+                    CatalogObjectRef::Table(loc) => self.table(loc).map(describe_table),
+                    CatalogObjectRef::Column(loc) => self.table(loc.table).and_then(|table| {
                         table.table_columns.get(loc.column as usize).map(|column| describe_column(table, column))
                     }),
-                    CandidateObjectRef::Database(_) | CandidateObjectRef::Schema(_) => None,
+                    CatalogObjectRef::Database(_) | CatalogObjectRef::Schema(_) => None,
                 };
                 if let Some(object) = self.candidate_objects.get_mut(co) {
                     object.info = info.unwrap_or_default();
@@ -2036,7 +1996,7 @@ impl<'c, 'a> Completion<'c, 'a> {
     /// Derive qualified names of the top candidates
     fn qualify_top_candidates(&mut self) {
         // The column candidates with the table that defines them: (top candidate, table id, candidate object)
-        let mut columns_by_table: Vec<(usize, QualifiedCatalogObjectId, usize)> = Vec::new();
+        let mut columns_by_table: Vec<(usize, CatalogTableId, usize)> = Vec::new();
         for (top_index, top) in self.top_candidates.iter().enumerate() {
             let mut column_count_in_scope = 0;
             let mut table_count = 0;
@@ -2044,13 +2004,11 @@ impl<'c, 'a> Completion<'c, 'a> {
                 let Some(object) = self.candidate_objects.get(co) else { continue };
                 let in_scope = has(object.candidate_tags, CandidateTag::IN_NAME_SCOPE);
                 match object.object {
-                    CandidateObjectRef::Column(loc) => {
+                    CatalogObjectRef::Column(loc) => {
                         column_count_in_scope += in_scope as usize;
-                        columns_by_table.push((
-                            top_index,
-                            QualifiedCatalogObjectId::table(object.catalog_object_id.unpack_table_column_id().0),
-                            co,
-                        ));
+                        if let Some(table) = self.table(loc.table) {
+                            columns_by_table.push((top_index, table.table_id, co));
+                        }
                         let qualified = self
                             .table(loc.table)
                             .and_then(|table| {
@@ -2062,13 +2020,13 @@ impl<'c, 'a> Completion<'c, 'a> {
                             .unwrap_or_default();
                         Self::set_qualified_name(&mut self.candidate_objects, co, qualified);
                     }
-                    CandidateObjectRef::Table(loc) => {
+                    CatalogObjectRef::Table(loc) => {
                         table_count += 1;
                         let qualified =
                             self.table(loc).map(|t| Self::qualified_table_name(&t.table_name)).unwrap_or_default();
                         Self::set_qualified_name(&mut self.candidate_objects, co, qualified);
                     }
-                    CandidateObjectRef::Function(loc) => {
+                    CatalogObjectRef::Function(loc) => {
                         let qualified = self
                             .entry_data(loc.entry)
                             .and_then(|d| d.function_declarations.get(loc.index as usize))
@@ -2091,8 +2049,8 @@ impl<'c, 'a> Completion<'c, 'a> {
             for &co in &top.catalog_objects {
                 let Some(object) = self.candidate_objects.get_mut(co) else { continue };
                 match object.object {
-                    CandidateObjectRef::Column(_) => object.prefer_qualified = prefer_qualified_columns,
-                    CandidateObjectRef::Table(_) => object.prefer_qualified = prefer_qualified_tables,
+                    CatalogObjectRef::Column(_) => object.prefer_qualified = prefer_qualified_columns,
+                    CatalogObjectRef::Table(_) => object.prefer_qualified = prefer_qualified_tables,
                     _ => {}
                 }
             }
@@ -2103,7 +2061,7 @@ impl<'c, 'a> Completion<'c, 'a> {
             for top in &self.top_candidates {
                 for &co in &top.catalog_objects {
                     if let Some(object) = self.candidate_objects.get_mut(co) {
-                        if matches!(object.object, CandidateObjectRef::Column(_)) {
+                        if matches!(object.object, CatalogObjectRef::Column(_)) {
                             object.prefer_qualified = false;
                         }
                     }
@@ -2128,7 +2086,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                 let ReferencedTable::Table(loc) = source.table else { continue };
                 let Some(table) = self.table(loc) else { continue };
                 let join = hiding.iter().find(|join| is_within(ast, source.ast_node_id, join.ast_node_id)).copied();
-                visible.push((rank, source, join, table.object_id));
+                visible.push((rank, source, join, table.table_id));
             }
         }
         for (top, table_id, co) in columns_by_table {
@@ -2146,7 +2104,7 @@ impl<'c, 'a> Completion<'c, 'a> {
                     visible.iter().filter(|r| Some(r.0) == rank && r.3 == table_id).copied().collect()
                 }
             };
-            let Some(CandidateObjectRef::Column(loc)) = self.candidate_objects.get(co).map(|o| o.object) else {
+            let Some(CatalogObjectRef::Column(loc)) = self.candidate_objects.get(co).map(|o| o.object) else {
                 continue;
             };
             let Some(column) = self.table(loc.table).and_then(|t| t.table_columns.get(loc.column as usize)) else {

@@ -11,8 +11,7 @@
 
 use crate::analyzer::{AnalyzedScript, ParameterKind};
 use crate::catalog::{
-    CatalogEntryId, CatalogTableId, Name, QualifiedCatalogObjectId, QualifiedTableName, TableColumn, TableDeclaration,
-    TableLoc,
+    CatalogEntryId, CatalogSchemaId, CatalogTableId, Name, QualifiedTableName, TableColumn, TableDeclaration, TableLoc,
 };
 use crate::hash::HashMap;
 use dashql_buffers::parser::StatementType;
@@ -221,13 +220,12 @@ fn result_table(index: u32, name: &str, columns: Vec<Arc<str>>) -> TableDeclarat
         table_name: name_of(Arc::from(name)),
     };
     // A table parameter belongs to no database and schema of the catalog
-    let mut table = TableDeclaration::new(QualifiedCatalogObjectId::schema(0, 0), table_id, table_name);
+    let mut table = TableDeclaration::new(CatalogSchemaId { database: 0, schema: 0 }, table_id, table_name);
     let mut by_name = HashMap::default();
     for (i, column) in columns.into_iter().enumerate() {
         by_name.entry(column.clone()).or_insert(i);
         table.table_columns.push(TableColumn {
-            object_id: QualifiedCatalogObjectId::table_column(table_id, i as u32),
-            table: Some(table_id),
+            column_id: i as u32,
             ast_node_id: None,
             column_name: name_of(column),
             column_type: None,

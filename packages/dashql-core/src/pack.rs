@@ -405,11 +405,10 @@ pub fn pack_function_declaration(f: &FunctionDeclaration) -> FunctionDeclaration
 
 /// Pack a table declaration
 pub fn pack_table(table: &TableDeclaration) -> TableT {
-    let (db, schema) = table.catalog_schema_id.unpack_schema_id();
     build!(TableT {
-        catalog_table_id: table.table_id().pack(),
-        catalog_database_id: db,
-        catalog_schema_id: schema,
+        catalog_table_id: table.table_id.pack(),
+        catalog_database_id: table.catalog_schema_id.database,
+        catalog_schema_id: table.catalog_schema_id.schema,
         ast_node_id: table.ast_node_id.unwrap_or(PROTO_NULL_U32),
         ast_statement_id: table.ast_statement_id.unwrap_or(PROTO_NULL_U32),
         ast_scope_root: table.ast_scope_root.unwrap_or(PROTO_NULL_U32),
@@ -431,13 +430,11 @@ pub fn pack_table(table: &TableDeclaration) -> TableT {
 }
 
 fn resolved_column(ids: &ResolvedColumnIds) -> ResolvedColumnT {
-    let (db, schema) = ids.catalog_schema_id.unpack_schema_id();
-    let (table_id, column) = ids.catalog_table_column_id.unpack_table_column_id();
     build!(ResolvedColumnT {
-        catalog_database_id: db,
-        catalog_schema_id: schema,
-        catalog_table_id: table_id.pack(),
-        column_id: column,
+        catalog_database_id: ids.catalog_schema_id.database,
+        catalog_schema_id: ids.catalog_schema_id.schema,
+        catalog_table_id: ids.catalog_table_id.pack(),
+        column_id: ids.column_id,
     })
 }
 
@@ -477,7 +474,7 @@ fn table_resolution(script: &AnalyzedScript, table_ref: &TableReference) -> Tabl
         return TableResolutionType::CTE;
     }
     let Some(resolved) = &relation.resolved_table else { return TableResolutionType::UNRESOLVED };
-    match resolved.catalog_table_id.unpack_table_id().origin {
+    match resolved.catalog_table_id.origin {
         crate::table_parameters::TABLE_PARAMETERS_ENTRY_ID => TableResolutionType::TABLE_PARAMETER,
         origin if origin == script.entry.catalog_entry_id => TableResolutionType::SCRIPT,
         _ => TableResolutionType::CATALOG,
@@ -501,11 +498,10 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
                 table_name: relation.map(|relation| Box::new(qualified_table_name(&relation.table_name))),
                 alias_name: r.alias.as_ref().map(|(a, _)| a.text.to_string()),
                 resolved_table: relation.and_then(|relation| relation.resolved_table.as_ref()).map(|t| {
-                    let (db, schema) = t.catalog_schema_id.unpack_schema_id();
                     Box::new(build!(ResolvedTableT {
-                        catalog_database_id: db,
-                        catalog_schema_id: schema,
-                        catalog_table_id: t.catalog_table_id.unpack_table_id().pack(),
+                        catalog_database_id: t.catalog_schema_id.database,
+                        catalog_schema_id: t.catalog_schema_id.schema,
+                        catalog_table_id: t.catalog_table_id.pack(),
                         table_name: Some(Box::new(qualified_table_name(&t.table_name))),
                     }))
                 }),
@@ -523,7 +519,7 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
                 ast_statement_id: insert.ast_statement_id.unwrap_or(PROTO_NULL_U32),
                 target_table_reference_id: script
                     .table_ref(insert.target)
-                    .map_or(PROTO_NULL_U32, |t| t.table_reference_id.object),
+                    .map_or(PROTO_NULL_U32, |t| t.table_reference_id),
                 source_ast_node_id: insert.source_ast_node_id.unwrap_or(PROTO_NULL_U32),
                 default_values: insert.default_values,
                 returning: insert.returning,
@@ -538,7 +534,8 @@ pub fn pack_analyzed_script(script: &AnalyzedScript) -> AnalyzedScriptT {
                                 let table = script.table(loc.table)?;
                                 let ids = ResolvedColumnIds {
                                     catalog_schema_id: table.catalog_schema_id,
-                                    catalog_table_column_id: table.table_columns.get(loc.column as usize)?.object_id,
+                                    catalog_table_id: table.table_id,
+                                    column_id: table.table_columns.get(loc.column as usize)?.column_id,
                                 };
                                 Some(Box::new(resolved_column(&ids)))
                             }),
@@ -776,7 +773,7 @@ pub fn pack_completion(
     completion: &crate::completion::Completion,
     upper_case_keywords: bool,
 ) -> dashql_buffers::completion::CompletionT {
-    use crate::completion::CandidateObjectRef;
+    use crate::catalog::CatalogObjectRef;
     use crate::table_parameters::TableParameterSource;
     use crate::utils::quote_identifier;
     use dashql_buffers::completion::{
@@ -806,7 +803,6 @@ pub fn pack_completion(
                 .filter_map(|&co| completion.candidate_objects.get(co))
                 .map(|object| {
                     let mut o = CompletionCandidateObjectT::default();
-                    o.object_type = CompletionCandidateObjectType(object.object.object_type() as u8);
                     o.candidate_tags = object.candidate_tags;
                     o.score = object.score;
                     o.qualified_name = Some(object.qualified_name.iter().map(|n| quote_identifier(n)).collect());
@@ -814,47 +810,49 @@ pub fn pack_completion(
                     o.prefer_qualified = object.prefer_qualified;
                     o.info = pack_candidate_info(&object.info);
                     match object.object {
-                        CandidateObjectRef::Database(id) => o.catalog_database_id = id.unpack_database_id(),
-                        CandidateObjectRef::Schema(id) => {
-                            let (db, schema) = id.unpack_schema_id();
-                            o.catalog_database_id = db;
-                            o.catalog_schema_id = schema;
+                        CatalogObjectRef::Database(id) => {
+                            o.object_type = CompletionCandidateObjectType::DATABASE;
+                            o.catalog_database_id = id;
                         }
-                        CandidateObjectRef::Table(loc) => {
+                        CatalogObjectRef::Schema(id) => {
+                            o.object_type = CompletionCandidateObjectType::SCHEMA;
+                            o.catalog_database_id = id.database;
+                            o.catalog_schema_id = id.schema;
+                        }
+                        CatalogObjectRef::Table(loc) => {
+                            o.object_type = CompletionCandidateObjectType::TABLE;
                             o.table_parameter = match completion.table_parameter_source(loc) {
                                 Some(TableParameterSource::Script(_)) => CompletionTableParameter::SCRIPT,
                                 Some(TableParameterSource::Attachment(_)) => CompletionTableParameter::ATTACHMENT,
                                 None => CompletionTableParameter::NONE,
                             };
                             if let Some(table) = completion.table(loc) {
-                                let (db, schema) = table.catalog_schema_id.unpack_schema_id();
-                                o.catalog_database_id = db;
-                                o.catalog_schema_id = schema;
-                                o.catalog_table_id = table.table_id().pack();
+                                o.catalog_database_id = table.catalog_schema_id.database;
+                                o.catalog_schema_id = table.catalog_schema_id.schema;
+                                o.catalog_table_id = table.table_id.pack();
                             }
                         }
-                        CandidateObjectRef::Column(loc) => {
+                        CatalogObjectRef::Column(loc) => {
+                            o.object_type = CompletionCandidateObjectType::COLUMN;
                             let table = completion.table(loc.table);
                             if let Some((table, column)) =
                                 table.zip(table.and_then(|t| t.table_columns.get(loc.column as usize)))
                             {
-                                let (db, schema) = table.catalog_schema_id.unpack_schema_id();
-                                let (table_id, column) = column.object_id.unpack_table_column_id();
-                                o.catalog_database_id = db;
-                                o.catalog_schema_id = schema;
-                                o.catalog_table_id = table_id.pack();
-                                o.table_column_id = column;
+                                o.catalog_database_id = table.catalog_schema_id.database;
+                                o.catalog_schema_id = table.catalog_schema_id.schema;
+                                o.catalog_table_id = table.table_id.pack();
+                                o.table_column_id = column.column_id;
                             }
                         }
-                        CandidateObjectRef::Function(loc) => {
+                        CatalogObjectRef::Function(loc) => {
+                            o.object_type = CompletionCandidateObjectType::FUNCTION;
                             is_function = true;
                             if let Some(f) = completion
                                 .entry_data(loc.entry)
                                 .and_then(|d| d.function_declarations.get(loc.index as usize))
                             {
-                                let (db, schema) = f.catalog_schema_id.unpack_schema_id();
-                                o.catalog_database_id = db;
-                                o.catalog_schema_id = schema;
+                                o.catalog_database_id = f.catalog_schema_id.database;
+                                o.catalog_schema_id = f.catalog_schema_id.schema;
                             }
                         }
                     }
