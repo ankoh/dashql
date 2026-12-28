@@ -20,7 +20,8 @@ export function useAppHandOver(hook: AppHandOverHook): void {
 }
 
 /// Restarts the app in this tab, e.g. to start the embedded database with other options. `leave` leaves the app after
-/// the writers stopped instead of the reload, e.g. to install an update.
+/// the writers stopped instead of the reload, e.g. to install an update, the tab reloads if it fails. The page takes no
+/// input from then on.
 export type AppRestart = (leave?: () => Promise<void>) => Promise<void>;
 
 export const APP_RESTART_CTX = React.createContext<AppRestart | null>(null);

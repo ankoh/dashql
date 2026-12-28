@@ -401,7 +401,9 @@ See [workbook_graph_execution.md](workbook_graph_execution.md).
   may run a task itself (`write_as_owner`), e.g. an import that patches the file of the workbook it replaces. A replaced
   workbook stays blocked until the app reloads.
 - **The writer stops once.** A handover to another tab writes the pending writes, then stops the writer
-  (`StorageWriter::hand_over`, `storage({ kind: 'handOver' })`). Nothing starts it again, the tab reloads.
+  (`StorageWriter::hand_over`, `storage({ kind: 'handOver' })`). Nothing starts it again, the tab reloads. The
+  page takes no input from before the writer stops until then (`AppOwnershipGate`), a restart that fails to leave the
+  app reloads the tab as well.
 - **Failed writes are state.** A task that failed for a moment stays pending and runs again after a backoff (one
   second, doubled, at most a minute). A task whose target is gone (`WriteError::is_permanent`: a workbook file or a
   workbook folder that is not available) stops, a newer task of its key tries again and the app may discard it

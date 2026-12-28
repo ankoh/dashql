@@ -44,9 +44,12 @@ export function createHandoffTestUpdater(currentVersion: string, onInstall: () =
     };
 }
 
+/// The updater of the app. `onInstallFailed` runs once when an install fails, maybe only after `install` returned:
+/// Squirrel stages a handoff update when it installs.
 export function createElectronUpdater(
     currentVersion: string,
     window: () => BrowserWindow | null,
+    onInstallFailed: () => void,
     hasHandoff: (feedUrl: string) => Promise<boolean> = feedHasHandoff,
 ): ElectronUpdater {
     let status: UpdateStatus = {status: "disabled"};
@@ -61,6 +64,8 @@ export function createElectronUpdater(
     // Is an update downloading or downloaded? Squirrel stages it, so from then on the feed stays as it is: a check would
     // configure another feed and could turn a handoff update into one that installs when the app quits.
     let downloading = false;
+    // Does the app quit to install the update?
+    let installing = false;
 
     const publish = (next: UpdateStatus): UpdateStatus => {
         status = next;
@@ -112,7 +117,13 @@ export function createElectronUpdater(
         handoff: configuredHandoff,
     }));
     autoUpdater.on("update-downloaded", (info) => publish({status: "downloaded", channel: configuredChannel, version: info.version, handoff: configuredHandoff}));
-    autoUpdater.on("error", (error) => publish({status: "error", channel: configuredChannel, message: error.message}));
+    const fail = (error: Error) => {
+        publish({status: "error", channel: configuredChannel, message: error.message});
+        if (!installing) return;
+        installing = false;
+        onInstallFailed();
+    };
+    autoUpdater.on("error", fail);
 
     return {
         async check() {
@@ -141,7 +152,12 @@ export function createElectronUpdater(
         getStatus: () => status,
         install() {
             if (status.status !== "downloaded") throw new Error("No downloaded update is ready");
-            autoUpdater.quitAndInstall(false, true);
+            installing = true;
+            try {
+                autoUpdater.quitAndInstall(false, true);
+            } catch (error) {
+                fail(error as Error);
+            }
         },
     };
 }

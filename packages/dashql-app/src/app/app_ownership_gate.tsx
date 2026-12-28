@@ -18,6 +18,13 @@ const TAKE_OVER_TIMEOUT_MS = 10_000;
 /// How long the owner waits for its writers to stop before it hands over anyway
 const HAND_OVER_TIMEOUT_MS = 5_000;
 
+/// Take no more input: a stopped writer writes nothing, an edit would be lost without a sign. The page stays visible,
+/// e.g. the progress of the handoff to the Tauri app.
+function blockInput() {
+    document.body.inert = true;
+    (document.activeElement as HTMLElement | null)?.blur();
+}
+
 enum GateStatus {
     /// Waiting for the lock
     ACQUIRING,
@@ -61,6 +68,7 @@ export const AppOwnershipGate: React.FC<Props> = (props: Props) => {
     leaveRef.current = leave;
     // Stop the writers, e.g. the storage and the embedded database, which cancels its running queries
     const stopWriters = React.useCallback(async () => {
+        blockInput();
         let timer: ReturnType<typeof setTimeout> | undefined;
         const timeout = new Promise<'timeout'>(resolve => { timer = setTimeout(() => resolve('timeout'), HAND_OVER_TIMEOUT_MS); });
         const stopped = Promise.all([...hooks.current].map(hook => hook().catch(error => {
@@ -77,12 +85,19 @@ export const AppOwnershipGate: React.FC<Props> = (props: Props) => {
         await stopWriters();
         ownership.current = null;
         await leaveRef.current();
+        document.body.inert = false;
         setStatus(GateStatus.ELSEWHERE);
     }, [logger, stopWriters]);
     const restart = React.useCallback(async (leave?: () => Promise<void>) => {
         logger.info("Restarting the app", {}, LOG_CTX);
         await stopWriters();
-        await (leave ?? leaveRef.current)();
+        try {
+            await (leave ?? leaveRef.current)();
+        } catch (error) {
+            // The writers don't start again, the app does
+            logger.error("Failed to restart the app, loading it again", { error: stringifyError(error) }, LOG_CTX);
+            await leaveRef.current();
+        }
     }, [logger, stopWriters]);
 
     // An owned effect: StrictMode would release the lock and acquire it again while the first one still holds it, and
@@ -131,19 +146,16 @@ export const AppOwnershipGate: React.FC<Props> = (props: Props) => {
         case GateStatus.ACQUIRING:
             return null;
         case GateStatus.OWNER:
+        case GateStatus.HANDING_OVER:
+            // The app stays mounted until its writers stopped, at the same place: another place would mount a second one
             return (
                 <APP_HAND_OVER_CTX.Provider value={register}>
                     <APP_RESTART_CTX.Provider value={restart}>{props.children}</APP_RESTART_CTX.Provider>
-                </APP_HAND_OVER_CTX.Provider>
-            );
-        case GateStatus.HANDING_OVER:
-            // The app stays mounted until its writers stopped, the page blocks further edits
-            return (
-                <APP_HAND_OVER_CTX.Provider value={register}>
-                    {props.children}
-                    <div className={styles.overlay}>
-                        <AppElsewherePage status={status} />
-                    </div>
+                    {status === GateStatus.HANDING_OVER && (
+                        <div className={styles.overlay}>
+                            <AppElsewherePage status={status} />
+                        </div>
+                    )}
                 </APP_HAND_OVER_CTX.Provider>
             );
         default:

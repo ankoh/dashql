@@ -503,6 +503,16 @@ async function quitDashQL(install: boolean): Promise<void> {
     else app.quit();
 }
 
+/// An install that failed leaves an app without its proxy and its agents, and after a handoff a page that writes nothing
+/// any more: the app starts again with the version and the storage it had
+function restartAfterFailedInstall(): void {
+    console.error("The update could not be installed, starting the app again");
+    // The quit asks the page once more for the changes since the install began
+    quitState = "running";
+    app.relaunch();
+    app.quit();
+}
+
 async function installUpdate(): Promise<void> {
     if (updater === null) throw new Error("Updates are unavailable");
     const status = updater.getStatus();
@@ -756,7 +766,7 @@ if (!hasSingleInstanceLock) {
                 app.exit(0);
             });
         } else if (app.isPackaged || process.env.DASHQL_ENABLE_DEV_UPDATES) {
-            updater = createElectronUpdater(app.getVersion(), () => mainWindow);
+            updater = createElectronUpdater(app.getVersion(), () => mainWindow, restartAfterFailedInstall);
         }
         nativeProxy = startNativeProxy();
         await nativeProxy.ready();

@@ -1,10 +1,10 @@
 import type * as core from '@akohn/dashql';
-import { Logger, stringifyError } from '@akohn/dashql/platform/logger/logger';
+import { Logger } from '@akohn/dashql/platform/logger/logger';
 import { getOPFSRoot } from '@akohn/dashql/platform/opfs_root';
 import { exportStorageHandoff, type HandoffProgress } from '@akohn/dashql/platform/storage/storage_handoff';
 
 import { DASHQL_VERSION } from '../globals.js';
-import { type AppRestart, reloadTab } from './app_hand_over.js';
+import type { AppRestart } from './app_hand_over.js';
 import { reloadPage } from './reload_page.js';
 
 const LOG_CTX = 'relaunch';
@@ -37,13 +37,8 @@ export async function relaunch({ logger, setupCore, restart, onHandoffProgress }
     if (handoff === undefined) throw new Error('The host can not hand off the storage');
     const dashql = await setupCore(LOG_CTX);
     await restart(async () => {
-        try {
-            const files = await exportStorageHandoff(dashql, await getOPFSRoot(), handoff, DASHQL_VERSION, { onProgress: onHandoffProgress });
-            logger.info("Handed off the storage", { files: files.toString() }, LOG_CTX);
-            await host.updates!.install();
-        } catch (error) {
-            logger.error("Failed to hand off the storage", { error: stringifyError(error) }, LOG_CTX);
-            await reloadTab();
-        }
+        const files = await exportStorageHandoff(dashql, await getOPFSRoot(), handoff, DASHQL_VERSION, { onProgress: onHandoffProgress });
+        logger.info("Handed off the storage", { files: files.toString() }, LOG_CTX);
+        await host.updates!.install();
     });
 }

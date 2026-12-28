@@ -283,12 +283,13 @@ Nothing else persists outside the OPFS tree (`KeyValueStorage` is the `sessionSt
   `autoInstallOnAppQuit` to false for a handoff update, and from its start no check configures the feed again: a quit
   doesn't install and the next start downloads again. With the update downloaded, "Restart" (`relaunch` of
   `host/process.ts`):
-  1. stops the writers of the window, the AppOwnershipGate as for a hand-over;
+  1. stops the writers of the window, the AppOwnershipGate as for a hand-over, and the page takes no more input;
   2. copies the files through `exportStorageHandoff` (`platform/storage/storage_handoff.ts`), in chunks of 16 MiB,
      over the IPC of Electron (`handoffExport`, `src/handoff.ts`: below `<userData>/handoff/` only, the chunks in
      order, each synced), then the marker. The button shows the share copied;
   3. installs. `installUpdate` refuses a handoff update until a copy completed in this launch. If the copy fails, the
-     page logs it and loads again, and Electron stays.
+     page logs it and loads again, and Electron stays. Squirrel stages the update only now: if that fails, Electron
+     starts again with the storage it had (`onInstallFailed` of `src/updater.ts`).
 - **Feeds.** Electron reads `latest-mac.yml`, N also `handoff-mac.yml`, the Tauri host `channels/<ch>/macos/latest.json`.
   The Tauri files are named `DashQL-<version>-universal.*`, so none overwrites another in `releases/<version>/`.
   `//tools/pack publish --tauri-handoff` uploads the universal zip of `:mac_package` and writes

@@ -51,7 +51,9 @@ const autoUpdater = vi.hoisted(() => {
                 };
             });
         },
-        quitAndInstall: () => {},
+        quitAndInstall: vi.fn(() => {}),
+        // Squirrel fails to stage or to install the update
+        failInstall: () => emit("error", new Error("The install failed")),
     };
     return fake;
 });
@@ -62,8 +64,8 @@ vi.mock("electron", () => ({net: {}}));
 const STABLE_FEED = `https://get.dashql.app/channels/stable/macos/${process.arch}`;
 
 /// An updater of version 1.0.0 whose feeds hand off to the Tauri app while `handoff.value` is true
-function updater(handoff: {value: boolean}) {
-    return createElectronUpdater("1.0.0", () => null, async () => handoff.value);
+function updater(handoff: {value: boolean}, onInstallFailed: () => void = () => {}) {
+    return createElectronUpdater("1.0.0", () => null, onInstallFailed, async () => handoff.value);
 }
 
 describe("createElectronUpdater", () => {
@@ -111,7 +113,7 @@ describe("createElectronUpdater", () => {
         // The first HEAD answers at once, the second when the test says so
         let answerHead: (handoff: boolean) => void = () => {};
         let heads = 0;
-        const electron = createElectronUpdater("1.0.0", () => null, () => heads++ === 0
+        const electron = createElectronUpdater("1.0.0", () => null, () => {}, () => heads++ === 0
             ? Promise.resolve(true)
             : new Promise<boolean>((resolve) => { answerHead = resolve; }));
         await electron.check();
@@ -140,5 +142,37 @@ describe("createElectronUpdater", () => {
         await retry;
         expect(autoUpdater.installOnQuit).toBe(true);
         expect(electron.getStatus()).toMatchObject({status: "downloaded", handoff: false});
+    });
+
+    it("tells once that an install failed, not that a download did", async () => {
+        const onInstallFailed = vi.fn();
+        const electron = updater({value: true}, onInstallFailed);
+        await electron.check();
+        const failed = electron.download("stable");
+        autoUpdater.failDownload!();
+        await expect(failed).rejects.toThrow("The download failed");
+        await electron.check();
+        const download = electron.download("stable");
+        autoUpdater.finishDownload!();
+        await download;
+
+        // Squirrel stages a handoff update only once it installs, `install` returned by then
+        electron.install();
+        expect(onInstallFailed).not.toHaveBeenCalled();
+        autoUpdater.failInstall();
+        autoUpdater.failInstall();
+        expect(onInstallFailed).toHaveBeenCalledTimes(1);
+    });
+
+    it("tells that an install failed at once", async () => {
+        const onInstallFailed = vi.fn();
+        const electron = updater({value: false}, onInstallFailed);
+        await electron.check();
+        const download = electron.download("stable");
+        autoUpdater.finishDownload!();
+        await download;
+        autoUpdater.quitAndInstall.mockImplementationOnce(() => { throw new Error("no update"); });
+        electron.install();
+        expect(onInstallFailed).toHaveBeenCalledTimes(1);
     });
 });
