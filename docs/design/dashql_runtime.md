@@ -408,6 +408,11 @@ or `close` (close the object, e.g. a channel, and forget it). A close applies at
 table in a task of its own; a closed object keeps its handle until the flush: the store forgets the released and closed handles after it read the views of the flush. A handle that a
 slice still names since its projection failed resolves to nothing. Every effect tells the host. `HandleTable.apply` runs every effect even if one throws.
 
+The Arrow tables of the computations are held in Rust by the computation, the tasks that read them and the results on
+their way (`compute/release_queue.rs` of the core runtime). The last holder that goes queues the handle; the compute
+service hands the queued handles to the host as `release` effects after every change, every task and every analysis, so
+a table is released once and after the views that named it.
+
 ### Errors
 
 - **`dispatch` never throws.** A malformed target or action, a refused action and a dispatch after `destroy` are a
