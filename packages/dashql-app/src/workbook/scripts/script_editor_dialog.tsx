@@ -12,7 +12,8 @@ import { Overlay, OverlaySize } from '@akohn/dashql-react/components/overlay';
 import { COMPACT_WIDTH_QUERY, useMediaQuery } from '@akohn/dashql-react/dom/media_query';
 import { IndicatorStatus } from '@akohn/dashql-react/components/status_indicator';
 import { CheckIcon, ScreenFullIcon, ScreenNormalIcon, XIcon } from '@akohn/dashql-react/components/symbol_icon';
-import { DashQLCompletionAbortEffect, DashQLProcessorPlugin } from '../editor/dashql_processor.js';
+import { scriptEditorState } from '../editor/script_editor_state.js';
+import { DashQLCompletionAbortEffect } from '../editor/completion/dashql_completion_update.js';
 import { DashQLCompletionStatus } from '../editor/completion/dashql_completion_state.js';
 import { ScriptStatusBar } from '../script_status_bar.js';
 import { deriveScriptStatus } from '../script_status_model.js';
@@ -49,8 +50,8 @@ export function ScriptEditorDialog(props: ScriptEditorDialogProps): React.ReactE
 
     // Escape closes an open completion first, then the dialog
     const onEscape = React.useCallback(() => {
-        const processor = editorView?.state.field(DashQLProcessorPlugin, false);
-        if (editorView != null && processor?.scriptCompletion?.status === DashQLCompletionStatus.AVAILABLE) {
+        const editorState = editorView?.state.field(scriptEditorState, false);
+        if (editorView != null && editorState?.scriptCompletion?.status === DashQLCompletionStatus.AVAILABLE) {
             editorView.dispatch({ effects: DashQLCompletionAbortEffect.of(null) });
             return;
         }

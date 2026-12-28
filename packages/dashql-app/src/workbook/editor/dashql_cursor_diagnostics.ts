@@ -3,7 +3,7 @@ import * as dashql from '@akohn/dashql';
 import { EditorView, Tooltip, showTooltip, tooltips } from '@codemirror/view';
 import { Transaction, StateField } from '@codemirror/state';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 import { DashQLCompletionStatus } from './completion/dashql_completion_state.js';
 import { shownDiagnostics } from './dashql_shown_diagnostics.js';
 
@@ -59,7 +59,7 @@ const CursorDiagnosticsField = StateField.define<CursorDiagnosticsSnapshot>({
     create: () => ({ update: null, pos: -1, tooltip: null }),
     update: (prev: CursorDiagnosticsSnapshot, transaction: Transaction) => {
         const pos = transaction.state.selection.main.head;
-        const processor = transaction.state.field(DashQLProcessorPlugin);
+        const editorState = transaction.state.field(scriptEditorState);
         const update = shownDiagnostics(transaction.state);
 
         // Nothing changed?
@@ -68,7 +68,7 @@ const CursorDiagnosticsField = StateField.define<CursorDiagnosticsSnapshot>({
         }
 
         // Hide tooltip during active completion
-        if (processor.scriptCompletion?.status == DashQLCompletionStatus.AVAILABLE) {
+        if (editorState.scriptCompletion?.status == DashQLCompletionStatus.AVAILABLE) {
             return { update, pos, tooltip: null };
         }
 

@@ -10,7 +10,7 @@ import { useDashQLCore } from '../../host/core_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
 import { DEFAULT_FORMAT_WIDTH, isScriptFormattable } from '../../workbook/scripts/script_format.js';
 import { formatScriptEditor } from '../../workbook/editor/script_format_editor.js';
-import { DashQLProcessorPlugin, DashQLUpdateEffect } from '../../workbook/editor/dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from '../../workbook/editor/script_editor_state.js';
 import { ScriptActionMenu } from '../../workbook/scripts/script_action_menu.js';
 import { AnalyzerCard } from './analyzer_card.js';
 import { AnalyzerEditor } from './analyzer_editor.js';
@@ -120,7 +120,7 @@ function AnalyzerScriptCards(props: { core: dashql.DashQL; scripts: AnalyzerScri
             scripts.catalogScript.loadIntoCatalog();
             loadedText.current = textVersion;
             const update = scripts.editorScript.analyze();
-            editorView?.dispatch({ effects: DashQLUpdateEffect.of({ ...editorView.state.field(DashQLProcessorPlugin), editorUpdate: update }) });
+            editorView?.dispatch({ effects: DashQLUpdateEffect.of({ ...editorView.state.field(scriptEditorState), editorUpdate: update }) });
         } catch (e) {
             logger.error('Failed to load the catalog script into the catalog', { error: stringifyError(e) }, LOG_CTX);
         }

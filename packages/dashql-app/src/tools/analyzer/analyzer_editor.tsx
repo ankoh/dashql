@@ -4,8 +4,8 @@ import * as dashql from '@akohn/dashql';
 import { EditorView } from '@codemirror/view';
 
 import { CodeMirror } from '../../workbook/editor/codemirror.js';
-import { DashQLUpdateEffect } from '../../workbook/editor/dashql_processor.js';
-import type { DashQLProcessorUpdateOut } from '../../workbook/editor/completion/dashql_completion_state.js';
+import { DashQLUpdateEffect } from '../../workbook/editor/script_editor_state.js';
+import type { ScriptEditorChange } from '../../workbook/editor/completion/dashql_completion_state.js';
 import * as editorStyles from '../../workbook/scripts/script_editor.module.css';
 
 export interface AnalyzerEditorProps {
@@ -36,7 +36,7 @@ export function AnalyzerEditor({ session, onAnalysis, onView }: AnalyzerEditorPr
             session.replaceText(session.getTextVersion(), view.state.doc.toString());
         }
         let last: dashql.buffers.editor.EditorUpdateT | null = null;
-        const onUpdate = (out: DashQLProcessorUpdateOut) => {
+        const onUpdate = (out: ScriptEditorChange) => {
             const update = out.editorUpdate;
             // A cursor move keeps the update of the last analysis
             if (update == null || update === last || !update.analysisUpdated) return;

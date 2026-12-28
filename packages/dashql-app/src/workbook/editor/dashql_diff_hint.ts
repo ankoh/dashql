@@ -1,16 +1,16 @@
 import { Prec } from '@codemirror/state';
 import { EditorView, keymap, KeyBinding } from '@codemirror/view';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 
 /// Accept or reject the pending diff through the owner of the script. False without a diff or an owner that resolves
 /// it, the key falls through then.
 function resolvePendingDiff(view: EditorView, accept: boolean): boolean {
-    const processor = view.state.field(DashQLProcessorPlugin);
-    if (processor.scriptPendingDiff == null || processor.resolveDiff == null) {
+    const editorState = view.state.field(scriptEditorState);
+    if (editorState.scriptPendingDiff == null || editorState.resolveDiff == null) {
         return false;
     }
-    processor.resolveDiff(accept);
+    editorState.resolveDiff(accept);
     return true;
 }
 

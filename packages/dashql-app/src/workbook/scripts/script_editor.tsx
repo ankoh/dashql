@@ -5,7 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { ChangeSpec, Compartment, EditorSelection, StateEffect, EditorState } from '@codemirror/state';
 
 import { CodeMirror, createCodeMirrorExtensions } from '../editor/codemirror.js';
-import { DashQLProcessorPlugin, DashQLUpdateEffect, type DashQLParameterClick } from '../editor/dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect, type DashQLParameterClick } from '../editor/script_editor_state.js';
 import { type ModifyWorkbookScripts, type ScriptData } from '@akohn/dashql/platform/workbook/workbook_scripts';
 import type { Runtime } from '@akohn/dashql/runtime';
 import { useIsScriptSelected } from './script_selection.js';
@@ -129,7 +129,7 @@ export const ScriptEditor: React.FC<ScriptEditorProps> = (props) => {
 /// Bring the editor up to date with a script. `resync` compares the document with the text of the session also when the
 /// update of the script didn't move, e.g. after an event of the editor was stale.
 function updateEditor(view: EditorView, runtime: Runtime, scriptData: ScriptData, selected: boolean, modifyScripts: ModifyWorkbookScripts, logger: Logger, config: AppConfig, createExtensions: typeof createCodeMirrorExtensions, onParameterClick?: (click: DashQLParameterClick, view: EditorView) => void, resync = false) {
-    const state = view.state.field(DashQLProcessorPlugin);
+    const state = view.state.field(scriptEditorState);
     const changes: ChangeSpec[] = [];
     const effects: StateEffect<unknown>[] = [];
     // The text version that the document shows after the update, if it takes the text of the session
@@ -217,7 +217,7 @@ function updateEditor(view: EditorView, runtime: Runtime, scriptData: ScriptData
 
     // An event that was stale: the session changed without the editor, the document shows its text again
     const resyncScript = () => queueMicrotask(() => {
-        if (view.state.field(DashQLProcessorPlugin).scriptSession !== scriptData.scriptSession) return;
+        if (view.state.field(scriptEditorState).scriptSession !== scriptData.scriptSession) return;
         const latest = runtime.store.get('script', scriptData.scriptKey) ?? scriptData;
         if (latest.scriptSession !== scriptData.scriptSession) return;
         updateEditor(view, runtime, latest, selected, modifyScripts, logger, config, createExtensions, onParameterClick, true);
@@ -230,7 +230,7 @@ function updateEditor(view: EditorView, runtime: Runtime, scriptData: ScriptData
             scriptKey: scriptData.scriptKey,
             scriptSession: scriptData.scriptSession,
             editorUpdate: scriptData.editorUpdate,
-            // The editor keeps its own completion, see DashQLProcessorPlugin
+            // The editor keeps its own completion, see scriptEditorState
             scriptCompletion: null,
             scriptPendingDiff: scriptData.pendingDiff,
             textVersion,

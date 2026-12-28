@@ -3,14 +3,14 @@ import { EditorState } from '@codemirror/state';
 import { expect } from 'vitest';
 
 import { computePatches } from '../../workbook/editor/completion/dashql_completion_patches.js';
-import { type DashQLProcessorUpdateIn } from '../../workbook/editor/dashql_processor.js';
+import { type ScriptEditorUpdate } from '../../workbook/editor/script_editor_state.js';
 import { DashQLCompletionStatus } from '../../workbook/editor/completion/dashql_completion_state.js';
 
 /// The editor text of the completion of the tables `orders` of two databases
 export const ORDERS_COMPLETION_TEXT = 'select * from ord';
 
-/// The processor state of an editor of the text with the cursor at its end, analyzed against the catalog
-export function editorProcessorState(dql: dashql.DashQL, text: string, catalog: dashql.DashQLCatalog = dql.createCatalog()): DashQLProcessorUpdateIn & { scriptSession: dashql.DashQLScriptSession } {
+/// The script state of an editor of the text with the cursor at its end, analyzed against the catalog
+export function editorProcessorState(dql: dashql.DashQL, text: string, catalog: dashql.DashQLCatalog = dql.createCatalog()): ScriptEditorUpdate & { scriptSession: dashql.DashQLScriptSession } {
     const scriptSession = dql.createScriptSession(catalog);
     scriptSession.replaceText(0n, text);
     expect(scriptSession.analyze().analysisAvailable).toBe(true);
@@ -24,9 +24,9 @@ export function editorProcessorState(dql: dashql.DashQL, text: string, catalog: 
     };
 }
 
-/// The processor state of an editor at the end of `select * from ord` whose completion selects the candidate `orders`,
+/// The script state of an editor at the end of `select * from ord` whose completion selects the candidate `orders`,
 /// a table of the databases db0 and db1
-export function ordersCompletion(dql: dashql.DashQL): DashQLProcessorUpdateIn {
+export function ordersCompletion(dql: dashql.DashQL): ScriptEditorUpdate {
     const catalog = dql.createCatalog();
     const schemaScript = dql.createScript(catalog);
     schemaScript.insertTextAt(0, [
@@ -38,7 +38,7 @@ export function ordersCompletion(dql: dashql.DashQL): DashQLProcessorUpdateIn {
     return completionAtEnd(dql, ORDERS_COMPLETION_TEXT, catalog, 'orders');
 }
 
-/// The processor state of an editor at the end of a text whose completion selects a candidate.
+/// The script state of an editor at the end of a text whose completion selects a candidate.
 /// The setup can publish table parameters that the workbook reads.
 export function completionAtEnd(
     dql: dashql.DashQL,
@@ -46,7 +46,7 @@ export function completionAtEnd(
     catalog: dashql.DashQLCatalog,
     candidate: string,
     setup: ((workbook: dashql.DashQLScriptSession) => void) | null = null,
-): DashQLProcessorUpdateIn {
+): ScriptEditorUpdate {
     const state = editorProcessorState(dql, text, catalog);
     if (setup != null) {
         setup(state.scriptSession!);

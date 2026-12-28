@@ -30,7 +30,7 @@ import { useRuntime } from '@akohn/dashql-react/hooks';
 import type { RenameDraftReferences } from '../attachment_rename.js';
 import { scriptDisplayName } from '@akohn/dashql/platform/workbook/script_types';
 import { useLastFocusedEditor } from '../editor/editor_focus.js';
-import { DashQLProcessorPlugin, type DashQLParameterClick } from '../editor/dashql_processor.js';
+import { scriptEditorState, type DashQLParameterClick } from '../editor/script_editor_state.js';
 import { type KeyEventHandler, useKeyEvents } from '@akohn/dashql-react/dom/key_events';
 import { useStorageReader } from '../../storage/storage_provider.js';
 import { FEED_GAP, REVEAL_MARGIN, useWorkbookFeedLayout } from './workbook_feed_layout.js';
@@ -249,7 +249,7 @@ export const WorkbookFeed: React.FC<WorkbookFeedProps> = (props) => {
     const handleMention = React.useCallback((name: string, fileName: string | null) => {
         const view = lastFocusedEditor();
         if (view != null && view !== promptRef?.current?.view) {
-            const scriptKey = view.state.field(DashQLProcessorPlugin, false)?.scriptKey;
+            const scriptKey = view.state.field(scriptEditorState, false)?.scriptKey;
             const target = scriptKey != null ? store.get('script', scriptKey) : null;
             if (target != null && target.fileName !== fileName) {
                 insertTableParameter(view, runtime.core, name);

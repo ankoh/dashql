@@ -4,7 +4,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView, WidgetType } from '@codemirror/view';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from './script_editor_state.js';
 import { DashQLInlineDiagnosticsPlugin, inlineDiagnosticDecorations, lineDiagnostics } from './dashql_inline_diagnostics.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -22,8 +22,8 @@ const TEXT = 'select 1;\nselect * from where;\nselect 2;';
 
 const { EditorDiagnosticSeverity, EditorDiagnosticSource, EditorDiagnosticT, EditorTextSpanT } = dashql.buffers.editor;
 
-/// An editor of an analyzed script, the processor holds the update of its session
-function mountEditor(extensions = [DashQLProcessorPlugin, DashQLInlineDiagnosticsPlugin]) {
+/// An editor of an analyzed script, its state holds the update of its session
+function mountEditor(extensions = [scriptEditorState, DashQLInlineDiagnosticsPlugin]) {
     const catalog = dql!.createCatalog();
     const scriptSession = dql!.createScriptSession(catalog);
     scriptSession.replaceText(0n, TEXT);
@@ -99,7 +99,7 @@ describe('Inline diagnostics', () => {
     });
 
     it('leaves out the line that is being edited', () => {
-        const { view, dispose } = mountEditor([DashQLProcessorPlugin]);
+        const { view, dispose } = mountEditor([scriptEditorState]);
         try {
             const widgets = (editedLine: number | null) => {
                 const lines: number[] = [];

@@ -4,7 +4,7 @@ import { EditorView, runScopeHandlers } from '@codemirror/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { DashQLDiffHintPlugin } from './dashql_diff_hint.js';
-import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from './script_editor_state.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -38,7 +38,7 @@ function createDiffEditor(pending: boolean, owned = true) {
         state: EditorState.create({
             doc: NEW_TEXT,
             selection: EditorSelection.cursor(0),
-            extensions: [DashQLProcessorPlugin, DashQLDiffHintPlugin],
+            extensions: [scriptEditorState, DashQLDiffHintPlugin],
         }),
         parent: document.body,
     });
@@ -69,7 +69,7 @@ describe('the pending diff of a rewrite', () => {
         expect(resolveDiff).toHaveBeenLastCalledWith(false);
         // The owner clears the diff with its next update, the editor keeps the text until then
         expect(view.state.doc.toString()).toBe(NEW_TEXT);
-        expect(view.state.field(DashQLProcessorPlugin).scriptPendingDiff).not.toBeNull();
+        expect(view.state.field(scriptEditorState).scriptPendingDiff).not.toBeNull();
         view.destroy();
     });
 

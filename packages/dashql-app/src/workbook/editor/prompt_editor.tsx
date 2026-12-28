@@ -9,8 +9,9 @@ import { defaultKeymap, history, historyKeymap, insertNewlineAndIndent } from '@
 import { CodeMirrorSearchExtensions } from './codemirror.js';
 import { DashQLExtensions, DashQLFocusCompletionEffect } from './dashql_extension.js';
 import { DashQLInlineDiagnosticsPlugin } from './dashql_inline_diagnostics.js';
-import { DashQLCompletionAbortEffect, DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
-import { DashQLProcessorUpdateOut } from './completion/dashql_completion_state.js';
+import { scriptEditorState, DashQLUpdateEffect } from './script_editor_state.js';
+import { DashQLCompletionAbortEffect } from './completion/dashql_completion_update.js';
+import { ScriptEditorChange } from './completion/dashql_completion_state.js';
 
 /// Callbacks of the prompt editor, read through a ref so the editor extensions are built only once.
 interface PromptEditorCallbacks {
@@ -25,7 +26,7 @@ interface PromptEditorCallbacks {
 /// The SQL assistance: completion, highlighting and auto-closing.
 /// An empty prompt shows its placeholder rather than a completion hint. A draft shows no messages of its diagnostics
 /// at the ends of its lines, its script does once it is created.
-const SQL_ASSIST_EXTENSIONS = DashQLExtensions.filter(extension => extension !== DashQLFocusCompletionEffect && extension !== DashQLProcessorPlugin
+const SQL_ASSIST_EXTENSIONS = DashQLExtensions.filter(extension => extension !== DashQLFocusCompletionEffect && extension !== scriptEditorState
     && extension !== DashQLInlineDiagnosticsPlugin);
 /// The parts of a prompt that change without a new view. A compartment is a key into the state of a view, the prompts
 /// share them.
@@ -49,8 +50,8 @@ function createPromptExtensions(configurable: Extension[], callbacks: React.RefO
         themes.xcode,
         drawSelection(),
         history(),
-        // The processor keeps running with any assistance, the editor updates of the script session are reported
-        DashQLProcessorPlugin,
+        // The editor follows the script with any assistance, the editor updates of the script session are reported
+        scriptEditorState,
         ...CodeMirrorSearchExtensions,
         // Below the completion keymap (Prec.highest), above the default Enter binding
         Prec.high(keymap.of([...keys])),
@@ -194,7 +195,7 @@ export const PromptEditor: React.FC<PromptEditorProps> = (props) => {
                 throw new Error(`Failed to replace the text of the draft: ${replaced.statusMessage ?? replaced.status}`);
             }
         }
-        const onUpdate = (update: DashQLProcessorUpdateOut) => {
+        const onUpdate = (update: ScriptEditorChange) => {
             if (update.editorUpdate != null) {
                 callbacks.current?.onEditorUpdate?.(update.editorUpdate);
             }

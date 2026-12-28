@@ -1,7 +1,7 @@
 import { EditorView, keymap } from '@codemirror/view';
 import { EditorSelection, Prec, Transaction } from '@codemirror/state';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 
 const PAIRS: Record<string, string> = { '(': ')', '[': ']', '{': '}' };
 const QUOTES = new Set(['"', "'", '`']);
@@ -64,7 +64,7 @@ export function handleInput(
     if (!BEFORE_CLOSE.test(after)) return false;
 
     // An opener that gives a closer of its statement a partner comes alone, the core knows the brackets of the script
-    const session = view.state.field(DashQLProcessorPlugin, false)?.scriptSession;
+    const session = view.state.field(scriptEditorState, false)?.scriptSession;
     if (session?.openerPairsUnmatchedCloser(from, to, insert)) {
         view.dispatch(defaultInsert());
         return true;

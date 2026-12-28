@@ -2,7 +2,7 @@ import * as dashql from '@akohn/dashql';
 
 import { EditorView } from '@codemirror/view';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 
 /// How far the pointer may move between the press and the release of a click
 const CLICK_SLOP_PX = 4;
@@ -10,7 +10,7 @@ const CLICK_SLOP_PX = 4;
 /// The press of a primary button without a modifier, the release at the same point is a click
 const presses = new WeakMap<EditorView, { x: number; y: number }>();
 
-/// A plain click on a named parameter, `:min` or `from :orders`, calls `onParameterClick` of the processor. The core
+/// A plain click on a named parameter, `:min` or `from :orders`, calls `onParameterClick` of the editor state. The core
 /// names the parameter under the cursor that the click placed (`parameter` of the cursor context), the click only has
 /// to hit its text. The click still places the cursor.
 /// A click is a press and a release at the same point, not the `click` event: the press puts the semantic focus on a
@@ -31,7 +31,7 @@ export const DashQLParameterClickPlugin = EditorView.domEventHandlers({
         if (press == null || Math.abs(event.clientX - press.x) > CLICK_SLOP_PX || Math.abs(event.clientY - press.y) > CLICK_SLOP_PX) {
             return false;
         }
-        const state = view.state.field(DashQLProcessorPlugin, false);
+        const state = view.state.field(scriptEditorState, false);
         const onParameterClick = state?.onParameterClick;
         if (onParameterClick == null || !view.state.selection.main.empty) return false;
         const parameter = state?.editorUpdate?.primaryCursorContext?.parameter;

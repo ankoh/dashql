@@ -5,7 +5,8 @@ import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { ORDERS_COMPLETION_TEXT, ordersCompletion } from '../../../tests/mocks/editor_completion.js';
 import { DashQLCompletionListenerPlugin } from './dashql_completion_listener.js';
-import { DashQLCompletionSelectCandidateEffect, DashQLProcessorPlugin, DashQLUpdateEffect } from '../dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from '../script_editor_state.js';
+import { DashQLCompletionSelectCandidateEffect } from './dashql_completion_update.js';
 import { DashQLCompletionStatus } from './dashql_completion_state.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -34,7 +35,7 @@ describe('DashQL completion keys', () => {
             state: EditorState.create({
                 doc: ORDERS_COMPLETION_TEXT,
                 selection: EditorSelection.cursor(ORDERS_COMPLETION_TEXT.length),
-                extensions: [DashQLProcessorPlugin, DashQLCompletionListenerPlugin],
+                extensions: [scriptEditorState, DashQLCompletionListenerPlugin],
             }),
         });
         if (complete) view.dispatch({ effects: DashQLUpdateEffect.of(ordersCompletion(dql)) });
@@ -43,8 +44,8 @@ describe('DashQL completion keys', () => {
     const press = (target: EditorView, key: string, ctrlKey = false) =>
         runScopeHandlers(target, new KeyboardEvent('keydown', { key, ctrlKey }), 'editor');
     const pressTab = (target: EditorView) => press(target, 'Tab');
-    const completion = (target: EditorView) => target.state.field(DashQLProcessorPlugin).scriptCompletion;
-    const status = (target: EditorView) => target.state.field(DashQLProcessorPlugin).scriptCompletion?.status;
+    const completion = (target: EditorView) => target.state.field(scriptEditorState).scriptCompletion;
+    const status = (target: EditorView) => target.state.field(scriptEditorState).scriptCompletion?.status;
 
     it('completes a table of a non-default database with its qualification', () => {
         const target = editor(true);

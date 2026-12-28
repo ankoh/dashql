@@ -10,7 +10,7 @@ import { CodeIcon, PaperAirplaneIcon, SquareFillIcon, SymbolIcon } from '@akohn/
 import { ComposerMode, type AgentControls } from '../../agent/agent_provider.js';
 import { AgentDesktopNotice } from '../../agent/agent_desktop_notice.js';
 import { PromptEditor } from '../editor/prompt_editor.js';
-import { DashQLCompletionAbortEffect, DashQLCompletionDisabled } from '../editor/dashql_processor.js';
+import { DashQLCompletionAbortEffect, DashQLCompletionDisabled } from '../editor/completion/dashql_completion_update.js';
 import { insertMentionAtCursor } from '../editor/editor_focus.js';
 import { SCRIPT_REFERENCE_PREFIX } from './script_references.js';
 import { AGENT_HARNESSES, isAgentWorking, type AgentActivity, type AgentSession } from '../../agent/agent_session.js';

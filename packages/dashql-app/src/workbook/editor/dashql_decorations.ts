@@ -2,7 +2,7 @@ import * as dashql from '@akohn/dashql';
 import { Decoration, DecorationSet, EditorView } from '@codemirror/view';
 import { Transaction, StateField, RangeSetBuilder } from '@codemirror/state';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 import { createScannerHighlightPlugin } from './dashql_decorations_standalone.js';
 import { shownDiagnostics } from './dashql_shown_diagnostics.js';
 
@@ -155,7 +155,7 @@ interface ScriptDecorationState {
 /// Syntax highlighting derived from the portable editor projection.
 /// Viewport-limited: decorates only the visible spans.
 const ScannerHighlightPlugin = createScannerHighlightPlugin(
-    view => view.state.field(DashQLProcessorPlugin).editorUpdate ?? null,
+    view => view.state.field(scriptEditorState).editorUpdate ?? null,
 );
 
 /// Decorations for scanner, parser or analyzer errors in the DashQL script
@@ -191,15 +191,15 @@ const AnalyzerDecorationsField: StateField<ScriptDecorationState> = StateField.d
     },
     update: (state: ScriptDecorationState, transaction: Transaction) => {
         // Spans untouched?
-        const processor = transaction.state.field(DashQLProcessorPlugin);
-        const spans = processor.editorUpdate?.semanticSpans ?? null;
+        const editorState = transaction.state.field(scriptEditorState);
+        const spans = editorState.editorUpdate?.semanticSpans ?? null;
         if (spans === state.spans) {
             return state;
         }
         // Rebuild decorations
         const s = { ...state };
         s.spans = spans;
-        s.decorations = buildDecorationsFromAnalysis(processor.editorUpdate);
+        s.decorations = buildDecorationsFromAnalysis(editorState.editorUpdate);
         return s;
     },
 });
@@ -226,16 +226,16 @@ const FocusDecorationField: StateField<FocusDecorationState> = StateField.define
     // Mirror the DashQL state
     update: (state: FocusDecorationState, transaction: Transaction) => {
         // Scanned program untouched?
-        const processor = transaction.state.field(DashQLProcessorPlugin);
-        const semanticSpans = processor.editorUpdate?.semanticSpans ?? null;
-        if (semanticSpans === state.semanticSpans && processor.focus === state.focus) {
+        const editorState = transaction.state.field(scriptEditorState);
+        const semanticSpans = editorState.editorUpdate?.semanticSpans ?? null;
+        if (semanticSpans === state.semanticSpans && editorState.focus === state.focus) {
             return state;
         }
         // Rebuild decorations from the portable UTF-16 projection.
         return {
             semanticSpans,
-            focus: processor.focus,
-            decorations: buildDecorationsFromFocus(processor.editorUpdate, processor.focus),
+            focus: editorState.focus,
+            decorations: buildDecorationsFromFocus(editorState.editorUpdate, editorState.focus),
         };
     },
 });

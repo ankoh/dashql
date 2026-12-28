@@ -10,7 +10,7 @@ import {
 } from '@codemirror/state';
 import { Decoration, DecorationSet, EditorView, keymap } from '@codemirror/view';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 
 export type TombstoneQuote = '"' | "'" | '`';
 
@@ -86,13 +86,13 @@ export interface QuotedTokenSpan {
 }
 
 /// Finder for the quoted token containing `quotePos`.
-/// Default lookup uses the DashQL processor's scanner tokens; tests can inject a fake.
+/// Default lookup uses the script editor's scanner tokens; tests can inject a fake.
 export type QuotedTokenFinder = (state: EditorState, quotePos: number) => QuotedTokenSpan | null;
 
 export const defaultQuotedTokenFinder: QuotedTokenFinder = (state, quotePos) => {
-    const processor = state.field(DashQLProcessorPlugin, false);
-    if (!processor) return null;
-    const token = processor.editorUpdate?.syntaxSpans.find(({ textSpan }) => {
+    const editorState = state.field(scriptEditorState, false);
+    if (!editorState) return null;
+    const token = editorState.editorUpdate?.syntaxSpans.find(({ textSpan }) => {
         if (textSpan == null) return false;
         const from = Number(textSpan.offset);
         return from <= quotePos && quotePos < from + Number(textSpan.length);
@@ -130,7 +130,7 @@ function resolveQuoteToken(
 }
 
 // Replace the entire tombstoned token with its inner text in one change so the doc->script
-// mirror in DashQLProcessorPlugin sees a single contiguous edit (multi-change deletes use
+// mirror in scriptEditorState sees a single contiguous edit (multi-change deletes use
 // original-doc offsets that the script's sequential erase can't apply correctly).
 function dispatchTombstoneCommit(
     view: EditorView,

@@ -5,7 +5,7 @@ import { gutter, GutterMarker } from '@codemirror/view';
 import { EditorState, Transaction, StateField, RangeSet, RangeSetBuilder } from '@codemirror/state';
 
 import { shownDiagnostics } from './dashql_shown_diagnostics.js';
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 import { DashQLScriptKey } from '@akohn/dashql/platform/workbook/script_editor_state';
 import { lineDiagnostics, revealEditorOffset, symbolElement } from './dashql_inline_diagnostics.js';
 import { findVegaLiteSpecs, isFolded, toggleVegaLiteSpecAtLine, VegaLiteFoldMarker } from './dashql_vis_folding.js';
@@ -57,12 +57,12 @@ const GutterState: StateField<State> = StateField.define<State>({
     }),
     update: (state: State, transaction: Transaction) => {
         // Program and folds untouched?
-        const processor = transaction.state.field(DashQLProcessorPlugin);
+        const editorState = transaction.state.field(scriptEditorState);
         const diagnostics = shownDiagnostics(transaction.state);
-        const vegaliteSpecs = processor.editorUpdate?.vegaliteSpecs ?? null;
+        const vegaliteSpecs = editorState.editorUpdate?.vegaliteSpecs ?? null;
         const folds = foldedRanges(transaction.state);
         if (
-            processor.scriptKey === state.scriptKey &&
+            editorState.scriptKey === state.scriptKey &&
             diagnostics === state.diagnostics &&
             vegaliteSpecs === state.vegaliteSpecs &&
             folds === state.folds
@@ -74,7 +74,7 @@ const GutterState: StateField<State> = StateField.define<State>({
         const errorLines = new Map(lineErrors(transaction.state).map(error => [error.lineFrom, error.message]));
         const foldLines: Map<number, boolean> = new Map();
         const doc = transaction.state.doc;
-        for (const spec of findVegaLiteSpecs(processor.editorUpdate)) {
+        for (const spec of findVegaLiteSpecs(editorState.editorUpdate)) {
             // The analysis may lag behind the text
             foldLines.set(doc.lineAt(Math.min(spec.from, doc.length)).from, !isFolded(transaction.state, spec));
         }
@@ -85,7 +85,7 @@ const GutterState: StateField<State> = StateField.define<State>({
             builder.add(line, line, open == null ? new ErrorMarker(error ?? '') : new VegaLiteFoldMarker(open, error != null));
         }
         return {
-            scriptKey: processor.scriptKey,
+            scriptKey: editorState.scriptKey,
             diagnostics,
             vegaliteSpecs,
             folds,

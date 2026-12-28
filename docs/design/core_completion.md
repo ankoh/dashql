@@ -395,7 +395,7 @@ Each hint category has a distinct visual style (color-coded CSS classes) and a T
 ## Selection effects
 
 The steps after the completion are frontend-only; the core is not called again.
-Accepting a candidate dispatches `DashQLCompletionSelectCandidateEffect` (`dashql_processor.ts`): the processor sets the status to `SELECTED_CANDIDATE` and recomputes the patches on the new text with `computePatches(..., UpdatePatchStartingFrom.CatalogObject)`, so only the qualification patch of the chosen catalog object remains.
+Accepting a candidate dispatches `DashQLCompletionSelectCandidateEffect` (`completion/dashql_completion_update.ts`): `updateCompletion` sets the status to `SELECTED_CANDIDATE` and recomputes the patches on the new text with `computePatches(..., UpdatePatchStartingFrom.CatalogObject)`, so only the qualification patch of the chosen catalog object remains.
 Applying the qualification dispatches `DashQLCompletionSelectCatalogObjectEffect`, which sets the status to `SELECTED_CATALOG_OBJECT` and clears the patches.
 Both effects reset the completion if the selected candidate or catalog object index is no longer valid.
 
@@ -405,7 +405,7 @@ The TypeScript layer is split into four CodeMirror plugins:
 
 | Plugin                         | Role                                                        |
 |--------------------------------|-------------------------------------------------------------|
-| `DashQLProcessorPlugin`        | State field holding completion buffer, cursor, patch state  |
+| `scriptEditorState`            | State field holding completion buffer, cursor, patch state  |
 | `DashQLCompletionHintPlugin`   | Renders inline ghost-text decorations from computed patches |
 | `DashQLCompletionListPlugin`   | Dropdown list of candidates and a side pane (no React)      |
 | `DashQLCompletionListenerPlugin` | Keyboard bindings and scroll/abort handling               |

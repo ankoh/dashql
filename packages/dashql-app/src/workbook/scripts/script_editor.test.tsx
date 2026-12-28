@@ -9,7 +9,7 @@ import { createTestRuntime, type TestRuntime } from '@akohn/dashql/runtime/testi
 import { RuntimeContextProvider } from '@akohn/dashql-react/hooks';
 import { AppConfigProvider } from '../../config/app_config.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
-import { DashQLProcessorPlugin } from '../editor/dashql_processor.js';
+import { scriptEditorState } from '../editor/script_editor_state.js';
 import { ScriptEditor, type ScriptEditorProps } from './script_editor.js';
 
 vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -76,7 +76,7 @@ describe('ScriptEditor', () => {
             let view: EditorView | null = null;
             render({ autoHeight: true, setView: v => { view = v; }, ...props });
             // The script binds once the app config is there and replaces the state that the view was mounted with
-            await waitForRender(() => expect(view!.state.field(DashQLProcessorPlugin).scriptSession).toBe(runtime.store.get('script', scriptKey)!.scriptSession));
+            await waitForRender(() => expect(view!.state.field(scriptEditorState).scriptSession).toBe(runtime.store.get('script', scriptKey)!.scriptSession));
             return view!;
         }
 

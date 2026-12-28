@@ -1,7 +1,8 @@
 import { EditorView } from '@codemirror/view';
 
 import { DashQLDecorationPlugin } from './dashql_decorations.js';
-import { DashQLProcessorPlugin, DashQLCompletionStartEffect } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
+import { DashQLCompletionStartEffect } from './completion/dashql_completion_update.js';
 import { DashQLCursorDiagnosticsPlugin } from './dashql_cursor_diagnostics.js';
 import { DashQLGutterPlugin } from './dashql_gutters.js';
 import { DashQLInlineDiagnosticsPlugin } from './dashql_inline_diagnostics.js';
@@ -24,7 +25,7 @@ export const DashQLFocusCompletionEffect = EditorView.focusChangeEffect.of((stat
 });
 
 export const DashQLExtensions = [
-    DashQLProcessorPlugin,
+    scriptEditorState,
     DashQLQuoteTombstonePlugin,
     DashQLAutoclosePlugin,
     DashQLFocusCompletionEffect,
@@ -44,7 +45,7 @@ export const DashQLExtensions = [
 ];
 
 export const DashQLReadonlyExtensions = [
-    DashQLProcessorPlugin,
+    scriptEditorState,
     DashQLDecorationPlugin,
     DashQLCursorDiagnosticsPlugin,
     DashQLGutterPlugin,

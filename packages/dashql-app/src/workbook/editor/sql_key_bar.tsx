@@ -4,7 +4,7 @@ import * as styles from './sql_key_bar.module.css';
 import { runScopeHandlers, type EditorView } from '@codemirror/view';
 import { cursorCharLeft, cursorCharRight } from '@codemirror/commands';
 
-import { DashQLCompletionStartEffect } from './dashql_processor.js';
+import { DashQLCompletionStartEffect } from './completion/dashql_completion_update.js';
 
 /// The characters of SQL that the letter keyboard of a phone hides on another page
 const SYMBOLS = [';', '(', ')', "'", '*', ':', ',', '='];

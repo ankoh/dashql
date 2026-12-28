@@ -163,7 +163,7 @@ export function buildDecorationsForRanges(
 /// A ViewPlugin that highlights only the visible tokens.
 ///
 /// `getUpdate` resolves the portable editor projection for the current view: the integrated editor reads it
-/// from the processor state field, the standalone preview from an effect-backed field. Decorations
+/// from the field `scriptEditorState`, the standalone preview from an effect-backed field. Decorations
 /// are recomputed when the viewport scrolls, the document changes, or the projection is swapped.
 export function createScannerHighlightPlugin(
     getUpdate: (view: EditorView) => dashql.buffers.editor.EditorUpdateT | null,

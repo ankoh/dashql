@@ -5,7 +5,7 @@ import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 
 import { DashQLGutterPlugin } from './dashql_gutters.js';
-import { DashQLProcessorPlugin, DashQLProcessorUpdateIn, DashQLUpdateEffect } from './dashql_processor.js';
+import { scriptEditorState, ScriptEditorUpdate, DashQLUpdateEffect } from './script_editor_state.js';
 import { DashQLVisFoldingPlugin, findVegaLiteSpecs } from './dashql_vis_folding.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -24,7 +24,7 @@ const SPEC = '/* @vis vegalite\n   {\n     "mark": "bar",\n     "title": "a } b"
 const SPEC_BODY = '\n     "mark": "bar",\n     "title": "a } b"\n   ';
 
 /// A read-only projection of a text, like the views of the feed
-function project(text: string): DashQLProcessorUpdateIn {
+function project(text: string): ScriptEditorUpdate {
     const scriptSession = dql!.createScriptSession(dql!.createCatalog());
     scriptSession.replaceText(0n, text);
     const editorUpdate = scriptSession.analyze();
@@ -58,7 +58,7 @@ function createState(text: string): EditorState {
     const state = EditorState.create({
         doc: '',
         selection: EditorSelection.cursor(0),
-        extensions: [DashQLProcessorPlugin, DashQLVisFoldingPlugin, DashQLGutterPlugin],
+        extensions: [scriptEditorState, DashQLVisFoldingPlugin, DashQLGutterPlugin],
     });
     return replaceText(state, text);
 }
@@ -66,13 +66,13 @@ function createState(text: string): EditorState {
 describe('Vega-Lite spec folding', () => {
     it('finds the specs between their braces', () => {
         const state = createState(SPEC);
-        const specs = findVegaLiteSpecs(state.field(DashQLProcessorPlugin).editorUpdate);
+        const specs = findVegaLiteSpecs(state.field(scriptEditorState).editorUpdate);
         expect(specs.map(spec => state.doc.sliceString(spec.from, spec.to))).toEqual([SPEC_BODY]);
     });
 
     it('ignores other tags and empty specs', () => {
         const state = createState('/* @vis vegalite {} */ select 1;\n/* @vis table */ select 2;\n-- {"mark": "bar"}\nselect 3');
-        expect(findVegaLiteSpecs(state.field(DashQLProcessorPlugin).editorUpdate)).toEqual([]);
+        expect(findVegaLiteSpecs(state.field(scriptEditorState).editorUpdate)).toEqual([]);
     });
 
     it('folds the specs of a script that is opened', () => {
@@ -122,7 +122,7 @@ describe('Vega-Lite spec folding', () => {
 
     it('keeps a spec open that the user unfolded', () => {
         let state = createState(SPEC);
-        const [spec] = findVegaLiteSpecs(state.field(DashQLProcessorPlugin).editorUpdate);
+        const [spec] = findVegaLiteSpecs(state.field(scriptEditorState).editorUpdate);
         state = state.update({ effects: unfoldEffect.of(spec) }).state;
         // The query changes but the spec stays the same
         state = replaceText(state, SPEC.replace('select 1', 'select 2'));

@@ -2,7 +2,18 @@ import { EditorState, Prec, StateEffectType } from '@codemirror/state';
 import { EditorView, keymap, KeyBinding, ViewPlugin, ViewUpdate } from '@codemirror/view';
 import { insertTab } from '@codemirror/commands';
 
-import { DashQLCompletionAbortEffect, DashQLCompletionNextCandidateEffect, DashQLCompletionPickCandidateEffect, DashQLCompletionNextCandidateVariantEffect, DashQLCompletionPreviousCandidateEffect, DashQLCompletionPreviousCandidateVariantEffect, DashQLCompletionSelectCandidateEffect, DashQLCompletionSelectCatalogObjectEffect, DashQLProcessorPlugin, hasEmptyCompletionTarget } from '../dashql_processor.js';
+import { scriptEditorState } from '../script_editor_state.js';
+import {
+    DashQLCompletionAbortEffect,
+    DashQLCompletionNextCandidateEffect,
+    DashQLCompletionPickCandidateEffect,
+    DashQLCompletionNextCandidateVariantEffect,
+    DashQLCompletionPreviousCandidateEffect,
+    DashQLCompletionPreviousCandidateVariantEffect,
+    DashQLCompletionSelectCandidateEffect,
+    DashQLCompletionSelectCatalogObjectEffect,
+    hasEmptyCompletionTarget,
+} from './dashql_completion_update.js';
 import { type DashQLCompletionState, DashQLCompletionStatus } from './dashql_completion_state.js';
 import { applyCompletion, shouldAutoQualifyNonDefaultTable, updateCursorWithCompletion } from './dashql_completion_patches.js';
 
@@ -83,8 +94,8 @@ class DashQLCompletionEventListener {
     }
 
     update(update: ViewUpdate) {
-        const processor = update.view.state.field(DashQLProcessorPlugin);
-        switch (processor.scriptCompletion?.status) {
+        const editorState = update.view.state.field(scriptEditorState);
+        switch (editorState.scriptCompletion?.status) {
             case DashQLCompletionStatus.AVAILABLE:
             case DashQLCompletionStatus.SELECTED_CANDIDATE:
             case DashQLCompletionStatus.SELECTED_CATALOG_OBJECT:
@@ -135,11 +146,11 @@ function acceptCandidate(view: EditorView, completion: DashQLCompletionState) {
 /// Accept the candidate at an index of the list, a click or a tap on it. A candidate that is typed out already has
 /// nothing to apply, the list closes.
 export function pickCandidate(view: EditorView, index: number) {
-    if (view.state.field(DashQLProcessorPlugin).scriptCompletion?.status !== DashQLCompletionStatus.AVAILABLE) {
+    if (view.state.field(scriptEditorState).scriptCompletion?.status !== DashQLCompletionStatus.AVAILABLE) {
         return;
     }
     view.dispatch({ effects: DashQLCompletionPickCandidateEffect.of(index) });
-    const picked = view.state.field(DashQLProcessorPlugin).scriptCompletion;
+    const picked = view.state.field(scriptEditorState).scriptCompletion;
     if (picked?.status === DashQLCompletionStatus.AVAILABLE && picked.candidateId === index && picked.candidatePatch.length > 0) {
         acceptCandidate(view, picked);
     } else {
@@ -148,33 +159,33 @@ export function pickCandidate(view: EditorView, index: number) {
 }
 
 function onTab(view: EditorView) {
-    // Has no processor state?
+    // Has no script state?
     // Then we just leave the key to CodeMirror.
-    const processor = view.state.field(DashQLProcessorPlugin);
-    if (processor == null) {
+    const editorState = view.state.field(scriptEditorState);
+    if (editorState == null) {
         return false;
     }
-    if (processor.scriptCompletion == null) {
+    if (editorState.scriptCompletion == null) {
         return insertTab(view);
     }
 
-    switch (processor.scriptCompletion?.status) {
+    switch (editorState.scriptCompletion?.status) {
         case DashQLCompletionStatus.AVAILABLE: {
             // Try to complete the candidate object
-            if (processor.scriptCompletion.candidatePatch.length > 0) {
-                acceptCandidate(view, processor.scriptCompletion);
+            if (editorState.scriptCompletion.candidatePatch.length > 0) {
+                acceptCandidate(view, editorState.scriptCompletion);
                 return true;
             }
             // Fall through to next case
         }
         case DashQLCompletionStatus.SELECTED_CANDIDATE: {
             // Try to complete the catalog object
-            if (processor.scriptCompletion.catalogObjectPatch.length > 0) {
+            if (editorState.scriptCompletion.catalogObjectPatch.length > 0) {
                 view.dispatch({
-                    changes: applyCompletion(processor.scriptCompletion.catalogObjectPatch),
+                    changes: applyCompletion(editorState.scriptCompletion.catalogObjectPatch),
                     effects: DashQLCompletionSelectCatalogObjectEffect.of(null),
                     selection: {
-                        anchor: updateCursorWithCompletion(processor.scriptCompletion.catalogObjectPatch, view.state.selection.main.anchor),
+                        anchor: updateCursorWithCompletion(editorState.scriptCompletion.catalogObjectPatch, view.state.selection.main.anchor),
                     }
                 });
                 return true;
@@ -192,15 +203,15 @@ function onTab(view: EditorView) {
 }
 
 function onEsc(view: EditorView) {
-    // Has no processor state?
+    // Has no script state?
     // Then we just leave the key to CodeMirror.
-    const processor = view.state.field(DashQLProcessorPlugin);
-    if (processor == null) {
+    const editorState = view.state.field(scriptEditorState);
+    if (editorState == null) {
         return false;
     }
 
     // No completion ongoing?
-    if (processor.scriptCompletion?.status != DashQLCompletionStatus.AVAILABLE) {
+    if (editorState.scriptCompletion?.status != DashQLCompletionStatus.AVAILABLE) {
         return false;
     }
 
@@ -215,7 +226,7 @@ function onEsc(view: EditorView) {
 /// key to CodeMirror if there is nothing to step to.
 function stepCompletion(effect: StateEffectType<null>, variants: boolean) {
     return (view: EditorView) => {
-        const completion = view.state.field(DashQLProcessorPlugin).scriptCompletion;
+        const completion = view.state.field(scriptEditorState).scriptCompletion;
         if (completion?.status != DashQLCompletionStatus.AVAILABLE) {
             return false;
         }
@@ -241,7 +252,7 @@ function stepCompletion(effect: StateEffectType<null>, variants: boolean) {
 /// and Ctrl-P. Until then it stays with the editor, a newline in a script and the submit of a prompt, since the user
 /// might just end the line with a word that the list happens to show.
 function onEnter(view: EditorView) {
-    const completion = view.state.field(DashQLProcessorPlugin).scriptCompletion;
+    const completion = view.state.field(scriptEditorState).scriptCompletion;
     if (completion?.status !== DashQLCompletionStatus.AVAILABLE || completion.passiveHint || !completion.navigated) {
         return false;
     }
@@ -267,7 +278,7 @@ const KEYMAP = Prec.highest(keymap.of(KEYBINDINGS));
 // Moving the cursor away from an empty target leaves nothing for the completion to stand on
 const EMPTY_TARGET_ABORT = EditorState.transactionExtender.of((tr) => {
     if (tr.docChanged || !tr.selection) return null;
-    const completion = tr.startState.field(DashQLProcessorPlugin).scriptCompletion;
+    const completion = tr.startState.field(scriptEditorState).scriptCompletion;
     if (completion?.status !== DashQLCompletionStatus.AVAILABLE) return null;
     if (!hasEmptyCompletionTarget(completion.buffer.read())) return null;
     return { effects: DashQLCompletionAbortEffect.of(null) };

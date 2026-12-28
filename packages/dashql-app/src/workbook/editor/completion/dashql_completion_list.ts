@@ -1,7 +1,8 @@
 import { EditorView, type Rect, ViewPlugin, ViewUpdate } from '@codemirror/view';
 import { EditorState } from '@codemirror/state';
 
-import { DashQLCompletionNextCandidateVariantEffect, DashQLCompletionPreviousCandidateVariantEffect, DashQLProcessorPlugin } from '../dashql_processor.js';
+import { scriptEditorState } from '../script_editor_state.js';
+import { DashQLCompletionNextCandidateVariantEffect, DashQLCompletionPreviousCandidateVariantEffect } from './dashql_completion_update.js';
 import { DashQLCompletionState, DashQLCompletionStatus } from './dashql_completion_state.js';
 import { pickCandidate } from './dashql_completion_listener.js';
 import { CandidateListRenderer, collectCandidates, placeBelowOrAbove, readSyntaxError, type Position } from './completion_list_view.js';
@@ -91,19 +92,19 @@ class CompletionList {
 
     /// Update the completion list
     update(view: EditorView, state: EditorState) {
-        const processor = state.field(DashQLProcessorPlugin);
+        const editorState = state.field(scriptEditorState);
 
         // Short-circuit noops
-        if (this.renderedCompletion === processor.scriptCompletion) {
+        if (this.renderedCompletion === editorState.scriptCompletion) {
             return;
         }
-        this.renderedCompletion = processor.scriptCompletion;
+        this.renderedCompletion = editorState.scriptCompletion;
 
         // Hide completion?
         // Also while the list is still hidden: the keyed measure supersedes a pending one that would show it, e.g. of a
         // completion that an Escape ended in the frame it started
-        if (processor.scriptCompletion?.status !== DashQLCompletionStatus.AVAILABLE
-            || processor.scriptCompletion?.passiveHint) {
+        if (editorState.scriptCompletion?.status !== DashQLCompletionStatus.AVAILABLE
+            || editorState.scriptCompletion?.passiveHint) {
             view.requestMeasure<(Position | null)>({
                 key: this,
                 read: (_view) => null,
@@ -113,11 +114,11 @@ class CompletionList {
             });
             return;
         }
-        const selectedCandidate = processor.scriptCompletion.candidateId;
-        const selectedCatalogObject = processor.scriptCompletion.catalogObjectId ?? null;
+        const selectedCandidate = editorState.scriptCompletion.candidateId;
+        const selectedCatalogObject = editorState.scriptCompletion.catalogObjectId ?? null;
 
         // Invalid candidate?
-        const completion = processor.scriptCompletion;
+        const completion = editorState.scriptCompletion;
         const completionBuffer = completion.buffer.read();
         if (completion.candidateId >= completionBuffer.candidatesLength()) {
             return;

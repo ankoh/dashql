@@ -8,7 +8,7 @@ import { classNames } from '@akohn/dashql-react/dom/classnames';
 
 import { DashQLShellRecordKind, type DashQLShell, type DashQLShellRecord } from '../terminal/api.js';
 import { PromptEditor } from '../../workbook/editor/prompt_editor.js';
-import { DashQLCompletionAbortEffect, DashQLCompletionStartEffect } from '../../workbook/editor/dashql_processor.js';
+import { DashQLCompletionAbortEffect, DashQLCompletionStartEffect } from '../../workbook/editor/completion/dashql_completion_update.js';
 import { ReadonlySqlView } from '../../workbook/editor/readonly_sql_view.js';
 import * as styles from './shell_view.module.css';
 

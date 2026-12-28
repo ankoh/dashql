@@ -2,8 +2,13 @@ import * as dashql from '@akohn/dashql';
 
 import { EditorSelection, EditorState, Transaction } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
-import { DashQLCompletionAbortEffect, DashQLCompletionStartEffect, DashQLCompletionNextCandidateVariantEffect, DashQLProcessorPlugin, DashQLProcessorUpdateIn, DashQLUpdateEffect, transactionToEditorEvent } from './dashql_processor.js';
-import { DashQLCompletionStatus, DashQLProcessorUpdateOut } from './completion/dashql_completion_state.js';
+import { scriptEditorState, ScriptEditorUpdate, DashQLUpdateEffect, transactionToEditorEvent } from './script_editor_state.js';
+import {
+    DashQLCompletionAbortEffect,
+    DashQLCompletionStartEffect,
+    DashQLCompletionNextCandidateVariantEffect,
+} from './completion/dashql_completion_update.js';
+import { DashQLCompletionStatus, ScriptEditorChange } from './completion/dashql_completion_state.js';
 import { applyCompletion, computePatches } from './completion/dashql_completion_patches.js';
 import { DashQLDecorationPlugin } from './dashql_decorations.js';
 import { xcodeTheme } from './themes/xcode.js';
@@ -40,7 +45,7 @@ describe('CodeMirror portable editor events', () => {
     it('keeps an incrementally typed WITH prefix analyzable', () => {
         const catalog = dql!.createCatalog();
         const scriptSession = dql!.createScriptSession(catalog);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: scriptSession.getCatalogEntryId(),
             scriptSession,
             editorUpdate: scriptSession.analyze(),
@@ -51,7 +56,7 @@ describe('CodeMirror portable editor events', () => {
         let editorState = EditorState.create({
             doc: '',
             selection: EditorSelection.cursor(0),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
 
@@ -66,7 +71,7 @@ describe('CodeMirror portable editor events', () => {
 
         expect(editorState.doc.toString()).toBe('wit');
         expect(scriptSession.getText()).toBe('wit');
-        expect(editorState.field(DashQLProcessorPlugin).editorUpdate?.analysisAvailable).toBe(true);
+        expect(editorState.field(scriptEditorState).editorUpdate?.analysisAvailable).toBe(true);
     });
 
     it('drops a keystroke of a document that missed a change of the session and shows the text again', () => {
@@ -75,7 +80,7 @@ describe('CodeMirror portable editor events', () => {
         const onStaleText = vi.fn();
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
-            const processorState: DashQLProcessorUpdateIn = {
+            const processorState: ScriptEditorUpdate = {
                 scriptKey: scriptSession.getCatalogEntryId(),
                 scriptSession,
                 editorUpdate,
@@ -85,7 +90,7 @@ describe('CodeMirror portable editor events', () => {
                 onStaleText,
                 onUpdate: () => {},
             };
-            let editorState = EditorState.create({ doc: 'select 1', selection: EditorSelection.cursor('select 1'.length), extensions: [DashQLProcessorPlugin] });
+            let editorState = EditorState.create({ doc: 'select 1', selection: EditorSelection.cursor('select 1'.length), extensions: [scriptEditorState] });
             editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
 
             // The workbook changes the text before the editor shows it, e.g. a rewrite of a reference
@@ -126,7 +131,7 @@ describe('CodeMirror portable editor events', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
             let editorState = EditorState.create({
-                extensions: [DashQLProcessorPlugin],
+                extensions: [scriptEditorState],
             });
 
             editorState = editorState.update({
@@ -142,7 +147,7 @@ describe('CodeMirror portable editor events', () => {
             }).state;
 
             expect(editorState.doc.toString()).toBe('select 1');
-            expect(editorState.field(DashQLProcessorPlugin).editorUpdate).toBe(editorUpdate);
+            expect(editorState.field(scriptEditorState).editorUpdate).toBe(editorUpdate);
             expect(warn).not.toHaveBeenCalled();
         } finally {
             warn.mockRestore();
@@ -155,7 +160,7 @@ describe('CodeMirror portable editor events', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
             const editorState = EditorState.create({
-                extensions: [DashQLProcessorPlugin],
+                extensions: [scriptEditorState],
             }).update({
                 changes: { from: 0, insert: 'select 1' },
             }).state;
@@ -171,7 +176,7 @@ describe('CodeMirror portable editor events', () => {
         const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
         try {
             const editorState = EditorState.create({
-                extensions: [EditorState.readOnly.of(true), DashQLProcessorPlugin],
+                extensions: [EditorState.readOnly.of(true), scriptEditorState],
             }).update({
                 changes: { from: 0, insert: 'select 1' },
             }).state;
@@ -187,7 +192,7 @@ describe('CodeMirror portable editor events', () => {
         const catalog = dql!.createCatalog();
         const text = 'select value from items';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text, 0);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: scriptSession.getCatalogEntryId(),
             scriptSession,
             editorUpdate,
@@ -198,7 +203,7 @@ describe('CodeMirror portable editor events', () => {
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(0),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
 
@@ -208,7 +213,7 @@ describe('CodeMirror portable editor events', () => {
         schemaSession.loadIntoCatalog();
 
         editorState = editorState.update({ selection: EditorSelection.cursor(7) }).state;
-        const moved = editorState.field(DashQLProcessorPlugin).editorUpdate;
+        const moved = editorState.field(scriptEditorState).editorUpdate;
         expect(moved?.analysisAvailable).toBe(true);
         expect(moved?.analysisUpdated).toBe(true);
         expect(moved?.syntaxSpans.length).toBeGreaterThan(0);
@@ -226,8 +231,8 @@ describe('CodeMirror portable editor events', () => {
         const text = 'select identifier from items where identifier > 0';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text, 0);
         const scriptKey = scriptSession.getCatalogEntryId();
-        let emitted: DashQLProcessorUpdateOut | null = null;
-        const processorState: DashQLProcessorUpdateIn = {
+        let emitted: ScriptEditorChange | null = null;
+        const processorState: ScriptEditorUpdate = {
             scriptKey,
             scriptSession,
             editorUpdate,
@@ -239,7 +244,7 @@ describe('CodeMirror portable editor events', () => {
             state: EditorState.create({
                 doc: text,
                 selection: EditorSelection.cursor(0),
-                extensions: [DashQLProcessorPlugin, DashQLDecorationPlugin],
+                extensions: [scriptEditorState, DashQLDecorationPlugin],
             }),
             parent: document.body,
         });
@@ -250,7 +255,7 @@ describe('CodeMirror portable editor events', () => {
         const focusedUpdate = emitted!.editorUpdate!;
         view.dispatch({
             effects: DashQLUpdateEffect.of({
-                ...view.state.field(DashQLProcessorPlugin),
+                ...view.state.field(scriptEditorState),
                 editorUpdate: focusedUpdate,
                 selected: true,
             }),
@@ -275,7 +280,7 @@ describe('CodeMirror portable editor events', () => {
         const text = 'select identifier from items where identifier > 0';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text, 0);
         const scriptKey = scriptSession.getCatalogEntryId();
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey,
             scriptSession,
             editorUpdate,
@@ -287,7 +292,7 @@ describe('CodeMirror portable editor events', () => {
             state: EditorState.create({
                 doc: text,
                 selection: EditorSelection.cursor(0),
-                extensions: [DashQLProcessorPlugin, DashQLDecorationPlugin],
+                extensions: [scriptEditorState, DashQLDecorationPlugin],
             }),
             parent: document.body,
         });
@@ -316,7 +321,7 @@ describe('CodeMirror portable editor events', () => {
             state: EditorState.create({
                 doc: text,
                 selection: EditorSelection.cursor(0),
-                extensions: [DashQLProcessorPlugin, DashQLDecorationPlugin],
+                extensions: [scriptEditorState, DashQLDecorationPlugin],
             }),
             parent: document.body,
         });
@@ -338,8 +343,8 @@ describe('CodeMirror portable editor events', () => {
         expect(view.dom.querySelectorAll('.dashql-tableref-focus')).toHaveLength(1);
 
         // The workbook selected another script
-        view.dispatch({ effects: DashQLUpdateEffect.of({ ...view.state.field(DashQLProcessorPlugin), selected: false }) });
-        expect(view.state.field(DashQLProcessorPlugin).focus).toBeNull();
+        view.dispatch({ effects: DashQLUpdateEffect.of({ ...view.state.field(scriptEditorState), selected: false }) });
+        expect(view.state.field(scriptEditorState).focus).toBeNull();
         expect(view.dom.querySelectorAll('.dashql-colref-cursor')).toHaveLength(0);
         view.destroy();
         scriptSession.destroy();
@@ -359,7 +364,7 @@ describe('CodeMirror portable editor events', () => {
         const scriptKey = scriptSession.getCatalogEntryId();
         const bind = (selected: boolean) => {
             const view = new EditorView({
-                state: EditorState.create({ doc: text, extensions: [DashQLProcessorPlugin, DashQLDecorationPlugin] }),
+                state: EditorState.create({ doc: text, extensions: [scriptEditorState, DashQLDecorationPlugin] }),
                 parent: document.body,
             });
             view.dispatch({
@@ -373,7 +378,7 @@ describe('CodeMirror portable editor events', () => {
                     onUpdate: () => {},
                 }),
             });
-            const focus = view.state.field(DashQLProcessorPlugin).focus;
+            const focus = view.state.field(scriptEditorState).focus;
             view.destroy();
             return focus;
         };
@@ -395,8 +400,8 @@ describe('CodeMirror portable editor events', () => {
         const text = 'select count(identifier) from items';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text, 0);
         const scriptKey = scriptSession.getCatalogEntryId();
-        let emitted: DashQLProcessorUpdateOut | null = null;
-        const processorState: DashQLProcessorUpdateIn = {
+        let emitted: ScriptEditorChange | null = null;
+        const processorState: ScriptEditorUpdate = {
             scriptKey,
             scriptSession,
             editorUpdate,
@@ -413,7 +418,7 @@ describe('CodeMirror portable editor events', () => {
             state: EditorState.create({
                 doc: text,
                 selection: EditorSelection.cursor(0),
-                extensions: [xcodeTheme, DashQLProcessorPlugin, DashQLDecorationPlugin],
+                extensions: [xcodeTheme, scriptEditorState, DashQLDecorationPlugin],
             }),
             parent,
         });
@@ -422,7 +427,7 @@ describe('CodeMirror portable editor events', () => {
         const focusedUpdate = emitted!.editorUpdate!;
         view.dispatch({
             effects: DashQLUpdateEffect.of({
-                ...view.state.field(DashQLProcessorPlugin),
+                ...view.state.field(scriptEditorState),
                 editorUpdate: focusedUpdate,
                 selected: true,
             }),
@@ -485,7 +490,7 @@ describe('CodeMirror portable editor events', () => {
         const catalog = dql!.createCatalog();
         const text = 'aéz😀q';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text, 1);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -496,7 +501,7 @@ describe('CodeMirror portable editor events', () => {
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(1),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
         const textVersion = scriptSession.getTextVersion();
@@ -515,13 +520,13 @@ describe('CodeMirror portable editor events', () => {
     });
 });
 
-describe('DashQL processor completion triggers', () => {
+describe('script editor completion triggers', () => {
     it('refreshes an open keyword hint when the case preference changes', () => {
         const catalog = dql!.createCatalog();
         const text = 'sel';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text);
         const onUpdate = vi.fn();
-        const projected: DashQLProcessorUpdateIn = {
+        const projected: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -533,18 +538,18 @@ describe('DashQL processor completion triggers', () => {
         let state = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(text.length),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         state = state.update({ effects: DashQLUpdateEffect.of(projected) }).state;
         state = state.update({ effects: DashQLCompletionStartEffect.of(null) }).state;
-        const previous = state.field(DashQLProcessorPlugin).scriptCompletion;
+        const previous = state.field(scriptEditorState).scriptCompletion;
         expect(previous).not.toBeNull();
         state = state.update({ effects: DashQLUpdateEffect.of({
             ...projected,
             scriptCompletion: previous,
             keywordCase: dashql.buffers.formatting.KeywordCase.UPPER,
         }) }).state;
-        const refreshed = state.field(DashQLProcessorPlugin).scriptCompletion;
+        const refreshed = state.field(scriptEditorState).scriptCompletion;
         expect(refreshed?.buffer).not.toBe(previous?.buffer);
         expect(refreshed?.buffer.read().candidates(refreshed.candidateId)?.completionText()).toBe('SELECT');
         expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ scriptCompletion: refreshed }));
@@ -674,7 +679,7 @@ describe('DashQL processor completion triggers', () => {
         const before = '/* @vis v */\nselect 1';
         const cursor = before.indexOf(' v') + 2;
         const { scriptSession, editorUpdate } = createScriptSession(catalog, before, cursor - 1);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -685,7 +690,7 @@ describe('DashQL processor completion triggers', () => {
         let editorState = EditorState.create({
             doc: before.slice(0, cursor - 1) + before.slice(cursor),
             selection: EditorSelection.cursor(cursor - 1),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
         editorState = editorState.update({
@@ -695,7 +700,7 @@ describe('DashQL processor completion triggers', () => {
         }).state;
 
         expect(editorState.doc.toString()).toBe(before);
-        const completion = editorState.field(DashQLProcessorPlugin).scriptCompletion;
+        const completion = editorState.field(scriptEditorState).scriptCompletion;
         expect(completion).not.toBeNull();
         expect(candidateTexts(completion!.buffer.read())).toContain('vegalite');
     });
@@ -706,7 +711,7 @@ describe('DashQL processor completion triggers', () => {
             const editorState = EditorState.create({
                 doc: before,
                 selection: EditorSelection.cursor(before.length),
-                extensions: [DashQLProcessorPlugin, DashQLCompletionListenerPlugin],
+                extensions: [scriptEditorState, DashQLCompletionListenerPlugin],
             }).update({ effects: DashQLUpdateEffect.of(processorState) }).state;
             return editorState.update({
                 changes: { from: before.length, insert: typed },
@@ -722,13 +727,13 @@ describe('DashQL processor completion triggers', () => {
             schema.analyze();
             catalog.loadScript(schema, 0);
 
-            const completion = typeAtEnd(catalog, 'select * from db0', '.').field(DashQLProcessorPlugin).scriptCompletion;
+            const completion = typeAtEnd(catalog, 'select * from db0', '.').field(scriptEditorState).scriptCompletion;
             expect(completion!.passiveHint).toBe(false);
             expect(candidateTexts(completion!.buffer.read())).toContain('public');
         });
 
         it('keeps the inline hint for a keyword after a space', () => {
-            const completion = typeAtEnd(dql!.createCatalog(), 'select 1', ' ').field(DashQLProcessorPlugin).scriptCompletion;
+            const completion = typeAtEnd(dql!.createCatalog(), 'select 1', ' ').field(scriptEditorState).scriptCompletion;
             expect(completion!.passiveHint).toBe(true);
         });
 
@@ -739,9 +744,9 @@ describe('DashQL processor completion triggers', () => {
             schema.analyze();
             catalog.loadScript(schema, 0);
             const editorState = typeAtEnd(catalog, 'select * from db0', '.');
-            expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).not.toBeNull();
+            expect(editorState.field(scriptEditorState).scriptCompletion).not.toBeNull();
             const moved = editorState.update({ selection: EditorSelection.cursor(0) }).state;
-            expect(moved.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+            expect(moved.field(scriptEditorState).scriptCompletion).toBeNull();
         });
     });
 
@@ -751,10 +756,10 @@ describe('DashQL processor completion triggers', () => {
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(text.length),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
-        const first = editorState.field(DashQLProcessorPlugin).scriptCompletion!;
+        const first = editorState.field(scriptEditorState).scriptCompletion!;
         const objectName = (state: typeof first) => state.buffer.read().candidates(state.candidateId)!.catalogObjects(state.catalogObjectId)!.qualifiedName(0);
         const firstName = objectName(first);
 
@@ -763,7 +768,7 @@ describe('DashQL processor completion triggers', () => {
         }).state;
 
         // The other orders table of the catalog
-        const next = editorState.field(DashQLProcessorPlugin).scriptCompletion!;
+        const next = editorState.field(scriptEditorState).scriptCompletion!;
         expect(next.catalogObjectId).not.toBe(first.catalogObjectId);
         expect(next.catalogObjectPatch).not.toHaveLength(0);
         expect(['db0', 'db1']).toContain(objectName(next));
@@ -776,17 +781,17 @@ describe('DashQL processor completion triggers', () => {
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(text.length),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         }).update({ effects: DashQLUpdateEffect.of(processorState) }).state;
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).not.toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).not.toBeNull();
 
         // Shift+Home selects the line, there is no cursor to complete at
         editorState = editorState.update({
             selection: EditorSelection.range(text.length, 0),
             annotations: Transaction.userEvent.of('select'),
         }).state;
-        expect(editorState.field(DashQLProcessorPlugin).editorUpdate?.primaryCursorState).toBeFalsy();
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).editorUpdate?.primaryCursorState).toBeFalsy();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('drops the completion when an undo restores a selected range', () => {
@@ -795,9 +800,9 @@ describe('DashQL processor completion triggers', () => {
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(text.length),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         }).update({ effects: DashQLUpdateEffect.of(processorState) }).state;
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).not.toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).not.toBeNull();
 
         editorState = editorState.update({
             changes: { from: text.length - 3, to: text.length, insert: 'items' },
@@ -805,7 +810,7 @@ describe('DashQL processor completion triggers', () => {
             annotations: Transaction.userEvent.of('undo'),
         }).state;
         expect(editorState.doc.toString()).toBe('select * from items');
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('applies no event for a transaction without changes while a range is selected', () => {
@@ -815,17 +820,17 @@ describe('DashQL processor completion triggers', () => {
         let editorState = EditorState.create({
             doc: 'select 1',
             selection: EditorSelection.cursor('select 1'.length),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         }).update({ effects: DashQLUpdateEffect.of({ ...processorState, applyEvent }) }).state;
 
         editorState = editorState.update({ selection: EditorSelection.range(0, 'select'.length) }).state;
         expect(applyEvent).toHaveBeenCalledTimes(1);
-        expect(editorState.field(DashQLProcessorPlugin).editorUpdate?.primaryCursorState).toBeFalsy();
+        expect(editorState.field(scriptEditorState).editorUpdate?.primaryCursorState).toBeFalsy();
 
         // Effects alone leave the selection the core knows
         editorState = editorState.update({ effects: DashQLCompletionAbortEffect.of(null) }).state;
         expect(applyEvent).toHaveBeenCalledTimes(1);
-        expect(editorState.field(DashQLProcessorPlugin).editorUpdate?.primarySelection?.head).toBe(BigInt('select'.length));
+        expect(editorState.field(scriptEditorState).editorUpdate?.primarySelection?.head).toBe(BigInt('select'.length));
     });
 
     it('does not start completion when deleting selected comments before a token', () => {
@@ -840,7 +845,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         );
         expect(editorUpdate.primaryCursorState?.scannerSymbolCompletable).toBe(true);
 
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -851,7 +856,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.range(0, cursorOffset),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
         editorState = editorState.update({
@@ -861,7 +866,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         }).state;
 
         expect(editorState.doc.toString()).toBe(text.slice(cursorOffset));
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('does not start completion when backspace deletes the newline before a token', () => {
@@ -874,7 +879,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         );
         expect(editorUpdate.primaryCursorState?.scannerSymbolCompletable).toBe(true);
 
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -885,7 +890,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(cursorOffset),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
         editorState = editorState.update({
@@ -895,14 +900,14 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         }).state;
 
         expect(editorState.doc.toString()).toBe('SELECT');
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('still starts completion when backspace deletes from a token', () => {
         const catalog = dql!.createCatalog();
         const text = 'SELECT';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -913,7 +918,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(text.length),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
         editorState = editorState.update({
@@ -923,7 +928,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         }).state;
 
         expect(editorState.doc.toString()).toBe('SELEC');
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).not.toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).not.toBeNull();
     });
 
     it('does not start completion when typing at the beginning of a token', () => {
@@ -941,7 +946,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         );
         expect(editorUpdate.primaryCursorState?.scannerSymbolCompletable).toBe(true);
 
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -952,7 +957,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(cursorOffset),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
 
@@ -963,7 +968,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         }).state;
 
         expect(editorState.doc.toString()).toBe('select * from tableA where attr');
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('does not start completion for composed input at the beginning of a token', () => {
@@ -971,7 +976,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         const text = 'select ttr';
         const cursorOffset = text.indexOf('ttr');
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text, cursorOffset);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -982,7 +987,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(cursorOffset),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
         editorState = editorState.update({
@@ -991,7 +996,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
             annotations: Transaction.userEvent.of('input.type.compose'),
         }).state;
 
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('dismisses an active completion when typing at the beginning of another token', () => {
@@ -1005,7 +1010,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         const firstCursor = text.indexOf('att') + 3;
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text, firstCursor);
         const completionBuffer = scriptSession.completeAtCursor(10);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -1024,10 +1029,10 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(firstCursor),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).not.toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).not.toBeNull();
 
         const secondCursor = editorState.doc.toString().indexOf('ttr');
         editorState = editorState.update({ selection: EditorSelection.cursor(secondCursor) }).state;
@@ -1037,7 +1042,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
             annotations: Transaction.userEvent.of('input.type'),
         }).state;
 
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('does not restore a completion dismissed with Escape from a stale update', () => {
@@ -1049,7 +1054,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
 
         const text = 'select * from tableA where att';
         const { scriptSession, editorUpdate } = createScriptSession(catalog, text);
-        const processorState: DashQLProcessorUpdateIn = {
+        const processorState: ScriptEditorUpdate = {
             scriptKey: 1,
             scriptSession,
             editorUpdate,
@@ -1060,7 +1065,7 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
         let editorState = EditorState.create({
             doc: text,
             selection: EditorSelection.cursor(text.length),
-            extensions: [DashQLProcessorPlugin],
+            extensions: [scriptEditorState],
         });
         editorState = editorState.update({ effects: DashQLUpdateEffect.of(processorState) }).state;
         editorState = editorState.update({
@@ -1069,12 +1074,12 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
             annotations: Transaction.userEvent.of('input.type'),
         }).state;
 
-        const staleCompletion = editorState.field(DashQLProcessorPlugin).scriptCompletion;
+        const staleCompletion = editorState.field(scriptEditorState).scriptCompletion;
         expect(staleCompletion).not.toBeNull();
         editorState = editorState.update({ effects: DashQLCompletionAbortEffect.of(null) }).state;
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
 
-        const dismissedState = editorState.field(DashQLProcessorPlugin);
+        const dismissedState = editorState.field(scriptEditorState);
         editorState = editorState.update({
             effects: DashQLUpdateEffect.of({
                 ...dismissedState,
@@ -1082,6 +1087,6 @@ SELECT * FROM read_parquet('vega_cars.parquet') WHERE "Year" > 1970;`;
             }),
         }).state;
 
-        expect(editorState.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editorState.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 });

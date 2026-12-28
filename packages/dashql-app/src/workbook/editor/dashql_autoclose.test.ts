@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach, beforeAll } from 'vitest';
 import { EditorView } from '@codemirror/view';
 import { EditorState, EditorSelection, SelectionRange } from '@codemirror/state';
 import { handleInput, onBackspace, DashQLAutoclosePlugin } from './dashql_autoclose.js';
-import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from './script_editor_state.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
 
@@ -18,7 +18,7 @@ function createView(doc: string, cursor?: number | SelectionRange): EditorView {
     const state = EditorState.create({
         doc,
         selection: typeof cursor === 'object' ? EditorSelection.create([cursor]) : EditorSelection.cursor(cursor ?? doc.length),
-        extensions: [DashQLProcessorPlugin, DashQLAutoclosePlugin],
+        extensions: [scriptEditorState, DashQLAutoclosePlugin],
     });
     const view = new EditorView({ state, parent: document.body });
     const scriptSession = dql!.createScriptSession(dql!.createCatalog());

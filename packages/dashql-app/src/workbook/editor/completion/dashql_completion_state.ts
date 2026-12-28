@@ -35,9 +35,9 @@ export interface DashQLCompletionState {
     navigated?: boolean;
 }
 
-/// A state that is pushed from the processor to the outside. The workbook scripts take the part of a
+/// A state that is handed from the editor to the outside. The workbook scripts take the part of a
 /// `ScriptSessionUpdate`, the rest stays in the editor.
-export interface DashQLProcessorUpdateOut extends ScriptSessionUpdate {
+export interface ScriptEditorChange extends ScriptSessionUpdate {
     /// The completion candidate state (if any)
     scriptCompletion: DashQLCompletionState | null;
 }

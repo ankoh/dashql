@@ -2,7 +2,8 @@ import * as React from 'react';
 
 import { EditorView } from '@codemirror/view';
 
-import { DashQLCompletionAbortEffect, DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
+import { DashQLCompletionAbortEffect } from './completion/dashql_completion_update.js';
 
 /// The writable DashQL editor of a DOM element, null for read-only editors and other elements
 function dashqlEditorOf(target: EventTarget | null): EditorView | null {
@@ -10,7 +11,7 @@ function dashqlEditorOf(target: EventTarget | null): EditorView | null {
     const dom = target.closest('.cm-editor');
     if (!(dom instanceof HTMLElement)) return null;
     const view = EditorView.findFromDOM(dom);
-    if (view == null || view.state.readOnly || view.state.field(DashQLProcessorPlugin, false) == null) return null;
+    if (view == null || view.state.readOnly || view.state.field(scriptEditorState, false) == null) return null;
     return view;
 }
 

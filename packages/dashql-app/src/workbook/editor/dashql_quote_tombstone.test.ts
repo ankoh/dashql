@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view';
 import { EditorState, EditorSelection } from '@codemirror/state';
 
 import { editorProcessorState } from '../../tests/mocks/editor_completion.js';
-import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from './script_editor_state.js';
 import {
     defaultQuotedTokenFinder,
     QuoteTombstoneField,
@@ -225,9 +225,9 @@ describe('default quoted token finder', () => {
     });
     afterEach(() => dql.resetUnsafe());
 
-    /// An editor state whose processor knows the scanner tokens of the text
+    /// An editor state whose script state knows the scanner tokens of the text
     function processedState(text: string): EditorState {
-        const state = EditorState.create({ doc: text, extensions: [DashQLProcessorPlugin] });
+        const state = EditorState.create({ doc: text, extensions: [scriptEditorState] });
         return state.update({ effects: DashQLUpdateEffect.of(editorProcessorState(dql, text)) }).state;
     }
 
@@ -239,7 +239,7 @@ describe('default quoted token finder', () => {
         expect(defaultQuotedTokenFinder(state, quotes.trailing)).toEqual(quotes);
     });
 
-    it('finds nothing without a processor or a token of two characters', () => {
+    it('finds nothing without a script state or a token of two characters', () => {
         expect(defaultQuotedTokenFinder(EditorState.create({ doc: '"a"' }), 0)).toBeNull();
         expect(defaultQuotedTokenFinder(processedState('select 1'), 7)).toBeNull();
     });

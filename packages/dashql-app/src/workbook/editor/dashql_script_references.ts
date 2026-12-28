@@ -2,7 +2,7 @@ import * as dashql from '@akohn/dashql';
 
 import { EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 import type { ScriptReferenceReport } from '@akohn/dashql/platform/workbook/script_reference_check';
 
 /// Set the checked script references of the script of the editor
@@ -38,9 +38,9 @@ const ScriptReferencesField = StateField.define<ScriptReferencesState>({
         for (const effect of transaction.effects) {
             if (effect.is(DashQLScriptReferencesEffect)) report = effect.value;
         }
-        const processor = transaction.state.field(DashQLProcessorPlugin);
-        const base = processor.editorUpdate?.diagnostics ?? null;
-        const analyzed = processor.editorUpdate?.textVersion ?? null;
+        const editorState = transaction.state.field(scriptEditorState);
+        const base = editorState.editorUpdate?.diagnostics ?? null;
+        const analyzed = editorState.editorUpdate?.textVersion ?? null;
         // The report belongs to the analyzed text, after an edit its errors wait for the next report
         const textVersion = report != null && analyzed != null && report.textVersion === analyzed ? analyzed : null;
         if (report === prev.report && base === prev.base && textVersion === prev.textVersion) {
@@ -58,7 +58,7 @@ const ScriptReferencesField = StateField.define<ScriptReferencesState>({
 /// its identity while neither changes.
 export function editorDiagnostics(state: EditorState): dashql.buffers.editor.EditorDiagnosticT[] | null {
     const references = state.field(ScriptReferencesField, false);
-    return references != null ? references.diagnostics : (state.field(DashQLProcessorPlugin).editorUpdate?.diagnostics ?? null);
+    return references != null ? references.diagnostics : (state.field(scriptEditorState).editorUpdate?.diagnostics ?? null);
 }
 
 /// The checked script references that the editor shows

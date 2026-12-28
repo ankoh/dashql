@@ -5,7 +5,7 @@ import { EditorView } from '@codemirror/view';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DashQLCursorDiagnosticsPlugin } from './dashql_cursor_diagnostics.js';
-import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from './script_editor_state.js';
 import { DashQLShownDiagnosticsPlugin, shownDiagnostics } from './dashql_shown_diagnostics.js';
 import { ScriptReferenceKind } from '@akohn/dashql/platform/workbook/script_reference_check';
 import { DashQLScriptReferencesEffect, DashQLScriptReferencesPlugin, editorDiagnostics } from './dashql_script_references.js';
@@ -39,7 +39,7 @@ describe('Shown diagnostics', () => {
             state: EditorState.create({
                 doc: text,
                 selection: EditorSelection.cursor(cursor),
-                extensions: [DashQLProcessorPlugin, DashQLScriptReferencesPlugin, DashQLShownDiagnosticsPlugin, DashQLCursorDiagnosticsPlugin],
+                extensions: [scriptEditorState, DashQLScriptReferencesPlugin, DashQLShownDiagnosticsPlugin, DashQLCursorDiagnosticsPlugin],
             }),
         });
         view.dispatch({
@@ -97,7 +97,7 @@ describe('Shown diagnostics', () => {
                 from: match.index, to: match.index + match[0].length, parameter: match[0].slice(1),
                 target: null, attachment: null, kind: ScriptReferenceKind.Invalid, errors: [`no script ${match[0]}`],
             }));
-            const textVersion = view.state.field(DashQLProcessorPlugin).editorUpdate!.textVersion;
+            const textVersion = view.state.field(scriptEditorState).editorUpdate!.textVersion;
             view.dispatch({ effects: DashQLScriptReferencesEffect.of({ textVersion, marks }) });
         };
         check();

@@ -16,7 +16,7 @@ import { useScriptModel } from '@akohn/dashql-react/models/script_model';
 import { useScriptReferences } from '@akohn/dashql-react/hooks';
 import { ScriptEditor } from '../scripts/script_editor.js';
 import type { EditorView } from '@codemirror/view';
-import type { DashQLParameterClick } from '../editor/dashql_processor.js';
+import type { DashQLParameterClick } from '../editor/script_editor_state.js';
 import type { ScriptConnectionView } from '../scripts/script_connection_picker.js';
 import { ResultTableOverlay } from '../../results/result_table_overlay.js';
 import { ChartFocusOverlay } from '../../results/chart_focus_overlay.js';

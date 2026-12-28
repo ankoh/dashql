@@ -3,7 +3,7 @@ import * as dashql from '@akohn/dashql';
 import { EditorState, StateEffect, StateField, Transaction } from '@codemirror/state';
 import { EditorView, ViewPlugin, type ViewUpdate } from '@codemirror/view';
 
-import { DashQLUpdateEffect } from './dashql_processor.js';
+import { DashQLUpdateEffect } from './script_editor_state.js';
 import { editorDiagnostics } from './dashql_script_references.js';
 
 // The diagnostics that the editor shows: the underlines, the messages and tints of the lines, the gutter markers and the

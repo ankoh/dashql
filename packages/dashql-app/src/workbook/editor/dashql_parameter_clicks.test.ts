@@ -4,7 +4,7 @@ import { EditorSelection, EditorState } from '@codemirror/state';
 import { EditorView } from '@codemirror/view';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { DashQLProcessorPlugin, DashQLUpdateEffect, type DashQLParameterClick } from './dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect, type DashQLParameterClick } from './script_editor_state.js';
 import { DashQLParameterClickPlugin } from './dashql_parameter_clicks.js';
 
 declare const DASHQL_PRECOMPILED: Promise<Uint8Array>;
@@ -30,7 +30,7 @@ function mountEditor(onParameterClick: (click: DashQLParameterClick, view: Edito
     document.body.appendChild(parent);
     const view = new EditorView({
         parent,
-        state: EditorState.create({ doc: TEXT, selection: EditorSelection.cursor(0), extensions: [DashQLProcessorPlugin, DashQLParameterClickPlugin] }),
+        state: EditorState.create({ doc: TEXT, selection: EditorSelection.cursor(0), extensions: [scriptEditorState, DashQLParameterClickPlugin] }),
     });
     view.dispatch({
         effects: DashQLUpdateEffect.of({

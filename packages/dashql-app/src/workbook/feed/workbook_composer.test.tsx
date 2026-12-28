@@ -10,7 +10,8 @@ import { ConnectorType } from '@akohn/dashql/platform/connections/connector_info
 import { buildSnippetRegistry } from '../snippets/snippet_registry.js';
 import { LoggerProvider } from '../../host/logger_provider.js';
 import * as styles from './workbook_composer.module.css';
-import { DashQLCompletionStartEffect, DashQLProcessorPlugin } from '../editor/dashql_processor.js';
+import { scriptEditorState } from '../editor/script_editor_state.js';
+import { DashQLCompletionStartEffect } from '../editor/completion/dashql_completion_update.js';
 import { WorkbookConnectionAttentionContext } from '../connections/workbook_connection_attention.js';
 
 type Attention = NonNullable<React.ContextType<typeof WorkbookConnectionAttentionContext>>;
@@ -97,16 +98,16 @@ describe('Workbook composer', () => {
         const editor = await render();
         act(() => type(editor, 'select 1 fr'));
         act(() => editor.dispatch({ effects: DashQLCompletionStartEffect.of(null) }));
-        expect(editor.state.field(DashQLProcessorPlugin).scriptCompletion).not.toBeNull();
+        expect(editor.state.field(scriptEditorState).scriptCompletion).not.toBeNull();
         act(() => press(editor, 'Enter'));
         expect(onSend).toHaveBeenCalledExactlyOnceWith('select 1 fr');
-        expect(editor.state.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editor.state.field(scriptEditorState).scriptCompletion).toBeNull();
     });
 
     it('shows the placeholder instead of a completion hint when focused empty', async () => {
         const editor = await render();
         act(() => editor.focus());
-        expect(editor.state.field(DashQLProcessorPlugin).scriptCompletion).toBeNull();
+        expect(editor.state.field(scriptEditorState).scriptCompletion).toBeNull();
         expect(container.querySelector('.cm-placeholder')).not.toBeNull();
     });
 
@@ -350,7 +351,7 @@ describe('Workbook composer', () => {
         merged.destroy();
         expect(await render(WorkbookComposerVariant.Docked)).toBe(editor);
         act(() => type(editor, ' '));
-        await vi.waitFor(() => expect(editor.state.field(DashQLProcessorPlugin).scriptSession?.getText()).toBe('select 4 '));
+        await vi.waitFor(() => expect(editor.state.field(scriptEditorState).scriptSession?.getText()).toBe('select 4 '));
     });
 
     it('references a targeted script as a table parameter', async () => {

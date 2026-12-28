@@ -7,7 +7,8 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { completionAtEnd, ORDERS_COMPLETION_TEXT, ordersCompletion } from '../../../tests/mocks/editor_completion.js';
 import { DashQLCompletionListPlugin } from './dashql_completion_list.js';
 import { DashQLCompletionHintPlugin } from './dashql_completion_hint.js';
-import { DashQLCompletionAbortEffect, DashQLProcessorPlugin, DashQLUpdateEffect } from '../dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from '../script_editor_state.js';
+import { DashQLCompletionAbortEffect } from './dashql_completion_update.js';
 import * as styles from './completion_list.module.css';
 import { analyzeWorkbook, testRuntime } from '@akohn/dashql/runtime/testing/test_runtime';
 import { newDefaultHyperWasmConnection } from '@akohn/dashql/platform/connections/connection_params';
@@ -38,7 +39,7 @@ describe('DashQLCompletionListPlugin', () => {
             state: EditorState.create({
                 doc: ORDERS_COMPLETION_TEXT,
                 selection: EditorSelection.cursor(ORDERS_COMPLETION_TEXT.length),
-                extensions: [DashQLProcessorPlugin, DashQLCompletionListPlugin],
+                extensions: [scriptEditorState, DashQLCompletionListPlugin],
             }),
         });
         view.dispatch({ effects: DashQLUpdateEffect.of(ordersCompletion(dql)) });
@@ -68,7 +69,7 @@ describe('DashQLCompletionListPlugin', () => {
             state: EditorState.create({
                 doc: text,
                 selection: EditorSelection.cursor(text.length),
-                extensions: [DashQLProcessorPlugin, DashQLCompletionListPlugin],
+                extensions: [scriptEditorState, DashQLCompletionListPlugin],
             }),
         });
         view.dispatch({ effects: DashQLUpdateEffect.of(completionAtEnd(dql, text, catalog, candidate, setup)) });
@@ -247,7 +248,7 @@ describe('DashQLCompletionListPlugin', () => {
             state: EditorState.create({
                 doc: ORDERS_COMPLETION_TEXT,
                 selection: EditorSelection.cursor(ORDERS_COMPLETION_TEXT.length),
-                extensions: [DashQLProcessorPlugin, DashQLCompletionHintPlugin, DashQLCompletionListPlugin],
+                extensions: [scriptEditorState, DashQLCompletionHintPlugin, DashQLCompletionListPlugin],
             }),
         });
         // The hint qualifies the table of another database, `db0.public.` goes in front of `ord`

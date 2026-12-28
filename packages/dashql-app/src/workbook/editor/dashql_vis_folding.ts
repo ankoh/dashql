@@ -4,7 +4,7 @@ import { codeFolding, foldEffect, foldedRanges, foldKeymap, foldService, unfoldE
 import { EditorState, Extension, Transaction } from '@codemirror/state';
 import { EditorView, GutterMarker, keymap } from '@codemirror/view';
 
-import { DashQLProcessorPlugin, DashQLUpdateEffect } from './dashql_processor.js';
+import { scriptEditorState, DashQLUpdateEffect } from './script_editor_state.js';
 
 import './dashql_vis_folding.css';
 
@@ -47,7 +47,7 @@ const autoFoldVegaLiteSpecs = EditorState.transactionExtender.of(tr => {
         }
     }
     if (update == null) return null;
-    const prev = tr.startState.field(DashQLProcessorPlugin, false);
+    const prev = tr.startState.field(scriptEditorState, false);
     const initial = prev?.editorUpdate == null || prev.scriptSession !== scriptSession;
     if (!initial && !tr.docChanged) return null;
 
@@ -67,8 +67,8 @@ const autoFoldVegaLiteSpecs = EditorState.transactionExtender.of(tr => {
 
 /// The spec that is folded from the line of its opening brace
 function findVegaLiteSpecAtLine(state: EditorState, lineStart: number, lineEnd: number): VegaLiteSpecRange | null {
-    const processor = state.field(DashQLProcessorPlugin, false);
-    return findVegaLiteSpecs(processor?.editorUpdate).find(spec => spec.from >= lineStart && spec.from <= lineEnd) ?? null;
+    const editorState = state.field(scriptEditorState, false);
+    return findVegaLiteSpecs(editorState?.editorUpdate).find(spec => spec.from >= lineStart && spec.from <= lineEnd) ?? null;
 }
 
 /// Lets the Vega-Lite specs be folded from the line of their opening brace

@@ -4,7 +4,7 @@ import * as dashql from '@akohn/dashql';
 import { EditorView } from '@codemirror/view';
 
 import { CodeMirror, createReadonlyCodeMirrorExtensions } from './codemirror.js';
-import { DashQLUpdateEffect } from './dashql_processor.js';
+import { DashQLUpdateEffect } from './script_editor_state.js';
 import { useDashQLCoreSetup } from '../../host/core_provider.js';
 import { useLogger } from '../../host/logger_provider.js';
 import { stringifyError } from '@akohn/dashql/platform/logger/logger';

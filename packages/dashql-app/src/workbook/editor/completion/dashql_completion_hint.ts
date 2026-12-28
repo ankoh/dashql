@@ -3,7 +3,7 @@ import * as dashql from '@akohn/dashql';
 import { Range } from '@codemirror/state';
 import { EditorView, Decoration, DecorationSet, WidgetType, ViewPlugin, ViewUpdate } from '@codemirror/view';
 
-import { DashQLProcessorPlugin } from '../dashql_processor.js';
+import { scriptEditorState } from '../script_editor_state.js';
 import { DashQLCompletionState } from './dashql_completion_state.js';
 import { comparePatches } from './dashql_completion_patches.js';
 import { CompletionPatch, PATCH_DELETE_TEXT, PATCH_INSERT_TEXT, CompletionPatchTarget, TextAnchor } from './dashql_completion_state.js';
@@ -158,24 +158,24 @@ class HintKeyWidget extends WidgetType {
 }
 
 function computeCompletionHintDecorations(viewUpdate: ViewUpdate): DecorationSet {
-    const processor = viewUpdate.state.field(DashQLProcessorPlugin);
+    const editorState = viewUpdate.state.field(scriptEditorState);
 
     // Find the selected completion
-    if (processor.scriptCompletion == null || processor.editorUpdate?.primaryCursorState == null) {
+    if (editorState.scriptCompletion == null || editorState.editorUpdate?.primaryCursorState == null) {
         return Decoration.none;
     }
-    const isPassive = processor.scriptCompletion.passiveHint;
+    const isPassive = editorState.scriptCompletion.passiveHint;
 
     // Suppress the inline hint when the selected candidate has an incompatible suffix.
-    const completionBuffer = processor.scriptCompletion.buffer.read();
-    const selectedCandidate = completionBuffer.candidates(processor.scriptCompletion.candidateId);
+    const completionBuffer = editorState.scriptCompletion.buffer.read();
+    const selectedCandidate = completionBuffer.candidates(editorState.scriptCompletion.candidateId);
     if (selectedCandidate != null
         && (selectedCandidate.candidateTags()! & dashql.buffers.completion.CandidateTag.SUFFIX_INCOMPATIBLE) != 0) {
         return Decoration.none;
     }
 
     // Compute the new completion hints
-    const hints = deriveCompletionHints(processor.scriptCompletion);
+    const hints = deriveCompletionHints(editorState.scriptCompletion);
     if (hints == null) {
         return Decoration.none;
     }

@@ -3,7 +3,7 @@ import * as dashql from '@akohn/dashql';
 import { Decoration, DecorationSet, EditorView, gutter, GutterMarker } from '@codemirror/view';
 import { Extension, Range, StateField, Text, Transaction } from '@codemirror/state';
 
-import { DashQLProcessorPlugin } from './dashql_processor.js';
+import { scriptEditorState } from './script_editor_state.js';
 import { DashQLPendingDiff } from '@akohn/dashql/platform/workbook/script_editor_state';
 
 import './dashql_diff_decorations.css';
@@ -143,7 +143,7 @@ function createDiffDecorationExtension(): Extension {
     const field: StateField<DiffDecorationState> = StateField.define<DiffDecorationState>({
         create: () => ({ pendingDiff: null, decorations: Decoration.none, deleteLines: new Set() }),
         update: (state: DiffDecorationState, transaction: Transaction) => {
-            const pending = transaction.state.field(DashQLProcessorPlugin).scriptPendingDiff;
+            const pending = transaction.state.field(scriptEditorState).scriptPendingDiff;
             // Pending diff unchanged and doc untouched? Keep the previous decorations.
             if (pending === state.pendingDiff && !transaction.docChanged) {
                 return state;
@@ -171,5 +171,5 @@ function createDiffDecorationExtension(): Extension {
 }
 
 /// Bundle the diff decoration extensions for the integrated (editable) editor — the pending diff
-/// comes from the `DashQLProcessorPlugin` state field, kept in sync with the workbook's ScriptData.
+/// comes from the `scriptEditorState` state field, kept in sync with the workbook's ScriptData.
 export const DashQLDiffDecorationPlugin = createDiffDecorationExtension();
