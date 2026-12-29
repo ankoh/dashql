@@ -221,12 +221,70 @@
     grid-column: 2;
 }
 
-/* The place of the relation until the user selects a table */
+/* The relation scrolls as a whole: its name and boxes on the background of the page, with room between them instead of
+   lines */
+.relation_pane {
+    gap: 16px;
+    padding: 16px;
+    background: var(--color_bg_pane_subtle);
+    overflow: hidden auto;
+}
+
+.relation_header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 8px;
+}
+
+/* A box has the border of a card and a shaded header, only the muted lines between its rows divide it */
+.box {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    min-width: 0;
+    border: 1px solid var(--color_border);
+    border-radius: var(--border_radius);
+    background: var(--color_bg_card);
+    overflow: hidden;
+}
+
+.box_header {
+    display: flex;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    box-sizing: border-box;
+    min-height: 40px;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--color_border);
+    background: var(--color_bg_subtle);
+}
+
+.box_title {
+    margin: 0;
+    font-size: var(--font_size_body);
+    font-weight: 600;
+}
+
+.box_count {
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: var(--color_neutral_muted);
+    color: var(--color_fg_muted);
+    font-size: 11px;
+    font-variant-numeric: tabular-nums;
+}
+
+/* The place of the relation until the user selects a table, on the same background */
 .relation_empty {
+    display: grid;
     grid-row: 3;
-    place-self: center;
+    place-content: center;
     margin: 0;
     padding: 16px;
+    background: var(--color_bg_pane_subtle);
     color: var(--color_fg_muted);
     text-align: center;
 }
@@ -309,26 +367,31 @@
 }
 
 .relation_name {
-    flex: 1;
     min-width: 0;
     margin: 0;
-    font-size: 13px;
-    font-weight: 400;
+    font-size: var(--font_size_title);
+    font-weight: 600;
 }
 
 .relation_name_dot {
     color: var(--color_fg_subtle);
+    font-weight: 400;
 }
 
-/* Only the rows scroll, below the header: a sticky header would need an opaque background, which the panes of the dark
-   page don't have. The header and the rows share the columns of the table: the names take the room that the types leave,
+/* The database and the schema step back behind the name of the table */
+.relation_name_scope {
+    color: var(--color_fg_muted);
+    font-weight: 400;
+}
+
+/* Only the rows scroll, below the header, and only those of a table with many columns: the sample below stays in reach.
+   The header and the rows share the columns of the table: the names take the room that the types leave,
    a type is as wide as its text up to a limit. */
 .column_table {
     display: grid;
-    flex: 1 1 0;
     grid-template-rows: auto minmax(0, 1fr);
     grid-template-columns: minmax(0, 1fr) fit-content(224px) auto;
-    min-height: 0;
+    max-height: 336px;
     font-size: 12px;
 }
 
@@ -352,7 +415,7 @@
     height: 28px;
     min-width: 0;
     padding: 0 12px;
-    border-bottom: 1px solid var(--color_border);
+    border-bottom: 1px solid var(--color_border_muted);
     text-align: left;
     white-space: nowrap;
 }
@@ -371,22 +434,68 @@
     color: var(--color_fg_muted);
 }
 
-.preview_center {
+/* The size of the sample and the button that computes it, at the end of the header of its box */
+.sample_controls {
     display: flex;
-    flex: 1;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 12px;
-    min-width: 0;
-    padding: 16px;
-    overflow: auto;
+    gap: 8px;
+    margin-left: auto;
 }
 
-.preview_error {
-    max-height: 60%;
-    max-width: 100%;
+/* What the sample covers and the slider over its sizes in their overlay */
+.sample_options {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 260px;
+    padding: 12px 12px 8px;
+}
+
+.sample_option {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12px;
+}
+
+.sample_hint {
     margin: 0;
+    color: var(--color_fg_muted);
+    font-size: 12px;
+}
+
+.sample_slider {
+    display: block;
+    width: 100%;
+    margin: 0;
+    accent-color: var(--color_accent_emphasis);
+}
+
+/* Each label is centered below the thumb of its step */
+.sample_steps {
+    display: flex;
+    justify-content: space-between;
+    color: var(--color_fg_muted);
+    font-size: 11px;
+}
+
+.sample_steps span {
+    display: flex;
+    justify-content: center;
+    width: 16px;
+}
+
+.sample_notice {
+    margin: 0;
+    padding: 24px 16px;
+    color: var(--color_fg_muted);
+    text-align: center;
+}
+
+.sample_error {
+    max-height: 160px;
+    margin: 0;
+    padding: 12px;
     color: var(--color_danger_fg);
     overflow: auto;
     overflow-wrap: anywhere;
@@ -469,11 +578,23 @@
     .column_table td {
         height: 36px;
     }
-    .column_table th:first-child,
-    .column_table td:first-child {
-        padding-left: 16px;
+    /* The button that computes the sample stays next to its title, the size and the strategies are below */
+    .sample_controls {
+        display: contents;
     }
-    .column_table tbody {
-        padding-bottom: var(--safe_area_bottom, 0px);
+    .sample_compute {
+        order: 1;
+        margin-left: auto;
+    }
+    .sample_controls > :not(.sample_compute) {
+        order: 2;
+    }
+    .sample_controls::before {
+        content: '';
+        order: 2;
+        flex-basis: 100%;
+    }
+    .relation_pane {
+        padding-bottom: calc(16px + var(--safe_area_bottom, 0px));
     }
 }

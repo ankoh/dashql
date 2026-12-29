@@ -109,6 +109,8 @@ export type {
     ConnectionUsageView,
     RelationColumnView,
     RelationDescriptionView,
+    RelationSampleView,
+    SampleStrategyView,
     ChangeSet,
     SliceChange,
     HandleEffect,

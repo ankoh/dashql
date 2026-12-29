@@ -201,11 +201,13 @@ describe('ConnectionsPage', () => {
         const tables = () => [...root.container.querySelectorAll<HTMLElement>('[data-testid="catalog-table"]')];
         const relationPath = `${connectionsPath('lake')}${relationSearch(ORDERS)}`;
 
-        /// Show the page at a path with a lake that holds tables. The router of a render keeps its first path.
+        /// Show the page at a path with a lake and an embedded Hyper that hold tables. The router of a render keeps its first path.
         async function open(path: string, health = ConnectionHealth.ONLINE): Promise<void> {
             root.unmount();
             root = createTestRoot();
             render(false, path);
+            await add(LOCAL, EMBEDDED, { health });
+            declare(LOCAL, 'create table hyper.public.events(id bigint);');
             await add('lake', trino('http://trino'), { health });
             declare('lake', `
                 create table hive.sales.orders(id bigint not null, "Total" decimal(10,2) null, note varchar); create table hive.sales.customers(name varchar);
@@ -268,31 +270,70 @@ describe('ConnectionsPage', () => {
             expect(root.container.textContent).toContain('The catalog has no table gone');
         });
 
-        it('reads the rows of a table once the user asks for them', async () => {
+        it('samples the rows of a table once the user asks for them', async () => {
             await open(relationPath);
             // The table that the URL names shows in the tree
             await waitForRender(() => expect(tables().find(table => table.getAttribute('aria-current') === 'true')?.textContent).toBe('orders3 cols'));
             expect(execute).not.toHaveBeenCalled();
             execute.mockReturnValue([42, new Promise(() => {})]);
-            act(() => byTestId('relation-preview')!.click());
+            const size = () => byTestId('relation-sample-rows') as HTMLButtonElement;
+            const slider = () => document.querySelector<HTMLInputElement>('[data-testid="relation-sample-slider"]')!;
+            expect(size().textContent).toBe('10k of the first 1M rows');
+            expect(slider()).toBeNull();
+            act(() => size().click());
+            // The slider steps through the sizes, moving it runs nothing
+            const move = (input: HTMLInputElement, step: string) => act(() => {
+                Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, step);
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            move(slider(), slider().max);
+            move(document.querySelector<HTMLInputElement>('[data-testid="relation-sample-first-rows"]')!, '2');
+            await waitForRender(() => expect(size().textContent).toBe('100k of the first 10M rows'));
+            // Trino has one strategy
+            expect(document.querySelector('[data-testid="relation-sample-strategy"]')).toBeNull();
+            expect(execute).not.toHaveBeenCalled();
+            closeMenu();
+            act(() => byTestId('relation-sample-compute')!.click());
             expect(execute).toHaveBeenCalledOnce();
             expect(execute.mock.calls[0][0]).toBe('lake');
-            expect(execute.mock.calls[0][1].query).toBe('select * from "hive"."sales"."orders" limit 100');
-            // The rows show in a card over the page, closing it stops the query
-            expect(byTestId('connection-relation')!.contains(document.querySelector('[data-testid="result-table-overlay"]'))).toBe(false);
-            act(() => document.querySelector<HTMLButtonElement>('[data-testid="result-table-overlay-close"]')!.click());
-            expect(document.querySelector('[data-testid="result-table-overlay"]')).toBeNull();
-            expect(cancel).toHaveBeenCalledWith(42);
-            // Another table reads no rows by itself
+            expect(execute.mock.calls[0][1]).toMatchObject({
+                query: expect.stringContaining('from "hive"."sales"."orders" limit 10000000'),
+                analyzeResults: true,
+            });
+            // The sample can be cancelled while it runs, but not computed again
+            expect(byTestId('relation-sample-compute')).toBeNull();
+            expect(byTestId('relation-sample-cancel')).not.toBeNull();
+            expect(size().disabled).toBe(true);
+            // Another table stops the query and samples no rows by itself
             act(() => tables().find(table => table.textContent!.startsWith('customers'))!.click());
             await waitForRender(() => expect(byTestId('connection-relation')!.getAttribute('aria-label')).toBe('hive.sales.customers'));
-            expect(byTestId('relation-preview')).not.toBeNull();
+            expect(cancel).toHaveBeenCalledWith(42);
+            expect(byTestId('relation-sample-compute')).not.toBeNull();
             expect(execute).toHaveBeenCalledOnce();
         });
 
-        it('reads no rows without a connected connection', async () => {
+        it('samples a base table of a Hyper with TABLESAMPLE once the user picks it', async () => {
+            await open(`${connectionsPath(LOCAL)}${relationSearch({ database: 'hyper', schema: 'public', table: 'events' })}`);
+            await waitForRender(() => expect(byTestId('relation-sample-rows')).not.toBeNull());
+            const strategy = (name: string) => document.querySelector<HTMLButtonElement>(`[data-testid="relation-sample-strategy"][data-strategy="${name}"]`)!;
+            expect(strategy('firstRows').getAttribute('aria-current')).toBe('true');
+            act(() => strategy('tableSample').click());
+            expect(strategy('tableSample').getAttribute('aria-current')).toBe('true');
+            // It covers the whole table, there are no first rows to pick
+            expect(byTestId('relation-sample-rows')!.textContent).toBe('10k rows');
+            act(() => byTestId('relation-sample-rows')!.click());
+            expect(document.querySelector('[data-testid="relation-sample-slider"]')).not.toBeNull();
+            expect(document.querySelector('[data-testid="relation-sample-first-rows"]')).toBeNull();
+            closeMenu();
+            execute.mockReturnValue([43, new Promise(() => {})]);
+            act(() => byTestId('relation-sample-compute')!.click());
+            expect(execute.mock.calls[0][1].query).toBe('select "id" from "public"."events" tablesample system (10000 rows)');
+        });
+
+        it('samples no rows without a connected connection', async () => {
             await open(relationPath, ConnectionHealth.NOT_STARTED);
-            expect((byTestId('relation-preview') as HTMLButtonElement).disabled).toBe(true);
+            expect((byTestId('relation-sample-compute') as HTMLButtonElement).disabled).toBe(true);
+            expect(byTestId('relation-sample')!.textContent).toContain('Connect to sample the rows');
         });
     });
 });

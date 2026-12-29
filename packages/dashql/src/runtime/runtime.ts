@@ -461,8 +461,8 @@ export class Runtime {
         return this.live().connectionUsage(connectionId);
     }
 
-    /// Describe a relation of the catalog of a connection: its name as SQL, its columns with their types and the query
-    /// that previews its rows. Null for a relation that the catalog doesn't hold, and once the runtime was destroyed: a
+    /// Describe a relation of the catalog of a connection: its name as SQL, its columns with their types and the queries
+    /// that sample its rows. Null for a relation that the catalog doesn't hold, and once the runtime was destroyed: a
     /// render reads it.
     describeRelation(connectionId: string, database: string, schema: string, table: string): core.RelationDescriptionView | null {
         if (this.stopping) return null;

@@ -36,7 +36,7 @@ import { CONNECTOR_ICON_STYLE, useConnectorIcon } from '../connector_icon.js';
 import { CatalogPane } from './catalog_pane.js';
 import { ConnectionDetails, type ConnectionDetail } from './connection_details.js';
 import { RelationPane } from './relation_pane.js';
-import { RelationPreview } from './relation_preview.js';
+import { RelationSample } from './relation_sample.js';
 import * as styles from './connections_page.module.css';
 
 const SettingsIcon = SymbolIcon('settings_16');
@@ -342,7 +342,7 @@ function ConnectionView({ workbookId, connection, actions, openSettings }: Conne
                 {relation != null && (description != null
                     ? <RelationPane
                         relation={description}
-                        preview={<RelationPreview
+                        sample={<RelationSample
                             key={relationKey(relation)}
                             connection={connection}
                             relation={description}

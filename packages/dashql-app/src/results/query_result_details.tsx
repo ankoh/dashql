@@ -12,16 +12,18 @@ import { QueryResultActionMenu } from './query_result_action_menu.js';
 
 interface Props {
     model: QueryModel;
+    /// The title of the header, "Query Results" by default
+    title?: string;
     actions?: React.ReactNode;
     fitHeight?: boolean;
     maxHeight?: number;
     columnHeader?: TableColumnHeader;
 }
 
-export function QueryResultDetails({ model, actions, fitHeight, maxHeight, columnHeader }: Props): React.ReactElement {
+export function QueryResultDetails({ model, title, actions, fitHeight, maxHeight, columnHeader }: Props): React.ReactElement {
     return (
         <TableDetails
-            title="Query Results"
+            title={title ?? 'Query Results'}
             computation={model.computation}
             resultTable={model.result}
             actions={(

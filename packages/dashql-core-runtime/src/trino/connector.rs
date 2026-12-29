@@ -45,6 +45,11 @@ impl Connector for TrinoConnector {
         "select 1"
     }
 
+    /// Trino samples a percentage of a table only
+    fn samples_table_rows(&self) -> bool {
+        false
+    }
+
     /// The basic-auth secret goes, the user name is the login hint. Request headers may carry credentials.
     fn shared_params(&self, params: &JsonObject, with_login_hint: bool) -> JsonObject {
         let mut trino = without(params, &["draftRows", "metadata"]);

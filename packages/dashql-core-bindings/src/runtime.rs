@@ -198,10 +198,38 @@ pub struct RelationDescriptionView {
     pub qualified_name: String,
     /// The parts of the qualified name between its dots
     pub name_parts: Vec<String>,
-    /// The query that reads the first `previewRowLimit` rows
-    pub preview_query: String,
-    pub preview_row_limit: u32,
+    /// The random samples of its rows: per strategy that the connector has, the default first, one per size and per
+    /// number of first rows, the smallest first
+    pub samples: Vec<RelationSampleView>,
+    /// The rows of the sample that a user gets who picks none, one of `samples`
+    pub default_sample_rows: u32,
+    /// The first rows that this sample is picked from
+    pub default_first_rows: u32,
     pub columns: Vec<RelationColumnView>,
+}
+
+/// How a sample of a relation picks its rows
+#[derive(Clone, Copy, Debug, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+pub enum SampleStrategyView {
+    /// Random rows of the first rows of the relation, on every relation
+    FirstRows,
+    /// `TABLESAMPLE`: random rows of the whole relation, on base tables only
+    TableSample,
+}
+
+/// A random sample of the rows of a relation
+#[derive(Clone, Debug, Serialize, Tsify)]
+#[serde(rename_all = "camelCase")]
+#[tsify(missing_as_null)]
+pub struct RelationSampleView {
+    pub strategy: SampleStrategyView,
+    /// The rows of the sample, the first rows give some more or fewer
+    pub rows: u32,
+    /// The first rows of the relation that the sample is picked from, null for all of them
+    pub first_rows: Option<u32>,
+    /// The query that reads it
+    pub query: String,
 }
 
 /// A column of a relation of a catalog
@@ -1388,11 +1416,26 @@ impl Runtime {
             return Ok(None);
         };
         let columns = relation.columns.into_iter();
+        let samples = relation.samples.into_iter();
         Ok(Some(to_js(&RelationDescriptionView {
             qualified_name: relation.qualified_name,
             name_parts: relation.name_parts,
-            preview_query: relation.preview_query,
-            preview_row_limit: relation::PREVIEW_ROW_LIMIT as u32,
+            samples: samples
+                .map(|sample| RelationSampleView {
+                    strategy: match sample.strategy {
+                        relation::SampleStrategy::FirstRows(_) => SampleStrategyView::FirstRows,
+                        relation::SampleStrategy::TableSample => SampleStrategyView::TableSample,
+                    },
+                    rows: sample.rows,
+                    first_rows: match sample.strategy {
+                        relation::SampleStrategy::FirstRows(rows) => Some(rows),
+                        relation::SampleStrategy::TableSample => None,
+                    },
+                    query: sample.query,
+                })
+                .collect(),
+            default_sample_rows: relation::DEFAULT_SAMPLE_ROWS,
+            default_first_rows: relation::DEFAULT_FIRST_ROWS,
             columns: columns
                 .map(|column| RelationColumnView {
                     name: column.name,

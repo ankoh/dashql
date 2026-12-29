@@ -4,6 +4,7 @@ use dashql_buffers::analyzer::QualifiedTableNameT;
 use dashql_core::catalog::{CatalogEntryId, CatalogLayer};
 use dashql_core::pack::pack_catalog_descriptor;
 use dashql_core::script::Script;
+use dashql_core_runtime::connections::relation::SampleStrategy;
 use dashql_core_runtime::connections::*;
 use dashql_core_runtime::handles::HandleEffect;
 use dashql_core_runtime::http::CancellationToken;
@@ -88,7 +89,7 @@ fn function_entry_id(connection: &ConnectionState) -> CatalogEntryId {
 }
 
 #[test]
-fn a_relation_is_described_with_its_columns_and_the_query_of_its_preview() {
+fn a_relation_is_described_with_its_columns_and_the_queries_of_its_samples() {
     let hyper = hyper();
     publish_descriptor(
         &hyper,
@@ -98,6 +99,10 @@ fn a_relation_is_described_with_its_columns_and_the_query_of_its_preview() {
     );
     let describe = |connection: &ConnectionState, database: &str, schema: &str, table: &str| {
         relation::describe_relation(connection, &(database.into(), schema.into(), table.into()))
+    };
+    let sample = |relation: &relation::RelationDescription, strategy: SampleStrategy, rows: u32| {
+        let mut samples = relation.samples.iter();
+        samples.find(|sample| sample.strategy == strategy && sample.rows == rows).cloned()
     };
     let orders = describe(&hyper, "hyper", "public", "orders").unwrap();
     assert_eq!(orders.qualified_name, "hyper.public.orders");
@@ -112,18 +117,38 @@ fn a_relation_is_described_with_its_columns_and_the_query_of_its_preview() {
         )
     );
     // The database of the unqualified names is left out, another one is named
-    assert_eq!(orders.preview_query, r#"select * from "public"."orders" limit 100"#);
+    let strategy = SampleStrategy::FirstRows(relation::DEFAULT_FIRST_ROWS);
+    let first_rows = sample(&orders, strategy, relation::DEFAULT_SAMPLE_ROWS).unwrap();
+    assert_eq!(
+        first_rows.query,
+        concat!(
+            r#"select "id", "Total", "note" from (select "id", "Total", "note", random() as __sample_key "#,
+            r#"from (select "id", "Total", "note" from "public"."orders" limit 1000000) l) s "#,
+            r#"where __sample_key < 10000e0 / (select count(*) from (select 1 as one from "public"."orders" limit 1000000) l)"#
+        )
+    );
+    let table_sample = sample(&orders, SampleStrategy::TableSample, 1_000).unwrap();
+    assert_eq!(
+        table_sample.query,
+        r#"select "id", "Total", "note" from "public"."orders" tablesample system (1000 rows)"#
+    );
     let sales = describe(&hyper, "other", "Sales", "orders").unwrap();
     assert_eq!(sales.qualified_name, r#"other."Sales".orders"#);
     assert_eq!(sales.name_parts, ["other", r#""Sales""#, "orders"]);
-    assert_eq!(sales.preview_query, r#"select * from "other"."Sales"."orders" limit 100"#);
+    assert_eq!(
+        sample(&sales, SampleStrategy::TableSample, 1_000).unwrap().query,
+        r#"select "id" from "other"."Sales"."orders" tablesample system (1000 rows)"#
+    );
     assert_eq!(describe(&hyper, "hyper", "public", "gone"), None);
 
     // Trino without a catalog of its session needs every part
     let trino = connection(ConnectionParams::default_for(ConnectorType::Trino));
     publish_descriptor(&trino, trino.relation_entry_id(), "create table hive.sales.orders(id bigint);");
     let orders = describe(&trino, "hive", "sales", "orders").unwrap();
-    assert_eq!(orders.preview_query, r#"select * from "hive"."sales"."orders" limit 100"#);
+    let first_rows = sample(&orders, SampleStrategy::FirstRows(100_000), 1_000).unwrap();
+    assert!(first_rows.query.contains(r#"from "hive"."sales"."orders" limit 100000"#));
+    // Trino samples no number of rows
+    assert_eq!(sample(&orders, SampleStrategy::TableSample, 1_000), None);
 }
 
 // The descriptors of the catalog of a connection

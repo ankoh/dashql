@@ -52,6 +52,11 @@ pub trait Connector: Sync {
         1
     }
 
+    /// Does `TABLESAMPLE` take a number of rows, `tablesample system (1000 rows)`? Then the page offers it for a sample.
+    fn samples_table_rows(&self) -> bool {
+        true
+    }
+
     /// Does the catalog of a connection outlive the app? Then it is written and restored with the connection.
     fn catalog_is_durable(&self, _params: &JsonObject) -> bool {
         true

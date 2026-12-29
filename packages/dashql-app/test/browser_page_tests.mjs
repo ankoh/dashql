@@ -310,13 +310,11 @@ async function testAppCatalogFollowsStatements(page, navigate) {
     const table = catalog.getByText('page_catalog_workbook', { exact: true });
     await send('create table page_catalog_workbook (page_column int)', 'page_catalog_workbook');
     await openCatalog();
-    // The table shows its columns, and its rows once the user asks for them
+    // The table shows its columns, and a sample of its rows once the user asks for it
     await table.click({ timeout: 30_000 });
     await page.getByTestId('connection-relation').getByText('page_column', { exact: true }).waitFor();
-    await page.getByTestId('relation-preview').click();
-    const preview = page.getByTestId('result-table-overlay');
-    await preview.getByRole('grid').waitFor({ timeout: 30_000 });
-    await preview.getByTestId('result-table-overlay-close').click();
+    await page.getByTestId('relation-sample-compute').click();
+    await page.getByTestId('relation-sample').getByRole('grid').waitFor({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Workspace', exact: true }).click();
     await waitForComposerSend(page);
     await send('drop table page_catalog_workbook', 'drop table page_catalog_workbook');

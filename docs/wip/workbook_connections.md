@@ -77,16 +77,26 @@ behind the page.
   room and leaves out what a connection doesn't have. It stays above the catalog and the relation. The status is a
   pill (`StatusPill`) that names the step of the setup that runs or failed (`connectionStatusText`), like the settings of
   the connection. The error of a failed connection shows below the row.
-- **The panes** below the details are the catalog and the relation, flat and as high as the page. The catalog keeps its
+- **The panes** below the details are the catalog, flat and as high as the page, and the relation, which scrolls. The catalog keeps its
   width, the pane next to it asks for a table until the user selects one.
 - **The catalog** (`CatalogPane`) is a virtualized tree of the databases, the schemas and the tables, built from the flat catalog of the
   core (`connection_catalog.ts`). The search button in its header expands to a filter, which runs in the core
   (`flattenMatching`) and keeps the tables whose qualified name contains the text. Another click on the selected table
   hides its relation.
 - **The relation** (`RelationPane`) shows its columns with their SQL types and if they can be null, without the latter if the
-  connection doesn't tell (Salesforce Data Cloud, a catalog from a `.dashql` file). The preview button in its header reads its first 100 rows and shows them in a
-  card over the page (`ResultTableOverlay`), like the full result of a script. The page never reads rows by itself, and
-  the result goes when the card closes. The core writes the query (`describeRelation`).
+  connection doesn't tell (Salesforce Data Cloud, a catalog from a `.dashql` file). The columns and the sample are boxes
+  on the background of the page: the border of a card, a shaded header, muted lines between the rows, and room instead
+  of lines between the boxes.
+- **The sample** (`RelationSample`) below the columns reads random rows of the relation. The button with its
+  size opens a slider over the sizes that the core offers (`SAMPLE_ROWS` of `connections/relation.rs`), 10,000 rows by default. The compute button runs the
+  query, shows its progress and analyzes its result like that of a script: the grid with the plots of its columns, which
+  describe the sample, not the whole table. The page never reads rows by itself, and nothing stores the sample, it goes
+  with the relation. The core writes the queries of
+  its strategies (`SampleStrategy`), a segmented control next to the size picks one:
+  - *First rows*, the default, picks random rows of the first rows, 1,000,000 by default, a second slider changes them
+    (`FIRST_ROWS`). It works on every relation and reads no more than those, a sample of a larger relation doesn't cover the rest.
+  - *Table sample* is `TABLESAMPLE SYSTEM (n ROWS)`: random rows of the whole table, on base tables only. Trino doesn't
+    offer it, it samples a percentage of a table only (`Connector::samples_table_rows`).
 
 A compact window shows one level at a time, the list, the connection or the relation, with breadcrumbs that lead back
 up (`design/narrow_layouts.md`). The settings of a connection delete it as well (`ConnectionDeleteBar`), a connection
