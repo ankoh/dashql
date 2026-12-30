@@ -133,9 +133,13 @@
     overflow: hidden auto;
 }
 
+/* Without a connection, the notice fills the stage on the background of a relation */
 .stage > .notice {
     grid-row: 1 / -1;
     grid-column: 1 / -1;
+    align-self: stretch;
+    justify-content: center;
+    background: var(--color_bg_pane_subtle);
 }
 
 /* The details of the connection above its catalog: a row of values below their labels, it wraps without the room */
